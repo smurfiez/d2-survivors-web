@@ -1,0 +1,24 @@
+# Extracted D2 Survivors game bundle (proprietary, local only)
+extracted/
+phase0/
+
+# Game data / extraction output (local only)
+data/
+d2.data.bak/
+content/
+*.pack
+*.asar
+*.asar.orig
+
+# Dependencies / build output
+node_modules/
+.venv/
+.wrangler/
+.superpowers/
+__pycache__/
+.pytest_cache/
+
+# Local / OS noise
+.DS_Store
+*.log
+.env
