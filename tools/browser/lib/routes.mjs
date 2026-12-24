@@ -39,11 +39,13 @@ export function safeJoin(base, rel) {
 
 /**
  * @param {string} pathname URL pathname
- * @param {{webDir: string, dataDir?: string|null, kitDir?: string|null}} opts
+ * @param {{webDir: string, dataDir?: string|null, kitDir?: string|null, shimDir?: string|null, libDir?: string|null}} opts
+ *   `dataDir` is accepted for backwards compatibility but ignored: /d2/* is
+ *   served only by the service worker from the active OPFS generation.
  * @returns {{file: string, type: string} | null}
  */
 export function resolveRoute(pathname, opts) {
-  const { webDir, dataDir = null, kitDir = null, shimDir = null, libDir = null } = opts;
+  const { webDir, kitDir = null, shimDir = null, libDir = null } = opts;
   let rel = null;
   let base = webDir;
 
@@ -56,8 +58,10 @@ export function resolveRoute(pathname, opts) {
   else if (pathname === "/extract-worker.cjs" && opts.extractWorker) {
     return { file: opts.extractWorker, type: contentType(opts.extractWorker) };
   } else if (pathname.startsWith("/kit/") && kitDir) { base = kitDir; rel = pathname.slice("/kit/".length); }
-  else if (pathname.startsWith("/d2/") && dataDir) { base = dataDir; rel = pathname.slice("/d2/".length); }
-  else if ((pathname === "/boot.js" || pathname === "/sw.js") && shimDir) {
+  else if (pathname === "/import/worker.js" && shimDir) {
+    base = shimDir;
+    rel = "import-worker.js";
+  } else if ((pathname === "/boot.js" || pathname === "/sw.js") && shimDir) {
     base = shimDir;
     rel = pathname.slice(1);
   } else if (pathname.startsWith("/shim/") && shimDir) {

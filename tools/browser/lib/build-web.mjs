@@ -265,6 +265,7 @@ export function buildWeb(options = {}) {
   requireDir(shimDir, "shim directory");
   requireFile(path.join(shimDir, "boot.js"), "shim/boot.js");
   requireFile(path.join(shimDir, "sw.js"), "shim/sw.js");
+  requireFile(path.join(shimDir, "import-worker.js"), "shim/import-worker.js");
   requireFile(path.join(shimDir, "sync.html"), "shim/sync.html");
   requireDir(setupDir, "setup directory");
   requireFile(path.join(setupDir, "index.html"), "setup/index.html");
@@ -309,6 +310,9 @@ export function buildWeb(options = {}) {
   copyTreeRequired(shimDir, path.join(output, "shim"), "shim directory");
   fs.copyFileSync(path.join(shimDir, "boot.js"), path.join(output, "boot.js"));
   fs.copyFileSync(path.join(shimDir, "sw.js"), path.join(output, "sw.js"));
+  // Stock boot gate status worker (saveTransfer_ra asks ../import/worker.js).
+  fs.mkdirSync(path.join(output, "import"), { recursive: true });
+  fs.copyFileSync(path.join(shimDir, "import-worker.js"), path.join(output, "import/worker.js"));
   const syncHtmlPath = path.join(output, "shim/sync.html");
   const syncHtml = injectRuntimeConfig(fs.readFileSync(syncHtmlPath, "utf8"), apiBase, signalUrl);
   fs.writeFileSync(syncHtmlPath, syncHtml);

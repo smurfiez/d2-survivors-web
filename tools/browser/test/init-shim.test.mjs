@@ -181,6 +181,84 @@ test("active manifest loads the mirror and wires bridges, online and setup deps"
   assert.equal(names.includes("touch"), false);
 });
 
+test("active initShim registers /sw.js for scope /, waits for controller and sets d2s:files own", async () => {
+  const calls = [];
+  const registered = [];
+  const storage = new Map();
+  let triggerController = null;
+  const sw = {
+    controller: null,
+    ready: Promise.resolve(),
+    async register(path, opts) {
+      registered.push([path, opts]);
+      setTimeout(() => {
+        sw.controller = { scriptURL: "/sw.js" };
+        triggerController?.();
+      }, 5);
+      return { active: true };
+    },
+    addEventListener(type, fn) {
+      if (type === "controllerchange") triggerController = fn;
+    },
+    removeEventListener() {},
+  };
+  const target = makeTarget();
+  target.navigator.serviceWorker = sw;
+  target.localStorage = {
+    getItem(key) {
+      return storage.has(key) ? storage.get(key) : null;
+    },
+    setItem(key, value) {
+      storage.set(key, String(value));
+    },
+  };
+  const ok = await initShim({
+    root: makeRoot(ACTIVE),
+    target,
+    backend: makeBackend(),
+    installers: recordingInstallers(calls),
+  });
+  assert.equal(ok, true);
+  assert.deepEqual(registered, [["/sw.js", { scope: "/" }]]);
+  assert.deepEqual(sw.controller, { scriptURL: "/sw.js" });
+  assert.equal(storage.get("d2s:files"), "own");
+});
+
+test("gated initShim registers no service worker and does not set d2s:files", async () => {
+  const calls = [];
+  const registered = [];
+  const storage = new Map();
+  const target = makeTarget();
+  target.navigator.serviceWorker = {
+    controller: null,
+    ready: Promise.resolve(),
+    async register(path, opts) {
+      registered.push([path, opts]);
+      return {};
+    },
+    addEventListener() {},
+    removeEventListener() {},
+  };
+  target.localStorage = {
+    getItem(key) {
+      return storage.has(key) ? storage.get(key) : null;
+    },
+    setItem(key, value) {
+      storage.set(key, String(value));
+    },
+  };
+  const ok = await initShim({
+    root: makeRoot(),
+    target,
+    backend: makeBackend(),
+    installers: recordingInstallers(calls),
+  });
+  assert.equal(ok, false);
+  assert.deepEqual(registered, []);
+  assert.equal(storage.has("d2s:files"), false);
+  assert.deepEqual(calls, []);
+});
+
 test("touch is installed only when shouldEnableTouch says so", async () => {
   const cases = [
     { target: makeTarget({ coarse: true }), options: {}, expected: true },

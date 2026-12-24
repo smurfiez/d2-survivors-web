@@ -11,12 +11,36 @@ import {
   readActive,
   readManifest,
   readOpfsFile,
+  sweepOrphanGenerations,
   writeOpfsFile,
 } from "../shim/opfs.js";
 import { seedZip } from "../shim/seed.js";
+import { fakeDirHandle } from "./helpers/fake-opfs.mjs";
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
+
+test("sweepOrphanGenerations removes leaked non-active generations and keeps the active one", async () => {
+  const state = { files: new Map(), dirs: new Set([""]) };
+  const root = fakeDirHandle(state);
+  const activeGen = await newGeneration(root, { build: "b" });
+  await writeOpfsFile(root, `${genPath(activeGen)}/items.json`, "{}");
+  await activate(root, { gen: activeGen, build: "b", manifestHash: "h" });
+  // Simulate leaked staging generations created after activation.
+  const leakedGen = await newGeneration(root, { build: "b" });
+  await writeOpfsFile(root, `${genPath(leakedGen)}/items.json`, "{}");
+  const orphanGen = await newGeneration(root, { build: "b" });
+  await writeOpfsFile(root, `${genPath(orphanGen)}/items.json`, "{}");
+  assert.equal(await readActive(root).then((a) => a.gen), activeGen);
+
+  const removed = await sweepOrphanGenerations(root);
+  assert.deepEqual(removed.sort(), [leakedGen, orphanGen].sort());
+  assert.equal(state.dirs.has(genPath(activeGen)), true);
+  assert.equal(state.dirs.has(genPath(leakedGen)), false);
+  assert.equal(state.dirs.has(genPath(orphanGen)), false);
+  assert.equal(await readActive(root).then((a) => a.gen), activeGen);
+  assert.deepEqual(await sweepOrphanGenerations(root), []);
+});
 
 test("maps /d2 urls relative to a generation directory", () => {
   assert.equal(d2OpfsPath("/d2/items.json"), "items.json");

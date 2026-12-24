@@ -73,6 +73,7 @@ function makeFixture(t) {
 
   write(path.join(fx.shim, "boot.js"), "// boot\n");
   write(path.join(fx.shim, "sw.js"), "// sw\n");
+  write(path.join(fx.shim, "import-worker.js"), "// import worker\n");
   write(path.join(fx.shim, "index.js"), "export async function initSetup(){}\n");
   write(path.join(fx.shim, "sync.js"), "export const sync = 1;\n");
   write(path.join(fx.shim, "sync.html"), SYNC_ORIGINAL);
@@ -250,6 +251,7 @@ test("builds a complete Pages tree with all transforms", (t) => {
   assert.equal(read(fx.output, "shim/boot.js"), "// boot\n");
   assert.equal(read(fx.output, "boot.js"), "// boot\n");
   assert.equal(read(fx.output, "sw.js"), "// sw\n");
+  assert.equal(read(fx.output, "import/worker.js"), "// import worker\n");
   assert.equal(read(fx.output, "shim/index.js"), "export async function initSetup(){}\n");
   assert.equal(read(fx.output, "shim/vendor/qrcode.js"), "// qr\n");
   assert.equal(read(fx.output, "shim/extract/setup-deps.js"), "export const deps = 1;\n");

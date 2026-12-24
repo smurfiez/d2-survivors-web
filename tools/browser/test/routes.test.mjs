@@ -26,9 +26,10 @@ test("serves kit files only when kitDir is set", () => {
   assert.equal(resolveRoute("/kit/kit.json", { webDir, kitDir }).type, "application/json; charset=utf-8");
 });
 
-test("serves /d2 files only when dataDir is set", () => {
+test("never serves /d2 files from disk (service worker only)", () => {
   assert.equal(resolveRoute("/d2/items.json", { webDir }), null);
-  assert.equal(resolveRoute("/d2/kit.json", { webDir, dataDir }).file, path.join(dataDir, "kit.json"));
+  assert.equal(resolveRoute("/d2/items.json", { webDir, dataDir }), null);
+  assert.equal(resolveRoute("/d2/kit.json", { webDir, dataDir }), null);
 });
 
 test("maps /shim/* under shimDir and /boot.js /sw.js directly", () => {
@@ -58,6 +59,10 @@ test("maps /shim/* under shimDir and /boot.js /sw.js directly", () => {
     path.join(shimDir, "boot.js"),
   );
   assert.equal(resolveRoute("/sw.js", { webDir, shimDir }).file, path.join(shimDir, "sw.js"));
+  const importWorker = resolveRoute("/import/worker.js", { webDir, shimDir });
+  assert.equal(importWorker.file, path.join(shimDir, "import-worker.js"));
+  assert.equal(importWorker.type, "text/javascript; charset=utf-8");
+  assert.equal(resolveRoute("/import/worker.js", { webDir }), null);
   assert.equal(
     resolveRoute("/lib/import-rewrite.mjs", { webDir, libDir }).file,
     path.join(libDir, "import-rewrite.mjs"),

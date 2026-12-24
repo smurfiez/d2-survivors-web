@@ -1,19 +1,27 @@
 // Headless smoke runner for the browser port.
 //
 //   node tools/browser/smoke.mjs [--port 5391] [--wait 15000]
+//     [--data <d2 data dir>] [--seed-zip <zip>]
 //
-// Spawns tools/browser/serve.mjs, opens http://127.0.0.1:<port>/play/ in a
-// dedicated headless agent-browser session, waits for the game to boot,
-// collects page errors / console errors / page state, saves work/smoke.png,
-// and always tears down the browser session and server.
+// Spawns tools/browser/serve.mjs, seeds a minimal OPFS generation via
+// /shim/seed.html (local D2 data JSONs + frontend/ui art, or --seed-zip),
+// reloads http://127.0.0.1:<port>/play/ in a dedicated headless agent-browser
+// session and asserts real boot success:
+//   - location.pathname stays /play/ (not /play/setup.html)
+//   - navigator.serviceWorker.controller exists and d2s:files === "own"
+//   - a /d2/<file> fetch is answered by the service worker (200)
+//   - the page is not the plain class-select fallback (#own-files-plain)
+//   - no uncaught page errors or console errors
+// Saves work/smoke.png and always tears down the browser session and server.
 //
-// Exits 0 only if the page loaded and reported no uncaught page errors or
-// console errors. Prints one compact JSON summary to stdout.
+// Exits 0 only if all of the above pass. Prints one compact JSON summary.
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { zipSync } from "./shim/vendor/fflate.js";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const argv = process.argv.slice(2);
@@ -27,6 +35,80 @@ const screenshotRel = "work/smoke.png";
 const screenshotPath = path.join(repoRoot, screenshotRel);
 const serverScript = path.join(repoRoot, "tools/browser/serve.mjs");
 const session = `d2smoke-${process.pid}-${Date.now()}`;
+
+function pickDataDir() {
+  const explicit = arg("--data", process.env.D2_DATA_DIR ?? null);
+  const candidates = [
+    explicit,
+    path.join(os.homedir(), "Library/Application Support/D2 Survivors/d2"),
+    path.join(os.homedir(), "Library/Application Support/D2 Survivors CDP/d2"),
+  ].filter(Boolean);
+  for (const dir of candidates) {
+    try {
+      if (fs.statSync(dir).isDirectory()) return dir;
+    } catch {
+      // Try next candidate.
+    }
+  }
+  return null;
+}
+
+function walkSeedFiles(rootDir, relDir, out) {
+  const fullDir = path.join(rootDir, relDir);
+  let entries;
+  try {
+    entries = fs.readdirSync(fullDir, { withFileTypes: true });
+  } catch {
+    return;
+  }
+  for (const entry of entries) {
+    const rel = `${relDir}/${entry.name}`;
+    if (entry.isDirectory()) walkSeedFiles(rootDir, rel, out);
+    else if (entry.isFile()) out.push(rel);
+  }
+}
+
+function buildSeedZip() {
+  const provided = arg("--seed-zip", process.env.SMOKE_SEED_ZIP ?? null);
+  if (provided) {
+    const resolved = path.resolve(provided);
+    if (!fs.existsSync(resolved)) throw new Error(`smoke: --seed-zip not found: ${resolved}`);
+    return { zipPath: resolved, cleanup: false, description: resolved };
+  }
+  const dataDir = pickDataDir();
+  if (!dataDir) {
+    throw new Error(
+      "smoke: no D2 data dir found; pass --data <dir> or --seed-zip <zip> " +
+        "(defaults: ~/Library/Application Support/D2 Survivors/d2)",
+    );
+  }
+  const rels = [];
+  for (const name of fs.readdirSync(dataDir)) {
+    if (name.endsWith(".json")) {
+      const full = path.join(dataDir, name);
+      try {
+        if (fs.statSync(full).isFile()) rels.push(name);
+      } catch {
+        // Ignore unreadable entries.
+      }
+    }
+  }
+  // Frontend/UI art + the small item/gear/hireling art sets cover the title/menu
+  // boot path without the ~800 MB sprites tree.
+  for (const dir of ["frontend", "ui", "items", "gear", "hirelings"]) {
+    walkSeedFiles(dataDir, dir, rels);
+  }
+  if (rels.length === 0) throw new Error(`smoke: no seed files in ${dataDir}`);
+  const entries = {};
+  for (const rel of rels) {
+    entries[rel] = [new Uint8Array(fs.readFileSync(path.join(dataDir, rel))), { level: 0 }];
+  }
+  const bytes = zipSync(entries);
+  const zipPath = path.join(repoRoot, "work/smoke-seed.zip");
+  fs.mkdirSync(path.dirname(zipPath), { recursive: true });
+  fs.writeFileSync(zipPath, bytes);
+  return { zipPath, cleanup: true, description: `data:${dataDir} (${rels.length} files)` };
+}
 
 const canListen = (port) =>
   new Promise((resolve) => {
@@ -52,6 +134,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let server = null;
 let serverLog = "";
 let browserClosed = false;
+let seedZip = null;
 
 const ab = (args, { input, timeout = 30000 } = {}) => {
   const r = spawnSync("agent-browser", ["--session", session, ...args, "--json"], {
@@ -79,6 +162,16 @@ const ab = (args, { input, timeout = 30000 } = {}) => {
 };
 
 const abData = (res) => (res.json && res.json.success !== false ? res.json.data ?? null : null);
+
+const errorText = (res) =>
+  res.json?.error ?? res.error ?? String(res.stderr || res.raw).slice(0, 500);
+
+const evalInPage = (script, timeout = 20000) => {
+  const res = ab(["eval", "--stdin"], { input: script, timeout });
+  const data = abData(res);
+  if (data && Object.prototype.hasOwnProperty.call(data, "result")) return data.result;
+  throw new Error(`eval failed: ${errorText(res)}`);
+};
 
 const closeBrowser = () => {
   if (browserClosed) return;
@@ -136,6 +229,7 @@ const summary = {
   url: null,
   durationMs: 0,
   page: null,
+  boot: null,
   uncaughtErrors: [],
   consoleErrors: [],
   consoleWarnings: [],
@@ -146,9 +240,12 @@ const summary = {
 
 const start = Date.now();
 try {
+  seedZip = buildSeedZip();
   const port = await pickPort();
   const pageUrl = `http://127.0.0.1:${port}/play/`;
+  const seedUrl = `http://127.0.0.1:${port}/shim/seed.html`;
   summary.url = pageUrl;
+  summary.seed = seedZip.description;
 
   server = spawn(process.execPath, [serverScript, "--port", String(port)], {
     cwd: repoRoot,
@@ -160,7 +257,7 @@ try {
   server.stdout.on("data", appendLog);
   server.stderr.on("data", appendLog);
 
-  await waitForServer(pageUrl, server);
+  await waitForServer(seedUrl, server);
 
   fs.mkdirSync(path.dirname(screenshotPath), { recursive: true });
   try {
@@ -169,29 +266,107 @@ try {
     // Non-fatal.
   }
 
+  // 1. Seed OPFS through the dev seed page (writes a new generation, activates last).
+  const seedOpen = ab(["open", seedUrl], { timeout: 45000 });
+  const seedOpenData = abData(seedOpen);
+  if (!seedOpenData) throw new Error(`could not open seed page: ${errorText(seedOpen)}`);
+  await sleep(300);
+  const uploadRes = ab(["upload", "#zip", seedZip.zipPath], { timeout: 60000 });
+  if (uploadRes.status !== 0) throw new Error(`seed upload failed: ${errorText(uploadRes)}`);
+  let seedStatus = "";
+  const seedDeadline = Date.now() + 90000;
+  while (Date.now() < seedDeadline) {
+    try {
+      seedStatus = String(
+        evalInPage('(() => document.getElementById("status")?.textContent || "")()') ?? "",
+      );
+    } catch {
+      seedStatus = "";
+    }
+    if (/^Seeded /.test(seedStatus)) break;
+    if (/^Seed failed:/.test(seedStatus)) throw new Error(seedStatus);
+    await sleep(300);
+  }
+  if (!/^Seeded /.test(seedStatus)) throw new Error(`seed did not finish: ${seedStatus || "timeout"}`);
+  summary.seedStatus = seedStatus;
+
+  // 2. Reload /play/ and wait for the SW-controlled boot + game canvas.
   const openRes = ab(["open", pageUrl], { timeout: 45000 });
   const openData = abData(openRes);
   summary.agentBrowser = {
     openOk: Boolean(openData),
     openStatus: openRes.status,
-    openError: openData
-      ? null
-      : openRes.json?.error ?? openRes.error ?? String(openRes.stderr || openRes.raw).slice(0, 500),
+    openError: openData ? null : errorText(openRes),
   };
 
   if (openData) {
-    await sleep(waitMs);
+    const bootDeadline = Date.now() + Math.max(waitMs, 15000);
+    let bootState = null;
+    while (Date.now() < bootDeadline) {
+      try {
+        bootState = evalInPage(`(() => {
+          return {
+            pathname: location.pathname,
+            readyState: document.readyState,
+            controller: Boolean(navigator.serviceWorker?.controller),
+            hasCanvas: Boolean(document.querySelector("canvas")),
+            plainFallback: Boolean(document.getElementById("own-files-plain")),
+          };
+        })()`);
+      } catch {
+        bootState = null;
+      }
+      if (bootState?.pathname?.endsWith("/setup.html")) break;
+      if (
+        bootState &&
+        bootState.pathname === "/play/" &&
+        bootState.controller &&
+        bootState.hasCanvas &&
+        bootState.readyState === "complete"
+      ) {
+        break;
+      }
+      await sleep(400);
+    }
+    // Let the frontend/title finish its first frame.
+    await sleep(800);
 
-    const evalScript = `(() => {
-      const text = (document.body && document.body.innerText ? document.body.innerText : "").slice(0, 200);
+    const evalScript = `(async () => {
+      const text = (document.body && document.body.innerText ? document.body.innerText : "").slice(0, 300);
       let localStorageKeys = [];
-      try { localStorageKeys = Object.keys(localStorage); } catch (e) {}
+      let d2sFiles = null;
+      try {
+        localStorageKeys = Object.keys(localStorage);
+        d2sFiles = localStorage.getItem("d2s:files");
+      } catch (e) {}
+      let d2Fetch = null;
+      try {
+        const res = await fetch("/d2/items.json", { cache: "no-store" });
+        const contentType = res.headers.get("content-type") || "";
+        let parsed = null;
+        if (res.ok) {
+          try { parsed = await res.json(); } catch (e) { parsed = null; }
+        }
+        d2Fetch = {
+          ok: res.ok,
+          status: res.status,
+          contentType,
+          jsonOk: parsed !== null && typeof parsed === "object",
+        };
+      } catch (e) {
+        d2Fetch = { ok: false, status: 0, error: String(e) };
+      }
       return {
         title: document.title,
         url: location.href,
+        pathname: location.pathname,
         readyState: document.readyState,
         hasCanvas: Boolean(document.querySelector("canvas")),
         canvasCount: document.querySelectorAll("canvas").length,
+        plainFallback: Boolean(document.getElementById("own-files-plain")),
+        controller: Boolean(navigator.serviceWorker && navigator.serviceWorker.controller),
+        d2sFiles,
+        d2Fetch,
         bodyText: text,
         localStorageKeys,
       };
@@ -201,7 +376,7 @@ try {
     if (evalData && "result" in evalData) {
       summary.page = evalData.result;
     } else {
-      summary.page = { error: evalRes.json?.error ?? evalRes.error ?? (evalRes.stderr || evalRes.raw).slice(0, 500) };
+      summary.page = { error: errorText(evalRes) };
     }
 
     const errRes = ab(["errors"], { timeout: 15000 });
@@ -236,24 +411,63 @@ try {
     const shotRes = ab(["screenshot", screenshotPath], { timeout: 30000 });
     summary.agentBrowser.screenshotOk = Boolean(abData(shotRes));
     if (!summary.agentBrowser.screenshotOk) {
-      summary.agentBrowser.screenshotError =
-        shotRes.json?.error ?? shotRes.error ?? (shotRes.stderr || shotRes.raw).slice(0, 500);
+      summary.agentBrowser.screenshotError = errorText(shotRes);
     }
 
+    const page = summary.page;
+    const boot = {
+      stayedOnPlay:
+        Boolean(page) &&
+        !page.error &&
+        page.pathname === "/play/" &&
+        typeof page.url === "string" &&
+        page.url.startsWith(pageUrl),
+      serviceWorkerController: page?.controller === true,
+      ownFiles: page?.d2sFiles === "own",
+      d2FetchServed:
+        page?.d2Fetch?.ok === true &&
+        page?.d2Fetch?.status === 200 &&
+        typeof page?.d2Fetch?.contentType === "string" &&
+        page.d2Fetch.contentType.includes("application/json"),
+      gameRendered:
+        Boolean(page) &&
+        page.hasCanvas === true &&
+        page.plainFallback !== true &&
+        typeof page.bodyText === "string" &&
+        !/404|not found/i.test(page.title ?? ""),
+    };
+    summary.boot = boot;
+    const bootOk =
+      boot.stayedOnPlay &&
+      boot.serviceWorkerController &&
+      boot.ownFiles &&
+      boot.d2FetchServed &&
+      boot.gameRendered;
     const pageLoaded =
       Boolean(summary.page) &&
       !summary.page.error &&
       typeof summary.page.url === "string" &&
       summary.page.url.startsWith(pageUrl) &&
-      (summary.page.hasCanvas || summary.page.readyState === "complete" || summary.page.readyState === "interactive");
+      (summary.page.hasCanvas || summary.page.readyState === "complete");
     summary.pageLoaded = pageLoaded;
-    summary.ok = pageLoaded && summary.uncaughtErrors.length === 0 && summary.consoleErrors.length === 0;
+    summary.ok =
+      bootOk &&
+      pageLoaded &&
+      summary.uncaughtErrors.length === 0 &&
+      summary.consoleErrors.length === 0;
   }
 } catch (err) {
   summary.error = String(err?.message ?? err);
 } finally {
   closeBrowser();
   killServer();
+  if (seedZip?.cleanup) {
+    try {
+      fs.rmSync(seedZip.zipPath, { force: true });
+    } catch {
+      // Best effort.
+    }
+  }
   summary.durationMs = Date.now() - start;
   summary.server = {
     log: serverLog.split("\n").slice(0, 6).join("\n").slice(0, 1200),

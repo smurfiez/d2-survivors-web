@@ -230,6 +230,45 @@ async function listDirNames(dir) {
   return names;
 }
 
+/**
+ * Remove every non-active `d2/g-*` generation directory (leaked staging
+ * generations from cancelled/aborted imports). The active generation is never
+ * touched; a missing d2 dir is a no-op. Returns the removed generation names.
+ * @param {FileSystemDirectoryHandle} root
+ * @param {string|null} [keepGen] active generation name (defaults to readActive)
+ * @returns {Promise<string[]>}
+ */
+export async function sweepOrphanGenerations(root, keepGen = null) {
+  let keep = typeof keepGen === "string" ? keepGen : null;
+  if (!keep) {
+    const active = await readActive(root);
+    keep = active?.gen ?? null;
+  }
+  let d2;
+  try {
+    d2 = await root.getDirectoryHandle("d2", { create: false });
+  } catch {
+    return [];
+  }
+  let names;
+  try {
+    names = await listDirNames(d2);
+  } catch {
+    return [];
+  }
+  const removed = [];
+  for (const name of names) {
+    if (name === keep || !name.startsWith("g-") || !GEN_RE.test(name)) continue;
+    try {
+      await d2.removeEntry(name, { recursive: true });
+      removed.push(name);
+    } catch {
+      // Cleanup is best-effort; the active pointer is unaffected.
+    }
+  }
+  return removed;
+}
+
 async function cleanupGenerations(root, keepGen) {
   let d2;
   try {

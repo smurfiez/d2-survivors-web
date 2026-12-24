@@ -2,7 +2,7 @@
 // Importable in Node: no browser globals are touched at import time, and every
 // browser dependency has an injection seam on initShim(options) so the whole
 // boot path is unit-testable without a browser.
-import { readActive } from "./opfs.js";
+import { readActive, sweepOrphanGenerations } from "./opfs.js";
 import { createMirror } from "./storage.js";
 import { createIdbBackend } from "./idb.js";
 import { installAppBridge } from "./bridge-app.js";
@@ -29,6 +29,95 @@ function targetBuild(target) {
 
 /** Gate the game until an active OPFS generation with a manifest hash exists. */
 export const shouldGate = (active) => !active || !active.manifestHash;
+
+const SERVICE_WORKER_PATH = "/sw.js";
+const SERVICE_WORKER_SCOPE = "/";
+const SERVICE_WORKER_READY_TIMEOUT_MS = 5000;
+const SERVICE_WORKER_CONTROLLER_TIMEOUT_MS = 1500;
+const OWN_FILES_KEY = "d2s:files";
+const OWN_FILES_VALUE = "own";
+
+/** Mark the device's OPFS files as "own" so the stock d2url choice_n() is true. */
+function markOwnFiles(target) {
+  try {
+    const storage = target?.localStorage;
+    if (storage && typeof storage.setItem === "function") {
+      storage.setItem(OWN_FILES_KEY, OWN_FILES_VALUE);
+    }
+  } catch {
+    // localStorage can be unavailable/blocked; the SW controller still answers /d2.
+  }
+}
+
+/**
+ * Register /sw.js (scope /) and best-effort wait for it to be ready and to
+ * control this page. All browser APIs come from target.navigator so Node tests
+ * can inject a fake navigator/serviceWorker. Never throws.
+ */
+async function ensureGameServiceWorker(target, options = {}) {
+  const sw = target?.navigator?.serviceWorker;
+  if (!sw || typeof sw.register !== "function") return false;
+  const readyTimeoutMs = Math.max(0, Number(options.serviceWorkerReadyTimeoutMs ?? SERVICE_WORKER_READY_TIMEOUT_MS));
+  const controllerTimeoutMs = Math.max(
+    0,
+    Number(options.serviceWorkerControllerTimeoutMs ?? SERVICE_WORKER_CONTROLLER_TIMEOUT_MS),
+  );
+  try {
+    await sw.register(options.serviceWorkerPath ?? SERVICE_WORKER_PATH, {
+      scope: options.serviceWorkerScope ?? SERVICE_WORKER_SCOPE,
+    });
+  } catch {
+    return false;
+  }
+  if (sw.ready && typeof sw.ready.then === "function") {
+    await new Promise((resolve) => {
+      let done = false;
+      let timer = null;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        if (timer !== null) clearTimeout(timer);
+        resolve();
+      };
+      timer = setTimeout(finish, readyTimeoutMs);
+      if (timer && typeof timer.unref === "function") timer.unref();
+      Promise.resolve(sw.ready).then(finish, finish);
+    });
+  }
+  if (!sw.controller) {
+    await new Promise((resolve) => {
+      let done = false;
+      let timer = null;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        if (timer !== null) clearTimeout(timer);
+        try {
+          if (typeof sw.removeEventListener === "function") {
+            sw.removeEventListener("controllerchange", onChange);
+          }
+        } catch {
+          // ignore listener cleanup errors
+        }
+        resolve();
+      };
+      const onChange = () => {
+        if (sw.controller) finish();
+      };
+      try {
+        if (typeof sw.addEventListener === "function") {
+          sw.addEventListener("controllerchange", onChange);
+        }
+      } catch {
+        // ignore listener registration errors
+      }
+      timer = setTimeout(finish, controllerTimeoutMs);
+      if (timer && typeof timer.unref === "function") timer.unref();
+      if (sw.controller) finish();
+    });
+  }
+  return true;
+}
 
 function memoryBackend() {
   return {
@@ -376,6 +465,18 @@ export async function initShim(options = {}) {
   const active = await readActive(root);
   if (shouldGate(active)) return false;
 
+  // The stock boot gate on /play/ registers sw.js only when localStorage
+  // d2s:files === "own" (and on phones v292 is false, so it never registers).
+  // Register it here for every active device, wait for control, and set the
+  // own marker so choice_n() is true and d2url emits plain /d2/<path> URLs
+  // served by the service worker from the active OPFS generation.
+  const swReady = ensureGameServiceWorker(target, options);
+  try {
+    await sweepOrphanGenerations(root, active.gen);
+  } catch {
+    // Sweeping leaked staging generations is best-effort.
+  }
+
   const installers = {
     installUpdateBridge,
     installAppBridge,
@@ -478,5 +579,7 @@ export async function initShim(options = {}) {
     touchInstall(target.document);
   }
 
+  await swReady;
+  markOwnFiles(target);
   return true;
 }

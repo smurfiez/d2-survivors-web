@@ -3,15 +3,16 @@
 // Also hosts the dev-only API proxy, replay lease fixture and /ws-signal
 // signaling relay when their flags are set.
 //
-//   node tools/browser/serve.mjs [--port 5299] [--web <dir>] [--data <dir>]
+//   node tools/browser/serve.mjs [--port 5299] [--web <dir>]
 //     [--kit <dir>] [--api-base <url>] [--build <id>] [--replay-fixture <dir>]
 //
 // Defaults: --web  work/deminified/web if present, else extracted/desktop/dist/web
-//           --data D2_DATA_DIR or ~/Library/Application Support/D2 Survivors CDP/d2
 //           --kit  extracted/desktop/dist/replay-kit
+// /d2/* is never served from disk here: only the service worker answers it
+// from the active OPFS generation (fail closed with no SW). `--data` is
+// accepted and ignored for backwards compatibility.
 import http from "node:http";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolveRoute } from "./lib/routes.mjs";
@@ -47,8 +48,6 @@ const pickDir = (candidates) => candidates.find((d) => d && fs.existsSync(d)) ??
 const deminified = path.join(repoRoot, "work/deminified/web");
 const extractedWeb = path.join(repoRoot, "extracted/desktop/dist/web");
 const webDir = path.resolve(repoRoot, arg("--web", fs.existsSync(deminified) ? deminified : extractedWeb));
-const dataDir = arg("--data", process.env.D2_DATA_DIR
-  ?? path.join(os.homedir(), "Library/Application Support/D2 Survivors CDP/d2"));
 const kitDir = path.resolve(repoRoot, arg("--kit", "extracted/desktop/dist/replay-kit"));
 const port = Number(arg("--port", process.env.PORT ?? 5299));
 const build = arg("--build", null);
@@ -59,7 +58,6 @@ const replayFixtureDir = replayFixtureArg ? path.resolve(repoRoot, replayFixture
 const extractWorkerPath = path.join(repoRoot, "extracted/desktop/dist/extract-worker.cjs");
 const opts = {
   webDir,
-  dataDir: pickDir([dataDir, path.join(os.homedir(), "Library/Application Support/D2 Survivors/d2")]),
   kitDir: pickDir([kitDir]),
   shimDir: path.join(repoRoot, "tools/browser/shim"),
   libDir: path.join(repoRoot, "tools/browser/lib"),
@@ -391,7 +389,7 @@ server.on("close", () => {
 server.listen(port, "127.0.0.1", () => {
   console.log(`d2-survivors-web dev harness on http://127.0.0.1:${port}/play/`);
   console.log(`  web:  ${path.relative(repoRoot, opts.webDir) || opts.webDir}`);
-  console.log(`  data: ${opts.dataDir ?? "(none - /d2/* will 404)"}`);
+  console.log(`  d2:   service worker only (OPFS active generation; no disk fallback)`);
   console.log(`  kit:  ${opts.kitDir ? path.relative(repoRoot, opts.kitDir) : "(none)"}`);
   console.log(`  api:  ${apiBase ?? "(none - stock API base)"}`);
   console.log(`  build: ${build ?? "(none - game build)"}`);
