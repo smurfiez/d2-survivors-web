@@ -938,7 +938,7 @@ function startSyncPage() {
     if (els.pageTitle) els.pageTitle.textContent = "Play on Mobile";
     if (els.pageSub) {
       els.pageSub.textContent =
-        "Scan the QR code with your phone to send the game files directly to it — nothing is uploaded to a server.";
+        "Both devices must be connected to the same Wi-Fi network. Scan the QR code with your phone to send the game files directly — nothing is uploaded to a server. Different networks, guest Wi-Fi/client isolation, or VPNs won't work; use Download .zip instead.";
     }
     if (els.modeTabs) els.modeTabs.hidden = true;
     if (els.backToGame) els.backToGame.hidden = false;
@@ -1074,7 +1074,7 @@ function startSyncPage() {
   const showSendFallbackHint = (reason) => {
     const why = reason ? ` (${reason})` : "";
     setSendWarning(
-      `Direct transfer didn't connect${why}. Download the .zip Pack and open it on the other device, or create a new code and try again.`,
+      `Direct transfer didn't connect${why}. Both devices must be connected to the same Wi-Fi network — different networks, guest Wi-Fi/client isolation, or VPNs won't work. Download the .zip Pack and open it on the other device, or create a new code and try again.`,
     );
   };
 
@@ -1211,14 +1211,14 @@ function startSyncPage() {
       renderQr(url);
       setSendStatus(
         playOnMobile
-          ? "Waiting for your phone to scan the QR code."
-          : "Waiting for the other device to scan the code or enter it.",
+          ? "Waiting for your phone to scan the QR code. Both devices must be connected to the same Wi-Fi network."
+          : "Waiting for the other device to scan the code or enter it. Both devices must be connected to the same Wi-Fi network.",
         "info",
       );
       state.send.hintTimer = setTimeout(() => {
         if (attempt !== state.send.attempt || state.send.phase !== "waiting") return;
         setSendWarning(
-          "Still waiting after 8 seconds? You can download the .zip Pack below and move it to the other device instead.",
+          "Still waiting after 8 seconds? Both devices must be connected to the same Wi-Fi network — different networks, guest Wi-Fi/client isolation, or VPNs won't work. Download the .zip Pack below and move it to the other device instead.",
         );
       }, SYNC_FALLBACK_TIMEOUT_MS);
       const ttl = Number(expiresAt) - Date.now();
@@ -1297,7 +1297,7 @@ function startSyncPage() {
       if (attempt !== state.receive.attempt) return;
       if (state.receive.connected || state.receive.packDone) return;
       setReceiveFallback(
-        "Still waiting after 8 seconds. The direct connection may be blocked on this network — import the .zip file below or check the code.",
+        "Still waiting after 8 seconds. Both devices must be connected to the same Wi-Fi network — different networks, guest Wi-Fi/client isolation, or VPNs won't work. Import the .zip file below or check the code.",
       );
       setMsg(els.zipStatus, "You can import the .zip Pack at any time — no connection needed.");
     }, SYNC_FALLBACK_TIMEOUT_MS);
@@ -1376,7 +1376,7 @@ function startSyncPage() {
       setMsg(els.receiveMessage, event.message || "Transfer warning", "warn");
     } else if (event.type === "fallback") {
       setReceiveFallback(
-        `Direct transfer stopped (${event.reason || "connection failed"}). Import the .zip file below or ask the other device for a new code.`,
+        `Direct transfer stopped (${event.reason || "connection failed"}). Both devices must be connected to the same Wi-Fi network; import the .zip file below or ask the other device for a new code.`,
       );
     }
   };
@@ -1457,7 +1457,7 @@ function startSyncPage() {
       setMsg(els.receiveMessage, `Receive failed: ${message}`, "error");
     }
     setReceiveFallback(
-      "Direct transfer didn't finish. Import the .zip file below or ask the other device for a new code.",
+      "Direct transfer didn't finish. Both devices must be connected to the same Wi-Fi network — different networks, guest Wi-Fi/client isolation, or VPNs block it. Import the .zip file below or ask the other device for a new code.",
     );
   };
 
@@ -1466,7 +1466,7 @@ function startSyncPage() {
     if (!isValidRoomCode(code)) {
       setMsg(
         els.manualError,
-        "Enter the 6-character code shown on the other device (letters/numbers, no 0, 1, I or O).",
+        "Enter the 6-character code shown on the other device (letters/numbers, no 0, 1, I or O). Both devices must be connected to the same Wi-Fi network.",
         "error",
       );
       return;
@@ -1535,7 +1535,7 @@ function startSyncPage() {
       if (result && result.fallback) {
         setReceiveStatus("Direct transfer timed out.", "warn");
         setReceiveFallback(
-          "Direct transfer didn't connect within 8 seconds or the link dropped. Import the .zip file below or ask the other device for a new code.",
+          "Direct transfer didn't connect within 8 seconds or the link dropped. Both devices must be connected to the same Wi-Fi network — different networks, guest Wi-Fi/client isolation, or VPNs won't work. Import the .zip file below or ask the other device for a new code.",
         );
         return;
       }
@@ -1721,11 +1721,14 @@ function startSyncPage() {
       setReceiveStatus("That link's code is missing or invalid.", "warn");
       setMsg(
         els.manualError,
-        "Enter the 6-character code from the other device, or import the .zip file below.",
+        "Enter the 6-character code from the other device, or import the .zip file below. Both devices must be connected to the same Wi-Fi network.",
         "error",
       );
     } else {
-      setReceiveStatus("Enter the pairing code or import a .zip file.", "info");
+      setReceiveStatus(
+        "Enter the pairing code or import a .zip file. Both devices must be connected to the same Wi-Fi network.",
+        "info",
+      );
     }
   }
 }

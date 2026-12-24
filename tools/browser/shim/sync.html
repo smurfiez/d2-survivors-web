@@ -217,7 +217,7 @@
     <a id="back-to-game" class="back-link" href="/play/" hidden>← Back to the game</a>
     <header>
       <h1 id="page-title">Transfer Assets</h1>
-      <p id="page-sub" class="sub">Copy your extracted game files directly to a phone or another browser — nothing is uploaded to a server.</p>
+      <p id="page-sub" class="sub">Copy your extracted game files directly to a phone or another browser — nothing is uploaded to a server. Both devices must be connected to the same Wi-Fi network.</p>
     </header>
 
     <div id="mode-tabs" class="tabs" role="tablist" aria-label="Transfer direction">
@@ -238,7 +238,7 @@
             <div id="room-code" aria-label="Pairing code"></div>
           </div>
           <div>
-            <p class="sub" style="margin-top:0">Scan the QR code with the other device's camera, or open the link there and enter the 6-character code.</p>
+            <p class="sub" style="margin-top:0">Both devices must be connected to the same Wi-Fi network. Scan the QR code with the other device's camera, or open the link there and enter the 6-character code.</p>
             <p id="share-url" class="share-url"></p>
             <div class="row">
               <button id="copy-link" type="button" class="ghost">Copy link</button>
@@ -251,7 +251,7 @@
 
       <div class="card">
         <h2>No direct connection?</h2>
-        <p class="sub" style="margin-top:0">Save the asset pack as a <code>.zip</code> file and move it to the other device yourself (cable, cloud drive, AirDrop…). Then choose <strong>Import .zip File</strong> on the receiving device.</p>
+        <p class="sub" style="margin-top:0">Both devices must be connected to the same Wi-Fi network. Different networks, guest Wi-Fi/client isolation, or VPNs won't work — save the asset pack as a <code>.zip</code> file and move it to the other device yourself (cable, cloud drive, AirDrop…). Then choose <strong>Import .zip File</strong> on the receiving device.</p>
         <div class="row">
           <button id="download-zip" type="button" class="primary">Download .zip Pack</button>
         </div>
@@ -261,7 +261,7 @@
 
     <section id="panel-receive" role="tabpanel" aria-labelledby="tab-receive" hidden>
       <div class="card">
-        <p id="receive-state-text" class="status" aria-live="polite">Waiting for a code or a .zip file.</p>
+        <p id="receive-state-text" class="status" aria-live="polite">Waiting for a code or a .zip file. Both devices must be connected to the same Wi-Fi network.</p>
         <div id="receive-progress" class="track" role="progressbar" aria-label="Receive progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
           <div id="receive-bar" class="fill"></div>
         </div>
@@ -280,7 +280,7 @@
 
       <div class="card">
         <h2>Pair with the sending device</h2>
-        <p class="sub" style="margin-top:0">Enter the 6-character code shown on the other device.</p>
+        <p class="sub" style="margin-top:0">Both devices must be connected to the same Wi-Fi network. Enter the 6-character code shown on the other device.</p>
         <form id="manual-code-form" novalidate>
           <div class="field">
             <label class="field-label" for="manual-code">Pairing code</label>
@@ -295,7 +295,7 @@
 
       <div class="card">
         <h2>Import .zip File</h2>
-        <p class="sub" style="margin-top:0">Got a <code>d2s-asset-pack.zip</code> from the other device? Import it here — always available, no connection needed.</p>
+        <p class="sub" style="margin-top:0">Got a <code>d2s-asset-pack.zip</code> from the other device? Import it here — required across different networks, guest Wi-Fi/client isolation, or VPNs, and always available with no connection.</p>
         <div class="row">
           <label class="file-btn" for="zip-input">
             Import .zip File

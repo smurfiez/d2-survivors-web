@@ -916,6 +916,28 @@ test("smoke list: sync.html has the required controls, offline scripts and no re
   // Offline: no remote scripts/styles/images/fonts.
   assert.doesNotMatch(html, /(?:src|href)="https?:\/\//i);
   assert.doesNotMatch(html, /url\(\s*["']?https?:\/\//i);
+  // LAN-only copy: both devices must be on the same Wi-Fi network; off-LAN uses .zip.
+  const sameWifiHtml = html.match(/both devices must be connected to the same Wi-Fi network/gi) ?? [];
+  assert.ok(
+    sameWifiHtml.length >= 4,
+    "sync.html must state the same Wi-Fi network requirement in the main views",
+  );
+  assert.match(
+    html,
+    /id="page-sub"[^>]*>[^<]*both devices must be connected to the same Wi-Fi network/i,
+  );
+  assert.match(
+    html,
+    /both devices must be connected to the same Wi-Fi network\.\s*Scan the QR code/i,
+  );
+  assert.match(
+    html,
+    /<h2>Pair with the sending device<\/h2>\s*<p[^>]*>[^<]*both devices must be connected to the same Wi-Fi network/i,
+  );
+  assert.match(html, /different networks/i);
+  assert.match(html, /guest Wi-Fi/i);
+  assert.match(html, /VPN/i);
+  assert.match(html, /\.zip/i);
 });
 
 test("smoke list: sync.js wires send, receive, quota, fallback import and /play/ redirect", () => {
@@ -956,6 +978,22 @@ test("smoke list: sync.js wires send, receive, quota, fallback import and /play/
   assert.match(js, /addEventListener\("pagehide"/);
   assert.match(js, /state\.receive\.controller\?\.abort\(\)/);
   assert.match(js, /state\.receive\.importController\?\.abort\(\)/);
+  // LAN-only copy: focused entry and waiting/fallback/error hints require same Wi-Fi.
+  const sameWifiJs = js.match(/both devices must be connected to the same Wi-Fi network/gi) ?? [];
+  assert.ok(
+    sameWifiJs.length >= 5,
+    `sync.js must state the same Wi-Fi network requirement in hints (found ${sameWifiJs.length})`,
+  );
+  assert.match(
+    js,
+    /Both devices must be connected to the same Wi-Fi network\. Scan the QR code with your phone/,
+  );
+  assert.match(js, /different networks, guest Wi-Fi\/client isolation, or VPNs/i);
+  assert.match(
+    js,
+    /Still waiting after 8 seconds\? Both devices must be connected to the same Wi-Fi network/,
+  );
+  assert.match(js, /\.zip Pack/);
 });
 
 test("smoke list: vendored qrcode.js is MIT-licensed and generates a QR offline", () => {
