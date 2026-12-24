@@ -21,6 +21,31 @@ function normalizeBase(base) {
   return String(base ?? "").replace(/\/+$/, "");
 }
 
+/**
+ * The fork build identity for online requests: an explicitly injected build
+ * wins over the global `__d2Build` stamped by serve/build-web; the game's
+ * stock `site_R()` argument is only a last-resort fallback. The private server
+ * accepts only the fork build (`...-fork.N` / `dev`) in `x-d2s-build`.
+ */
+function resolveForkBuild(injected) {
+  if (typeof injected === "string" && injected.trim()) return injected.trim();
+  if (typeof injected === "function") {
+    try {
+      const value = injected();
+      if (typeof value === "string" && value.trim()) return value.trim();
+    } catch {
+      // Fall through to the global/fallback build.
+    }
+  }
+  try {
+    const globalBuild = globalThis.__d2Build;
+    if (typeof globalBuild === "string" && globalBuild.trim()) return globalBuild.trim();
+  } catch {
+    // No global build available.
+  }
+  return null;
+}
+
 function base64url(bytes) {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
@@ -201,7 +226,8 @@ export function createOnline(deps = {}) {
         : typeof body === "string"
           ? body
           : JSON.stringify(body);
-    const headers = { "x-d2s-build": build };
+    const requestBuild = resolveForkBuild(deps.build) ?? build;
+    const headers = { "x-d2s-build": requestBuild };
     if (payload !== undefined) headers["content-type"] = "application/json";
     if (token) headers.authorization = `Bearer ${token}`;
 

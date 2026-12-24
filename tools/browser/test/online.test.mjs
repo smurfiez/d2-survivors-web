@@ -172,6 +172,38 @@ test("request sends the bearer token, build header and JSON body", async () => {
   assert.equal(calls[2].init.body, '{"saves":[]}');
 });
 
+test("request sends the injected fork build, not the game-supplied stock build", async () => {
+  const mirror = createMirror(fakeBackend());
+  const calls = [];
+  const fetch = async (url, init) => {
+    calls.push({ url, init });
+    return { status: 200, ok: true, text: async () => "{}" };
+  };
+  const online = createOnline({
+    mirror,
+    fetch,
+    build: "20261222.1-fork.1",
+  });
+
+  await online.request("https://d2s.example", "20261222.1 ·64d7f79a4", "GET", "/v1/me");
+  assert.equal(calls[0].init.headers["x-d2s-build"], "20261222.1-fork.1");
+  // The game-supplied stock build argument never wins over the injected one.
+  await online.request("https://d2s.example", "20261222.1", "POST", "/v1/me", "{}");
+  assert.equal(calls[1].init.headers["x-d2s-build"], "20261222.1-fork.1");
+
+  // Global __d2Build is honored when no build is injected.
+  const previous = globalThis.__d2Build;
+  try {
+    globalThis.__d2Build = "20261222.1-fork.2";
+    const viaGlobal = createOnline({ mirror, fetch });
+    await viaGlobal.request("https://d2s.example", "20261222.1", "GET", "/v1/notice");
+    assert.equal(calls[2].init.headers["x-d2s-build"], "20261222.1-fork.2");
+  } finally {
+    if (previous === undefined) delete globalThis.__d2Build;
+    else globalThis.__d2Build = previous;
+  }
+});
+
 test("request clears the stored token on 401", async () => {
   const backend = fakeBackend();
   const mirror = createMirror(backend);

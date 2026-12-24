@@ -15,6 +15,18 @@ import { createSetupDeps } from "./extract/setup-deps.js";
 
 const DEFAULT_BUILD = "dev";
 
+function targetBuild(target) {
+  if (typeof target?.__d2Build === "string" && target.__d2Build) return target.__d2Build;
+  try {
+    if (typeof globalThis.__d2Build === "string" && globalThis.__d2Build) {
+      return globalThis.__d2Build;
+    }
+  } catch {
+    // No global build available.
+  }
+  return DEFAULT_BUILD;
+}
+
 /** Gate the game until an active OPFS generation with a manifest hash exists. */
 export const shouldGate = (active) => !active || !active.manifestHash;
 
@@ -324,8 +336,9 @@ export async function initSetup(options = {}) {
   const mirror = options.mirror ?? installers.createMirror(backend);
   const loading = mirror.load().catch(() => {});
   const online =
-    options.online ?? installers.createOnline({ mirror, location: target.location });
-  const build = target.__d2Build ?? DEFAULT_BUILD;
+    options.online ??
+    installers.createOnline({ mirror, location: target.location, build: targetBuild(target) });
+  const build = targetBuild(target);
   const apiBase = target.__d2ApiBase ?? "";
   const setupDeps =
     options.setupDeps ??
@@ -382,8 +395,9 @@ export async function initShim(options = {}) {
   await mirror.load();
 
   const online =
-    options.online ?? installers.createOnline({ mirror, location: target.location });
-  const build = target.__d2Build ?? DEFAULT_BUILD;
+    options.online ??
+    installers.createOnline({ mirror, location: target.location, build: targetBuild(target) });
+  const build = targetBuild(target);
   const apiBase = target.__d2ApiBase ?? "";
   const setupDeps =
     options.setupDeps ??

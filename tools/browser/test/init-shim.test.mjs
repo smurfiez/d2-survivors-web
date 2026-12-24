@@ -319,6 +319,38 @@ test("the app bridge drives the replay manager with the real transport and beare
   assert.deepEqual(logs, []);
 });
 
+test("initShim wires the fork build into online requests", async () => {
+  const calls = [];
+  const target = makeTarget({ build: "20261222.1-fork.1" });
+  const previousFetch = globalThis.fetch;
+  const fetchCalls = [];
+  globalThis.fetch = async (url, init) => {
+    fetchCalls.push({ url, init });
+    return { status: 200, ok: true, text: async () => "{}" };
+  };
+  try {
+    const ok = await initShim({
+      root: makeRoot(ACTIVE),
+      target,
+      backend: makeBackend(),
+      installers: recordingInstallers(calls),
+    });
+    assert.equal(ok, true);
+    const result = await target.d2app.online(
+      "https://api.example",
+      "20261222.1",
+      "GET",
+      "/v1/me",
+    );
+    assert.deepEqual(result, { status: 200, body: "{}" });
+    assert.equal(fetchCalls.length, 1);
+    assert.equal(fetchCalls[0].url, "https://api.example/v1/me");
+    assert.equal(fetchCalls[0].init.headers["x-d2s-build"], "20261222.1-fork.1");
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+});
+
 test("initSetup installs d2desktop over the setup deps and session mirror", async () => {
   const calls = [];
   const target = makeTarget({ build: "build-7", apiBase: "https://api.example" });
