@@ -54,6 +54,7 @@ function installWebCodecsStub(options = {}) {
     failConfigure: options.failConfigure ?? null,
     failEncode: options.failEncode ?? null,
     failFlush: options.failFlush ?? null,
+    failAudioData: options.failAudioData ?? null,
     created: 0,
   };
 
@@ -72,6 +73,7 @@ function installWebCodecsStub(options = {}) {
 
   class StubAudioData {
     constructor(init) {
+      if (state.failAudioData) throw state.failAudioData;
       this.format = init.format;
       this.sampleRate = init.sampleRate;
       this.numberOfFrames = init.numberOfFrames;
@@ -310,6 +312,26 @@ test("encodeAacM4a returns null when the config is unsupported or configure thro
     } finally {
       stub.restore();
     }
+  }
+});
+
+test("encodeAacM4a returns null when AudioData construction throws NotSupportedError", async () => {
+  const err = new Error("unsupported AudioData format");
+  err.name = "NotSupportedError";
+  const stub = installWebCodecsStub({ failAudioData: err });
+  try {
+    const out = await encodeAacM4a({
+      samples: new Float32Array(100),
+      sampleRate: 44100,
+      channels: 1,
+      bitrate: 64000,
+    });
+    assert.equal(out, null);
+    assert.equal(stub.created, 1);
+    assert.equal(stub.encoded.length, 0);
+    assert.equal(stub.closed, true);
+  } finally {
+    stub.restore();
   }
 });
 

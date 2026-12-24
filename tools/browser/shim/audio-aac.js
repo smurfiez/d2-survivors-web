@@ -274,22 +274,23 @@ export async function encodeAacM4a(options = {}) {
     for (let offset = 0; offset < frames; offset += CHUNK_FRAMES) {
       if (encodeError) break;
       const count = Math.min(CHUNK_FRAMES, frames - offset);
-      const audioData = new AudioDataCtor({
-        format: "f32-planar",
-        sampleRate,
-        numberOfFrames: count,
-        numberOfChannels: channels,
-        timestamp: Math.round((offset * 1_000_000) / sampleRate),
-        data: pcm.subarray(offset * channels, (offset + count) * channels),
-      });
+      let audioData = null;
       try {
+        audioData = new AudioDataCtor({
+          format: "f32-planar",
+          sampleRate,
+          numberOfFrames: count,
+          numberOfChannels: channels,
+          timestamp: Math.round((offset * 1_000_000) / sampleRate),
+          data: pcm.subarray(offset * channels, (offset + count) * channels),
+        });
         encoder.encode(audioData);
       } catch (err) {
         if (isNotSupportedError(err)) return null;
         throw err;
       } finally {
         try {
-          audioData.close?.();
+          audioData?.close?.();
         } catch {}
       }
       await waitForQueue(encoder, () => encodeError !== null);
