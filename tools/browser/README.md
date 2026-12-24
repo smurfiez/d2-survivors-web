@@ -198,7 +198,11 @@ or VPNs cannot form a direct connection and fall back to the `.zip` flow below.
 - **Send:** sender opens the Send tab (or arrives from the title menu's **PLAY ON
   MOBILE** entry `/shim/sync.html?mode=send&from=play`, which shows phone-specific
   status copy, hides the tabs and shows **Back to the game** with the same QR
-  sender), gets a QR code, share URL and 6-character room code. Signaling messages (small JSON only) are relayed by `/ws-signal`;
+  sender), presses **Start transfer** (on browsers with `getUserMedia`, this
+  asks for microphone permission once so Chrome exposes a raw LAN host
+  candidate instead of an mDNS `.local` name that Android Chrome cannot
+  resolve; the stream is stopped immediately and no audio is recorded or sent),
+  then gets a QR code, share URL and 6-character room code. Signaling messages (small JSON only) are relayed by `/ws-signal`;
   asset bytes go over an ordered WebRTC DataChannel using LAN-only host
   candidates (no STUN or TURN), chunked to `min(pc.sctp.maxMessageSize, 65536)`,
   paused above 1 MB buffered and resumed at 256 KB, with META text -> binary ->

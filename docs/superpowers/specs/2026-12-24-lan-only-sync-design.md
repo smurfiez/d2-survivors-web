@@ -27,6 +27,17 @@ Small client-only change: `tools/browser/shim/asset-sync.js`, sync page copy, te
 - Update sync page copy (default and Play on Mobile views, waiting/fallback hints) to say both devices must be on the same Wi-Fi/local network and mention guest Wi-Fi/client isolation/VPN as blockers.
 - Update root and `tools/browser/README.md` sync docs: no STUN/TURN, LAN-only candidates, cross-network fallback to `.zip`.
 
+## Android Chrome mDNS note (added during K40 verification)
+
+Desktop Chrome obfuscates host ICE candidates as mDNS `.local` names unless the
+origin has microphone/camera permission, and Android Chrome has no mDNS resolver
+so real LAN transfers to Android fail with mDNS-only candidates. The sender
+therefore shows a **Start transfer** gate and asks for `{ audio: true }` via
+`getUserMedia` on click, immediately stops the tracks, then creates the room;
+Chrome then signals raw private LAN host candidates. Permission is optional:
+denial keeps the old mDNS path / `.zip` fallback. `sync.html` and `sync.js`
+cache-bust their module URLs (`?v=4`) because the custom domain caches shim JS.
+
 ## Trade-offs and non-goals
 
 - Transfers across different networks no longer work; that is the goal.

@@ -226,7 +226,17 @@
     </div>
 
     <section id="panel-send" role="tabpanel" aria-labelledby="tab-send">
-      <div class="card">
+      <div id="send-start-card" class="card" hidden>
+        <h2>Start Wi-Fi transfer</h2>
+        <p class="sub" style="margin-top:0">Both devices must be connected to the same Wi-Fi network. Your browser may ask for microphone access — that is only used so this device can share its Wi-Fi address with the other device. No audio is recorded or sent.</p>
+        <div class="row">
+          <button id="start-send" type="button" class="primary">Start transfer</button>
+          <button id="start-send-anyway" type="button" class="ghost" hidden>Continue without microphone</button>
+        </div>
+        <p id="send-start-status" class="msg" aria-live="polite"></p>
+      </div>
+
+      <div id="send-card" class="card" hidden>
         <p id="send-state-text" class="status" aria-live="polite">Starting…</p>
         <div id="send-progress" class="track" role="progressbar" aria-label="Send progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
           <div id="send-bar" class="fill"></div>
@@ -310,6 +320,6 @@
   </main>
 
   <script src="/shim/vendor/qrcode.js"></script>
-  <script type="module" src="/shim/sync.js"></script>
+  <script type="module" src="/shim/sync.js?v=4"></script>
 </body>
 </html>

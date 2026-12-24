@@ -23,7 +23,7 @@ import {
   createStagingStore,
   receiveAssets,
   sendAssets,
-} from "./asset-sync.js";
+} from "./asset-sync.js?v=4";
 
 export const SYNC_CODE_LENGTH = 6;
 export const SYNC_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -81,6 +81,18 @@ export function parseSyncParams(search = "") {
   let error = null;
   if (mode === "receive" && sync !== null && !validRoom) error = "invalid-code";
   return { mode, room, sync, error, modeParam };
+}
+
+/**
+ * True when the browser can ask for microphone permission. On Chromium,
+ * granting audio-capture permission stops mDNS obfuscation of host ICE
+ * candidates so Android Chrome (no mDNS resolver) can reach this device on LAN.
+ * The captured audio is stopped immediately and never sent anywhere.
+ * @param {Navigator|object} [nav]
+ * @returns {boolean}
+ */
+export function lanPermissionSupported(nav = globalThis.navigator) {
+  return Boolean(nav && nav.mediaDevices && typeof nav.mediaDevices.getUserMedia === "function");
 }
 
 /**
@@ -874,6 +886,11 @@ function startSyncPage() {
     tabReceive: $("tab-receive"),
     panelSend: $("panel-send"),
     panelReceive: $("panel-receive"),
+    sendStartCard: $("send-start-card"),
+    sendCard: $("send-card"),
+    startSend: $("start-send"),
+    startSendAnyway: $("start-send-anyway"),
+    startSendStatus: $("send-start-status"),
     sendState: $("send-state-text"),
     sendProgress: $("send-progress"),
     sendBar: $("send-bar"),
@@ -914,6 +931,8 @@ function startSyncPage() {
       hintTimer: null,
       expiryTimer: null,
       exporting: false,
+      started: false,
+      starting: false,
     },
     receive: {
       attempt: 0,
@@ -977,6 +996,42 @@ function startSyncPage() {
     if (!els.receiveFallbackNote) return;
     els.receiveFallbackNote.textContent = text || "";
     els.receiveFallbackNote.hidden = !text;
+  };
+
+  // Chromium hides host ICE candidates behind mDNS .local names unless the
+  // page has microphone/camera permission; Android Chrome cannot resolve mDNS.
+  // Ask for audio permission on an explicit click, stop the stream immediately,
+  // then create the room with raw LAN host candidates.
+  const requestLanAddressPermission = async () => {
+    const media = globalThis.navigator?.mediaDevices;
+    if (!media || typeof media.getUserMedia !== "function") {
+      return { granted: false, supported: false };
+    }
+    try {
+      const stream = await media.getUserMedia({ audio: true });
+      try {
+        for (const track of stream?.getTracks?.() ?? []) {
+          try {
+            track.stop();
+          } catch {
+            // ignore
+          }
+        }
+      } catch {
+        // ignore
+      }
+      return { granted: true, supported: true };
+    } catch (error) {
+      return { granted: false, supported: true, error };
+    }
+  };
+  const showSendStart = () => {
+    if (els.sendCard) els.sendCard.hidden = true;
+    if (els.sendStartCard) els.sendStartCard.hidden = false;
+  };
+  const showSendCard = () => {
+    if (els.sendStartCard) els.sendStartCard.hidden = true;
+    if (els.sendCard) els.sendCard.hidden = false;
   };
 
   // --- QR rendering --------------------------------------------------------
@@ -1074,7 +1129,7 @@ function startSyncPage() {
   const showSendFallbackHint = (reason) => {
     const why = reason ? ` (${reason})` : "";
     setSendWarning(
-      `Direct transfer didn't connect${why}. Both devices must be connected to the same Wi-Fi network — different networks, guest Wi-Fi/client isolation, or VPNs won't work. Download the .zip Pack and open it on the other device, or create a new code and try again.`,
+      `Direct transfer didn't connect${why}. Both devices must be connected to the same Wi-Fi network — different networks, guest Wi-Fi/client isolation, or VPNs won't work. On Chrome, allow microphone access for this site once so this device can share its Wi-Fi address with the other device, then create a new code. Or download the .zip Pack and open it on the other device.`,
     );
   };
 
@@ -1218,7 +1273,7 @@ function startSyncPage() {
       state.send.hintTimer = setTimeout(() => {
         if (attempt !== state.send.attempt || state.send.phase !== "waiting") return;
         setSendWarning(
-          "Still waiting after 8 seconds? Both devices must be connected to the same Wi-Fi network — different networks, guest Wi-Fi/client isolation, or VPNs won't work. Download the .zip Pack below and move it to the other device instead.",
+          "Still waiting after 8 seconds? Both devices must be connected to the same Wi-Fi network — different networks, guest Wi-Fi/client isolation, or VPNs won't work. If it still doesn't connect, allow microphone access for this site and create a new code, or download the .zip Pack below and move it to the other device instead.",
         );
       }, SYNC_FALLBACK_TIMEOUT_MS);
       const ttl = Number(expiresAt) - Date.now();
@@ -1647,11 +1702,53 @@ function startSyncPage() {
         // ignore
       }
     }
-    if (isSend && state.send.phase === "idle") startSendRoom();
+    if (isSend) {
+      if (!state.send.started && lanPermissionSupported()) {
+        showSendStart();
+      } else {
+        showSendCard();
+        if (state.send.phase === "idle") startSendRoom();
+      }
+    }
   };
 
   if (els.tabSend) els.tabSend.addEventListener("click", () => setMode("send"));
   if (els.tabReceive) els.tabReceive.addEventListener("click", () => setMode("receive"));
+
+  if (els.startSend) {
+    els.startSend.addEventListener("click", async () => {
+      if (state.send.starting) return;
+      state.send.starting = true;
+      els.startSend.disabled = true;
+      if (els.startSendAnyway) els.startSendAnyway.hidden = true;
+      setMsg(els.startSendStatus, "Requesting the local Wi-Fi address…");
+      const permission = await requestLanAddressPermission();
+      state.send.starting = false;
+      els.startSend.disabled = false;
+      if (permission.granted || !permission.supported) {
+        state.send.started = true;
+        setMsg(els.startSendStatus, "");
+        showSendCard();
+        startSendRoom();
+        return;
+      }
+      setMsg(
+        els.startSendStatus,
+        "Microphone permission wasn't granted. Android phones often can't reach this device without it — allow microphone access for this site and try again, or use the .zip Pack below.",
+        "warn",
+      );
+      if (els.startSendAnyway) els.startSendAnyway.hidden = false;
+    });
+  }
+  if (els.startSendAnyway) {
+    els.startSendAnyway.addEventListener("click", () => {
+      if (state.send.starting) return;
+      state.send.started = true;
+      setMsg(els.startSendStatus, "");
+      showSendCard();
+      startSendRoom();
+    });
+  }
 
   if (els.sendNewCode) els.sendNewCode.addEventListener("click", () => startSendRoom());
   if (els.copyLink) {

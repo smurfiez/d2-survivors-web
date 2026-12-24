@@ -120,7 +120,13 @@ a QR code and 6-character code, the receiver scans or enters it, the pack is
 written to a new OPFS generation and activated last. The title menu's **PLAY ON
 MOBILE** button opens a focused QR pairing page (`/shim/sync.html?mode=send&from=play`):
 phone-setup heading and copy, no Send/Receive tabs, and a **Back to the game**
-link, while the QR sender flow is unchanged. If a direct connection
+link, while the QR sender flow is unchanged. On browsers that can ask for
+microphone permission (including desktop Chrome), the sender first shows
+**Start transfer** and asks for microphone permission once: Chrome uses it only
+to expose this device's Wi-Fi address instead of an mDNS `.local` name that
+Android Chrome cannot resolve, the stream is stopped immediately, and no audio
+is recorded or sent. If permission is denied, the user can continue without a
+microphone or use the `.zip` fallback. If a direct connection
 fails (8 s timeout / blocked network / devices on different networks, guest
 Wi-Fi, or VPN), the sender downloads the `.zip` pack and the receiver imports it
 with **Import .zip File** - no server upload involved.
