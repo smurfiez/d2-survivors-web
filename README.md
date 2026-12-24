@@ -31,8 +31,12 @@ Status: **planning**. Design and implementation plan live under `docs/superpower
 
 ```
 tools/browser/   dev harness, shim, service worker, in-browser extractor, replay worker
+tools/deminify/  local deminifier for the extracted web bundle (output stays gitignored)
 docs/superpowers/  design specs and implementation plans
 ```
+
+Dev harness: `node tools/browser/serve.mjs` (see `tools/deminify/README.md`
+for producing the deminified bundle it serves).
 
 ## License
 
