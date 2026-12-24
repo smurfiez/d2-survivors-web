@@ -228,7 +228,8 @@
     <section id="panel-send" role="tabpanel" aria-labelledby="tab-send">
       <div id="send-start-card" class="card" hidden>
         <h2>Start Wi-Fi transfer</h2>
-        <p class="sub" style="margin-top:0">Both devices must be connected to the same Wi-Fi network. Your browser may ask for microphone access — that is only used so this device can share its Wi-Fi address with the other device. No audio is recorded or sent.</p>
+        <p class="sub" style="margin-top:0">Both devices must be connected to the same Wi-Fi network.</p>
+        <p class="note" style="margin-top:0.75rem"><strong>Why microphone access?</strong> Desktop Chrome hides this device's Wi-Fi address from other devices as a privacy measure. Android phones such as Chrome on Android can't resolve that hidden address, so the transfer would time out. Allowing microphone access lets Chrome share this device's real Wi-Fi address with your phone so it can connect directly over your Wi-Fi. The microphone is stopped immediately — no audio is recorded, kept, or sent anywhere.</p>
         <div class="row">
           <button id="start-send" type="button" class="primary">Start transfer</button>
           <button id="start-send-anyway" type="button" class="ghost" hidden>Continue without microphone</button>

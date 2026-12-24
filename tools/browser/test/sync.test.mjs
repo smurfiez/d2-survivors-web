@@ -927,8 +927,11 @@ test("smoke list: sync.html has the required controls, offline scripts and no re
   assert.match(html, /<script src="\/shim\/vendor\/qrcode\.js"><\/script>/);
   assert.match(html, /<script type="module" src="\/shim\/sync\.js\?v=\d+"><\/script>/);
   assert.match(html, /id="start-send"[^>]*>Start transfer<\/button>/);
-  assert.match(html, /may ask for microphone access/i);
-  assert.match(html, /No audio is recorded or sent/i);
+  assert.match(html, /<strong>Why microphone access\?<\/strong>/);
+  assert.match(html, /Desktop Chrome hides this device's Wi-Fi address from other devices as a privacy measure/i);
+  assert.match(html, /Android phones such as Chrome on Android can't resolve that hidden address/i);
+  assert.match(html, /Allowing microphone access lets Chrome share this device's real Wi-Fi address with your phone/i);
+  assert.match(html, /no audio is recorded, kept, or sent anywhere/i);
   // Offline: no remote scripts/styles/images/fonts.
   assert.doesNotMatch(html, /(?:src|href)="https?:\/\//i);
   assert.doesNotMatch(html, /url\(\s*["']?https?:\/\//i);
