@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
 import fs from "node:fs";
+import net from "node:net";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
@@ -306,26 +308,41 @@ test("isQuotaError and quotaFailureMessage", () => {
 // ---------------------------------------------------------------------------
 
 function fakeWorker({ auto = [] } = {}) {
-  const listeners = new Set();
+  const listeners = new Map();
   const posted = [];
   let terminated = false;
+  const add = (type, fn) => {
+    if (!listeners.has(type)) listeners.set(type, new Set());
+    listeners.get(type).add(fn);
+  };
+  const remove = (type, fn) => {
+    listeners.get(type)?.delete(fn);
+  };
+  const dispatch = (type, event) => {
+    for (const fn of [...(listeners.get(type) ?? [])]) fn(event);
+  };
   const worker = {
     posted,
     get terminated() {
       return terminated;
     },
     addEventListener(type, fn) {
-      if (type === "message") listeners.add(fn);
+      add(type, fn);
     },
     removeEventListener(type, fn) {
-      if (type === "message") listeners.delete(fn);
+      remove(type, fn);
     },
     postMessage(message, transfer) {
       posted.push({ message, transfer });
       for (const item of auto) {
         if (item.when === message.type) {
           queueMicrotask(() => {
-            for (const fn of [...listeners]) fn({ data: item.data });
+            dispatch("message", { data: item.data });
+          });
+        }
+        if (item.errorWhen === message.type) {
+          queueMicrotask(() => {
+            dispatch("error", item.event ?? { message: "worker load failed" });
           });
         }
       }
@@ -334,7 +351,10 @@ function fakeWorker({ auto = [] } = {}) {
       terminated = true;
     },
     emit(data) {
-      for (const fn of [...listeners]) fn({ data });
+      dispatch("message", { data });
+    },
+    emitError(event) {
+      dispatch("error", event);
     },
   };
   return worker;
@@ -509,6 +529,91 @@ test("importZipFile rejects on worker error and on bad file", async () => {
   await assert.rejects(importZipFile({ file: null }), /stream/);
 });
 
+test("importZipFile rejects, cancels the file stream and terminates on worker error events", async () => {
+  let cancelled = false;
+  const file = {
+    name: "d2s-asset-pack.zip",
+    size: 4096,
+    get cancelled() {
+      return cancelled;
+    },
+    stream() {
+      return new ReadableStream({
+        start(controller) {
+          controller.enqueue(new Uint8Array([1, 2, 3, 4]));
+        },
+        cancel() {
+          cancelled = true;
+        },
+      });
+    },
+  };
+  const real = fakeWorker();
+  const promise = importZipFile({ file, createWorker: () => real });
+  await tick();
+  assert.deepEqual(
+    real.posted.map((p) => p.message.type),
+    ["import-begin", "import-chunk"],
+  );
+  // Simulate a module-worker load failure (404 / unsupported / eval throw).
+  real.emitError({ message: "Failed to load module script: 404" });
+  await assert.rejects(promise, /Failed to load module script: 404/);
+  assert.equal(real.terminated, true);
+  assert.equal(cancelled, true);
+  // No trailing import-end or chunks are posted after settlement.
+  assert.deepEqual(
+    real.posted.map((p) => p.message.type),
+    ["import-begin", "import-chunk"],
+  );
+});
+
+test("importZipFile handles error events without a message and onerror-only workers", async () => {
+  const real = fakeWorker();
+  const promise = importZipFile({
+    file: fakeFile([new Uint8Array([1, 2])]),
+    createWorker: () => real,
+  });
+  await tick();
+  real.emitError({});
+  await assert.rejects(promise, /failed to load or crashed/);
+
+  // Worker-like objects without addEventListener wire onmessage/onerror.
+  let onerror = null;
+  let onmessage = null;
+  let terminated = false;
+  const posted = [];
+  const legacy = {
+    postMessage(message) {
+      posted.push(message.type);
+    },
+    terminate() {
+      terminated = true;
+    },
+    set onmessage(fn) {
+      onmessage = fn;
+    },
+    get onmessage() {
+      return onmessage;
+    },
+    set onerror(fn) {
+      onerror = fn;
+    },
+    get onerror() {
+      return onerror;
+    },
+  };
+  const legacyPromise = importZipFile({
+    file: fakeFile([new Uint8Array([9])]),
+    createWorker: () => legacy,
+  });
+  await tick();
+  assert.deepEqual(posted, ["import-begin", "import-chunk", "import-end"]);
+  assert.equal(typeof onerror, "function");
+  onerror({ message: "legacy worker crash" });
+  await assert.rejects(legacyPromise, /legacy worker crash/);
+  assert.equal(terminated, true);
+});
+
 // ---------------------------------------------------------------------------
 // Standalone / add-to-home-screen helpers
 // ---------------------------------------------------------------------------
@@ -609,6 +714,7 @@ test("smoke list: sync.js wires send, receive, quota, fallback import and /play/
     "/?sync=",
     "import-begin",
     "import-end",
+    'addEventListener("error"',
   ]) {
     assert.ok(js.includes(needle), `sync.js missing ${needle}`);
   }
@@ -644,6 +750,83 @@ test("smoke list: boot.js routes ?sync= to the sync page before the setup gate",
   const routeIdx = boot.indexOf("location.replace(`/shim/sync.html");
   const gateIdx = boot.indexOf("await initShim()");
   assert.ok(routeIdx !== -1 && gateIdx !== -1 && routeIdx < gateIdx, "sync redirect precedes initShim");
+});
+
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const srv = net.createServer();
+    srv.once("error", reject);
+    srv.listen(0, "127.0.0.1", () => {
+      const { port } = srv.address();
+      srv.close(() => resolve(port));
+    });
+  });
+}
+
+test("serve.mjs injects runtime config into /shim/sync.html before its scripts", async () => {
+  const serve = fs.readFileSync(path.join(here, "../serve.mjs"), "utf8");
+  assert.match(
+    serve,
+    /pathname === "\/shim\/sync\.html"[\s\S]*?injectRuntimeConfig\(body\.toString\("utf8"\), req\)/,
+  );
+  const port = await freePort();
+  const child = spawn(
+    process.execPath,
+    [path.join(here, "../serve.mjs"), "--port", String(port)],
+    {
+      cwd: path.resolve(here, "../../.."),
+      stdio: ["ignore", "ignore", "pipe"],
+    },
+  );
+  let stderr = "";
+  child.stderr.on("data", (chunk) => {
+    stderr += chunk.toString();
+  });
+  try {
+    const url = `http://127.0.0.1:${port}/shim/sync.html`;
+    let html = null;
+    const deadline = Date.now() + 10000;
+    while (Date.now() < deadline && child.exitCode === null) {
+      try {
+        const res = await fetch(url);
+        if (res.ok) {
+          html = await res.text();
+          break;
+        }
+      } catch {
+        // Not listening yet.
+      }
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    assert.ok(html, `sync page was not served (stderr: ${stderr.slice(0, 400)})`);
+    assert.match(html, /<script>window\.__d2ApiBase = ""; window\.__d2SignalUrl = "ws:\/\/127\.0\.0\.1:\d+\/ws-signal";<\/script>/);
+    assert.match(html, new RegExp(`window\\.__d2SignalUrl = "ws://127\\.0\\.0\\.1:${port}/ws-signal"`));
+    const configIdx = html.indexOf("window.__d2ApiBase");
+    const headEndIdx = html.indexOf("</head>");
+    const syncScriptIdx = html.indexOf('<script type="module" src="/shim/sync.js"></script>');
+    const qrScriptIdx = html.indexOf('<script src="/shim/vendor/qrcode.js"></script>');
+    assert.ok(configIdx !== -1 && headEndIdx !== -1 && syncScriptIdx !== -1 && qrScriptIdx !== -1);
+    assert.ok(configIdx < headEndIdx, "config is injected into <head>");
+    assert.ok(configIdx < syncScriptIdx, "config precedes the sync module script");
+    assert.ok(configIdx < qrScriptIdx, "config precedes the QR vendor script");
+  } finally {
+    try {
+      child.kill("SIGTERM");
+    } catch {
+      // Already gone.
+    }
+    await new Promise((resolve) => {
+      if (child.exitCode !== null) {
+        resolve();
+        return;
+      }
+      const timer = setTimeout(resolve, 1000);
+      child.once("exit", () => {
+        clearTimeout(timer);
+        resolve();
+      });
+    });
+  }
 });
 
 test("smoke list: serve.mjs setup transform links to the sync page", () => {

@@ -434,15 +434,31 @@ export function importZipFile({ file, createWorker, onProgress } = {}) {
       return;
     }
     let settled = false;
+    let reader = null;
     const finish = (fn, value) => {
       if (settled) return;
       settled = true;
+      if (reader) {
+        try {
+          const cancelled = reader.cancel();
+          if (cancelled && typeof cancelled.catch === "function") cancelled.catch(() => {});
+        } catch {
+          // Reader may already be closed/errored.
+        }
+      }
       try {
         if (typeof worker.terminate === "function") worker.terminate();
       } catch {
         // ignore
       }
       fn(value);
+    };
+    const handleError = (event) => {
+      const message =
+        event && typeof event === "object" && event.message
+          ? String(event.message)
+          : "asset-pack worker failed to load or crashed";
+      finish(reject, new Error(message));
     };
     const handleMessage = (event) => {
       const msg = event && typeof event === "object" && "data" in event ? event.data : event;
@@ -463,8 +479,10 @@ export function importZipFile({ file, createWorker, onProgress } = {}) {
     };
     if (typeof worker.addEventListener === "function") {
       worker.addEventListener("message", handleMessage);
+      worker.addEventListener("error", handleError);
     } else {
       worker.onmessage = handleMessage;
+      worker.onerror = handleError;
     }
     const size =
       typeof file.size === "number" && Number.isFinite(file.size) && file.size >= 0
@@ -477,7 +495,6 @@ export function importZipFile({ file, createWorker, onProgress } = {}) {
       return;
     }
     (async () => {
-      let reader = null;
       try {
         const stream = file.stream();
         if (!stream || typeof stream.getReader !== "function") {
@@ -495,6 +512,7 @@ export function importZipFile({ file, createWorker, onProgress } = {}) {
             return;
           }
           const { value, done } = await reader.read();
+          if (settled) return;
           if (done) break;
           if (!value || value.byteLength === 0) continue;
           const bytes =

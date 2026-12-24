@@ -318,7 +318,11 @@ const server = http.createServer(async (req, res) => {
     }
 
     let body = fs.readFileSync(route.file);
-    if (route.file === path.join(webDir, "play", "index.html")) {
+    if (pathname === "/shim/sync.html") {
+      // The sync page reads window.__d2ApiBase / window.__d2SignalUrl, so
+      // inject the same runtime config as play/setup HTML before its scripts.
+      body = Buffer.from(injectRuntimeConfig(body.toString("utf8"), req), "utf8");
+    } else if (route.file === path.join(webDir, "play", "index.html")) {
       let html = transformPlayHtml(body.toString("utf8"));
       if (build) html = injectBuild(html, build);
       html = injectRuntimeConfig(html, req);
