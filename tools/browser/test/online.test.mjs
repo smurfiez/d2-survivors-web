@@ -262,6 +262,54 @@ test("request reports an unreachable server as status null", async () => {
   assert.equal(online.token(), "tok123");
 });
 
+test("request keeps the bearer token the handoff answers with", async () => {
+  const backend = fakeBackend();
+  const mirror = createMirror(backend);
+  const calls = [];
+  const fetch = async (url, init) => {
+    calls.push({ url, init });
+    return {
+      status: 200,
+      ok: true,
+      text: async () =>
+        JSON.stringify({ account: { id: "a" }, provider: "google", session: { token: "sess-token" } }),
+    };
+  };
+  const online = createOnline({ mirror, fetch });
+
+  const res = await online.request("https://d2s.example", "build", "POST", "/v1/auth/handoff", {
+    code: "the-code",
+    verifier: "the-verifier",
+  });
+
+  assert.equal(online.token(), "sess-token");
+  assert.deepEqual(backend.puts.at(-1), ["session", "sess-token"]);
+  assert.deepEqual(JSON.parse(res.body), { account: { id: "a" }, provider: "google", session: {} });
+  assert.equal(calls[0].init.headers.authorization, undefined);
+
+  await online.request("https://d2s.example", "build", "POST", "/v1/place");
+  assert.equal(calls[1].init.headers.authorization, "Bearer sess-token");
+});
+
+test("request stores tokens issued by the other auth endpoints too", async () => {
+  const mirror = createMirror(fakeBackend());
+  const fetch = async (url) => ({
+    status: 200,
+    ok: true,
+    text: async () =>
+      JSON.stringify({
+        account: { id: "a" },
+        session: { token: url.endsWith("/email/verify") ? "email-token" : "live-token" },
+      }),
+  });
+  const online = createOnline({ mirror, fetch });
+
+  await online.request("https://d2s.example", "build", "POST", "/v1/auth/email/verify", {});
+  assert.equal(online.token(), "email-token");
+  await online.request("https://d2s.example", "build", "POST", "/v1/auth/live", {});
+  assert.equal(online.token(), "live-token");
+});
+
 test("exchangeCode POSTs the code and verifier for a bearer token", async () => {
   const calls = [];
   const fetch = async (url, init) => {

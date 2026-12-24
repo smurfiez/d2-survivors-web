@@ -16,6 +16,10 @@ export const SIGNIN_BASE_KEY = "d2s:online-base";
 
 const SESSION_KEY = "session";
 const MAX_BODY_CHARS = 4_000_000;
+// Auth answers that carry a fresh bearer session ({ session: { token } }). The
+// game's own browser sign-in talks to the bridge (`d2app.online`), so the
+// bridge must keep the token like the stock transport does.
+const TOKEN_PATHS = new Set(["/v1/auth/email/verify", "/v1/auth/handoff", "/v1/auth/live"]);
 
 function normalizeBase(base) {
   return String(base ?? "").replace(/\/+$/, "");
@@ -249,6 +253,19 @@ export function createOnline(deps = {}) {
       text = await response.text();
     } catch {
       text = "";
+    }
+    if (response.ok && TOKEN_PATHS.has(path) && text) {
+      try {
+        const parsed = JSON.parse(text);
+        const issued = parsed?.session?.token;
+        if (typeof issued === "string" && issued) {
+          mirror?.set?.("session", issued, true);
+          delete parsed.session.token;
+          text = JSON.stringify(parsed);
+        }
+      } catch {
+        // Not JSON; leave the body untouched.
+      }
     }
     if (
       response.status === 401 ||
