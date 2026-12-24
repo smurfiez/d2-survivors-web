@@ -247,23 +247,26 @@ function listen(target, type, fn) {
   return () => {};
 }
 
-function waitUntil(target, type, predicate) {
+function waitUntil(target, type, predicate, extraTypes = []) {
   return new Promise((resolve) => {
     let settled = false;
-    let unlisten = () => {};
+    const unlisteners = [];
     const finish = () => {
       if (settled) return;
       settled = true;
-      unlisten();
+      for (const unlisten of unlisteners.splice(0)) unlisten();
       resolve();
+    };
+    const check = () => {
+      if (predicate()) finish();
     };
     if (predicate()) {
       finish();
       return;
     }
-    unlisten = listen(target, type, () => {
-      if (predicate()) finish();
-    });
+    for (const eventName of [type, ...extraTypes]) {
+      unlisteners.push(listen(target, eventName, check));
+    }
     if (predicate()) finish();
   });
 }
@@ -666,6 +669,7 @@ export function sendAssets(opts = {}) {
     let settled = false;
     let pack = null;
     let timerId = null;
+    let timerPhase = "idle";
     let unsub = () => {};
     let wsClosedByUs = false;
     let peerResolve = null;
@@ -678,6 +682,7 @@ export function sendAssets(opts = {}) {
         clearTimeout(timerId);
         timerId = null;
       }
+      timerPhase = "idle";
       try {
         unsub();
       } catch {
@@ -743,14 +748,27 @@ export function sendAssets(opts = {}) {
         clearTimeout(timerId);
         timerId = null;
       }
+      timerPhase = "idle";
     };
 
-    timerId = setTimeout(() => {
-      timerId = null;
+    // Two separate deadlines share one timer slot:
+    //   "peer"    - wait at most timeoutMs for PEER_JOINED.
+    //   "connect" - armed only once the pack export finished and offers are
+    //               being created, so a large/slow export never trips it.
+    const armConnectTimer = (phase) => {
       if (settled) return;
-      if (!allConnected()) fallback("timeout");
-    }, timeoutMs);
-    if (timerId && typeof timerId.unref === "function") timerId.unref();
+      clearConnectTimer();
+      timerPhase = phase;
+      timerId = setTimeout(() => {
+        timerId = null;
+        timerPhase = "idle";
+        if (settled) return;
+        if (!allConnected()) fallback("timeout");
+      }, timeoutMs);
+      if (timerId && typeof timerId.unref === "function") timerId.unref();
+    };
+
+    if (!peerKnown) armConnectTimer("peer");
 
     const peerWait = new Promise((res) => {
       peerResolve = res;
@@ -840,17 +858,24 @@ export function sendAssets(opts = {}) {
 
     const maybeFinishAfterFlush = async () => {
       if (settled) return;
+      let ok = true;
       try {
-        await Promise.all(streams.map((s) => flushChannel(s.channel)));
+        const results = await Promise.all(
+          streams.map((s) => flushChannel(s.channel, () => s.closed || s.failed)),
+        );
+        ok = results.every(Boolean);
       } catch {
-        // ignore flush errors; close handling decides
+        ok = false;
       }
       if (settled) return;
-      if (streams.every((s) => s.eofSent)) {
+      if (!streams.every((s) => s.eofSent)) return;
+      if (ok) {
         // Keep the peer connections alive briefly so the peer's SCTP stack can
         // drain the final chunks + EOF; the receiver closes its side after
         // activating the pack, which closes these channels too.
         finishResolve({ done: true }, { keepPcs: true });
+      } else {
+        fallback("channel-closed");
       }
     };
 
@@ -906,6 +931,8 @@ export function sendAssets(opts = {}) {
           if (settled || token !== stream.token) return;
           while (
             channel.readyState === "open" &&
+            !stream.closed &&
+            !stream.failed &&
             channel.bufferedAmount > MAX_BUFFERED_AMOUNT &&
             token === stream.token &&
             !settled
@@ -914,14 +941,17 @@ export function sendAssets(opts = {}) {
               channel,
               "bufferedamountlow",
               () =>
+                stream.closed ||
+                stream.failed ||
                 channel.readyState !== "open" ||
                 channel.bufferedAmount <= BUFFERED_LOW_THRESHOLD ||
                 token !== stream.token ||
                 settled,
+              ["close", "error"],
             );
           }
           if (settled || token !== stream.token) return;
-          if (channel.readyState !== "open") {
+          if (channel.readyState !== "open" || stream.closed || stream.failed) {
             fallback("channel-closed");
             return;
           }
@@ -1005,11 +1035,15 @@ export function sendAssets(opts = {}) {
           }
           return;
         }
+        stream.closed = true;
         if (!allEofSent()) fallback("channel-closed");
+        // If EOF was already sent, flushChannel() wakes on this close event
+        // and maybeFinishAfterFlush() settles done or manual fallback.
       });
       listen(channel, "error", () => {
         if (settled) return;
-        if (!allEofSent()) fallback("channel-error");
+        stream.failed = true;
+        fallback("channel-error");
       });
       if (channel.readyState === "open") onOpen();
     };
@@ -1038,6 +1072,7 @@ export function sendAssets(opts = {}) {
       }
       if (msg.type === "PEER_JOINED") {
         peerKnown = true;
+        if (timerPhase === "peer") clearConnectTimer();
         if (peerResolve) {
           const r = peerResolve;
           peerResolve = null;
@@ -1072,6 +1107,9 @@ export function sendAssets(opts = {}) {
       }
       if (settled) return;
       pack = currentPack;
+      // The pack is ready: connection setup starts now, so arm the 8 s
+      // no-peer/connect deadline here (not while collectPack/exportPack runs).
+      armConnectTimer("connect");
       const totalBytes = currentPack.bytes.length;
       const ranges = parallel > 1 ? splitRanges(totalBytes, parallel) : null;
 
@@ -1092,6 +1130,8 @@ export function sendAssets(opts = {}) {
             remoteCandidates: [],
             allowLocalCandidates: false,
             pendingResume: null,
+            closed: false,
+            failed: false,
           };
           streams.push(stream);
           const pc = new RTC({ iceServers: STUN_SERVERS });
@@ -1138,6 +1178,7 @@ export function sendAssets(opts = {}) {
         }
       }
       if (settled) return;
+      if (timerPhase === "peer") clearConnectTimer();
       progress({ type: "state", state: "connecting" });
       await startOffers();
     })();
@@ -1145,16 +1186,22 @@ export function sendAssets(opts = {}) {
   });
 }
 
-async function flushChannel(channel) {
-  if (!channel) return;
-  while (channel.readyState === "open" && channel.bufferedAmount > 0) {
+async function flushChannel(channel, isStopped = () => false) {
+  if (!channel) return true;
+  while (channel.readyState === "open" && channel.bufferedAmount > 0 && !isStopped()) {
     channel.bufferedAmountLowThreshold = 0;
     await waitUntil(
       channel,
       "bufferedamountlow",
-      () => channel.readyState !== "open" || channel.bufferedAmount <= 0,
+      () =>
+        channel.readyState !== "open" ||
+        channel.bufferedAmount <= 0 ||
+        isStopped(),
+      ["close", "error"],
     );
   }
+  if (isStopped() && channel.bufferedAmount > 0) return false;
+  return channel.readyState === "open" || channel.bufferedAmount <= 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -1358,14 +1405,20 @@ export function receiveAssets(opts = {}) {
       }
     };
 
-    timerId = setTimeout(() => {
-      timerId = null;
-      if (settled) return;
-      const ready =
-        expectedCount > 0 && pcs.size >= expectedCount && connectedCount >= expectedCount;
-      if (!ready) settleFallback("timeout");
-    }, timeoutMs);
-    if (timerId && typeof timerId.unref === "function") timerId.unref();
+    // The receiver's 8 s connect deadline starts when the sender actually
+    // starts connection setup (first offer arrives), not while the sender is
+    // still exporting a large pack.
+    const armConnectTimer = () => {
+      if (settled || timerId !== null) return;
+      timerId = setTimeout(() => {
+        timerId = null;
+        if (settled) return;
+        const ready =
+          expectedCount > 0 && pcs.size >= expectedCount && connectedCount >= expectedCount;
+        if (!ready) settleFallback("timeout");
+      }, timeoutMs);
+      if (timerId && typeof timerId.unref === "function") timerId.unref();
+    };
 
     const handlers = {
       onProgress(msg) {
@@ -1707,6 +1760,7 @@ export function receiveAssets(opts = {}) {
       if (settled) return;
       const index = msg.pc ?? 1;
       if (pcs.has(index)) return;
+      armConnectTimer();
       if (payload.count !== undefined) {
         if (!Number.isInteger(payload.count) || payload.count < 1 || payload.count > 8) {
           throw new Error("asset-sync: invalid offer count");

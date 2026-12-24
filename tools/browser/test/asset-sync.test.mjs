@@ -160,6 +160,112 @@ async function waitFor(predicate, { timeout = 2000, interval = 1 } = {}) {
   }
 }
 
+async function withDeadline(promise, ms, label = "operation") {
+  let timer;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`timed out: ${label}`)), ms);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Wrap an OPFS root so every file read waits delayMs (simulates a slow export).
+function makeSlowRoot(root, delayMs) {
+  const wrapFile = (handle) => ({
+    kind: "file",
+    async getFile() {
+      const file = await handle.getFile();
+      return {
+        size: file.size,
+        async arrayBuffer() {
+          await settle(delayMs);
+          return file.arrayBuffer();
+        },
+        async text() {
+          await settle(delayMs);
+          return file.text();
+        },
+      };
+    },
+  });
+  const wrap = (dir) => {
+    const wrapped = {
+      kind: "directory",
+      async getDirectoryHandle(name, opts) {
+        return wrap(await dir.getDirectoryHandle(name, opts));
+      },
+      async getFileHandle(name, opts) {
+        return wrapFile(await dir.getFileHandle(name, opts));
+      },
+      removeEntry(name, opts) {
+        return dir.removeEntry(name, opts);
+      },
+      async *entries() {
+        for await (const [name, handle] of dir.entries()) {
+          yield [name, handle.kind === "directory" ? wrap(handle) : wrapFile(handle)];
+        }
+      },
+      async *keys() {
+        for await (const name of dir.keys()) yield name;
+      },
+      async *values() {
+        for await (const [, handle] of wrapped.entries()) yield handle;
+      },
+      [Symbol.asyncIterator]() {
+        return wrapped.entries();
+      },
+    };
+    return wrapped;
+  };
+  return wrap(root);
+}
+
+// Worker whose messages are controlled by the test (no OPFS writes), for
+// deterministic post-EOF close/error scenarios.
+function makeControllableWorkerFactory() {
+  const workers = [];
+  const factory = () => {
+    const listeners = [];
+    let terminated = false;
+    const worker = {
+      posts: [],
+      terminated: false,
+      postMessage(message) {
+        if (terminated) return;
+        worker.posts.push(message);
+      },
+      addEventListener(type, fn) {
+        if (type === "message") listeners.push(fn);
+      },
+      removeEventListener(type, fn) {
+        const i = listeners.indexOf(fn);
+        if (i >= 0) listeners.splice(i, 1);
+      },
+      terminate() {
+        terminated = true;
+        worker.terminated = true;
+      },
+      emit(message) {
+        if (terminated) return;
+        queueMicrotask(() => {
+          if (terminated) return;
+          const event = { data: message };
+          for (const fn of [...listeners]) fn(event);
+        });
+      },
+    };
+    workers.push(worker);
+    return worker;
+  };
+  factory.workers = workers;
+  return factory;
+}
+
 // ---------------------------------------------------------------------------
 // Fake signaling host (in-memory /ws-signal relay speaking the N2 protocol)
 // ---------------------------------------------------------------------------
@@ -1088,34 +1194,6 @@ test("8 s no-peer/connect timeout resolves fallback manual and cleans up", async
     assert.ok(events.some((e) => e.type === "fallback" && e.reason === "timeout"));
   }
 
-  // Receiver waiting for an offer.
-  {
-    const dest = makeRoot();
-    const old = await seedActive(dest.root, { "a.json": '{"old":1}' }, "build-timeout-old");
-    const hub = createSignalingHub();
-    const { sender, receiver, roomId } = await makeRoomPair(hub);
-    const rtc = makeFakeWebRTC();
-    const factory = makeFakeWorkerFactory(dest.root);
-    const events = [];
-    const result = await receiveAssets({
-      ws: receiver,
-      roomId,
-      root: dest.root,
-      onProgress: (event) => events.push(event),
-      workerFactory: factory,
-      RTCPeerConnection: rtc.RTCPeerConnection,
-      timeoutMs: 40,
-      staging: createStagingStore(),
-    });
-    assert.deepEqual(result, { manifestHash: null, fallback: "manual" });
-    assert.ok(events.some((e) => e.type === "fallback" && e.reason === "timeout"));
-    assert.equal((await readActive(dest.root)).gen, old.gen);
-    assert.equal(factory.workers.length, 0);
-    const receiverSocket = hub.sockets[1];
-    assert.equal(receiverSocket.closed, true);
-    sender.close();
-  }
-
   // Peer joins but WebRTC never reaches "connected" (connect timeout).
   {
     const dest = makeRoot();
@@ -1148,6 +1226,227 @@ test("8 s no-peer/connect timeout resolves fallback manual and cleans up", async
     assert.equal(factory.workers.length, 0);
     assert.ok(hub.sockets.every((s) => s.closed));
   }
+});
+
+test("slow pack export longer than timeoutMs does not trip peer/connect deadlines", async () => {
+  const source = makeRoot();
+  const seeded = await seedActive(
+    source.root,
+    {
+      "a.json": '{"a":1}',
+      "b.json": '{"b":2}',
+      "c.bin": makeBytes(2048, 13),
+    },
+    "build-slow-export",
+  );
+  // Each file read is delayed 35 ms; export reads active.json + 3 files (~140 ms),
+  // well past timeoutMs = 30 ms.
+  const slowRoot = makeSlowRoot(source.root, 35);
+  const dest = makeRoot();
+  await seedActive(dest.root, { "old.json": "{}" }, "build-slow-old");
+  const hub = createSignalingHub();
+  const { sender, receiver, roomId } = await makeRoomPair(hub);
+  const rtc = makeFakeWebRTC();
+  const factory = makeFakeWorkerFactory(dest.root);
+  const senderEvents = [];
+  const receiverEvents = [];
+  const started = Date.now();
+
+  const recvPromise = withDeadline(
+    receiveAssets({
+      ws: receiver,
+      roomId,
+      root: dest.root,
+      onProgress: (event) => receiverEvents.push(event),
+      workerFactory: factory,
+      RTCPeerConnection: rtc.RTCPeerConnection,
+      timeoutMs: 30,
+      staging: createStagingStore(),
+    }),
+    3000,
+    "receiveAssets slow export",
+  );
+  const sendPromise = withDeadline(
+    sendAssets({
+      ws: sender,
+      root: slowRoot,
+      onProgress: (event) => senderEvents.push(event),
+      RTCPeerConnection: rtc.RTCPeerConnection,
+      timeoutMs: 30,
+    }),
+    3000,
+    "sendAssets slow export",
+  );
+  const [sendResult, recvResult] = await Promise.all([sendPromise, recvPromise]);
+  assert.deepEqual(sendResult, { done: true });
+  assert.deepEqual(recvResult, { manifestHash: seeded.manifestHash });
+  assert.ok(Date.now() - started >= 60, "export outlasted timeoutMs before offers");
+  assert.equal(senderEvents.some((e) => e.type === "fallback" && e.reason === "timeout"), false);
+  assert.equal(receiverEvents.some((e) => e.type === "fallback" && e.reason === "timeout"), false);
+  assert.equal((await readActive(dest.root)).manifestHash, seeded.manifestHash);
+});
+
+test("sender settles when peer closes or errors after EOF while bufferedAmount > 0", async () => {
+  const source = makeRoot();
+  const seeded = await seedActive(source.root, { "a.json": '{"a":1}' }, "build-eof-buffer");
+
+  // Peer closes the channel after sender sent EOF, while bufferedAmount stays
+  // non-zero and no bufferedamountlow event ever fires.
+  {
+    const dest = makeRoot();
+    await seedActive(dest.root, { "old.json": "{}" }, "build-eof-buffer-old");
+    const hub = createSignalingHub();
+    const { sender, receiver, roomId } = await makeRoomPair(hub);
+    let creatorChannel = null;
+    const rtc = makeFakeWebRTC({
+      onChannel(channel, _pc, side) {
+        if (side === "creator" && !creatorChannel) {
+          creatorChannel = channel;
+          channel.autoDrain = false; // bufferedAmount never drains on its own
+        }
+      },
+    });
+    const factory = makeControllableWorkerFactory();
+    const recvPromise = withDeadline(
+      receiveAssets({
+        ws: receiver,
+        roomId,
+        root: dest.root,
+        workerFactory: factory,
+        RTCPeerConnection: rtc.RTCPeerConnection,
+        timeoutMs: 2000,
+        staging: createStagingStore(),
+      }),
+      1500,
+      "receiveAssets peer-close",
+    );
+    const sendPromise = sendAssets({
+      ws: sender,
+      root: source.root,
+      RTCPeerConnection: rtc.RTCPeerConnection,
+      timeoutMs: 2000,
+    });
+    await waitFor(
+      () =>
+        creatorChannel &&
+        creatorChannel.readyState === "open" &&
+        creatorChannel.bufferedAmount > 0 &&
+        creatorChannel.sent.some((item) => typeof item === "string" && item.includes('"EOF"')),
+      { timeout: 1000 },
+    );
+    // Sender is now inside flushChannel waiting on bufferedamountlow.
+    const mirrored = rtc.channels.find((channel) => channel.side === "mirrored");
+    mirrored.close();
+    const sendResult = await withDeadline(sendPromise, 500, "sendAssets peer-close");
+    assert.deepEqual(sendResult, { done: false, fallback: "manual" });
+    // Let the receiver's import finish normally so its promise also settles.
+    await waitFor(() => factory.workers.length === 1);
+    factory.workers[0].emit({ type: "pack-done", manifestHash: seeded.manifestHash });
+    const recvResult = await recvPromise;
+    assert.deepEqual(recvResult, { manifestHash: seeded.manifestHash });
+  }
+
+  // Sender's channel emits "error" after EOF while flush is still waiting;
+  // the receiver worker then reports a quota-style error.
+  {
+    const dest = makeRoot();
+    await seedActive(dest.root, { "old.json": "{ }" }, "build-eof-buffer-old2");
+    const hub = createSignalingHub();
+    const { sender, receiver, roomId } = await makeRoomPair(hub);
+    let creatorChannel = null;
+    const rtc = makeFakeWebRTC({
+      onChannel(channel, _pc, side) {
+        if (side === "creator" && !creatorChannel) {
+          creatorChannel = channel;
+          channel.autoDrain = false;
+        }
+      },
+    });
+    const factory = makeControllableWorkerFactory();
+    const recvPromise = receiveAssets({
+      ws: receiver,
+      roomId,
+      root: dest.root,
+      workerFactory: factory,
+      RTCPeerConnection: rtc.RTCPeerConnection,
+      timeoutMs: 2000,
+      staging: createStagingStore(),
+    });
+    const sendPromise = sendAssets({
+      ws: sender,
+      root: source.root,
+      RTCPeerConnection: rtc.RTCPeerConnection,
+      timeoutMs: 2000,
+    });
+    await waitFor(
+      () =>
+        creatorChannel &&
+        creatorChannel.readyState === "open" &&
+        creatorChannel.bufferedAmount > 0 &&
+        creatorChannel.sent.some((item) => typeof item === "string" && item.includes('"EOF"')),
+      { timeout: 1000 },
+    );
+    creatorChannel.emit("error", {});
+    const sendResult = await withDeadline(sendPromise, 500, "sendAssets channel-error");
+    assert.deepEqual(sendResult, { done: false, fallback: "manual" });
+    await waitFor(() => factory.workers.length === 1);
+    factory.workers[0].emit({ type: "error", message: "QuotaExceededError" });
+    await assert.rejects(withDeadline(recvPromise, 1000, "receiveAssets worker error"), /QuotaExceededError/);
+  }
+});
+
+test("sender paused on backpressure wakes and falls back when the channel closes or errors", async () => {
+  const source = makeRoot();
+  const big = makeBytes(1_310_720, 17);
+  await seedActive(source.root, { "big.bin": big }, "build-pause-abort");
+
+  for (const mode of ["close", "error"]) {
+    const dest = makeRoot();
+    const old = await seedActive(dest.root, { "old.json": "{}" }, `build-pause-abort-${mode}`);
+    const hub = createSignalingHub();
+    const { sender, receiver, roomId } = await makeRoomPair(hub);
+    let creatorChannel = null;
+    const rtc = makeFakeWebRTC({
+      onChannel(channel, _pc, side) {
+        if (side === "creator" && !creatorChannel) {
+          creatorChannel = channel;
+          channel.autoDrain = false;
+        }
+      },
+    });
+    const factory = makeControllableWorkerFactory();
+    const recvPromise = withDeadline(
+      receiveAssets({
+        ws: receiver,
+        roomId,
+        root: dest.root,
+        workerFactory: factory,
+        RTCPeerConnection: rtc.RTCPeerConnection,
+        timeoutMs: 2000,
+        staging: createStagingStore(),
+      }),
+      1500,
+      `receiveAssets backpressure ${mode}`,
+    );
+    const sendPromise = sendAssets({
+      ws: sender,
+      root: source.root,
+      RTCPeerConnection: rtc.RTCPeerConnection,
+      timeoutMs: 2000,
+    });
+    await waitFor(
+      () => creatorChannel && creatorChannel.bufferedAmount > MAX_BUFFERED_AMOUNT,
+      { timeout: 2000 },
+    );
+    if (mode === "close") creatorChannel.close();
+    else creatorChannel.emit("error", {});
+    const sendResult = await withDeadline(sendPromise, 500, `sendAssets backpressure ${mode}`);
+    assert.deepEqual(sendResult, { done: false, fallback: "manual" });
+    const recvResult = await recvPromise;
+    assert.deepEqual(recvResult, { manifestHash: null, fallback: "manual" });
+    assert.equal((await readActive(dest.root)).gen, old.gen);
+  }
+  clearSyncStaging();
 });
 
 // ---------------------------------------------------------------------------
