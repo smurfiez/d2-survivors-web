@@ -127,12 +127,13 @@ function signalUrl(req) {
 
 const jsString = (value) => JSON.stringify(String(value ?? "")).replace(/</g, "\\u003c");
 
-function runtimeConfigTag(req) {
-  return `<script>window.__d2ApiBase = ${jsString(apiBase ?? "")}; window.__d2SignalUrl = ${jsString(signalUrl(req))};</script>\n    `;
+function runtimeConfigTag(req, build = null) {
+  const buildPart = build ? ` window.__d2Build = ${jsString(build)};` : "";
+  return `<script>window.__d2ApiBase = ${jsString(apiBase ?? "")}; window.__d2SignalUrl = ${jsString(signalUrl(req))};${buildPart}</script>\n    `;
 }
 
-function injectRuntimeConfig(html, req) {
-  const tag = runtimeConfigTag(req);
+function injectRuntimeConfig(html, req, build = null) {
+  const tag = runtimeConfigTag(req, build);
   let idx = html.indexOf(BOOT_TAG);
   if (idx === -1) {
     for (const setupTag of SETUP_SCRIPT_TAGS) {
@@ -172,7 +173,7 @@ function transformSetupHtml(html, req) {
     /(<meta\s+http-equiv="Content-Security-Policy"\s+content=")([^"]*)(")/i,
     (match, pre, policy, post) => `${pre}${hardenSetupCsp(policy, { apiBase })}${post}`,
   );
-  out = injectRuntimeConfig(out, req);
+  out = injectRuntimeConfig(out, req, build);
   out = injectSyncLink(out);
   // Install window.d2desktop before the setup bundle runs.
   let idx = -1;

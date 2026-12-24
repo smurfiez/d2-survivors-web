@@ -73,7 +73,10 @@ function makeFixture(t) {
 
   write(path.join(fx.shim, "boot.js"), "// boot\n");
   write(path.join(fx.shim, "sw.js"), "// sw\n");
-  write(path.join(fx.shim, "import-worker.js"), "// import worker\n");
+  write(
+    path.join(fx.shim, "import-worker.js"),
+    fs.readFileSync(path.join(REPO_ROOT, "tools/browser/shim/import-worker.js"), "utf8"),
+  );
   write(path.join(fx.shim, "index.js"), "export async function initSetup(){}\n");
   write(path.join(fx.shim, "sync.js"), "export const sync = 1;\n");
   write(path.join(fx.shim, "sync.html"), SYNC_ORIGINAL);
@@ -235,6 +238,7 @@ test("builds a complete Pages tree with all transforms", (t) => {
   assert.match(setup, /style-src 'self' 'unsafe-inline'/);
   assert.match(setup, new RegExp(`connect-src 'self' ${API.replace(/[.]/g, "\\.")}`));
   assert.match(setup, CONFIG_RE_API);
+  assert.match(setup, /window\.__d2Build = "20261222\.1-fork\.1";/);
   assert.ok(setup.includes('href="/shim/sync.html"'));
   assert.ok(setup.indexOf('href="/shim/sync.html"') < setup.indexOf('<p class="legal"'));
   const bootstrap =
@@ -252,7 +256,13 @@ test("builds a complete Pages tree with all transforms", (t) => {
   assert.equal(read(fx.output, "shim/boot.js"), "// boot\n");
   assert.equal(read(fx.output, "boot.js"), "// boot\n");
   assert.equal(read(fx.output, "sw.js"), "// sw\n");
-  assert.equal(read(fx.output, "import/worker.js"), "// import worker\n");
+  const importWorkerSource = fs.readFileSync(
+    path.join(REPO_ROOT, "tools/browser/shim/import-worker.js"),
+    "utf8",
+  );
+  assert.equal(read(fx.output, "import/worker.js"), importWorkerSource);
+  assert.equal(/^\s*(?:export|import)\b/m.test(importWorkerSource), false);
+  assert.doesNotThrow(() => new Function(importWorkerSource));
   assert.equal(read(fx.output, "shim/index.js"), "export async function initSetup(){}\n");
   assert.equal(read(fx.output, "shim/vendor/qrcode.js"), "// qr\n");
   assert.equal(read(fx.output, "shim/extract/setup-deps.js"), "export const deps = 1;\n");
@@ -308,7 +318,7 @@ test("empty api base leaves assets and signal URL unset for runtime derivation",
   const setup = read(fx.output, "setup.html");
   assert.match(setup, /script-src 'self' 'unsafe-inline'/);
   assert.equal(setup.includes("connect-src"), false);
-  assert.match(setup, /<script>window\.__d2ApiBase = ""; window\.__d2SignalUrl = "";<\/script>/);
+  assert.match(setup, /<script>window\.__d2ApiBase = ""; window\.__d2SignalUrl = ""; window\.__d2Build = "build-empty";<\/script>/);
   const sync = read(fx.output, "shim/sync.html");
   assert.match(sync, /<script>window\.__d2ApiBase = ""; window\.__d2SignalUrl = "";<\/script>/);
   assert.deepEqual(JSON.parse(read(fx.output, "build.json")), {

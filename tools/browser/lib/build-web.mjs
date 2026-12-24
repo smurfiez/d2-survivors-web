@@ -71,12 +71,13 @@ function signalUrlFor(apiBase) {
   return `${proto}//${url.host}/ws-signal`;
 }
 
-function runtimeConfigTag(apiBase, signalUrl) {
-  return `<script>window.__d2ApiBase = ${jsString(apiBase)}; window.__d2SignalUrl = ${jsString(signalUrl)};</script>\n    `;
+function runtimeConfigTag(apiBase, signalUrl, build = null) {
+  const buildPart = build ? ` window.__d2Build = ${jsString(build)};` : "";
+  return `<script>window.__d2ApiBase = ${jsString(apiBase)}; window.__d2SignalUrl = ${jsString(signalUrl)};${buildPart}</script>\n    `;
 }
 
-function injectRuntimeConfig(html, apiBase, signalUrl) {
-  const tag = runtimeConfigTag(apiBase, signalUrl);
+function injectRuntimeConfig(html, apiBase, signalUrl, build = null) {
+  const tag = runtimeConfigTag(apiBase, signalUrl, build);
   let idx = html.indexOf(BOOT_TAG);
   if (idx === -1) {
     for (const setupTag of SETUP_SCRIPT_TAGS) {
@@ -105,7 +106,7 @@ function injectSyncLink(html) {
   return html + SETUP_SYNC_LINK;
 }
 
-function transformSetupHtml(html, apiBase, signalUrl) {
+function transformSetupHtml(html, apiBase, signalUrl, build) {
   if (!/(<meta\s+http-equiv="Content-Security-Policy"\s+content=")([^"]*)(")/i.test(html)) {
     throw new Error("build-web: setup CSP meta tag not found - setup build changed");
   }
@@ -120,7 +121,7 @@ function transformSetupHtml(html, apiBase, signalUrl) {
   if (!SETUP_SCRIPT_TAGS.some((tag) => out.includes(tag))) {
     throw new Error("build-web: setup script tag not found - setup build changed");
   }
-  out = injectRuntimeConfig(out, apiBase, signalUrl);
+  out = injectRuntimeConfig(out, apiBase, signalUrl, build);
   out = injectSyncLink(out);
   // Install window.d2desktop before the setup bundle runs.
   let idx = -1;
@@ -312,6 +313,7 @@ export function buildWeb(options = {}) {
     fs.readFileSync(path.join(setupDir, "index.html"), "utf8"),
     apiBase,
     signalUrl,
+    build,
   );
   fs.writeFileSync(path.join(output, "setup.html"), setupHtml);
 

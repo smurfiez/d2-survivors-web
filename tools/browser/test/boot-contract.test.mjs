@@ -61,9 +61,10 @@ function freePort() {
 
 test("serve.mjs keeps the boot contract and fails closed for /d2 without a service worker", async () => {
   const port = await freePort();
+  const buildId = "20261222.1-fork.1";
   const child = spawn(
     process.execPath,
-    [path.join(here, "../serve.mjs"), "--port", String(port)],
+    [path.join(here, "../serve.mjs"), "--port", String(port), "--build", buildId],
     { cwd: repoRoot, stdio: ["ignore", "ignore", "pipe"] },
   );
   let stderr = "";
@@ -116,7 +117,15 @@ test("serve.mjs keeps the boot contract and fails closed for /d2 without a servi
 
     const workerRes = await fetch(`${base}/import/worker.js`);
     assert.equal(workerRes.status, 200);
-    assert.match(await workerRes.text(), /type: "status", check: \{ state: "ok" \}/);
+    const workerSource = await workerRes.text();
+    const expectedWorker = fs.readFileSync(
+      path.join(here, "../shim/import-worker.js"),
+      "utf8",
+    );
+    assert.equal(workerSource, expectedWorker);
+    assert.match(workerSource, /type: "status", check: \{ state: "ok" \}/);
+    assert.equal(/^\s*(?:export|import)\b/m.test(workerSource), false);
+    assert.doesNotThrow(() => new Function(workerSource));
 
     // /d2/* is service-worker only in the dev harness: raw HTTP fails closed.
     const d2Res = await fetch(`${base}/d2/items.json`);
@@ -130,6 +139,7 @@ test("serve.mjs keeps the boot contract and fails closed for /d2 without a servi
     const setupText = await setupHtml.text();
     assert.match(setupText, /script-src 'self' 'unsafe-inline'/);
     assert.match(setupText, /style-src 'self' 'unsafe-inline'/);
+    assert.match(setupText, new RegExp(`window\\.__d2Build = "${buildId.replace(/\./g, "\\.")}";`));
     const touchCss = await fetch(`${base}/shim/touch.css`);
     assert.equal(touchCss.status, 200);
   } finally {
