@@ -576,6 +576,10 @@ export function createSetupDeps(deps = {}) {
     const setIntervalFn = deps.setInterval ?? globalThis.setInterval;
     const clearIntervalFn = deps.clearInterval ?? globalThis.clearInterval;
     const intervalMs = deps.brokerIntervalMs ?? 4;
+    const forcePolling =
+      deps.brokerIntervalMs !== undefined ||
+      typeof deps.setInterval === "function" ||
+      typeof deps.clearInterval === "function";
     let stopped = false;
     let busy = false;
     const tick = async () => {
@@ -590,6 +594,31 @@ export function createSetupDeps(deps = {}) {
         busy = false;
       }
     };
+    if (!forcePolling && typeof Atomics.waitAsync === "function") {
+      let closed = false;
+      const pump = async () => {
+        while (!closed) {
+          const state = Atomics.load(view.i32, 0);
+          if (state === STATE_REQUEST) {
+            await tick();
+            continue;
+          }
+          const wait = Atomics.waitAsync(view.i32, 0, state);
+          if (wait.async) await wait.value;
+          else await Promise.resolve();
+        }
+      };
+      void pump();
+      return {
+        tick,
+        stop() {
+          if (stopped) return;
+          stopped = true;
+          closed = true;
+          Atomics.notify(view.i32, 0);
+        },
+      };
+    }
     const timer = setIntervalFn(() => {
       void tick();
     }, intervalMs);
@@ -635,14 +664,21 @@ export function createSetupDeps(deps = {}) {
     else sab = new SharedArrayBuffer(sabSize);
     const view = createView(sab);
     Atomics.store(view.i32, 0, STATE_IDLE);
-    const broker = startBrokerLoop(view, source.dirSource);
+    const brokers = new Set();
+    function openBroker(brokerSab) {
+      const loop = startBrokerLoop(createView(brokerSab), source.dirSource);
+      brokers.add(loop);
+      return loop;
+    }
+    openBroker(sab);
     const startedAt = now();
 
     let worker;
     try {
       worker = makeWorker();
     } catch (err) {
-      broker.stop();
+      for (const loop of brokers) loop.stop();
+      brokers.clear();
       throw err;
     }
 
@@ -654,7 +690,8 @@ export function createSetupDeps(deps = {}) {
       let cancelled = false;
 
       function cleanup() {
-        broker.stop();
+        for (const loop of brokers) loop.stop();
+        brokers.clear();
         try {
           if (typeof worker.terminate === "function") worker.terminate();
         } catch {
@@ -686,6 +723,18 @@ export function createSetupDeps(deps = {}) {
 
       const handleMessage = async (raw) => {
         if (cancelled || settled || !raw || typeof raw !== "object") return;
+        if (raw.type === "broker-open") {
+          if (!raw.sab) {
+            rejectOnce(new Error("setup-deps: broker-open message is missing sab"));
+            return;
+          }
+          try {
+            openBroker(raw.sab);
+          } catch (err) {
+            rejectOnce(err);
+          }
+          return;
+        }
         if (raw.type === "progress") {
           const inner = raw.message && typeof raw.message === "object" ? raw.message : raw;
           emit(inner);

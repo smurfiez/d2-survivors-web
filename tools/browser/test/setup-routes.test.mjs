@@ -821,3 +821,89 @@ test("extract broker loop answers worker SAB requests from the input directory s
   assert.equal(active.gen, "g-1");
   assert.equal(active.build, "b1");
 });
+
+test("extract broker loop answers without polling when Atomics.waitAsync is available", async () => {
+  const inputBytes = enc.encode("event driven");
+  const outRoot = makeOpfsRoot().root;
+  const harness = createFakeWorkerHarness(({ message, emit }) => {
+    if (message.type !== "start") return;
+    void (async () => {
+      const view = createView(message.sab);
+      encodeRequest(view, { op: READ, path: "/d2data.mpq", offset: 0, length: inputBytes.length });
+      Atomics.notify(view.i32, 0, 1);
+      const deadline = Date.now() + 2000;
+      while (Atomics.load(view.i32, 0) !== STATE_RESPONSE) {
+        if (Date.now() > deadline) throw new Error("broker timeout");
+        await new Promise((resolve) => setTimeout(resolve, 1));
+      }
+      const response = decodeResponse(view);
+      Atomics.store(view.i32, 0, STATE_IDLE);
+      Atomics.notify(view.i32, 0, 1);
+      assert.equal(dec.decode(response.data), "event driven");
+      const writer = createOpfsWriter(outRoot, message.gen);
+      await writer.writeFile("items.json", enc.encode("{}"));
+      emit({ type: "done", count: 1, gen: message.gen, audio: "wav" });
+    })().catch((err) => emit({ type: "error", message: String(err) }));
+  });
+  const deps = createSetupDeps({
+    root: outRoot,
+    gen: "g-1",
+    source: { kind: "dir", dir: "D2", dirSource: openFromInput([fileLike("D2/d2data.mpq", inputBytes)]) },
+    createWorker: harness.createWorker,
+  });
+  const origSetInterval = globalThis.setInterval;
+  let pollingStarted = 0;
+  globalThis.setInterval = (...args) => {
+    pollingStarted++;
+    return origSetInterval(...args);
+  };
+  try {
+    const result = await deps.extract("D2");
+    assert.equal(result.gen, "g-1");
+  } finally {
+    globalThis.setInterval = origSetInterval;
+  }
+  assert.equal(pollingStarted, 0);
+});
+
+test("extract opens and later stops broker loops requested by nested workers", async () => {
+  const outRoot = makeOpfsRoot().root;
+  const input = openFromInput([fileLike("D2/d2data.mpq", enc.encode("nested"))]);
+  let nestedView = null;
+  const seen = [];
+  const harness = createFakeWorkerHarness(({ message, emit }) => {
+    if (message.type !== "start") return;
+    void (async () => {
+      const sab = new SharedArrayBuffer(1024 * 64 + HEADER_BYTES);
+      nestedView = createView(sab);
+      emit({ type: "broker-open", id: "nested-1", sab });
+      encodeRequest(nestedView, { op: READ, path: "/d2data.mpq", offset: 0, length: 6 });
+      Atomics.notify(nestedView.i32, 0, 1);
+      const deadline = Date.now() + 2000;
+      while (Atomics.load(nestedView.i32, 0) !== STATE_RESPONSE) {
+        if (Date.now() > deadline) throw new Error("nested broker timeout");
+        await new Promise((resolve) => setTimeout(resolve, 1));
+      }
+      const response = decodeResponse(nestedView);
+      seen.push(dec.decode(response.data));
+      Atomics.store(nestedView.i32, 0, STATE_IDLE);
+      Atomics.notify(nestedView.i32, 0, 1);
+      const writer = createOpfsWriter(outRoot, message.gen);
+      await writer.writeFile("items.json", enc.encode("{}"));
+      emit({ type: "done", count: 1, gen: message.gen, audio: "wav" });
+    })().catch((err) => emit({ type: "error", message: String(err) }));
+  });
+  const deps = createSetupDeps({
+    root: outRoot,
+    gen: "g-1",
+    source: { kind: "dir", dir: "D2", dirSource: input },
+    createWorker: harness.createWorker,
+  });
+  await deps.extract("D2");
+  assert.deepEqual(seen, ["nested"]);
+  // After done, the nested broker loop is stopped: a new request is not answered.
+  encodeRequest(nestedView, { op: READ, path: "/d2data.mpq", offset: 0, length: 1 });
+  Atomics.notify(nestedView.i32, 0, 1);
+  await new Promise((resolve) => setTimeout(resolve, 25));
+  assert.equal(Atomics.load(nestedView.i32, 0), STATE_REQUEST);
+});
