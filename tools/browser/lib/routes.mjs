@@ -7,6 +7,7 @@ const TYPES = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
   ".mjs": "text/javascript; charset=utf-8",
+  ".cjs": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".json": "application/json; charset=utf-8",
   ".png": "image/png",
@@ -26,8 +27,10 @@ export const contentType = (file) => TYPES[path.extname(file).toLowerCase()] ?? 
 
 /** Safe join under `base`; null if the path escapes it. */
 export function safeJoin(base, rel) {
-  if (rel.includes("\0")) return null;
-  const clean = rel.split("/").filter((s) => s && s !== "." && s !== "..").join("/");
+  if (typeof rel !== "string" || rel.includes("\0") || rel.includes("\\")) return null;
+  const parts = rel.split("/");
+  if (parts.some((s) => s === "..")) return null;
+  const clean = parts.filter((s) => s && s !== ".").join("/");
   const full = path.join(base, clean);
   const resolved = path.resolve(full);
   if (resolved !== path.resolve(base) && !resolved.startsWith(path.resolve(base) + path.sep)) return null;
@@ -54,9 +57,13 @@ export function resolveRoute(pathname, opts) {
     return { file: opts.extractWorker, type: contentType(opts.extractWorker) };
   } else if (pathname.startsWith("/kit/") && kitDir) { base = kitDir; rel = pathname.slice("/kit/".length); }
   else if (pathname.startsWith("/d2/") && dataDir) { base = dataDir; rel = pathname.slice("/d2/".length); }
-  else if ((pathname === "/boot.js" || pathname === "/sw.js" || pathname.startsWith("/shim/")) && shimDir) {
+  else if ((pathname === "/boot.js" || pathname === "/sw.js") && shimDir) {
     base = shimDir;
     rel = pathname.slice(1);
+  } else if (pathname.startsWith("/shim/") && shimDir) {
+    // /shim/<x> maps to <shimDir>/<x> (e.g. /shim/index.js -> shim/index.js).
+    base = shimDir;
+    rel = pathname.slice("/shim/".length);
   } else if (pathname.startsWith("/lib/") && libDir) {
     base = libDir;
     rel = pathname.slice("/lib/".length);

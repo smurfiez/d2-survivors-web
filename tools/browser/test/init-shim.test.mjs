@@ -1,0 +1,374 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { shouldGate, initShim, initSetup } from "../shim/index.js";
+import { installUpdateBridge } from "../shim/bridge-update.js";
+import { installAppBridge } from "../shim/bridge-app.js";
+import { installDesktopBridge } from "../shim/bridge-desktop.js";
+import { createSetupDeps } from "../shim/extract/setup-deps.js";
+import { fakeDirHandle } from "./helpers/fake-opfs.mjs";
+
+const enc = new TextEncoder();
+const ACTIVE = { build: "build-1", manifestHash: "hash-1", gen: "g-1", at: 123 };
+
+function makeRoot(active) {
+  const state = { files: new Map(), dirs: new Set([""]) };
+  if (active !== undefined) {
+    state.dirs.add("d2");
+    const text = typeof active === "string" ? active : JSON.stringify(active);
+    state.files.set("d2/active.json", enc.encode(text));
+  }
+  return fakeDirHandle(state);
+}
+
+function makeBackend(initial = {}) {
+  const calls = [];
+  const puts = [];
+  return {
+    calls,
+    puts,
+    async loadAll() {
+      calls.push("loadAll");
+      return initial;
+    },
+    async put(key, value) {
+      calls.push(["put", key]);
+      puts.push([key, value]);
+    },
+  };
+}
+
+function makeTarget({ search = "", coarse = false, build = "build-1", apiBase = "https://api.example" } = {}) {
+  return {
+    __d2Build: build,
+    __d2ApiBase: apiBase,
+    matchMedia: (query) => ({ matches: coarse && /pointer\s*:\s*coarse/.test(query), media: query }),
+    location: {
+      search,
+      origin: "http://127.0.0.1:5299",
+      assigned: null,
+      assign(path) {
+        this.assigned = path;
+      },
+    },
+    document: { fakeDocument: true },
+    navigator: { language: "en-US", languages: ["en-US"] },
+    performance: { memory: { usedJSHeapSize: 1234 } },
+    close() {
+      this.closed = true;
+    },
+  };
+}
+
+function recordingInstallers(calls) {
+  return {
+    installUpdateBridge(target) {
+      calls.push(["update", target]);
+      return installUpdateBridge(target);
+    },
+    installAppBridge(target, deps) {
+      calls.push(["app", target, deps]);
+      return installAppBridge(target, deps);
+    },
+    installDesktopBridge(target, deps) {
+      calls.push(["desktop", target, deps]);
+      return installDesktopBridge(target, deps);
+    },
+    installTouch(doc) {
+      calls.push(["touch", doc]);
+    },
+    createSetupDeps(config) {
+      calls.push(["setupDeps", config]);
+      return createSetupDeps(config);
+    },
+  };
+}
+
+const flush = async () => {
+  for (let i = 0; i < 8; i++) await Promise.resolve();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+};
+
+test("shouldGate and gated initShim install nothing", async () => {
+  assert.equal(shouldGate(null), true);
+  assert.equal(shouldGate({ manifestHash: "" }), true);
+  assert.equal(shouldGate({ manifestHash: "h" }), false);
+
+  for (const active of [undefined, "{not json", { ...ACTIVE, manifestHash: "" }]) {
+    const calls = [];
+    const backend = makeBackend({ saveCopy: "SAVE" });
+    const target = makeTarget({ coarse: true });
+    const ok = await initShim({
+      root: makeRoot(active),
+      target,
+      backend,
+      installers: recordingInstallers(calls),
+    });
+    assert.equal(ok, false, JSON.stringify(active));
+    assert.deepEqual(calls, []);
+    assert.deepEqual(backend.calls, []);
+    assert.equal(target.d2app, undefined);
+    assert.equal(target.d2update, undefined);
+    assert.equal(target.d2desktop, undefined);
+  }
+});
+
+test("active manifest loads the mirror and wires bridges, online and setup deps", async () => {
+  const calls = [];
+  const root = makeRoot(ACTIVE);
+  const backend = makeBackend({
+    saveCopy: "SAVE-1",
+    saveCopies: JSON.stringify(["SAVE-1"]),
+    session: "tok-123",
+  });
+  const target = makeTarget();
+  const ok = await initShim({
+    root,
+    target,
+    backend,
+    installers: recordingInstallers(calls),
+  });
+  assert.equal(ok, true);
+  assert.deepEqual(backend.calls.slice(0, 1), ["loadAll"]);
+
+  const names = calls.map(([name]) => name);
+  assert.deepEqual(names, ["setupDeps", "update", "app", "desktop"]);
+  assert.equal(target.d2app !== undefined, true);
+  assert.equal(target.d2update !== undefined, true);
+  assert.equal(target.d2desktop !== undefined, true);
+
+  const setupConfig = calls.find(([name]) => name === "setupDeps")[1];
+  assert.equal(setupConfig.root, root);
+  assert.equal(setupConfig.build, "build-1");
+  assert.equal(setupConfig.apiBase, "https://api.example");
+  assert.equal(typeof setupConfig.online.token, "function");
+  assert.equal(setupConfig.online.token(), "tok-123");
+
+  const appDeps = calls.find(([name]) => name === "app")[2];
+  assert.equal(typeof appDeps.replays, "function");
+  assert.equal(typeof appDeps.report, "function");
+  assert.equal(appDeps.facts().platform, "web");
+  assert.deepEqual(Object.keys(appDeps.facts()).sort(), [
+    "asar",
+    "data",
+    "gone",
+    "gpu",
+    "memory",
+    "platform",
+  ]);
+  assert.equal(appDeps.online.token(), "tok-123");
+
+  const desktopDeps = calls.find(([name]) => name === "desktop")[2];
+  assert.equal(desktopDeps.state().platform, "web");
+  assert.equal(desktopDeps.state().version, "build-1");
+
+  // The mirror answers sync-shaped bridge calls from IndexedDB data.
+  assert.equal(target.d2app.saveCopy(), "SAVE-1");
+  assert.equal(target.d2app.saveCopies()[0], "SAVE-1");
+  assert.equal(target.d2app.systemLocale(), "en-US");
+  assert.equal(target.d2app.graves(), null);
+  assert.deepEqual(await target.d2app.report("{}"), { status: 200, error: null });
+  const updateState = await target.d2update.state();
+  assert.equal(updateState.active, false);
+  assert.equal(updateState.status.kind, "current");
+
+  // Writes go through the mirror to the fake backend.
+  target.d2app.persist(true, "SAVE-2");
+  await flush();
+  assert.equal(target.d2app.saveCopy(), "SAVE-2");
+  assert.ok(backend.puts.some(([key, value]) => key === "save" && value === "SAVE-2"));
+
+  // No coarse pointer and no ?touch=1: touch is not installed.
+  assert.equal(names.includes("touch"), false);
+});
+
+test("touch is installed only when shouldEnableTouch says so", async () => {
+  const cases = [
+    { target: makeTarget({ coarse: true }), options: {}, expected: true },
+    { target: makeTarget({ coarse: false, search: "" }), options: {}, expected: false },
+    { target: makeTarget({ coarse: false, search: "?touch=1" }), options: {}, expected: true },
+    { target: makeTarget({ coarse: false, search: "?foo=1&touch=1" }), options: {}, expected: true },
+    { target: makeTarget({ coarse: true }), options: { touch: false }, expected: false },
+  ];
+  for (const { target, options, expected } of cases) {
+    const calls = [];
+    const ok = await initShim({
+      root: makeRoot(ACTIVE),
+      target,
+      backend: makeBackend(),
+      installers: recordingInstallers(calls),
+      ...options,
+    });
+    assert.equal(ok, true);
+    const touchCalls = calls.filter(([name]) => name === "touch");
+    assert.equal(touchCalls.length, expected ? 1 : 0);
+    if (expected) assert.equal(touchCalls[0][1], target.document);
+  }
+});
+
+test("the app bridge drives the replay manager with the real transport and bearer token", async () => {
+  const calls = [];
+  const target = makeTarget({ build: "build-1", apiBase: "https://api.example" });
+  const backend = makeBackend({ session: "tok-123" });
+  const fetchCalls = [];
+  const jsonResponse = (value, status = 200) => ({
+    ok: status >= 200 && status < 300,
+    status,
+    async text() {
+      return JSON.stringify(value);
+    },
+    async arrayBuffer() {
+      return enc.encode(JSON.stringify(value)).buffer;
+    },
+  });
+  const bytesResponse = (bytes) => ({
+    ok: true,
+    status: 200,
+    async arrayBuffer() {
+      return bytes.slice().buffer;
+    },
+    async text() {
+      return "";
+    },
+  });
+  const fakeFetch = async (url, init = {}) => {
+    fetchCalls.push({ url, method: init.method, headers: init.headers, body: init.body });
+    if (url === "https://api.example/v1/replays/lease") {
+      return jsonResponse({ lease: "L1", job: { id: "job-1" }, due: 1e9 });
+    }
+    if (url === "https://api.example/v1/replays/kit/b1") {
+      return bytesResponse(Uint8Array.from([1, 2, 3]));
+    }
+    if (url === "https://api.example/v1/replays/lease/L1") {
+      return jsonResponse({ again: 5 });
+    }
+    if (url === "https://api.example/v1/replays/lease/L1/drop") {
+      return jsonResponse({ ok: true });
+    }
+    return jsonResponse({ error: "unexpected" }, 404);
+  };
+
+  let handlers = null;
+  const posted = [];
+  const spawnCalls = [];
+  const timers = [];
+  const logs = [];
+  const ok = await initShim({
+    root: makeRoot(ACTIVE),
+    target,
+    backend,
+    installers: recordingInstallers(calls),
+    replay: {
+      fetch: fakeFetch,
+      spawn(h) {
+        spawnCalls.push(h);
+        handlers = h;
+        return {
+          postMessage(message) {
+            posted.push(message);
+          },
+          terminate() {},
+        };
+      },
+      gate: { ok: () => true },
+      now: () => 0,
+      timers: {
+        set(fn, ms) {
+          timers.push({ fn, ms });
+          return timers.length;
+        },
+        clear() {},
+      },
+      log: (line) => logs.push(line),
+    },
+  });
+  assert.equal(ok, true);
+
+  target.d2app.replays({
+    on: true,
+    free: true,
+    server: "https://api.example",
+    build: "b1",
+    frameP95: 16,
+  });
+  await flush();
+
+  assert.equal(fetchCalls.length, 2);
+  assert.equal(fetchCalls[0].url, "https://api.example/v1/replays/lease");
+  assert.equal(fetchCalls[0].method, "POST");
+  assert.equal(fetchCalls[0].headers.authorization, "Bearer tok-123");
+  assert.equal(fetchCalls[0].headers["content-type"], "application/json");
+  assert.equal(fetchCalls[0].headers["x-d2s-build"], "build-1");
+  assert.equal(fetchCalls[1].url, "https://api.example/v1/replays/kit/b1");
+  assert.equal(fetchCalls[1].method, "GET");
+
+  assert.equal(spawnCalls.length, 1);
+  assert.equal(posted.length, 1);
+  assert.equal(posted[0].type, "run");
+  assert.deepEqual(posted[0].job, { id: "job-1" });
+  assert.equal(posted[0].publicDir, "/kit/public");
+  assert.equal(posted[0].d2Dir, "/d2");
+  assert.equal(posted[0].due, 1e9);
+
+  handlers.onMessage({ type: "verdict", verdict: { ok: true } });
+  await flush();
+  const verdictCall = fetchCalls.find((call) => call.url === "https://api.example/v1/replays/lease/L1");
+  assert.ok(verdictCall, "verdict submitted to the lease endpoint");
+  assert.equal(verdictCall.method, "POST");
+  assert.equal(verdictCall.headers.authorization, "Bearer tok-123");
+  assert.deepEqual(JSON.parse(verdictCall.body), { verdict: { ok: true } });
+  assert.deepEqual(logs, []);
+});
+
+test("initSetup installs d2desktop over the setup deps and session mirror", async () => {
+  const calls = [];
+  const target = makeTarget({ build: "build-7", apiBase: "https://api.example" });
+  const backend = makeBackend({ session: "setup-tok" });
+  const deps = await initSetup({
+    target,
+    backend,
+    installers: recordingInstallers(calls),
+  });
+  assert.deepEqual(calls.map(([name]) => name), ["setupDeps", "desktop"]);
+  assert.equal(backend.calls[0], "loadAll");
+  const config = calls.find(([name]) => name === "setupDeps")[1];
+  assert.equal(config.build, "build-7");
+  assert.equal(config.apiBase, "https://api.example");
+  assert.equal(config.online.token(), "setup-tok");
+  assert.equal(target.d2desktop !== undefined, true);
+  assert.equal((await target.d2desktop.state()).platform, "web");
+  assert.equal((await target.d2desktop.state()).version, "build-7");
+  assert.equal(await deps.prepare("missing"), false);
+});
+
+test("a prebuilt replay manager seam receives the state from the app bridge", async () => {
+  const calls = [];
+  const target = makeTarget();
+  const states = [];
+  const manager = {
+    setState(state) {
+      states.push(state);
+    },
+    stop() {},
+    pending() {
+      return 0;
+    },
+  };
+  const ok = await initShim({
+    root: makeRoot(ACTIVE),
+    target,
+    backend: makeBackend(),
+    installers: recordingInstallers(calls),
+    replay: manager,
+  });
+  assert.equal(ok, true);
+  target.d2app.replays({
+    on: true,
+    free: false,
+    server: "s",
+    build: "b",
+    frameP95: 12,
+  });
+  assert.deepEqual(states, [
+    { on: true, free: false, server: "s", build: "b", frameP95: 12 },
+  ]);
+});
