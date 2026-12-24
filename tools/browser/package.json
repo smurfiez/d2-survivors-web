@@ -1,0 +1,8 @@
+{
+  "name": "d2s-browser-tools",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "fflate": "^0.8.4"
+  }
+}

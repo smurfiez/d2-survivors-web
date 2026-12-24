@@ -35,6 +35,7 @@ const opts = {
   dataDir: pickDir([dataDir, path.join(os.homedir(), "Library/Application Support/D2 Survivors/d2")]),
   kitDir: pickDir([kitDir]),
   shimDir: path.join(repoRoot, "tools/browser/shim"),
+  libDir: path.join(repoRoot, "tools/browser/lib"),
 };
 
 const server = http.createServer((req, res) => {

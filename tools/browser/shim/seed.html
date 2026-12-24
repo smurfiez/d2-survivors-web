@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>D2 Survivors Web - dev seed</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem; max-width: 40rem; }
+    code { background: #eee; padding: 0 .25em; }
+    #status { margin-top: 1rem; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <h1>Seed OPFS (dev only)</h1>
+  <p>Import a zip of a <code>d2/</code> data directory into this origin's OPFS <code>d2/</code> tree.
+     Later imports overwrite earlier files. Writes the manifest marker last.</p>
+  <input id="zip" type="file" accept=".zip">
+  <pre id="status">Choose a .zip file.</pre>
+  <script type="module" src="/shim/seed.js"></script>
+</body>
+</html>

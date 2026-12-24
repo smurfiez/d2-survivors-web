@@ -40,7 +40,7 @@ export function safeJoin(base, rel) {
  * @returns {{file: string, type: string} | null}
  */
 export function resolveRoute(pathname, opts) {
-  const { webDir, dataDir = null, kitDir = null, shimDir = null } = opts;
+  const { webDir, dataDir = null, kitDir = null, shimDir = null, libDir = null } = opts;
   let rel = null;
   let base = webDir;
 
@@ -55,6 +55,9 @@ export function resolveRoute(pathname, opts) {
   else if ((pathname === "/boot.js" || pathname === "/sw.js" || pathname.startsWith("/shim/")) && shimDir) {
     base = shimDir;
     rel = pathname.slice(1);
+  } else if (pathname.startsWith("/lib/") && libDir) {
+    base = libDir;
+    rel = pathname.slice("/lib/".length);
   } else {
     // root-level files of the web tree (favicon, manifest.json, fonts-*, ...)
     if (!/^\/(favicon[^/]*|icon-[^/]+|apple-touch-icon\.png|manifest\.json|changelog\.json|site\.json|robots\.txt|sitemap\.xml|llms\.txt)$/.test(pathname)
