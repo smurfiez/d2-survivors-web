@@ -1426,6 +1426,7 @@ function startSyncPage() {
       );
       return;
     }
+    resetSend();
     cancelReceive({ clearStaging: false });
     const attempt = state.receive.attempt;
     state.receive.controller = new AbortController();
@@ -1507,6 +1508,7 @@ function startSyncPage() {
 
   const runManualImport = async (file) => {
     if (!file || state.receive.importing) return;
+    resetSend();
     cancelReceive({ clearStaging: true });
     const attempt = state.receive.attempt;
     state.receive.controller = null;
