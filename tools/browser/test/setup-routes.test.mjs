@@ -1,0 +1,814 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { headersFor, resolveSetupRoute } from "../lib/setup-routes.mjs";
+import {
+  createSetupDeps,
+  finalizeGeneration,
+  handleBrokerRequest,
+  hashGeneration,
+  inspectInstallNames,
+} from "../shim/extract/setup-deps.js";
+import {
+  createView,
+  decodeResponse,
+  encodeRequest,
+  HEADER_BYTES,
+  READ,
+  READDIR,
+  STAT,
+  STATE_IDLE,
+  STATE_REQUEST,
+  STATE_RESPONSE,
+} from "../shim/extract/protocol.js";
+import { openFromInput } from "../shim/extract/dir-source.js";
+import { createOpfsWriter } from "../shim/extract/opfs-writer.js";
+import { manifestHash } from "../shim/asset-pack.mjs";
+import { readActive } from "../shim/opfs.js";
+import { fakeDirHandle } from "./helpers/fake-opfs.mjs";
+
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+
+const ALL_CLASSIC_MPQS = [
+  "d2data.mpq",
+  "d2char.mpq",
+  "d2sfx.mpq",
+  "d2exp.mpq",
+  "patch_d2.mpq",
+  "d2music.mpq",
+  "d2xmusic.mpq",
+  "d2speech.mpq",
+  "d2xtalk.mpq",
+];
+
+function handleWithName(root, name) {
+  const handle = fakeDirHandle(root);
+  Object.defineProperty(handle, "name", { value: name, configurable: true });
+  return handle;
+}
+
+// fake-opfs.mjs has no createWritable(); opfs.writeOpfsFile (activation) needs
+// it. Wrap its handles the same way asset-pack.test.mjs does.
+function wrapFile(raw, state, path) {
+  return {
+    kind: "file",
+    get name() {
+      return raw.name;
+    },
+    getFile() {
+      return raw.getFile();
+    },
+    createSyncAccessHandle() {
+      return raw.createSyncAccessHandle();
+    },
+    async createWritable() {
+      let buf = new Uint8Array(0);
+      return {
+        async write(data) {
+          if (typeof data === "string") buf = enc.encode(data);
+          else if (data instanceof Uint8Array) buf = data.slice();
+          else buf = new Uint8Array(data).slice();
+        },
+        async close() {
+          state.files.set(path, buf.slice());
+        },
+      };
+    },
+  };
+}
+
+function wrapDir(raw, state, prefix = "") {
+  const childPath = (name) => (prefix ? `${prefix}/${name}` : name);
+  const wrapped = {
+    kind: "directory",
+    get name() {
+      return raw.name;
+    },
+    get files() {
+      return state.files;
+    },
+    get dirs() {
+      return state.dirs;
+    },
+    async getDirectoryHandle(name, opts) {
+      return wrapDir(await raw.getDirectoryHandle(name, opts), state, childPath(name));
+    },
+    async getFileHandle(name, opts) {
+      return wrapFile(await raw.getFileHandle(name, opts), state, childPath(name));
+    },
+    removeEntry(name, opts) {
+      return raw.removeEntry(name, opts);
+    },
+    async *entries() {
+      for await (const [name, handle] of raw.entries()) {
+        const rel = childPath(name);
+        yield [name, handle.kind === "directory" ? wrapDir(handle, state, rel) : wrapFile(handle, state, rel)];
+      }
+    },
+    async *keys() {
+      for await (const name of raw.keys()) yield name;
+    },
+    async *values() {
+      for await (const [, handle] of wrapped.entries()) yield handle;
+    },
+    [Symbol.asyncIterator]() {
+      return wrapped.entries();
+    },
+  };
+  return wrapped;
+}
+
+function makeOpfsRoot() {
+  const state = { files: new Map(), dirs: new Set([""]) };
+  return { root: wrapDir(fakeDirHandle(state), state), state };
+}
+
+function fileLike(relativePath, data) {
+  return {
+    name: relativePath.split("/").pop(),
+    webkitRelativePath: relativePath,
+    size: data.length,
+    slice(start = 0, end = data.length) {
+      const s = Math.max(0, Math.min(start ?? 0, data.length));
+      const e = Math.max(s, Math.min(end ?? data.length, data.length));
+      return {
+        async arrayBuffer() {
+          return data.slice(s, e).buffer;
+        },
+      };
+    },
+  };
+}
+
+function createFakeWorkerHarness(behavior) {
+  const instances = [];
+  function createWorker(url, options) {
+    const listeners = { message: [], error: [] };
+    const worker = {
+      url,
+      options,
+      posted: [],
+      terminated: false,
+      addEventListener(type, fn) {
+        (listeners[type] ??= []).push(fn);
+      },
+      postMessage(message) {
+        this.posted.push(message);
+        if (behavior) {
+          behavior({
+            worker: this,
+            message,
+            emit: (data) => {
+              for (const fn of listeners.message) fn({ data });
+            },
+            emitError: (error) => {
+              for (const fn of listeners.error) fn(error);
+            },
+          });
+        }
+      },
+      terminate() {
+        this.terminated = true;
+      },
+    };
+    instances.push(worker);
+    return worker;
+  }
+  return { createWorker, instances };
+}
+
+function fakeSource() {
+  return {
+    kind: "dir",
+    dir: "Diablo II",
+    names: ["d2data.mpq"],
+    dirSource: {
+      async read() {
+        return new Uint8Array(0);
+      },
+      async stat() {
+        return { size: 0 };
+      },
+      async readdir() {
+        return [];
+      },
+    },
+  };
+}
+
+function inputFiles(extra = {}) {
+  const names = ["d2data.mpq", "d2char.mpq", "d2sfx.mpq", "d2exp.mpq", "patch_d2.mpq", ...Object.keys(extra)];
+  return names.map((name) => ({
+    name,
+    webkitRelativePath: `D2/${name}`,
+    size: extra[name]?.length ?? 1,
+  }));
+}
+
+// --- setup routes / headers -------------------------------------------------
+
+test("COOP/COEP only on setup", () => {
+  assert.equal(headersFor("/setup.html")["Cross-Origin-Embedder-Policy"], "require-corp");
+  assert.equal(headersFor("/play/index.html")["Cross-Origin-Embedder-Policy"], undefined);
+  assert.match(resolveSetupRoute("/setup.html").file, /desktop\/dist\/setup\//);
+});
+
+test("headersFor adds both isolation headers to setup routes only", () => {
+  const isolation = {
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Embedder-Policy": "require-corp",
+  };
+  for (const pathname of [
+    "/setup.html",
+    "/setup/",
+    "/setup/setup.js",
+    "/setup/setup.css",
+    "/setup.html?reason=first",
+  ]) {
+    assert.deepEqual(headersFor(pathname), isolation, pathname);
+  }
+  for (const pathname of [
+    "/",
+    "/play/",
+    "/play/index.html",
+    "/shim/boot.js",
+    "/setup",
+    "/setup-evil.html",
+    "/setupx/a.js",
+    "/setup/../play/index.html",
+    null,
+    42,
+  ]) {
+    assert.deepEqual(headersFor(pathname), {}, String(pathname));
+    assert.equal(headersFor(pathname)["Cross-Origin-opener-Policy"], undefined);
+    assert.equal(headersFor(pathname)["Cross-Origin-Embedder-Policy"], undefined);
+  }
+});
+
+test("resolveSetupRoute serves the desktop setup page and assets", () => {
+  const index = resolveSetupRoute("/setup.html");
+  assert.match(index.file, /extracted\/desktop\/dist\/setup\/index\.html$/);
+  assert.equal(index.type, "text/html; charset=utf-8");
+  assert.deepEqual(resolveSetupRoute("/setup/"), index);
+  assert.deepEqual(resolveSetupRoute("/setup/index.html"), index);
+
+  const js = resolveSetupRoute("/setup/setup.js");
+  assert.match(js.file, /extracted\/desktop\/dist\/setup\/setup\.js$/);
+  assert.match(js.type, /javascript/);
+
+  const css = resolveSetupRoute("/setup/setup.css");
+  assert.match(css.type, /text\/css/);
+
+  const font = resolveSetupRoute("/setup/Galmuri11-Bold-DIZAWR6A.woff2");
+  assert.equal(font.type, "font/woff2");
+
+  assert.equal(resolveSetupRoute("/setup/missing.js"), null);
+  assert.equal(resolveSetupRoute("/play/index.html"), null);
+  assert.equal(resolveSetupRoute("/"), null);
+  assert.equal(resolveSetupRoute("/setup"), null);
+});
+
+test("resolveSetupRoute rejects traversal and unsafe paths", () => {
+  for (const pathname of [
+    "/setup/../main.cjs",
+    "/setup/../../web/index.html",
+    "/setup/%2e%2e/main.cjs",
+    "/setup/%2e%2e%2fmain.cjs",
+    "/setup/..%5cmain.cjs",
+    "/setup/a%00b.js",
+    "/setup/./setup.js",
+    "/setup//setup.js",
+    "/setup/%zz",
+    null,
+    42,
+    "",
+  ]) {
+    assert.equal(resolveSetupRoute(pathname), null, String(pathname));
+  }
+});
+
+// --- install inspection -----------------------------------------------------
+
+test("inspectInstallNames matches checkInstall verdicts", () => {
+  const ok = inspectInstallNames("Diablo II", ALL_CLASSIC_MPQS);
+  assert.deepEqual(ok, { dir: "Diablo II", ok: true, kind: "classic", message: null, warning: null });
+
+  // Case-insensitive names and optional music/speech warning.
+  const noOptional = inspectInstallNames("Diablo II", ["D2DATA.MPQ", "D2CHAR.MPQ", "D2SFX.MPQ", "D2EXP.MPQ", "PATCH_D2.MPQ"]);
+  assert.equal(noOptional.ok, true);
+  assert.equal(noOptional.kind, "classic");
+  assert.match(noOptional.warning, /d2music\.mpq, d2xmusic\.mpq, d2speech\.mpq, d2xtalk\.mpq are missing/);
+
+  const noExpansion = inspectInstallNames("D2", ["d2data.mpq", "d2char.mpq", "d2sfx.mpq", "patch_d2.mpq"]);
+  assert.equal(noExpansion.ok, false);
+  assert.equal(noExpansion.dir, "D2");
+  assert.match(noExpansion.message, /d2exp\.mpq is missing/);
+  assert.equal("kind" in noExpansion, false);
+
+  const noPatch = inspectInstallNames("D2", ["d2data.mpq", "d2char.mpq", "d2sfx.mpq", "d2exp.mpq"]);
+  assert.equal(noPatch.ok, false);
+  assert.match(noPatch.message, /patch_d2\.mpq is missing/);
+
+  const noBase = inspectInstallNames("D2", ["d2data.mpq", "d2exp.mpq", "patch_d2.mpq"]);
+  assert.equal(noBase.ok, false);
+  assert.match(noBase.message, /d2char\.mpq, d2sfx\.mpq are missing from that folder/);
+
+  const d2r = inspectInstallNames("D2R", ["Data", "D2R.exe"]);
+  assert.deepEqual(d2r, { dir: "D2R", ok: true, kind: "d2r", message: null, warning: null });
+
+  const wrong = inspectInstallNames("Other", ["readme.txt", "diablo iii.exe"]);
+  assert.equal(wrong.ok, false);
+  assert.match(wrong.message, /Diablo III/);
+
+  const none = inspectInstallNames("Other", ["readme.txt"]);
+  assert.equal(none.ok, false);
+  assert.match(none.message, /isn.t a Diablo II install/);
+});
+
+// --- sync-FS broker (setup page side) --------------------------------------
+
+test("handleBrokerRequest answers READ/STAT/READDIR and errors over the SAB protocol", async () => {
+  const bytes = Uint8Array.from([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  const source = openFromInput([fileLike("D2/Data/a.data", bytes)]);
+  const view = createView(new SharedArrayBuffer(4096));
+  const reset = () => Atomics.store(view.i32, 0, STATE_IDLE);
+
+  assert.equal(await handleBrokerRequest(view, source), false);
+
+  encodeRequest(view, { op: READ, path: "/Data/a.data", offset: 2, length: 4 });
+  assert.equal(Atomics.load(view.i32, 0), STATE_REQUEST);
+  assert.equal(await handleBrokerRequest(view, source), true);
+  // The page leaves STATE_RESPONSE in place; the worker resets it to IDLE after decoding.
+  assert.equal(Atomics.load(view.i32, 0), STATE_RESPONSE);
+  let response = decodeResponse(view);
+  assert.equal(response.status, 0);
+  assert.deepEqual([...response.data], [2, 3, 4, 5]);
+  reset();
+
+  encodeRequest(view, { op: STAT, path: "/Data/a.data" });
+  assert.equal(await handleBrokerRequest(view, source), true);
+  response = decodeResponse(view);
+  assert.equal(response.status, 0);
+  assert.deepEqual(JSON.parse(dec.decode(response.data)), { size: 10 });
+  reset();
+
+  encodeRequest(view, { op: READDIR, path: "/" });
+  assert.equal(await handleBrokerRequest(view, source), true);
+  response = decodeResponse(view);
+  assert.equal(response.status, 0);
+  assert.deepEqual(JSON.parse(dec.decode(response.data)), ["Data"]);
+  reset();
+
+  encodeRequest(view, { op: READ, path: "/Data/missing", offset: 0, length: 4 });
+  assert.equal(await handleBrokerRequest(view, source), true);
+  response = decodeResponse(view);
+  assert.equal(response.status, 1);
+  assert.match(dec.decode(response.data), /no such file or directory/);
+  reset();
+
+  // The pending request is refused with an error status when the source throws.
+  encodeRequest(view, { op: READ, path: "/Data/a.data", offset: 0, length: 1 });
+  const failing = { async read() { throw new Error("boom"); }, async stat() {}, async readdir() {} };
+  assert.equal(await handleBrokerRequest(view, failing), true);
+  response = decodeResponse(view);
+  assert.equal(response.status, 3);
+  assert.match(dec.decode(response.data), /boom/);
+
+  // Responses are clamped to the payload region so encodeResponse never overflows.
+  const small = createView(new SharedArrayBuffer(HEADER_BYTES + 8));
+  encodeRequest(small, { op: READ, path: "/a", offset: 0, length: 10 });
+  const big = {
+    async read() {
+      return Uint8Array.from([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    },
+    async stat() {
+      return { size: 10 };
+    },
+    async readdir() {
+      return [];
+    },
+  };
+  assert.equal(await handleBrokerRequest(small, big), true);
+  response = decodeResponse(small);
+  assert.equal(response.status, 0);
+  assert.deepEqual([...response.data], [0, 1, 2, 3, 4, 5, 6, 7]);
+});
+
+// --- generation hashing / activation ---------------------------------------
+
+test("hashGeneration hashes d2/<gen> files and finalizeGeneration activates last", async () => {
+  const root = makeOpfsRoot().root;
+  const writer = createOpfsWriter(root, "g-1");
+  await writer.writeFile("items.json", enc.encode('{"a":1}'));
+  await writer.writeFile("sounds/foo.m4a", enc.encode("audio-bytes"));
+
+  const { files, manifestHash: hash } = await hashGeneration(root, "g-1");
+  assert.deepEqual(files.map((file) => file.path), ["items.json", "sounds/foo.m4a"]);
+  assert.deepEqual(files.map((file) => file.size), [7, 11]);
+  assert.equal(files[0].sha256, createHash("sha256").update(enc.encode('{"a":1}')).digest("hex"));
+  assert.equal(files[1].sha256, createHash("sha256").update(enc.encode("audio-bytes")).digest("hex"));
+  assert.equal(hash, await manifestHash({ files }));
+  // Hashing alone never activates.
+  assert.equal(root.files.has("d2/active.json"), false);
+
+  const finalized = await finalizeGeneration(root, { gen: "g-1", build: "b1" });
+  assert.equal(finalized.manifestHash, hash);
+  const active = await readActive(root);
+  assert.equal(active.build, "b1");
+  assert.equal(active.gen, "g-1");
+  assert.equal(active.manifestHash, hash);
+  assert.equal(typeof active.at, "number");
+});
+
+test("finalizeGeneration failure leaves the previous generation active", async () => {
+  const root = makeOpfsRoot().root;
+  const oldPointer = { build: "old", manifestHash: "old-hash", gen: "g-old", at: 123 };
+  root.files.set("d2/active.json", enc.encode(JSON.stringify(oldPointer)));
+  root.dirs.add("d2");
+  root.dirs.add("d2/g-old");
+  root.files.set("d2/g-old/keep.txt", enc.encode("old"));
+  const writer = createOpfsWriter(root, "g-new");
+  await writer.writeFile("partial.bin", enc.encode("partial"));
+
+  await assert.rejects(
+    () =>
+      finalizeGeneration(root, {
+        gen: "g-new",
+        build: "b2",
+        sha256: async () => {
+          throw new Error("hash failed");
+        },
+      }),
+    /hash failed/,
+  );
+  assert.deepEqual(JSON.parse(dec.decode(root.files.get("d2/active.json"))), oldPointer);
+  assert.equal(dec.decode(root.files.get("d2/g-old/keep.txt")), "old");
+});
+
+// --- setup deps -------------------------------------------------------------
+
+test("createSetupDeps state, play/navigate, report and shape", async () => {
+  const calls = [];
+  const deps = createSetupDeps({
+    build: "20261224.1",
+    navigate: (path) => {
+      calls.push(path);
+      return "navigated";
+    },
+  });
+  assert.deepEqual(Object.keys(deps).sort(), [
+    "cancel",
+    "extract",
+    "navigate",
+    "pickFolder",
+    "play",
+    "prepare",
+    "report",
+    "state",
+  ]);
+  assert.deepEqual(deps.state(), {
+    reason: null,
+    install: null,
+    art: true,
+    canReturn: false,
+    platform: "web",
+    version: "20261224.1",
+    home: "/",
+  });
+  assert.equal(deps.play(), "navigated");
+  assert.deepEqual(calls, ["/play/"]);
+  assert.equal(deps.navigate("/other"), "navigated");
+  assert.deepEqual(calls, ["/play/", "/other"]);
+  assert.deepEqual(await deps.report('{"text":"x"}'), { status: "ok", error: null });
+
+  const custom = { status: 200, error: null };
+  const delegated = createSetupDeps({
+    build: "b",
+    report: (body) => {
+      calls.push(body);
+      return custom;
+    },
+  });
+  assert.equal(await delegated.report("body"), custom);
+  assert.equal(calls.at(-1), "body");
+});
+
+test("state version uses deps.build, then globalThis.__d2Build, then dev", () => {
+  const had = Object.prototype.hasOwnProperty.call(globalThis, "__d2Build");
+  const previous = globalThis.__d2Build;
+  try {
+    delete globalThis.__d2Build;
+    assert.equal(createSetupDeps().state().version, "dev");
+    globalThis.__d2Build = "fork-123";
+    assert.equal(createSetupDeps().state().version, "fork-123");
+    assert.equal(createSetupDeps({ build: "explicit" }).state().version, "explicit");
+  } finally {
+    if (had) globalThis.__d2Build = previous;
+    else delete globalThis.__d2Build;
+  }
+});
+
+test("pickFolder inspects a picked directory handle like checkInstall", async () => {
+  const root = { files: new Map(), dirs: new Set([""]) };
+  for (const name of ALL_CLASSIC_MPQS) root.files.set(name, new Uint8Array(1));
+  root.dirs.add("sub");
+  const deps = createSetupDeps({
+    showDirectoryPicker: async () => handleWithName(root, "Diablo II"),
+  });
+  const check = await deps.pickFolder();
+  assert.equal(check.ok, true);
+  assert.equal(check.dir, "Diablo II");
+  assert.equal(check.kind, "classic");
+  assert.equal(check.message, null);
+  assert.equal(check.warning, null);
+  assert.ok(check.files.includes("d2data.mpq"));
+  assert.equal(await deps.prepare("Diablo II"), true);
+  assert.equal(await deps.prepare("Other"), false);
+});
+
+test("pickFolder returns null on cancel and falls back to webkitdirectory input", async () => {
+  const abort = createSetupDeps({
+    showDirectoryPicker: async () => {
+      const err = new Error("cancel");
+      err.name = "AbortError";
+      throw err;
+    },
+  });
+  assert.equal(await abort.pickFolder(), null);
+
+  const files = inputFiles({ "readme.txt": "hi" });
+  const fallback = createSetupDeps({
+    showDirectoryPicker: async () => {
+      const err = new Error("no picker");
+      err.name = "SecurityError";
+      throw err;
+    },
+    pickInputFiles: async () => files,
+  });
+  const check = await fallback.pickFolder();
+  assert.equal(check.ok, true);
+  assert.equal(check.dir, "D2");
+  assert.equal(check.kind, "classic");
+  assert.match(check.warning, /missing: the game plays without that music or speech/);
+
+  const empty = createSetupDeps({ pickInputFiles: async () => [] });
+  assert.equal(await empty.pickFolder(), null);
+
+  const noPicker = createSetupDeps({ pickInputFiles: async () => files });
+  assert.equal((await noPicker.pickFolder()).dir, "D2");
+
+  const custom = { ok: true, dir: "x", kind: "d2r", message: null, warning: null };
+  const seam = createSetupDeps({ pickFolder: async () => custom });
+  assert.equal(await seam.pickFolder(), custom);
+});
+
+test("extract runs the module worker, forwards progress, hashes and activates on done", async () => {
+  const root = makeOpfsRoot().root;
+  const harness = createFakeWorkerHarness(({ message, emit }) => {
+    if (message.type !== "start") return;
+    void (async () => {
+      const writer = createOpfsWriter(root, message.gen);
+      await writer.writeFile("items.json", enc.encode('{"ok":true}'));
+      emit({
+        type: "progress",
+        message: { type: "progress", steps: [{ name: "d2data", state: "running" }] },
+      });
+      await writer.writeFile("sounds/foo.m4a", enc.encode("abc"));
+      emit({ type: "done", count: 2, gen: message.gen, audio: "m4a", includeMusic: true });
+    })().catch((err) => emit({ type: "error", message: String(err) }));
+  });
+  const deps = createSetupDeps({
+    build: "b1",
+    root,
+    gen: "g-1",
+    source: fakeSource(),
+    createWorker: harness.createWorker,
+    brokerIntervalMs: 5,
+  });
+  const progress = [];
+  const result = await deps.extract("Diablo II", (event) => progress.push(event));
+
+  assert.equal(harness.instances.length, 1);
+  const worker = harness.instances[0];
+  assert.equal(worker.url, "/shim/extract/extractor.worker.js");
+  assert.deepEqual(worker.options, { type: "module" });
+  const start = worker.posted[0];
+  assert.equal(start.type, "start");
+  assert.equal(start.source, "dir");
+  assert.deepEqual(start.names, []);
+  assert.equal(start.gen, "g-1");
+  assert.deepEqual(start.options, { gen: "g-1", includeMusic: true, compression: "fast" });
+  assert.ok(start.sab instanceof SharedArrayBuffer);
+  assert.ok(start.sab.byteLength >= 1024 * 1024 + HEADER_BYTES);
+  assert.equal(worker.terminated, true);
+
+  assert.equal(progress.length, 2);
+  assert.deepEqual(progress[0], {
+    type: "progress",
+    steps: [{ name: "d2data", state: "running" }],
+  });
+  assert.deepEqual(Object.keys(progress[1]).sort(), ["seconds", "type"]);
+  assert.equal(progress[1].type, "done");
+  assert.equal(typeof progress[1].seconds, "number");
+
+  const { files, manifestHash: expected } = await hashGeneration(root, "g-1");
+  assert.deepEqual(files.map((file) => file.path), ["items.json", "sounds/foo.m4a"]);
+  const active = await readActive(root);
+  assert.equal(active.build, "b1");
+  assert.equal(active.gen, "g-1");
+  assert.equal(active.manifestHash, expected);
+  assert.equal(result.gen, "g-1");
+  assert.equal(result.count, 2);
+  assert.equal(result.audio, "m4a");
+  assert.equal(result.includeMusic, true);
+  assert.equal(result.manifestHash, expected);
+  assert.equal(result.active.manifestHash, expected);
+  assert.equal(result.active.gen, "g-1");
+});
+
+test("extract allocates a generation when deps.gen is absent", async () => {
+  const root = makeOpfsRoot().root;
+  const harness = createFakeWorkerHarness(({ message, emit }) => {
+    if (message.type !== "start") return;
+    void (async () => {
+      const writer = createOpfsWriter(root, message.gen);
+      await writer.writeFile("audio.json", enc.encode("{}"));
+      emit({ type: "done", count: 1, gen: message.gen, audio: "wav", warning: "wav fallback", includeMusic: false });
+    })().catch((err) => emit({ type: "error", message: String(err) }));
+  });
+  const deps = createSetupDeps({
+    build: "b2",
+    root,
+    source: fakeSource(),
+    includeMusic: false,
+    createWorker: harness.createWorker,
+    brokerIntervalMs: 5,
+  });
+  const result = await deps.extract("Diablo II");
+  assert.match(result.gen, /^g-\d+$/);
+  assert.equal(result.warning, "wav fallback");
+  const start = harness.instances[0].posted[0];
+  assert.equal(start.gen, result.gen);
+  assert.equal(start.options.includeMusic, false);
+  const active = await readActive(root);
+  assert.equal(active.gen, result.gen);
+  assert.equal(active.build, "b2");
+  assert.equal(active.manifestHash, result.manifestHash);
+});
+
+test("extract rejects worker errors without activating a generation", async () => {
+  const root = makeOpfsRoot().root;
+  const oldPointer = { build: "old", manifestHash: "old-hash", gen: "g-old", at: 123 };
+  root.files.set("d2/active.json", enc.encode(JSON.stringify(oldPointer)));
+  root.dirs.add("d2");
+  root.dirs.add("d2/g-old");
+  root.files.set("d2/g-old/keep.txt", enc.encode("old"));
+  const harness = createFakeWorkerHarness(({ message, emit }) => {
+    if (message.type !== "start") return;
+    void (async () => {
+      const writer = createOpfsWriter(root, message.gen);
+      await writer.writeFile("partial.bin", enc.encode("partial"));
+      emit({ type: "progress", message: { type: "progress", steps: [{ name: "d2data", state: "running" }] } });
+      emit({ type: "error", message: "extraction exploded" });
+    })();
+  });
+  const deps = createSetupDeps({
+    build: "b2",
+    root,
+    gen: "g-new",
+    source: fakeSource(),
+    createWorker: harness.createWorker,
+    brokerIntervalMs: 5,
+  });
+  const progress = [];
+  await assert.rejects(
+    () => deps.extract("Diablo II", (event) => progress.push(event)),
+    /extraction exploded/,
+  );
+  assert.deepEqual(JSON.parse(dec.decode(root.files.get("d2/active.json"))), oldPointer);
+  assert.equal(dec.decode(root.files.get("d2/g-old/keep.txt")), "old");
+  assert.equal(root.files.has("d2/g-new/active.json"), false);
+  assert.equal(harness.instances[0].terminated, true);
+  assert.equal(progress.some((event) => event.type === "done"), false);
+});
+
+test("extract rejects if hashing fails after done and does not activate", async () => {
+  const root = makeOpfsRoot().root;
+  const oldPointer = { build: "old", manifestHash: "old-hash", gen: "g-old", at: 123 };
+  root.files.set("d2/active.json", enc.encode(JSON.stringify(oldPointer)));
+  root.dirs.add("d2");
+  root.dirs.add("d2/g-old");
+  const harness = createFakeWorkerHarness(({ message, emit }) => {
+    if (message.type !== "start") return;
+    void (async () => {
+      const writer = createOpfsWriter(root, message.gen);
+      await writer.writeFile("items.json", enc.encode("{}"));
+      emit({ type: "done", count: 1, gen: message.gen, audio: "m4a", includeMusic: true });
+    })().catch((err) => emit({ type: "error", message: String(err) }));
+  });
+  const deps = createSetupDeps({
+    build: "b2",
+    root,
+    gen: "g-new",
+    source: fakeSource(),
+    createWorker: harness.createWorker,
+    brokerIntervalMs: 5,
+    sha256: async () => {
+      throw new Error("hash boom");
+    },
+  });
+  const progress = [];
+  await assert.rejects(
+    () => deps.extract("Diablo II", (event) => progress.push(event)),
+    /hash boom/,
+  );
+  assert.deepEqual(JSON.parse(dec.decode(root.files.get("d2/active.json"))), oldPointer);
+  assert.equal(progress.some((event) => event.type === "done"), false);
+});
+
+test("cancel terminates the worker, emits cancelled and leaves active untouched", async () => {
+  const root = makeOpfsRoot().root;
+  const harness = createFakeWorkerHarness(({ message }) => {
+    if (message.type !== "start") return;
+    void (async () => {
+      const writer = createOpfsWriter(root, message.gen);
+      await writer.writeFile("partial.bin", enc.encode("partial"));
+    })();
+  });
+  const deps = createSetupDeps({
+    root,
+    gen: "g-1",
+    source: fakeSource(),
+    createWorker: harness.createWorker,
+    brokerIntervalMs: 5,
+  });
+  const progress = [];
+  const pending = deps.extract("Diablo II", (event) => progress.push(event));
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  deps.cancel();
+  assert.deepEqual(await pending, { cancelled: true });
+  assert.deepEqual(progress, [{ type: "cancelled" }]);
+  assert.equal(harness.instances.length, 1);
+  assert.equal(harness.instances[0].terminated, true);
+  assert.equal(root.files.has("d2/active.json"), false);
+  deps.cancel();
+});
+
+test("extract broker loop answers worker SAB requests from the input directory source", async () => {
+  const inputBytes = enc.encode("hello input");
+  const inputHandle = openFromInput([fileLike("D2/d2data.mpq", inputBytes)]);
+  const outRoot = makeOpfsRoot().root;
+  const seen = [];
+  const harness = createFakeWorkerHarness(({ message, emit }) => {
+    if (message.type !== "start") return;
+    void (async () => {
+      const view = createView(message.sab);
+      async function call(op, path, offset, length) {
+        encodeRequest(view, { op, path, offset, length });
+        const deadline = Date.now() + 2000;
+        while (Atomics.load(view.i32, 0) !== STATE_RESPONSE) {
+          if (Date.now() > deadline) throw new Error(`broker timeout for ${path}`);
+          await new Promise((resolve) => setTimeout(resolve, 1));
+        }
+        const response = decodeResponse(view);
+        Atomics.store(view.i32, 0, STATE_IDLE);
+        Atomics.notify(view.i32, 0, 1);
+        return response;
+      }
+      const stat = await call(STAT, "/d2data.mpq", 0, 0);
+      seen.push(["stat", stat.status, JSON.parse(dec.decode(stat.data))]);
+      const read = await call(READ, "/d2data.mpq", 6, 5);
+      seen.push(["read", read.status, dec.decode(read.data)]);
+      const list = await call(READDIR, "/", 0, 0);
+      seen.push(["readdir", list.status, JSON.parse(dec.decode(list.data))]);
+      const writer = createOpfsWriter(outRoot, message.gen);
+      await writer.writeFile("items.json", enc.encode("{}"));
+      emit({ type: "done", count: 1, gen: message.gen, audio: "wav" });
+    })().catch((err) => emit({ type: "error", message: String(err) }));
+  });
+  const deps = createSetupDeps({
+    build: "b1",
+    root: outRoot,
+    gen: "g-1",
+    source: { kind: "dir", dir: "D2", dirSource: inputHandle },
+    includeMusic: false,
+    createWorker: harness.createWorker,
+    brokerIntervalMs: 2,
+  });
+  const result = await deps.extract("D2");
+  assert.deepEqual(seen, [
+    ["stat", 0, { size: inputBytes.length }],
+    ["read", 0, "input"],
+    ["readdir", 0, ["d2data.mpq"]],
+  ]);
+  assert.deepEqual(harness.instances[0].posted[0].options, {
+    gen: "g-1",
+    includeMusic: false,
+    compression: "fast",
+  });
+  assert.equal(result.gen, "g-1");
+  const active = await readActive(outRoot);
+  assert.equal(active.gen, "g-1");
+  assert.equal(active.build, "b1");
+});
