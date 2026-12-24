@@ -5,7 +5,18 @@ import { gunzipSync, inflateSync, deflateSync, inflateRawSync } from "../shim/no
 import { createHash } from "../shim/node/crypto.js";
 import posix, { join as namedJoin, dirname, basename, extname, resolve, relative } from "../shim/node/path.js";
 import { fileURLToPath, pathToFileURL } from "../shim/node/url.js";
-import { createFs, setVfs, readFileSync as fsRead } from "../shim/node/fs.js";
+import fsDefault, {
+  createFs,
+  setVfs,
+  readFileSync as fsRead,
+  openSync,
+  readSync,
+  closeSync,
+  writeFileSync,
+  appendFileSync,
+  existsSync as fsExists,
+  statSync as fsStat,
+} from "../shim/node/fs.js";
 import { createInterface } from "../shim/node/readline.js";
 import { execFileSync, spawn } from "../shim/node/child_process.js";
 import { availableParallelism } from "../shim/node/os.js";
@@ -153,4 +164,138 @@ test("os, timers, worker_threads and stubs", async () => {
   assert.throws(() => createInterface({}), /not available in the browser/);
   assert.throws(() => execFileSync("git", []), /not available in the browser/);
   assert.throws(() => spawn("x"), /not available in the browser/);
+});
+
+test("fs shim exposes the fd and write API on named, default and createFs objects", () => {
+  const names = ["readFileSync", "existsSync", "readdirSync", "statSync", "openSync", "readSync", "closeSync", "writeFileSync", "appendFileSync"];
+  for (const name of names) assert.equal(typeof fsDefault[name], "function", `default.${name}`);
+  assert.equal(typeof openSync, "function");
+  assert.equal(typeof readSync, "function");
+  assert.equal(typeof closeSync, "function");
+  assert.equal(typeof writeFileSync, "function");
+  assert.equal(typeof appendFileSync, "function");
+  assert.equal(typeof fsExists, "function");
+  assert.equal(typeof fsStat, "function");
+  const inst = createFs(fakeVfs());
+  for (const name of names) assert.equal(typeof inst[name], "function", `createFs.${name}`);
+});
+
+test("fs openSync/readSync/closeSync read bytes at explicit and tracked positions", () => {
+  setVfs(null);
+  const p = "/tmp/fs-shim-fd.bin";
+  writeFileSync(p, Uint8Array.from({ length: 10 }, (_, i) => 65 + i));
+  const fd = openSync(p, "r");
+
+  const head = new Uint8Array(4);
+  assert.equal(readSync(fd, head, 0, 4, 0), 4);
+  assert.deepEqual([...head], [65, 66, 67, 68]);
+  assert.equal(readSync(fd, head, 0, 4, 5), 4);
+  assert.deepEqual([...head], [70, 71, 72, 73]);
+
+  // position null/undefined uses and advances the fd position (still 0).
+  const buf = new Uint8Array(8);
+  assert.equal(readSync(fd, buf, 2, 3), 3);
+  assert.equal(buf[0], 0);
+  assert.deepEqual([...buf.slice(2, 5)], [65, 66, 67]);
+  assert.equal(readSync(fd, buf, 0, 4, null), 4);
+  assert.deepEqual([...buf.slice(0, 4)], [68, 69, 70, 71]);
+  assert.equal(readSync(fd, buf, 0, 4, 100), 0);
+
+  // Default flags, Buffer target (Node Buffer is a Uint8Array view), short read.
+  const fd2 = openSync(p);
+  const nodeHead = Buffer.alloc(24);
+  assert.equal(readSync(fd2, nodeHead, 0, 24, 0), 10);
+  assert.equal(nodeHead[0], 65);
+  assert.equal(nodeHead[9], 74);
+  assert.equal(nodeHead[10], 0);
+
+  // Short buffer limit holds at EOF and ArrayBuffer targets work.
+  const ab = new ArrayBuffer(8);
+  assert.equal(readSync(fd2, ab, 0, 8, 6), 4);
+  assert.deepEqual([...new Uint8Array(ab)], [71, 72, 73, 74, 0, 0, 0, 0]);
+
+  closeSync(fd);
+  closeSync(fd2);
+  assert.throws(() => readSync(fd, new Uint8Array(1), 0, 1, 0), /EBADF|bad file descriptor|unknown/);
+  assert.throws(() => closeSync(fd), /EBADF|bad file descriptor|unknown/);
+});
+
+test("fs writeFileSync/appendFileSync keep an in-memory overlay without needing a VFS", () => {
+  setVfs(null);
+  const p = "/tmp/fs-shim-write.txt";
+  writeFileSync(p, "hello");
+  assert.equal(fsRead(p, "utf8"), "hello");
+  assert.equal(fsRead(p, { encoding: "utf-8" }), "hello");
+  assert.equal(new TextDecoder().decode(fsRead(p)), "hello");
+
+  appendFileSync(p, " world");
+  assert.equal(fsRead(p, "utf8"), "hello world");
+  appendFileSync(p, new TextEncoder().encode("!"), "utf8");
+  assert.equal(fsRead(p, "utf8"), "hello world!");
+  writeFileSync(p, "reset", { encoding: "utf8" });
+  assert.equal(fsRead(p, "utf8"), "reset");
+
+  // Bytes are copied on write and not appended to on overwrite.
+  const src = new Uint8Array([10, 20, 30]);
+  writeFileSync(p, src);
+  src[0] = 99;
+  assert.deepEqual([...fsRead(p)], [10, 20, 30]);
+  writeFileSync(p, Uint8Array.from([0, 1, 2, 255]));
+  assert.deepEqual([...fsRead(p)], [0, 1, 2, 255]);
+
+  assert.throws(() => writeFileSync(p, "x", "hex"), /unsupported encoding/);
+  assert.throws(() => appendFileSync(p, "x", { encoding: "latin1" }), /unsupported encoding/);
+
+  // append on a missing file creates it.
+  const missing = "/tmp/fs-shim-append-missing.txt";
+  setVfs(null);
+  appendFileSync(missing, "first");
+  assert.equal(fsRead(missing, "utf8"), "first");
+  assert.equal(fsExists(missing), true);
+  appendFileSync(missing, "second");
+  assert.equal(fsRead(missing, "utf8"), "firstsecond");
+});
+
+test("fs overlay wins over the VFS while untouched VFS files still read", () => {
+  setVfs(fakeVfs());
+  assert.equal(fsExists("/kit.json"), true);
+  assert.equal(fsRead("/kit.json", "utf8"), '{"build":"b"}');
+
+  writeFileSync("/kit.json", '{"build":"overlay"}');
+  assert.equal(fsRead("/kit.json", "utf8"), '{"build":"overlay"}');
+  assert.equal(fsExists("/kit.json"), true);
+  appendFileSync("/kit.json", "!");
+  assert.equal(fsRead("/kit.json", "utf8"), '{"build":"overlay"}!');
+  assert.equal(fsStat("/kit.json").size, new TextEncoder().encode('{"build":"overlay"}!').length);
+
+  const fd = openSync("/kit.json", "r");
+  const buf = new Uint8Array(7);
+  assert.equal(readSync(fd, buf, 0, 7, 0), 7);
+  assert.equal(new TextDecoder().decode(buf), '{"build');
+  closeSync(fd);
+
+  const vfsFd = openSync("/tools/replay/worker.mjs", "r");
+  const vb = new Uint8Array(8);
+  assert.equal(readSync(vfsFd, vb, 0, 8, 0), 8);
+  assert.equal(new TextDecoder().decode(vb), "export {");
+  closeSync(vfsFd);
+
+  // createFs's own fd table and VFS also consult the overlay first.
+  const inst = createFs(fakeVfs());
+  assert.equal(inst.readFileSync("/kit.json", "utf8"), '{"build":"overlay"}!');
+  const instFd = inst.openSync("/tools/replay/worker.mjs", "r");
+  const ib = new Uint8Array(8);
+  assert.equal(inst.readSync(instFd, ib, 0, 8, 0), 8);
+  assert.equal(new TextDecoder().decode(ib), "export {");
+  inst.closeSync(instFd);
+  assert.throws(() => inst.readSync(instFd, ib, 0, 8, 0), /EBADF|bad file descriptor|unknown/);
+  setVfs(null);
+});
+
+test("fs unknown fds and unsupported open flags throw clear errors", () => {
+  setVfs(null);
+  assert.throws(() => readSync(999, new Uint8Array(4), 0, 4, 0), /EBADF|bad file descriptor|unknown/);
+  assert.throws(() => closeSync(999), /EBADF|bad file descriptor|unknown/);
+  assert.throws(() => openSync("/tmp/fs-shim-flags", "w"), /not supported|read-only/);
+  assert.throws(() => openSync("/tmp/fs-shim-flags", "r+"), /not supported|read-only/);
 });
