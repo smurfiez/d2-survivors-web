@@ -1,0 +1,188 @@
+{
+  "version": 1,
+  "vectors": [
+    {
+      "name": "vector-1",
+      "leaseId": "lease-1",
+      "blindedJob": {
+        "id": "L-1",
+        "run": "L-1",
+        "build": "20261222.1",
+        "mode": "softcore",
+        "cls": "amazon",
+        "acts": [
+          {
+            "n": 1,
+            "seed": 42,
+            "header": null,
+            "tail": []
+          }
+        ],
+        "batches": [
+          {
+            "n": 1,
+            "act": 1,
+            "from": 0,
+            "count": 30,
+            "turns": "",
+            "blind": true
+          }
+        ],
+        "sumsAt": [
+          30,
+          45
+        ]
+      },
+      "nonce": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+      "verdict": {
+        "v": 1,
+        "id": "L-1",
+        "parted": null,
+        "agreed": [
+          1
+        ],
+        "died": null,
+        "end": "won",
+        "endTick": 30,
+        "ticks": 30,
+        "gold": 120,
+        "xp": 5,
+        "reach": {},
+        "marks": [
+          "cow:1:2",
+          "pk1:a"
+        ],
+        "items": {
+          "b": [
+            "h2",
+            "h1"
+          ]
+        },
+        "sums": {
+          "30": 12,
+          "45": 99
+        }
+      },
+      "expect": {
+        "jobHash": "031eabf41fbc75f815c07dbe353c517cc9aab640d2de58c7d1f63ad232ef9832",
+        "proof": "cb54cae770d3f13f3fef70fb6ef6d016ce35b4ef907d3a705b77c31d4601964b",
+        "signatureMessage": "lease-1|031eabf41fbc75f815c07dbe353c517cc9aab640d2de58c7d1f63ad232ef9832|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1|cb54cae770d3f13f3fef70fb6ef6d016ce35b4ef907d3a705b77c31d4601964b"
+      }
+    },
+    {
+      "name": "vector-2",
+      "leaseId": "lease-2",
+      "blindedJob": {
+        "id": "L-2",
+        "run": "L-2",
+        "build": "20261222.1",
+        "mode": "hardcore",
+        "cls": "barbarian",
+        "tier": 7,
+        "data": "0123456789abcdef",
+        "acts": [
+          {
+            "n": 1,
+            "seed": 7,
+            "header": {
+              "view": [
+                1,
+                2
+              ]
+            },
+            "tail": [
+              1
+            ]
+          },
+          {
+            "n": 2,
+            "seed": 8,
+            "header": null,
+            "tail": []
+          }
+        ],
+        "batches": [
+          {
+            "n": 2,
+            "act": 2,
+            "from": 0,
+            "count": 12,
+            "turns": "turns",
+            "blind": true
+          }
+        ],
+        "sumsAt": [
+          12
+        ]
+      },
+      "nonce": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa2",
+      "verdict": {
+        "v": 1,
+        "id": "L-2",
+        "parted": null,
+        "agreed": [
+          2,
+          1
+        ],
+        "died": 12,
+        "end": "death",
+        "endTick": 12,
+        "ticks": 40,
+        "gold": 0,
+        "xp": 3,
+        "reach": {
+          "level": 4
+        },
+        "marks": [],
+        "items": {},
+        "sums": {
+          "12": 7
+        }
+      },
+      "expect": {
+        "jobHash": "24c0b7eedf1ab01940f9b4f4501f5ea8909c281b836c5c4878a5d2c329172436",
+        "proof": "3773d08f4a6e2c3b9f4def13e62ed7bc6cfbb3feebb4c55fae6a692166d8fff9",
+        "signatureMessage": "lease-2|24c0b7eedf1ab01940f9b4f4501f5ea8909c281b836c5c4878a5d2c329172436|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa2|3773d08f4a6e2c3b9f4def13e62ed7bc6cfbb3feebb4c55fae6a692166d8fff9"
+      }
+    },
+    {
+      "name": "vector-3",
+      "leaseId": "lease-3",
+      "blindedJob": {
+        "id": "L-3",
+        "run": "L-3",
+        "build": "20261222.1",
+        "mode": "softcore",
+        "cls": "sorceress",
+        "kind": "terror",
+        "difficulty": "hell",
+        "tier": 100,
+        "acts": [],
+        "batches": [],
+        "sumsAt": []
+      },
+      "nonce": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa3",
+      "verdict": {
+        "v": 1,
+        "id": "L-3",
+        "parted": 12,
+        "agreed": [],
+        "died": null,
+        "end": null,
+        "endTick": null,
+        "ticks": 0,
+        "gold": 0,
+        "xp": 0,
+        "reach": null,
+        "marks": [],
+        "items": {},
+        "sums": {}
+      },
+      "expect": {
+        "jobHash": "cc26ece45218d443b91918b0f7b187a1e9e28aa533f835fca185e6be91a3b036",
+        "proof": "6f9a7528f01979f092d187d90c48c01bc33927138ef1e44d82e79bee0b274df7",
+        "signatureMessage": "lease-3|cc26ece45218d443b91918b0f7b187a1e9e28aa533f835fca185e6be91a3b036|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa3|6f9a7528f01979f092d187d90c48c01bc33927138ef1e44d82e79bee0b274df7"
+      }
+    }
+  ]
+}
