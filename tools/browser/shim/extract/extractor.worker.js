@@ -32,7 +32,7 @@ import {
   STATE_IDLE,
   STATE_RESPONSE,
   HEADER_BYTES,
-} from "./protocol.js";
+} from "./protocol.js?v=2";
 import { createOpfsWriter } from "./opfs-writer.js";
 import { newGeneration } from "../opfs.js";
 import {

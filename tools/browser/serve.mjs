@@ -30,7 +30,7 @@ const SETUP_SCRIPT_TAGS = [
   '<script type="module" src="/setup/setup.js"></script>',
 ];
 const SETUP_BOOTSTRAP_TAG =
-  '<script type="module">import { initSetup } from "/shim/index.js"; await initSetup();</script>\n    ';
+  '<script type="module">import { initSetup } from "/shim/index.js?v=2"; await initSetup();</script>\n    ';
 const SETUP_SYNC_LINK =
   '<p id="d2s-sync-link" style="margin: calc(10 * var(--u, 1px)) 0 0; font-size: calc(12 * var(--u, 1px));">' +
   '<a href="/shim/sync.html" style="color: var(--gold, #d9b867);">Send/receive files from another device</a>' +

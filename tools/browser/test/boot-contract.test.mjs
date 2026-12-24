@@ -139,6 +139,7 @@ test("serve.mjs keeps the boot contract and fails closed for /d2 without a servi
     const setupText = await setupHtml.text();
     assert.match(setupText, /script-src 'self' 'unsafe-inline'/);
     assert.match(setupText, /style-src 'self' 'unsafe-inline'/);
+    assert.match(setupText, /import \{ initSetup \} from "\/shim\/index\.js\?v=2"/);
     assert.equal(setupHtml.headers.get("cross-origin-opener-policy"), "same-origin");
     assert.equal(setupHtml.headers.get("cross-origin-embedder-policy"), "require-corp");
     assert.match(setupText, new RegExp(`window\\.__d2Build = "${buildId.replace(/\./g, "\\.")}";`));

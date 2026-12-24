@@ -18,13 +18,17 @@ import {
   READDIR,
   STATE_IDLE,
   STATE_REQUEST,
-} from "./protocol.js";
+} from "./protocol.js?v=2";
 import { createDirectorySource, openFromInput } from "./dir-source.js";
 import { activate, genPath, newGeneration } from "../opfs.js";
 import { manifestHash } from "../asset-pack.mjs";
 import { postAttest } from "../attest.js";
 
-export const DEFAULT_WORKER_URL = "/shim/extract/extractor.worker.js";
+// `?v=2` cache-busts the deploy that added the worker COEP header and the
+// SharedArrayBuffer TextDecoder fix. Bump it (and the matching bootstrap/import
+// queries in index.js, setup-deps.js and extractor.worker.js) when shipping
+// browser-side setup changes so cached /shim/* modules refresh promptly.
+export const DEFAULT_WORKER_URL = "/shim/extract/extractor.worker.js?v=2";
 export const DEFAULT_SAB_SIZE = 1024 * 1024 + HEADER_BYTES;
 
 const BROKER_STATUS_OK = 0;

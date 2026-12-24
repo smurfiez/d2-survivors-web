@@ -243,7 +243,7 @@ test("builds a complete Pages tree with all transforms", (t) => {
   assert.ok(setup.includes('href="/shim/sync.html"'));
   assert.ok(setup.indexOf('href="/shim/sync.html"') < setup.indexOf('<p class="legal"'));
   const bootstrap =
-    '<script type="module">import { initSetup } from "/shim/index.js"; await initSetup();</script>';
+    '<script type="module">import { initSetup } from "/shim/index.js?v=2"; await initSetup();</script>';
   assert.equal(setup.split(bootstrap).length - 1, 1);
   const sConfig = setup.indexOf("window.__d2ApiBase");
   const sBootstrap = setup.indexOf(bootstrap);
