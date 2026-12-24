@@ -596,3 +596,31 @@ test("encodeAacM4a validates PCM inputs with AudioEncoder present", async () => 
     stub.restore();
   }
 });
+
+test("encodeAacM4a output is deterministic across wall-clock time", async () => {
+  const samples = new Float32Array(4410);
+  const realNow = Date.now;
+  let first;
+  let second;
+  try {
+    Date.now = () => 1_700_000_000_000;
+    const stubA = installWebCodecsStub();
+    try {
+      first = await encodeAacM4a({ samples, sampleRate: 44100, channels: 1, bitrate: 64000 });
+    } finally {
+      stubA.restore();
+    }
+    Date.now = () => 1_800_000_000_000;
+    const stubB = installWebCodecsStub();
+    try {
+      second = await encodeAacM4a({ samples, sampleRate: 44100, channels: 1, bitrate: 64000 });
+    } finally {
+      stubB.restore();
+    }
+  } finally {
+    Date.now = realNow;
+  }
+  assert.ok(first instanceof Uint8Array);
+  assert.ok(second instanceof Uint8Array);
+  assert.deepEqual([...first], [...second]);
+});

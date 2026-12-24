@@ -600,7 +600,7 @@ test("extract runs the module worker, forwards progress, hashes and activates on
 
   assert.equal(harness.instances.length, 1);
   const worker = harness.instances[0];
-  assert.equal(worker.url, "/shim/extract/extractor.worker.js?v=2");
+  assert.equal(worker.url, "/shim/extract/extractor.worker.js?v=3");
   assert.deepEqual(worker.options, { type: "module" });
   const start = worker.posted[0];
   assert.equal(start.type, "start");

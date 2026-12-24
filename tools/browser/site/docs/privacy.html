@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Privacy · D2 Survivors</title>
+    <meta name="description" content="What D2 Survivors keeps about you: very little. No trackers, ads or cookies; visits counted in aggregate, without cookies." />
+    <!-- The privacy page (HOR-730), in English and Korean (data-in; site.css shows the page's language). -->
+    <script>
+      (function () {
+        var lang = null;
+        try {
+          lang = localStorage.getItem('d2s:lang');
+        } catch (e) {}
+        var browser = navigator.languages || [navigator.language];
+        if (lang !== 'en' && lang !== 'ko') lang = [].some.call(browser, function (l) { return /^ko\b/i.test(l); }) ? 'ko' : 'en';
+        document.documentElement.lang = lang;
+        if (lang === 'ko') setTimeout(function () { document.documentElement.classList.add('ready'); }, 1000);
+      })();
+    </script>
+    <link rel="canonical" href="https://d2survivors.lol/privacy/" />
+    <meta name="author" content="framara" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="D2 Survivors" />
+    <meta property="og:url" content="https://d2survivors.lol/privacy/" />
+    <meta property="og:title" content="Privacy · D2 Survivors" />
+    <meta property="og:description" content="What D2 Survivors keeps about you: very little. No trackers, ads or cookies; visits counted in aggregate, without cookies." />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="ko_KR" />
+    <meta property="og:image" content="https://d2survivors.lol/icon-512.png" />
+    <meta property="og:image:width" content="512" />
+    <meta property="og:image:height" content="512" />
+    <meta property="og:image:alt" content="The D2S icon of D2 Survivors" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:site" content="@framara" />
+    <meta name="twitter:creator" content="@framara" />
+    <meta name="twitter:title" content="Privacy · D2 Survivors" />
+    <meta name="twitter:description" content="What D2 Survivors keeps about you: very little. No trackers, ads or cookies; visits counted in aggregate, without cookies." />
+    <meta name="twitter:image" content="https://d2survivors.lol/icon-512.png" />
+    <meta name="twitter:image:alt" content="The D2S icon of D2 Survivors" />
+    <link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="48x48" href="../favicon-48.png" />
+    <link rel="apple-touch-icon" href="../apple-touch-icon.png" />
+    <meta name="theme-color" content="#060403" />
+    <script type="module" crossorigin src="../assets/previewStorage-P2Xu9kJm.js"></script>
+    <script type="module" crossorigin src="../assets/site-BjHODm4t.js"></script>
+    <script type="module" crossorigin src="../assets/doc-B7jclTGe.js"></script>
+    <link rel="stylesheet" crossorigin href="../assets/site-TprkHlrt.css">
+  </head>
+  <body class="site doc-page" data-title-en="Privacy · D2 Survivors" data-title-ko="개인정보 처리방침 · D2 Survivors">
+    <svg class="site-symbols" aria-hidden="true" width="0" height="0"><symbol id="i-discord" viewBox="0 0 24 24"><path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></symbol><symbol id="i-kofi" viewBox="0 0 24 24"><path d="M3 6h14v6a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6V6zm14 1.5h1.5a3 3 0 0 1 0 6H17v-2h1.5a1 1 0 0 0 0-2H17v-2zM9.2 9.6c-.9-.9-2.4-.3-2.4 1 0 1.3 1.9 2.6 3.2 3.6 1.3-1 3.2-2.3 3.2-3.6 0-1.3-1.5-1.9-2.4-1l-.8.8-.8-.8zM4 20h12v1.5H4z"/></symbol><symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 5.5h18v2H3zm0 5.5h18v2H3zm0 5.5h18v2H3z"/></symbol></svg>
+    <header class="site-bar">
+      <div class="site-bar-in">
+        <a class="site-home" href="../?home"><img class="site-mark" src="data:image/webp;base64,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" width="40" height="40" alt="" /><span class="site-name">D2 Survivors</span></a>
+        <div class="site-menu" id="site-menu">
+          <nav class="site-pages" aria-label="D2 Survivors">
+            <a class="site-page" href="../wiki/" data-t="navWiki">Wiki</a>
+            <a class="site-page" href="../leaderboards/" data-t="navBoards">Ladder</a>
+            <a class="site-page" href="../faq/" data-t="navFaq">FAQ</a>
+          </nav>
+          <div class="site-tools">
+            <a class="site-mark-btn site-discord" href="https://discord.gg/QPdAMTSeNu" rel="noopener" title="Discord" aria-label="Discord" data-t-label="navDiscord"><svg class="site-icon" aria-hidden="true"><use href="#i-discord" /></svg><span data-t="navDiscord">Discord</span></a>
+            <a class="site-mark-btn site-kofi" href="https://ko-fi.com/framara" rel="noopener" title="Support on Ko-fi" aria-label="Support on Ko-fi" data-t-label="navKofi"><svg class="site-icon" aria-hidden="true"><use href="#i-kofi" /></svg><span data-t="navKofi">Support on Ko-fi</span></a>
+            <div class="lang" role="group" aria-label="Language">
+              <button type="button" data-lang="en" lang="en" aria-label="English">EN</button>
+              <button type="button" data-lang="ko" lang="ko" aria-label="한국어">한국어</button>
+            </div>
+          </div>
+        </div>
+        <a class="site-play" href="../play/" data-t="navPlay">Play</a>
+        <button type="button" class="site-menu-toggle" aria-expanded="false" aria-controls="site-menu" aria-label="Menu" data-t-label="navMenu"><svg class="site-icon" aria-hidden="true"><use href="#i-menu" /></svg></button>
+      </div>
+    </header>
+    <main class="doc">
+      <div class="doc-head">
+        <h1 class="doc-title"><span data-in="en">Privacy</span><span data-in="ko" lang="ko">개인정보 처리방침</span></h1>
+        <p class="doc-sub"><span data-in="en">Last updated: 27 October 2026</span><span data-in="ko" lang="ko">최종 업데이트: 2026년 10월 27일</span></p>
+      </div>
+      <article class="doc-body">
+        <div data-in="en" lang="en">
+          <section>
+            <h2>The short version</h2>
+            <p>Nothing here tracks you: no trackers, no ads, no cookies. The game's page counts visits in aggregate, without cookies. Your saves, settings and game files stay on your device. Beyond that we see only what any web server sees, what you choose to send with REPORT, and the runs the leaderboard shows, which you can turn off.</p>
+          </section>
+          <section>
+            <h2>Who we are</h2>
+            <p>D2 Survivors is run by Francisco Martínez, in Spain, who is responsible for your data (the controller). Write to <a href="mailto:hello@d2survivors.lol">hello@d2survivors.lol</a> about anything here.</p>
+          </section>
+          <section>
+            <h2>On your device</h2>
+            <p>Your browser's storage (localStorage, and OPFS for the Diablo II files you import) holds your saves, your settings and your own game files. None of it leaves your device, except a save you export yourself and the leaderboard's runs (below).</p>
+          </section>
+          <section>
+            <h2>Hosting and server logs</h2>
+            <p>The site runs on a virtual server from MVPS, in Spain, with Cloudflare in front of it for delivery and security. Cloudflare sees each visitor's IP address.</p>
+            <p>Our web server (Caddy) logs each request: the IP address, the time, the page asked for and the browser (its user agent). The logs are kept 30 days, to keep the site secure and to count visits. Legal basis: legitimate interest.</p>
+          </section>
+          <section>
+            <h2>Visit counts (Umami)</h2>
+            <p>The game's page counts visits with Umami, a cookieless analytics tool run by the developer: pages viewed, referrer, browser, device type and country, counted in aggregate, with no cookies and no profile of you. Legal basis: legitimate interest.</p>
+          </section>
+          <section>
+            <h2>REPORT</h2>
+            <p>REPORT, in the game, is optional: nothing is sent unless you send it.</p>
+            <ul>
+              <li><strong>What it sends:</strong> what you type; a handle, if you give one (@name or u/name); a screenshot, which you can untick; and the game's context with diagnostics: the build, platform, language, browser user agent, GPU and memory facts, and recent errors.</li>
+              <li><strong>What happens to it:</strong> our server doesn't log it. It counts reports per address only as a salted hash held in memory; the address itself is never stored. The report is filed in Linear (Linear Orbit, Inc., USA), where bugs and ideas are sorted.</li>
+              <li><strong>How long:</strong> kept while it's useful, and deleted when you ask by email. Legal basis: your consent, given by sending it.</li>
+            </ul>
+          </section>
+          <section>
+            <h2>The leaderboard</h2>
+            <p>Each time you clear a Terror tier's boss (and in Hardcore, Baal on Normal, Nightmare or Hell too), the game sends that run to our server for the leaderboard, from the website and the desktop app alike. Deaths and unfinished runs send nothing, but in Hardcore (below).</p>
+            <ul>
+              <li><strong>What a run sends:</strong> an anonymous player id, made at random in your save, which the server keeps only as a hash; your leaderboard name, if you set one; your hero's class; the run's board, time and date; her level, gear, skills and stats, with any integrity marks the game found; her mercenary; the run's kills and damage; your save's gold and Charsi's ranks; whether the save came in by an import and held numbers no play gives, and in the desktop app whether its files were changed; and the game's build, platform (web or desktop) and language. Once your hero reaches the Terror tiers, it also sends her climb record: an anonymous hero id, made at random in your save, and the tiers she has cleared since the server last took one of her runs, each with her game clock, its time and its date.</li>
+              <li><strong>A death in a Terror tier</strong> sends her climb record at once, the death in it, with the player id, the build and her class, so a save restored from before the death can be told. Nothing else of it is kept.</li>
+              <li><strong>Hardcore:</strong> the leaderboard ranks only Hardcore heroes it saw play every run, so a Hardcore run is sent from its start to its end. As each run starts, as each of its acts begins, and as it ends (a clear, SAVE AND EXIT or a death), the game sends your hero's key (a hash of an anonymous hero id, made at random in your save as she's made), the run's ticket (a random id), the acts begun and when, her level and experience, and the player id and name above. A death sends where she fell and what killed her too. The game also asks after its living Hardcore heroes by their keys, to learn of any the leaderboard knows are dead. Of each Hardcore hero the server keeps her key, class, name, level and experience, the latest fingerprints of her runs, the run under way, whether she's ranked and why not, and where she fell, which the Hardcore ladder shows. With SEND MY RUNS off none of it is sent, and a Hardcore hero who plays then isn't ranked again.</li>
+              <li><strong>Unverified runs:</strong> the server counts a Terror tier on its board only when her climb record shows the tier below it. A run it can't verify is stored and shown apart, on that tier's list of unverified runs, with the reason.</li>
+              <li><strong>Runs that don't count:</strong> the server refuses a run from an edited save or a changed game, or with numbers no play gives. It stores nothing of it; its log keeps a line of the board, class, level and why.</li>
+              <li><strong>What is shown publicly:</strong> the boards, with each run's name (or class), level, time and date; a run's whole hero, while it's on a board; a player page that lists the runs sent from one save, by the hash; and statistics counted over all runs.</li>
+              <li><strong>What isn't sent or kept:</strong> no account, no email and nothing else personal. Our server counts requests per address only as a salted hash held in memory, for its rate limits; the address itself is never stored or logged.</li>
+              <li><strong>How long:</strong> a run keeps its full detail only while it's in the top 100 of its board (overall or for its class). After that a short summary stays (class, board, time, date, level, skills, uniques worn, mercenary type, name and the hash), and a summary older than 90 days becomes part of a daily total, with no name or id. Of each hero's climb record the server keeps only where it stands: a hash of her hero id, and the tier, game clock and date of her last clears it took, gone with her runs. Of each save's gold and Charsi's ranks it keeps a short history (when it first saw them, the most, and an hourly mark for the last two days), never shown, gone 90 days after the save's last run or with your runs on removal. A daily backup is kept 7 days. Legal basis: legitimate interest, a public leaderboard you can leave at any time.</li>
+              <li><strong>Opting out:</strong> turn SEND MY RUNS off in the You tab of the leaderboard book in the camp. Your clears then stay on your device, and runs waiting to be sent wait there. If you turn it back on, they're sent, and your next run carries the Terror tiers you cleared meanwhile.</li>
+              <li><strong>Removal:</strong> to have a run, or all your runs, removed, write to <a href="mailto:hello@d2survivors.lol">hello@d2survivors.lol</a> with a link to one of them or your leaderboard name.</li>
+            </ul>
+          </section>
+          <section>
+            <h2>The desktop app</h2>
+            <p>The app sends no telemetry. It checks d2survivors.lol/download/ for updates, which shows in the access log like any visit.</p>
+          </section>
+          <section>
+            <h2>Links and tips</h2>
+            <p>Links out (Discord, X, Ko-fi, Blizzard's shop) lead to services with their own privacy policies. Ko-fi tips are handled by Ko-fi: we never see your payment details.</p>
+          </section>
+          <section>
+            <h2>Your rights</h2>
+            <p>Under the GDPR you can ask to access, correct or erase your data, to restrict or object to its use, and to take it with you (portability). Write to <a href="mailto:hello@d2survivors.lol">hello@d2survivors.lol</a>. You can also complain to Spain's data protection authority, the AEPD (<a href="https://www.aepd.es" rel="noopener">aepd.es</a>). The site isn't aimed at children under 14.</p>
+          </section>
+        </div>
+        <div data-in="ko" lang="ko">
+          <section>
+            <h2>요약</h2>
+            <p>이 사이트에는 사용자를 추적하는 것이 없습니다. 추적기, 광고, 쿠키 모두 없습니다. 게임 페이지는 쿠키 없이 방문 수를 집계 형태로만 셉니다. 저장 데이터, 설정, 게임 파일은 사용자의 기기에 남습니다. 그 밖에 저희가 보는 것은 여느 웹 서버가 보는 정보, 사용자가 제보로 직접 보내는 내용, 그리고 순위표에 보이는 기록뿐이며, 순위표는 끌 수 있습니다.</p>
+          </section>
+          <section>
+            <h2>운영자</h2>
+            <p>D2 Survivors는 스페인의 Francisco Martínez가 운영하며, 개인정보의 책임자(컨트롤러)입니다. 관련 문의는 <a href="mailto:hello@d2survivors.lol">hello@d2survivors.lol</a> 로 보내 주세요.</p>
+          </section>
+          <section>
+            <h2>내 기기에 저장되는 것</h2>
+            <p>브라우저 저장소(localStorage, 그리고 가져온 디아블로 II 파일을 위한 OPFS)에 저장 데이터, 설정, 직접 가져온 게임 파일이 보관됩니다. 사용자가 직접 내보내는 저장 데이터와 순위표 기록(아래)을 빼면 어떤 것도 기기 밖으로 나가지 않습니다.</p>
+          </section>
+          <section>
+            <h2>호스팅과 서버 로그</h2>
+            <p>사이트는 스페인에 있는 MVPS의 가상 서버에서 운영되며, 전송과 보안을 위해 앞단에 Cloudflare를 둡니다. Cloudflare는 방문자의 IP 주소를 봅니다.</p>
+            <p>웹 서버(Caddy)는 요청마다 IP 주소, 시각, 요청한 페이지, 브라우저(사용자 에이전트)를 기록합니다. 로그는 사이트 보안과 방문자 수 집계를 위해 30일간 보관됩니다. 법적 근거: 정당한 이익.</p>
+          </section>
+          <section>
+            <h2>방문 수 집계 (Umami)</h2>
+            <p>게임 페이지는 개발자가 직접 운영하는 쿠키 없는 분석 도구 Umami로 방문 수를 셉니다. 본 페이지, 유입 경로, 브라우저, 기기 종류, 국가를 집계 형태로만 세며, 쿠키도 사용자 프로필도 만들지 않습니다. 법적 근거: 정당한 이익.</p>
+          </section>
+          <section>
+            <h2>제보</h2>
+            <p>게임의 제보 기능은 선택 사항입니다. 직접 보내지 않으면 아무것도 전송되지 않습니다.</p>
+            <ul>
+              <li><strong>보내는 내용:</strong> 입력한 글, 원할 때 남기는 아이디(@name 또는 u/name), 체크를 해제할 수 있는 스크린샷, 그리고 게임 상황과 진단 정보(빌드, 플랫폼, 언어, 브라우저 사용자 에이전트, GPU와 메모리 정보, 최근 오류).</li>
+              <li><strong>처리 방식:</strong> 저희 서버는 제보를 로그로 남기지 않습니다. 주소별 제보 횟수는 메모리에만 두는 솔트 해시로만 세며, 주소 자체는 저장되지 않습니다. 제보는 버그와 아이디어를 분류하기 위해 Linear(Linear Orbit, Inc., 미국)에 등록됩니다.</li>
+              <li><strong>보관 기간:</strong> 쓸모가 있는 동안 보관되며, 이메일로 요청하면 삭제합니다. 법적 근거: 제보를 보내는 것으로 표시한 동의.</li>
+            </ul>
+          </section>
+          <section>
+            <h2>순위표</h2>
+            <p>보통, 악몽, 지옥의 바알이나 공포 영역 단계의 보스를 처치할 때마다, 게임은 그 기록을 순위표를 위해 저희 서버로 보냅니다. 웹사이트와 데스크톱 앱 모두 같습니다. 사망하거나 끝내지 못한 판은 아무것도 보내지 않습니다(하드코어는 아래 참고).</p>
+            <ul>
+              <li><strong>기록이 보내는 내용:</strong> 저장 데이터 안에서 무작위로 만들어지는 익명 플레이어 ID(서버는 해시로만 보관합니다), 정해 둔 경우 순위표 이름, 영웅의 직업, 기록의 순위표, 시간과 날짜, 영웅의 레벨, 장비, 기술, 능력치와 게임이 찾은 무결성 표시, 용병, 그리고 게임의 빌드, 플랫폼(웹 또는 데스크톱), 언어. 영웅이 공포 영역에 들어간 뒤에는 등반 기록도 보냅니다: 저장 데이터 안에서 무작위로 만들어지는 익명 영웅 ID, 그리고 서버가 그 영웅의 기록을 마지막으로 받은 뒤 클리어한 단계들과 각 단계의 게임 시간, 걸린 시간, 날짜.</li>
+              <li><strong>공포 영역 단계에서 사망하면</strong> 그 사망이 담긴 등반 기록을 플레이어 ID, 빌드, 직업과 함께 바로 보냅니다. 사망 이전의 세이브로 되돌린 것을 알아내기 위해서이며, 그 밖에는 아무것도 보관하지 않습니다.</li>
+              <li><strong>하드코어:</strong> 순위표는 모든 판을 지켜본 하드코어 영웅만 순위에 올리므로, 하드코어 판은 시작부터 끝까지 보내집니다. 판이 시작될 때, 각 막이 시작될 때, 그리고 판이 끝날 때(완료, 저장 후 나가기 또는 사망) 게임은 영웅의 키(영웅이 만들어질 때 저장 데이터 안에서 무작위로 만들어지는 익명 영웅 ID의 해시), 그 판의 티켓(무작위 ID), 시작한 막과 그 시각, 영웅의 레벨과 경험치, 그리고 위의 플레이어 ID와 이름을 보냅니다. 사망하면 쓰러진 곳과 죽인 상대도 보냅니다. 게임은 또 살아 있는 하드코어 영웅을 키로 물어, 순위표가 이미 사망을 알고 있는 영웅이 있는지 확인합니다. 서버는 하드코어 영웅마다 키, 직업, 이름, 레벨과 경험치, 최근 판들의 지문, 진행 중인 판, 순위 여부와 그 이유, 쓰러진 곳을 보관하며, 하드코어 래더가 이를 보여 줍니다. '내 기록 보내기'를 끄면 이 중 아무것도 보내지 않으며, 그동안 플레이한 하드코어 영웅은 다시 순위에 오르지 않습니다.</li>
+              <li><strong>미검증 기록:</strong> 서버는 등반 기록에 바로 아래 단계가 있을 때만 공포 영역 단계를 순위표에 올립니다. 검증할 수 없는 기록은 저장되어 그 단계의 미검증 기록 목록에 이유와 함께 따로 표시됩니다.</li>
+              <li><strong>공개되는 내용:</strong> 각 기록의 이름(없으면 직업), 레벨, 시간, 날짜가 보이는 순위표, 순위표에 있는 동안의 기록 속 영웅 전체, 한 저장 데이터에서 보낸 기록을 해시로 묶어 보여 주는 플레이어 페이지, 그리고 모든 기록을 합산한 통계.</li>
+              <li><strong>보내거나 보관하지 않는 것:</strong> 계정, 이메일, 그 밖의 개인 정보는 없습니다. 서버는 요청 횟수 제한을 위해 주소별 요청 수를 메모리에만 두는 솔트 해시로만 세며, 주소 자체는 저장하지도 로그로 남기지도 않습니다.</li>
+              <li><strong>보관 기간:</strong> 기록은 순위표 상위 100위(전체 또는 직업별) 안에 있는 동안만 모든 내용을 보관합니다. 그 뒤에는 짧은 요약(직업, 순위표, 시간, 날짜, 레벨, 기술, 착용한 고유 아이템, 용병 종류, 이름, 해시)만 남고, 90일이 지난 요약은 이름도 ID도 없는 하루 합계에 합쳐집니다. 영웅의 등반 기록은 지금 어디까지 왔는지만 남깁니다: 영웅 ID의 해시, 그리고 서버가 마지막으로 받은 클리어의 단계, 게임 시간, 날짜이며, 영웅의 기록과 함께 지워집니다. 매일 만드는 백업은 7일간 보관됩니다. 법적 근거: 정당한 이익, 언제든 빠질 수 있는 공개 순위표.</li>
+              <li><strong>보내지 않기:</strong> 야영지에 있는 순위표 책의 '나' 탭에서 '내 기록 보내기'를 끄세요. 그러면 완료 기록이 기기에만 남고, 보내기를 기다리던 기록도 기기에서 기다립니다. 다시 켜면 그 기록들이 보내지고, 다음 기록이 그동안 클리어한 공포 영역 단계를 함께 가져갑니다.</li>
+              <li><strong>삭제 요청:</strong> 기록 하나나 내 기록 전부를 지우려면, 그중 한 기록의 링크나 순위표 이름을 적어 <a href="mailto:hello@d2survivors.lol">hello@d2survivors.lol</a> 로 보내 주세요.</li>
+            </ul>
+          </section>
+          <section>
+            <h2>데스크톱 앱</h2>
+            <p>앱은 원격 측정 데이터를 보내지 않습니다. 업데이트를 확인하려고 d2survivors.lol/download/ 에 접속하며, 이는 일반 방문처럼 접속 로그에 남습니다.</p>
+          </section>
+          <section>
+            <h2>외부 링크와 후원</h2>
+            <p>외부 링크(디스코드, X, Ko-fi, Blizzard 상점)는 각 서비스의 개인정보 처리방침을 따릅니다. Ko-fi 후원은 Ko-fi가 처리하며, 저희는 결제 정보를 볼 수 없습니다.</p>
+          </section>
+          <section>
+            <h2>사용자의 권리</h2>
+            <p>GDPR에 따라 자신의 데이터에 대한 열람, 정정, 삭제, 처리 제한, 처리 반대, 이동을 요청할 수 있습니다. <a href="mailto:hello@d2survivors.lol">hello@d2survivors.lol</a> 로 연락해 주세요. 스페인 개인정보 보호 당국인 AEPD(<a href="https://www.aepd.es" rel="noopener">aepd.es</a>)에 민원을 제기할 수도 있습니다. 이 사이트는 14세 미만 어린이를 대상으로 하지 않습니다.</p>
+          </section>
+        </div>
+      </article>
+    </main>
+    <footer class="site-footer">
+      <nav class="site-links" aria-label="Pages">
+        <a href="../leaderboards/" data-t="footBoards">Ladder</a><span aria-hidden="true">·</span>
+        <a href="../faq/" data-t="footFaq">FAQ</a><span aria-hidden="true">·</span>
+        <a href="../wiki/" data-t="footWiki">Wiki</a><span aria-hidden="true">·</span>
+        <a href="../play/setup.html" data-t="footSetup">Set up your files</a><span aria-hidden="true">·</span>
+        <a href="../privacy/" data-t="footPrivacy">Privacy</a><span aria-hidden="true">·</span>
+        <a href="../legal/" data-t="footLegal">Legal</a>
+      </nav>
+      <nav class="site-links" aria-label="Links">
+        <a href="https://discord.gg/QPdAMTSeNu" rel="noopener" data-t="navDiscord">Discord</a><span aria-hidden="true">·</span>
+        <a href="https://ko-fi.com/framara" rel="noopener">Ko-fi</a><span aria-hidden="true">·</span>
+        <a href="https://x.com/framara" rel="noopener" data-t="footX">@framara on X</a><span aria-hidden="true">·</span>
+        <a href="https://framara.net" rel="noopener">framara.net</a><span aria-hidden="true">·</span>
+        <a href="mailto:hello@d2survivors.lol">hello@d2survivors.lol</a>
+      </nav>
+      <p class="site-credits" data-t="credits">Made by framara (@framara on X)</p>
+      <p class="site-legal" data-t="legal1">D2 Survivors is an unofficial, free fan project. It is not affiliated with, endorsed, sponsored or approved by Blizzard Entertainment, Inc.</p>
+      <p class="site-legal" data-t="legal2">Free to play, with no ads. Diablo®, Diablo II®, Lord of Destruction® and Blizzard Entertainment® are trademarks or registered trademarks of Blizzard Entertainment, Inc. in the U.S. and/or other countries.</p>
+      <p class="site-legal" data-t="legal3">Diablo II ©2000, Diablo II: Lord of Destruction ©2001 and Diablo II: Resurrected ©2021 Blizzard Entertainment, Inc. All rights reserved.</p>
+    </footer>
+</body>
+</html>

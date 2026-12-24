@@ -1,3 +1,9 @@
-# Static Pages deployment mirrors the dev harness route "/" -> "/play/".
-/ /play/ 302
+# Static Pages deployment: / is the landing page (copied official site) and
+# /play/ serves the browser client. Pages from the original site link the old
+# /play/setup.html, and its installer links live on the official download host.
 /play /play/ 302
+/play/setup.html /setup 301
+/download/D2-Survivors-Setup-win-x64.exe https://d2survivors.lol/download/D2-Survivors-Setup-win-x64.exe 302
+/download/D2-Survivors-mac-arm64.dmg https://d2survivors.lol/download/D2-Survivors-mac-arm64.dmg 302
+/download/D2-Survivors-mac-x64.dmg https://d2survivors.lol/download/D2-Survivors-mac-x64.dmg 302
+/download/D2-Survivors-linux-x64.AppImage https://d2survivors.lol/download/D2-Survivors-linux-x64.AppImage 302

@@ -92,6 +92,13 @@ receive mode, even alongside `from=play`. Replay verification is always on: the
 browser bridge normalizes `d2app.replays` with `on: true`, so a stale
 `d2s-help-replays = "0"` cannot disable checks.
 
+## Browser extraction
+
+- The setup page's sync-FS broker wakes on `Atomics.waitAsync` instead of a 4 ms `setInterval` poll; runtimes without it (or tests injecting `brokerIntervalMs`/`setInterval`) keep the polling fallback. Extra broker buffers opened by nested workers (`broker-open`) are tracked and stopped with the run on done, error or cancel.
+- The setup extractor worker runs the shipped `extract-worker.cjs` lane scheduler in nested module Web Workers (`thread-bridge.js`), with the `?v=3` worker URL preserved. Lanes default to 4 on desktop and are capped at 2 for coarse/mobile pointers or `navigator.deviceMemory <= 4`; `workers: false` forces the single-thread path.
+- The shipped bundle stays unmodified on disk: `lane-seam.js` applies anchor-checked in-memory patches (PNG worker pool disabled, manifest data shared across lanes, Warlock pinned to the Missiles lane, mid-run lane crashes reject instead of falling back). Each lane flushes its OPFS writes before reporting `done`, and generations still activate last.
+- If fewer than 2 lanes qualify, nested workers are unavailable or lane startup fails, extraction falls back to the in-order single-thread path. Browser `os` memory/parallelism comes from `navigator.hardwareConcurrency` and `navigator.deviceMemory` (4 GiB fallback). AAC m4a headers use a fixed muxing timestamp so repeated/laned runs produce the same generation `manifestHash`.
+
 ## Build the static site
 
 ```bash
@@ -116,6 +123,19 @@ node tools/browser/lib/build-web.mjs --api-base <url> --build <id> \
   complete static tree: `shim/**` plus root `boot.js`/`sw.js`,
   `setup/**` plus transformed `setup.html`, `extract-worker.cjs`, `kit/**`, and
   the Pages `_headers`/`_redirects` files at the output root.
+- Copies the vendored official site tree (`tools/browser/site`, `--site` not
+  exposed; `siteDir` option for tests) into the output: the landing page
+  `index.html`, `leaderboards/index.html`, `patch-notes/index.html`, their
+  hashed CSS/JS/fonts/item-words assets, and `download/latest.yml`. The FAQ,
+  privacy and legal pages are composed from the cleaned archived sources under
+  `site/docs/` (`title`, description, body attributes and `<main>`) into the
+  current game build's `wiki/index.html` shell, so their asset hashes always
+  match the build; the FAQ nav link gets `aria-current="page"`. Site HTML is
+  rejected if it still contains Cloudflare leftovers (`/cdn-cgi/`,
+  `cloudflareinsights`, `email-decode`). The home and leaderboard bundles get
+  the runtime config injected before `</head>` and their stock API expression
+  rewritten to `` `${window.__d2ApiBase || origin}/v1/lb` `` via
+  `transformSiteAsset` (anchor-checked; `/v1/lb` then uses `--api-base`).
 - Runtime config: `window.__d2ApiBase = <api-base>; window.__d2SignalUrl =
   <wss://<api-host>/ws-signal>` when `--api-base` is set. When it is empty,
   both are `""` and the game assets are left unmodified; `sync.js` derives the
@@ -138,7 +158,11 @@ Two deployables, no game files on either server:
    stay unisolated). Never `/play/*`; the setup page needs SharedArrayBuffer.
    It also sets `no-cache` on `/play/*`, `/shim/*`, `/boot.js`, `/sw.js`,
    `/extract-worker.cjs`, `/kit/*` and manifests, and immutable caching for
-   hashed `/assets/*` and font subsets. `_redirects` maps `/` to `/play/`.
+   hashed `/assets/*` and font subsets. `_redirects` keeps `/` as the landing
+   page (the copied official site), keeps `/play /play/ 302`, sends the old
+   `/play/setup.html` link to `/setup` (301), and redirects the official
+   installers to `https://d2survivors.lol/download/` (`download/latest.yml` is
+   vendored so the landing page's version label reads it same-origin).
    Requires Wrangler auth (`npx wrangler login` or `CLOUDFLARE_API_TOKEN`).
 2. **Linux private server (dynamic).** See `deploy/linux/README.md` and
    `~/games/d2-private-server/AGENTS.md`. It serves auth, saves, runs,

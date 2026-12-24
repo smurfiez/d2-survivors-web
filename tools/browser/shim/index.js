@@ -11,7 +11,7 @@ import { installDesktopBridge } from "./bridge-desktop.js";
 import { createOnline } from "./online.js";
 import { shouldEnableTouch, installTouch } from "./touch.js";
 import { createReplayManager, FrameGate } from "./replay-manager.js";
-import { createSetupDeps } from "./extract/setup-deps.js?v=2";
+import { createSetupDeps } from "./extract/setup-deps.js?v=3";
 
 const DEFAULT_BUILD = "dev";
 
