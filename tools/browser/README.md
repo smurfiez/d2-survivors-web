@@ -21,7 +21,11 @@ only small JSON.
   `work/` or `extracted/`).
 - Never hand-edit `work/deminified/web` or `work/build/web`. Fork patches are
   anchor-checked transforms (`lib/transform.mjs`, `lib/build-web.mjs`) that throw
-  loudly when a game update moves an anchor.
+  loudly when a game update moves an anchor. Game UI transforms patch
+  `screens-*.js` and `Game-*.js`: the **PLAY ON MOBILE** title-menu button opens
+  `/shim/sync.html?mode=send&from=play`; the Help **HELP CHECK RUNS** option is
+  removed because replay checks are always on in the browser port; **GAME FILES**
+  links resolve to root `/setup.html` on `location.origin`.
 
 ## Run the dev harness
 
@@ -72,6 +76,22 @@ assets to `/setup/*`, relaxes CSP for the inline config/bootstrap and API origin
 injects runtime config, the sync-page link and the setup bootstrap before
 `setup.js`. The sync page also gets runtime config injected.
 
+Game asset transforms: every served/built `/assets/**/*.js` passes through
+`transformGameAsset(fileName, source)` (case-sensitive file-name match).
+`screens-*.js` gets the **PLAY ON MOBILE** menu button under PLAY ONLINE / PLAY
+OFFLINE, loses the `HELP CHECK RUNS` option row, and has its
+`new URL(\`setup.html...\`, document.baseURI)` URLs rewritten to root
+`/setup.html` on `location.origin`; `Game-*.js` gets the setup-link rewrite plus
+`nav.mobile` (flush saves, navigate to `/shim/sync.html?mode=send&from=play`).
+`build-web` and `serve.mjs` startup scan `/assets/**/*.js` and fail loudly
+("game build changed") when any required game patch is missing. The sync page
+treats `from=play` in send mode as the focused Play on Mobile presentation
+(phone copy, hidden Send/Receive tabs, visible **Back to the game** link) while
+the QR content stays `${origin}/?sync=<roomId>`; `?sync=` links always land in
+receive mode, even alongside `from=play`. Replay verification is always on: the
+browser bridge normalizes `d2app.replays` with `on: true`, so a stale
+`d2s-help-replays = "0"` cannot disable checks.
+
 ## Build the static site
 
 ```bash
@@ -85,10 +105,12 @@ node tools/browser/lib/build-web.mjs --api-base <url> --build <id> \
 - Deterministic: sorted walk, bytes copied unchanged except transforms, no
   timestamps, stable `build.json` `{ "apiBase", "build" }` key order. Two builds
   from the same inputs are byte-identical.
-- Copies the de-minified web tree; rewrites every `/assets/**/*.js` containing
-  the stock constant `https://api.d2survivors.lol` to the normalized
-  `--api-base` (other assets untouched). If `--api-base` differs from the stock
-  constant and no asset holds it, the build fails loudly ("game build changed").
+- Copies the de-minified web tree; applies the game UI transforms above to
+  `/assets/**/*.js` and rewrites every asset containing the stock constant
+  `https://api.d2survivors.lol` to the normalized `--api-base` (other assets are
+  only UI-transformed when matched). The build fails loudly ("game build
+  changed") when required game UI patches are missing, or when `--api-base`
+  differs from the stock constant and no asset holds it.
 - Transforms `play/index.html` (`transformPlayHtml` + `injectBuild` + runtime
   config), injects runtime config into `shim/sync.html`, and assembles the
   complete static tree: `shim/**` plus root `boot.js`/`sw.js`,
@@ -145,14 +167,17 @@ Non-game data never touches a server; assets move device-to-device.
   (boot routes it before the gate). Runtime config (`window.__d2ApiBase`,
   `window.__d2SignalUrl`) tells the page which API origin and `/ws-signal`
   relay to use; defaults derive from the location at runtime.
-- **Send:** sender opens the Send tab, gets a QR code, share URL and 6-character
-  room code. Signaling messages (small JSON only) are relayed by `/ws-signal`;
+- **Send:** sender opens the Send tab (or arrives from the title menu's **PLAY ON
+  MOBILE** entry `/shim/sync.html?mode=send&from=play`, which shows phone-specific
+  status copy, hides the tabs and shows **Back to the game** with the same QR
+  sender), gets a QR code, share URL and 6-character room code. Signaling messages (small JSON only) are relayed by `/ws-signal`;
   asset bytes go over an ordered WebRTC DataChannel (STUN only, no TURN),
   chunked to `min(pc.sctp.maxMessageSize, 65536)`, paused above 1 MB buffered
   and resumed at 256 KB, with META text -> binary -> EOF framing. The signaling
   WebSocket closes once connected. A failed connection (8 s timeout) points to
   the manual fallback.
-- **Receive:** scan the QR or enter the room code; the received
+- **Receive:** scan the QR or enter the room code (`?sync=<code>` links always
+  land in receive mode, even with `from=play`); the received
   `d2s-asset-pack/1` zip is validated (traversal/duplicates/size/SHA-256),
   written to a new OPFS generation (`d2/g-<ts>`) and activated last
   (`d2/active.json`). Failed runs leave the old generation active.

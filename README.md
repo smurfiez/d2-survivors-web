@@ -33,7 +33,9 @@ scripts). Design and implementation plan live under `docs/superpowers/`.
   `work/deminified/web` produced by `tools/deminify`; never serve or deploy the
   shipped minified bundle, and never hand-edit `work/deminified/web`. Patches are
   applied at serve/build time by anchor-checked transforms that fail loudly when
-  a game update moves an anchor.
+  a game update moves an anchor. Browser-port UI patches add **PLAY ON MOBILE**
+  to the title menu, hide the **HELP CHECK RUNS** option (replay verification is
+  always on), and point **GAME FILES** at `/setup.html`.
 - **Fork.** Client, server, build ids and auth flow are ours; the stock game
   release is only the starting point.
 - **Extraction gates play.** No local extraction (or account that extracted
@@ -112,7 +114,10 @@ signaled through the private server's `/ws-signal` (small JSON only; asset
 bytes go device-to-device, STUN only, no TURN). Open `/shim/sync.html` (or the
 link on the setup page / a `?sync=<code>` link routed by boot): the sender shows
 a QR code and 6-character code, the receiver scans or enters it, the pack is
-written to a new OPFS generation and activated last. If a direct connection
+written to a new OPFS generation and activated last. The title menu's **PLAY ON
+MOBILE** button opens a focused QR pairing page (`/shim/sync.html?mode=send&from=play`):
+phone-setup heading and copy, no Send/Receive tabs, and a **Back to the game**
+link, while the QR sender flow is unchanged. If a direct connection
 fails (8 s timeout / blocked network), the sender downloads the `.zip` pack and
 the receiver imports it with **Import .zip File** - no server upload involved.
 
