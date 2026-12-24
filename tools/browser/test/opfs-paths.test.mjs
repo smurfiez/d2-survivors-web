@@ -157,8 +157,54 @@ test("seedZip unpacks into a new generation and activates it; failures keep old 
   assert.equal((await readActive(root)).gen, gen);
 });
 
+test("writeOpfsFile falls back to createWritable when createSyncAccessHandle is absent", async () => {
+  const root = fakeRoot();
+  await writeOpfsFile(root, "d2/g-1/fallback.txt", "hello");
+  assert.equal(await readText(root, "d2/g-1/fallback.txt"), "hello");
+  await writeOpfsFile(root, "d2/g-1/fallback.txt", enc.encode("hi"));
+  assert.equal(await readText(root, "d2/g-1/fallback.txt"), "hi");
+});
+
+test("writeOpfsFile uses createSyncAccessHandle in worker context, even with createWritable throwing/absent", async () => {
+  for (const writable of ["throw", "absent"]) {
+    let closed = 0;
+    const root = fakeRoot({ sync: true, writable, onClose: () => { closed++; } });
+
+    await writeOpfsFile(root, "d2/g-1/items.json", '{"a":1}');
+    assert.equal(await readText(root, "d2/g-1/items.json"), '{"a":1}');
+
+    // Overwrite with shorter bytes: truncate() must drop the old tail.
+    await writeOpfsFile(root, "d2/g-1/items.json", new Uint8Array([1, 2, 3, 4, 5]));
+    assert.deepEqual([...await readBytes(root, "d2/g-1/items.json")], [1, 2, 3, 4, 5]);
+    await writeOpfsFile(root, "d2/g-1/items.json", "ab");
+    assert.equal(await readText(root, "d2/g-1/items.json"), "ab");
+
+    // ArrayBuffer and ArrayBuffer view inputs.
+    await writeOpfsFile(root, "d2/g-1/ab.bin", new Uint8Array([9, 8, 7]).buffer);
+    assert.deepEqual([...await readBytes(root, "d2/g-1/ab.bin")], [9, 8, 7]);
+    const view = new Uint8Array([0, 4, 5, 0]).subarray(1, 3);
+    await writeOpfsFile(root, "d2/g-1/view.bin", view);
+    assert.deepEqual([...await readBytes(root, "d2/g-1/view.bin")], [4, 5]);
+
+    // Empty write truncates to zero.
+    await writeOpfsFile(root, "d2/g-1/empty.bin", new Uint8Array());
+    assert.equal((await readBytes(root, "d2/g-1/empty.bin")).length, 0);
+
+    assert.equal(closed, 6);
+  }
+});
+
+test("writeOpfsFile closes the sync access handle when a write fails", async () => {
+  let closed = 0;
+  const root = fakeRoot({ sync: true, writable: "throw", failWrite: true, onClose: () => { closed++; } });
+  await assert.rejects(() => writeOpfsFile(root, "d2/g-1/fail.bin", new Uint8Array([1])));
+  assert.equal(closed, 1);
+});
+
 // Minimal in-memory OPFS fake (nested handles, iteration, recursive remove).
-function fakeRoot() {
+// opts.sync adds createSyncAccessHandle (worker context); opts.writable is
+// "default" | "throw" | "absent".
+function fakeRoot(rootOpts = {}) {
   const makeDir = () => ({ dirs: new Map(), files: new Map() });
   const rootNode = makeDir();
   const handleFor = (node) => {
@@ -179,7 +225,7 @@ function fakeRoot() {
           file = new Uint8Array();
           node.files.set(name, file);
         }
-        return {
+        const fileHandle = {
           async getFile() {
             return {
               size: file.length,
@@ -189,16 +235,59 @@ function fakeRoot() {
               },
             };
           },
-          async createWritable() {
-            return {
-              async write(data) {
-                file = typeof data === "string" ? enc.encode(data) : new Uint8Array(data);
-                node.files.set(name, file);
-              },
-              async close() {},
-            };
-          },
         };
+        if (rootOpts.sync) {
+          fileHandle.createSyncAccessHandle = async () => {
+            let open = true;
+            const ensureOpen = () => { if (!open) throw new Error("InvalidStateError: handle closed"); };
+            return {
+              write(bytes, options = {}) {
+                ensureOpen();
+                if (rootOpts.failWrite) throw new Error("write failed");
+                const src = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+                const at = options.at ?? 0;
+                const end = at + src.length;
+                if (end > file.length) {
+                  const grown = new Uint8Array(end);
+                  grown.set(file, 0);
+                  file = grown;
+                }
+                file.set(src, at);
+                node.files.set(name, file);
+                return src.length;
+              },
+              truncate(len) {
+                ensureOpen();
+                const next = new Uint8Array(len);
+                next.set(file.subarray(0, Math.min(file.length, len)));
+                file = next;
+                node.files.set(name, file);
+                return len;
+              },
+              close() {
+                ensureOpen();
+                open = false;
+                if (rootOpts.onClose) rootOpts.onClose();
+              },
+            };
+          };
+        }
+        if (rootOpts.writable === "absent") {
+          // no createWritable on this handle
+        } else if (rootOpts.writable === "throw") {
+          fileHandle.createWritable = async () => {
+            throw new Error("createWritable unavailable");
+          };
+        } else {
+          fileHandle.createWritable = async () => ({
+            async write(data) {
+              file = typeof data === "string" ? enc.encode(data) : new Uint8Array(data);
+              node.files.set(name, file);
+            },
+            async close() {},
+          });
+        }
+        return fileHandle;
       },
       async removeEntry(name, opts = {}) {
         if (node.files.has(name)) {
@@ -248,6 +337,11 @@ function fakeRoot() {
 async function readText(root, relPath) {
   const file = await readOpfsFile(root, relPath);
   return file.text();
+}
+
+async function readBytes(root, relPath) {
+  const file = await readOpfsFile(root, relPath);
+  return new Uint8Array(await file.arrayBuffer());
 }
 
 async function isDir(root, relPath) {

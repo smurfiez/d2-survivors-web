@@ -113,11 +113,41 @@ export async function readOpfsFile(root, relPath) {
   return handle.getFile();
 }
 
-/** Write a file at a relative OPFS path, creating parent directories. */
+function inputBytes(data) {
+  if (typeof data === "string") return new TextEncoder().encode(data);
+  if (data instanceof Uint8Array) return data;
+  if (data instanceof ArrayBuffer) return new Uint8Array(data);
+  if (ArrayBuffer.isView(data)) return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+  throw new TypeError("opfs: unsupported data type for sync write");
+}
+
+/**
+ * Write a file at a relative OPFS path, creating parent directories.
+ * In a dedicated worker (Safari pre-26) the file handle exposes
+ * createSyncAccessHandle(): prefer it, writing bytes at offset 0 and truncating
+ * to the new length. Otherwise use createWritable().
+ */
 export async function writeOpfsFile(root, relPath, data) {
   const parts = validateRelPath(relPath);
   const dir = await dirHandleFor(root, parts.slice(0, -1), true);
   const handle = await dir.getFileHandle(parts.at(-1), { create: true });
+  if (typeof handle.createSyncAccessHandle === "function") {
+    const bytes = inputBytes(data);
+    const access = await handle.createSyncAccessHandle();
+    try {
+      let written = 0;
+      while (written < bytes.length) {
+        const chunk = written === 0 ? bytes : bytes.subarray(written);
+        const n = access.write(chunk, { at: written });
+        if (!(n > 0)) throw new Error(`opfs: short write: ${relPath}`);
+        written += n;
+      }
+      access.truncate(bytes.length);
+    } finally {
+      access.close();
+    }
+    return;
+  }
   const writable = await handle.createWritable();
   await writable.write(data);
   await writable.close();
