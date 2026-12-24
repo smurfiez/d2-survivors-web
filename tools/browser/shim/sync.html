@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0d0907">
+  <title>D2 Survivors — Transfer assets</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0d0907;
+      --card: #17110d;
+      --card-2: #211811;
+      --line: #3a2c1d;
+      --text: #e8dfcd;
+      --dim: #a29682;
+      --gold: #e0b866;
+      --ember: #ff7a2a;
+      --ok: #7ddc86;
+      --warn: #ffc04d;
+      --bad: #ff6b5c;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      background:
+        radial-gradient(90rem 40rem at 50% -10rem, #2a170d 0%, transparent 60%),
+        radial-gradient(60rem 30rem at 100% 100%, #1a1208 0%, transparent 55%),
+        var(--bg);
+      color: var(--text);
+      font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      -webkit-text-size-adjust: 100%;
+      padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    }
+    main {
+      width: min(100%, 44rem);
+      margin: 0 auto;
+      padding: 1.5rem 1rem 3rem;
+    }
+    header { text-align: center; margin-bottom: 1.25rem; }
+    h1 {
+      margin: 0;
+      font: 600 1.55rem/1.2 Georgia, "Times New Roman", serif;
+      letter-spacing: 0.04em;
+      color: var(--gold);
+    }
+    .sub { margin: 0.4rem 0 0; color: var(--dim); font-size: 0.92rem; }
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.4rem;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 0.35rem;
+      margin-bottom: 1rem;
+    }
+    .tab {
+      appearance: none;
+      border: 0;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--dim);
+      font: inherit;
+      font-weight: 600;
+      padding: 0.65rem 0.75rem;
+      cursor: pointer;
+    }
+    .tab[aria-selected="true"] { background: var(--card-2); color: var(--gold); box-shadow: inset 0 0 0 1px var(--line); }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 1rem;
+      margin-bottom: 1rem;
+    }
+    .card h2 { margin: 0 0 0.5rem; font-size: 1.05rem; color: var(--text); }
+    .status { margin: 0.25rem 0 0; min-height: 1.5em; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+    .status[data-tone="info"] { color: var(--gold); }
+    .status[data-tone="ok"] { color: var(--ok); }
+    .status[data-tone="warn"] { color: var(--warn); }
+    .status[data-tone="error"] { color: var(--bad); }
+    .msg { margin: 0.5rem 0 0; font-size: 0.9rem; color: var(--dim); overflow-wrap: anywhere; }
+    .msg[data-tone="error"] { color: var(--bad); }
+    .msg[data-tone="warn"] { color: var(--warn); }
+    .note {
+      margin: 0.75rem 0 0;
+      padding: 0.65rem 0.75rem;
+      border-left: 3px solid var(--warn);
+      background: #2a1f10;
+      border-radius: 8px;
+      color: #f3dfb8;
+      font-size: 0.9rem;
+    }
+    .track {
+      height: 0.6rem;
+      margin-top: 0.7rem;
+      background: #2a2018;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .fill {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, var(--ember), var(--gold));
+      border-radius: inherit;
+      transition: width 0.15s linear;
+    }
+    #send-progress[hidden] { display: none; }
+    .send-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1rem;
+      align-items: start;
+    }
+    @media (min-width: 40rem) {
+      .send-grid { grid-template-columns: auto minmax(0, 1fr); }
+    }
+    .qr-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    #qr {
+      display: block;
+      width: 220px;
+      height: 220px;
+      max-width: 100%;
+      background: #fff;
+      border-radius: 10px;
+      padding: 0.35rem;
+    }
+    .code-label { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--dim); }
+    #room-code {
+      font: 700 2rem/1.1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      letter-spacing: 0.28em;
+      margin-left: 0.28em;
+      color: var(--gold);
+      user-select: all;
+    }
+    .share-url {
+      margin: 0.35rem 0 0;
+      font: 0.82rem/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: var(--dim);
+      overflow-wrap: anywhere;
+      user-select: all;
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.9rem; }
+    button, .file-btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 0.65rem 1rem;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: var(--card-2);
+      color: var(--text);
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      text-align: center;
+    }
+    button:hover:not(:disabled), .file-btn:hover { border-color: var(--gold); }
+    button:disabled { opacity: 0.5; cursor: default; }
+    button.primary { background: linear-gradient(180deg, #d98a3a, #a95a1c); border-color: #e3a45e; color: #1a0e05; }
+    button.primary:hover:not(:disabled) { border-color: #ffd08a; }
+    button.ghost { background: transparent; }
+    .file-btn { position: relative; overflow: hidden; }
+    .file-btn input[type=file] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      font-size: 2rem;
+    }
+    .file-btn:focus-within { outline: 2px solid var(--gold); outline-offset: 2px; }
+    .field { margin-top: 0.8rem; }
+    label.field-label { display: block; font-size: 0.85rem; color: var(--dim); margin-bottom: 0.3rem; }
+    .code-entry { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    #manual-code {
+      flex: 1 1 9rem;
+      min-height: 44px;
+      padding: 0.55rem 0.75rem;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: #0f0b08;
+      color: var(--gold);
+      font: 700 1.35rem/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+    }
+    #manual-code:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
+    #add-home { border-color: var(--gold); }
+    #add-home ol { margin: 0.5rem 0 0; padding-left: 1.25rem; }
+    #add-home li { margin: 0.25rem 0; }
+    .legal { margin-top: 1.5rem; text-align: center; color: #6f6455; font-size: 0.78rem; }
+    .legal a { color: var(--dim); }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Transfer Assets</h1>
+      <p class="sub">Copy your extracted game files directly to a phone or another browser — nothing is uploaded to a server.</p>
+    </header>
+
+    <div class="tabs" role="tablist" aria-label="Transfer direction">
+      <button id="tab-send" class="tab" role="tab" aria-controls="panel-send" aria-selected="true" type="button">Send from this device</button>
+      <button id="tab-receive" class="tab" role="tab" aria-controls="panel-receive" aria-selected="false" type="button">Receive on this device</button>
+    </div>
+
+    <section id="panel-send" role="tabpanel" aria-labelledby="tab-send">
+      <div class="card">
+        <p id="send-state-text" class="status" aria-live="polite">Starting…</p>
+        <div id="send-progress" class="track" role="progressbar" aria-label="Send progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
+          <div id="send-bar" class="fill"></div>
+        </div>
+        <div id="send-room" class="send-grid" hidden>
+          <div class="qr-wrap">
+            <canvas id="qr" width="220" height="220" role="img" aria-label="Pairing QR code"></canvas>
+            <span class="code-label">or enter this code</span>
+            <div id="room-code" aria-label="Pairing code"></div>
+          </div>
+          <div>
+            <p class="sub" style="margin-top:0">Scan the QR code with the other device's camera, or open the link there and enter the 6-character code.</p>
+            <p id="share-url" class="share-url"></p>
+            <div class="row">
+              <button id="copy-link" type="button" class="ghost">Copy link</button>
+              <button id="send-new-code" type="button" class="ghost">New code</button>
+            </div>
+          </div>
+        </div>
+        <p id="send-warning" class="note" hidden></p>
+      </div>
+
+      <div class="card">
+        <h2>No direct connection?</h2>
+        <p class="sub" style="margin-top:0">Save the asset pack as a <code>.zip</code> file and move it to the other device yourself (cable, cloud drive, AirDrop…). Then choose <strong>Import .zip File</strong> on the receiving device.</p>
+        <div class="row">
+          <button id="download-zip" type="button" class="primary">Download .zip Pack</button>
+        </div>
+        <p id="download-status" class="msg" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <section id="panel-receive" role="tabpanel" aria-labelledby="tab-receive" hidden>
+      <div class="card">
+        <p id="receive-state-text" class="status" aria-live="polite">Waiting for a code or a .zip file.</p>
+        <div id="receive-progress" class="track" role="progressbar" aria-label="Receive progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
+          <div id="receive-bar" class="fill"></div>
+        </div>
+        <p id="receive-message" class="msg" aria-live="polite"></p>
+        <p id="receive-fallback-note" class="note" hidden></p>
+      </div>
+
+      <div id="add-home" class="card" hidden>
+        <h2>Pack installed — add the game to your Home Screen</h2>
+        <p class="sub" style="margin-top:0">Install D2 Survivors so it opens fullscreen and works offline.</p>
+        <ol id="add-home-steps"></ol>
+        <div class="row">
+          <button id="continue-game" type="button" class="primary">Open D2 Survivors</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Pair with the sending device</h2>
+        <p class="sub" style="margin-top:0">Enter the 6-character code shown on the other device.</p>
+        <form id="manual-code-form" novalidate>
+          <div class="field">
+            <label class="field-label" for="manual-code">Pairing code</label>
+            <div class="code-entry">
+              <input id="manual-code" name="code" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="6" placeholder="ABC234" aria-describedby="manual-code-error">
+              <button id="manual-submit" type="submit" class="primary">Receive pack</button>
+            </div>
+            <p id="manual-code-error" class="msg" data-tone="error" aria-live="polite"></p>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Import .zip File</h2>
+        <p class="sub" style="margin-top:0">Got a <code>d2s-asset-pack.zip</code> from the other device? Import it here — always available, no connection needed.</p>
+        <div class="row">
+          <label class="file-btn" for="zip-input">
+            Import .zip File
+            <input id="zip-input" type="file" accept=".zip,application/zip">
+          </label>
+        </div>
+        <p id="zip-status" class="msg" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <p class="legal">Trouble? <a href="/setup.html">Run setup on this device</a> · <a href="/play/">Back to the game</a></p>
+  </main>
+
+  <script src="/shim/vendor/qrcode.js"></script>
+  <script type="module" src="/shim/sync.js"></script>
+</body>
+</html>

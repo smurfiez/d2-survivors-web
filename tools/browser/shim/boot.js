@@ -7,7 +7,9 @@ import { initShim } from "/shim/index.js";
 
 const sync = new URLSearchParams(location.search).get("sync");
 if (sync !== null) {
-  location.replace(`/shim/sync.html?sync=${encodeURIComponent(sync)}`);
+  const mode = new URLSearchParams(location.search).get("mode");
+  const keepMode = mode === "send" || mode === "receive" ? `&mode=${mode}` : "";
+  location.replace(`/shim/sync.html?sync=${encodeURIComponent(sync)}${keepMode}`);
 } else {
   const ok = await initShim();
   if (!ok) location.replace("/setup.html");

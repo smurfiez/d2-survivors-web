@@ -29,6 +29,10 @@ const SETUP_SCRIPT_TAGS = [
 ];
 const SETUP_BOOTSTRAP_TAG =
   '<script type="module">import { initSetup } from "/shim/index.js"; await initSetup();</script>\n    ';
+const SETUP_SYNC_LINK =
+  '<p id="d2s-sync-link" style="margin: calc(10 * var(--u, 1px)) 0 0; font-size: calc(12 * var(--u, 1px));">' +
+  '<a href="/shim/sync.html" style="color: var(--gold, #d9b867);">Send/receive files from another device</a>' +
+  "</p>\n    ";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const argv = process.argv.slice(2);
@@ -145,6 +149,18 @@ function injectRuntimeConfig(html, req) {
   return html.slice(0, idx) + tag + html.slice(idx);
 }
 
+// Add an anchor to the sync page inside the setup card. The setup CSS pins
+// .stage to the viewport, so the link must live inside <main> (before the
+// legal footer) to be visible; appending to <body> would hide it behind it.
+function injectSyncLink(html) {
+  if (html.includes('href="/shim/sync.html"')) return html;
+  for (const marker of ['<p class="legal"', "</main>", "</body>"]) {
+    const idx = html.indexOf(marker);
+    if (idx !== -1) return html.slice(0, idx) + SETUP_SYNC_LINK + html.slice(idx);
+  }
+  return html + SETUP_SYNC_LINK;
+}
+
 // Setup page: keep its assets under /setup/* so they are served by
 // resolveSetupRoute with the isolation headers, then allow the injected inline
 // config script (and the API origin for attestation) in its CSP.
@@ -170,6 +186,7 @@ function transformSetupHtml(html, req) {
     },
   );
   out = injectRuntimeConfig(out, req);
+  out = injectSyncLink(out);
   // Install window.d2desktop before the setup bundle runs.
   let idx = -1;
   for (const setupTag of SETUP_SCRIPT_TAGS) {
