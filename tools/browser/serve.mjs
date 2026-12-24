@@ -36,6 +36,7 @@ const opts = {
   kitDir: pickDir([kitDir]),
   shimDir: path.join(repoRoot, "tools/browser/shim"),
   libDir: path.join(repoRoot, "tools/browser/lib"),
+  extractWorker: path.join(repoRoot, "extracted/desktop/dist/extract-worker.cjs"),
 };
 
 const server = http.createServer((req, res) => {

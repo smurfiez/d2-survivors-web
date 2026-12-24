@@ -50,7 +50,9 @@ export function resolveRoute(pathname, opts) {
   else if (pathname.startsWith("/play/")) rel = pathname.slice(1);
   else if (pathname.startsWith("/assets/")) rel = pathname.slice(1);
   else if (pathname.startsWith("/download/") || pathname.startsWith("/wiki/")) rel = pathname.slice(1);
-  else if (pathname.startsWith("/kit/") && kitDir) { base = kitDir; rel = pathname.slice("/kit/".length); }
+  else if (pathname === "/extract-worker.cjs" && opts.extractWorker) {
+    return { file: opts.extractWorker, type: contentType(opts.extractWorker) };
+  } else if (pathname.startsWith("/kit/") && kitDir) { base = kitDir; rel = pathname.slice("/kit/".length); }
   else if (pathname.startsWith("/d2/") && dataDir) { base = dataDir; rel = pathname.slice("/d2/".length); }
   else if ((pathname === "/boot.js" || pathname === "/sw.js" || pathname.startsWith("/shim/")) && shimDir) {
     base = shimDir;

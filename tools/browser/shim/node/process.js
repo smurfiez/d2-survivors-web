@@ -56,5 +56,6 @@ const proc = {
   parentPort,
 };
 
-export const { env, argv, platform, cwd, exit, nextTick, memoryUsage, cpuUsage } = proc;
+export { env, cwd };
+export const { argv, platform, exit, nextTick, memoryUsage, cpuUsage } = proc;
 export default proc;
