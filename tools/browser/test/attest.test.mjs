@@ -304,6 +304,48 @@ test("setup-deps attests a successful local extraction with the done manifestHas
   assert.equal(result.manifestHash, expected);
 });
 
+test("setup-deps resolves done without waiting when the attest fetch hangs", async () => {
+  const root = fakeDirHandle();
+  const harness = createFakeWorkerHarness(doneAfterWriting(root));
+  const calls = [];
+  const hangingFetch = (url, init) => {
+    calls.push({ url, init });
+    return new Promise(() => {});
+  };
+  const online = await makeSignedInOnline("tok-slow");
+  const deps = createSetupDeps({
+    build: "b3",
+    root,
+    gen: "g-3",
+    source: fakeSource(),
+    createWorker: harness.createWorker,
+    brokerIntervalMs: 5,
+    fetch: hangingFetch,
+    apiBase: "https://api.example",
+    online,
+    now: () => 7,
+  });
+  const progress = [];
+
+  const result = await deps.extract("Diablo II", (event) => progress.push(event));
+
+  assert.equal(result.gen, "g-3");
+  assert.ok(progress.some((event) => event.type === "done"));
+  const active = await readActive(root);
+  assert.equal(active.gen, "g-3");
+  assert.equal(active.manifestHash, result.manifestHash);
+  // Attest was still started (once) with the signed-in token and done hash.
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, "https://api.example/v1/files/attest");
+  assert.equal(calls[0].init.headers.authorization, "Bearer tok-slow");
+  assert.deepEqual(JSON.parse(calls[0].init.body), {
+    manifestHash: result.manifestHash,
+    build: "b3",
+    installKind: "browser",
+    at: 7,
+  });
+});
+
 test("setup-deps uses getToken/global api base/installKind seams and ignores attest failure", async () => {
   const root = fakeDirHandle();
   const harness = createFakeWorkerHarness(doneAfterWriting(root));

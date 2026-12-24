@@ -707,10 +707,14 @@ export function createSetupDeps(deps = {}) {
           return;
         }
         if (cancelled || settled) return;
-        // Attest only a successful local extraction (hash + activation done);
-        // best-effort so a failure can never fail or undo the extraction.
+        const seconds = Math.round((now() - startedAt) / 100) / 10;
+        emit({ type: "done", seconds });
+        resolveOnce(result);
+        // Attest the successful local extraction off the critical path: done
+        // and resolution never wait on the network, and any failure/rejection
+        // is swallowed so attestation can never fail or stall setup.
         try {
-          await postAttest({
+          const attest = postAttest({
             fetch: deps.fetch ?? globalThis.fetch,
             base: resolveApiBase(),
             build,
@@ -719,13 +723,10 @@ export function createSetupDeps(deps = {}) {
             installKind: deps.installKind ?? "browser",
             now,
           });
+          if (attest && typeof attest.catch === "function") attest.catch(() => {});
         } catch {
           // Attestation is advisory; ignore any failure.
         }
-        if (cancelled || settled) return;
-        const seconds = Math.round((now() - startedAt) / 100) / 10;
-        emit({ type: "done", seconds });
-        resolveOnce(result);
       };
 
       const onMessage = (event) => {
