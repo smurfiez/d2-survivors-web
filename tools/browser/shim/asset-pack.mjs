@@ -2,19 +2,20 @@
 //
 // Pack layout: root `manifest.json` (level 6) +
 // `{format, build, totalBytes, files:[{path,size,sha256}]}` sorted by path.
-// Data entries live at `/d2/`-relative paths, are sorted, carry a fixed
-// timestamp and use level 0 (STORE) for binaries and level 6 (DEFLATE) for
-// `.json`. Importing streams through fflate's `Unzip`, verifies every entry
-// against the manifest (arrived first) and only then activates a new OPFS
-// generation; failures leave the old active pointer intact.
+// Data entries live at `/d2/`-relative paths, are sorted, carry a zero
+// timestamp and use level 0 (STORE) for binaries and level 6 (DEFLATE, via
+// fflate deflateSync/inflateSync) for `.json`.
+//
+// The ZIP container is written/read with explicit size framing: local file
+// headers have flag 0, known compressed/uncompressed sizes and CRC-32, with a
+// standard central directory + EOCD at the end. Import reads local headers
+// sequentially using the declared sizes instead of scanning for signatures,
+// so payloads containing ZIP magic bytes round-trip safely. Every entry is
+// verified against manifest.json (which must arrive first) and a new OPFS
+// generation is activated only after all entries verify; failures leave the
+// old active pointer intact.
 
-import {
-  Unzip,
-  UnzipInflate,
-  Zip,
-  ZipDeflate,
-  ZipPassThrough,
-} from "./vendor/fflate.js";
+import { deflateSync, inflateSync } from "./vendor/fflate.js";
 import {
   activate,
   genPath,
@@ -29,18 +30,28 @@ export const PACK_FORMAT = "d2s-asset-pack/1";
 const MANIFEST_ENTRY = "manifest.json";
 const MANIFEST_SIZE_CAP = 16 * 1024 * 1024;
 const EXPORT_CHUNK_SIZE = 256 * 1024;
+const MAX_FILENAME_BYTES = 0xffff;
+const MAX_ENTRIES = 0xffff;
 const SHA256_RE = /^[0-9a-fA-F]{64}$/;
-
-const encoder = new TextEncoder();
-const decoder = new TextDecoder();
-
-// fflate rejects epoch 0 for ZIP headers (DOS dates start at 1980), so hand it
-// a valid constant date and zero the DOS date/time fields in the emitted
-// headers/central directory. That yields the required deterministic mtime 0.
-const FIXED_ZIP_MTIME = new Date(1980, 0, 1, 0, 0, 0).getTime();
 
 const LOCAL_HEADER_SIG = 0x04034b50;
 const CENTRAL_HEADER_SIG = 0x02014b50;
+const EOCD_SIG = 0x06054b50;
+const ZIP_VERSION = 20;
+const UTF8_FLAG = 0x0800;
+const DATA_DESCRIPTOR_FLAG = 0x0008;
+const CRC_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    table[n] = c >>> 0;
+  }
+  return table;
+})();
+
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
 
 function compareStrings(a, b) {
   return a < b ? -1 : a > b ? 1 : 0;
@@ -57,11 +68,23 @@ async function sha256Hex(bytes) {
   return toHex(new Uint8Array(digest));
 }
 
+function crc32(bytes) {
+  let c = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) {
+    c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+  }
+  return (c ^ 0xffffffff) >>> 0;
+}
+
 function asBytes(value, where) {
   if (value instanceof Uint8Array) return value;
   if (ArrayBuffer.isView(value)) return new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
   if (value instanceof ArrayBuffer) return new Uint8Array(value);
   throw new TypeError(`${where}: file data must be a Uint8Array`);
+}
+
+function readU16LE(bytes, off) {
+  return bytes[off] | (bytes[off + 1] << 8);
 }
 
 function readU32LE(bytes, off) {
@@ -74,8 +97,22 @@ function readU32LE(bytes, off) {
   );
 }
 
-function readU16LE(bytes, off) {
-  return bytes[off] | (bytes[off + 1] << 8);
+function writeU16LE(bytes, off, value) {
+  bytes[off] = value & 0xff;
+  bytes[off + 1] = (value >>> 8) & 0xff;
+}
+
+function writeU32LE(bytes, off, value) {
+  bytes[off] = value & 0xff;
+  bytes[off + 1] = (value >>> 8) & 0xff;
+  bytes[off + 2] = (value >>> 16) & 0xff;
+  bytes[off + 3] = (value >>> 24) & 0xff;
+}
+
+// Generous upper bound on deflate output size for a known uncompressed size.
+// Used to reject absurd compressed-size headers before buffering payloads.
+function maxCompressedSize(uncompressedSize) {
+  return uncompressedSize + Math.ceil(uncompressedSize / 8) + 1024;
 }
 
 /**
@@ -179,15 +216,59 @@ async function walkFiles(dir, prefix, out) {
   }
 }
 
-function patchCentralTimestamps(chunk) {
-  let off = 0;
-  while (off + 46 <= chunk.length && readU32LE(chunk, off) === CENTRAL_HEADER_SIG) {
-    chunk.fill(0, off + 12, off + 16);
-    const nameLen = readU16LE(chunk, off + 28);
-    const extraLen = readU16LE(chunk, off + 30);
-    const commentLen = readU16LE(chunk, off + 32);
-    off += 46 + nameLen + extraLen + commentLen;
-  }
+function flagsForName(name) {
+  return /[^\x00-\x7f]/.test(name) ? UTF8_FLAG : 0;
+}
+
+function buildLocalHeader(nameBytes, flags, method, crc, compSize, uncompSize) {
+  const header = new Uint8Array(30 + nameBytes.length);
+  writeU32LE(header, 0, LOCAL_HEADER_SIG);
+  writeU16LE(header, 4, ZIP_VERSION);
+  writeU16LE(header, 6, flags);
+  writeU16LE(header, 8, method);
+  writeU16LE(header, 10, 0); // DOS time = 0
+  writeU16LE(header, 12, 0); // DOS date = 0
+  writeU32LE(header, 14, crc);
+  writeU32LE(header, 18, compSize);
+  writeU32LE(header, 22, uncompSize);
+  writeU16LE(header, 26, nameBytes.length);
+  writeU16LE(header, 28, 0); // extra length
+  header.set(nameBytes, 30);
+  return header;
+}
+
+function writeCentralHeader(out, off, meta) {
+  writeU32LE(out, off, CENTRAL_HEADER_SIG);
+  writeU16LE(out, off + 4, ZIP_VERSION); // version made by
+  writeU16LE(out, off + 6, ZIP_VERSION); // version needed
+  writeU16LE(out, off + 8, meta.flags);
+  writeU16LE(out, off + 10, meta.method);
+  writeU16LE(out, off + 12, 0); // DOS time = 0
+  writeU16LE(out, off + 14, 0); // DOS date = 0
+  writeU32LE(out, off + 16, meta.crc);
+  writeU32LE(out, off + 20, meta.compSize);
+  writeU32LE(out, off + 24, meta.uncompSize);
+  writeU16LE(out, off + 28, meta.nameBytes.length);
+  writeU16LE(out, off + 30, 0); // extra length
+  writeU16LE(out, off + 32, 0); // comment length
+  writeU16LE(out, off + 34, 0); // disk start
+  writeU16LE(out, off + 36, 0); // internal attrs
+  writeU32LE(out, off + 38, 0); // external attrs
+  writeU32LE(out, off + 42, meta.localOffset);
+  out.set(meta.nameBytes, off + 46);
+}
+
+function buildEocd(count, cdSize, cdOffset) {
+  const eocd = new Uint8Array(22);
+  writeU32LE(eocd, 0, EOCD_SIG);
+  writeU16LE(eocd, 4, 0); // disk number
+  writeU16LE(eocd, 6, 0); // central directory disk
+  writeU16LE(eocd, 8, count);
+  writeU16LE(eocd, 10, count);
+  writeU32LE(eocd, 12, cdSize);
+  writeU32LE(eocd, 16, cdOffset);
+  writeU16LE(eocd, 20, 0); // comment length
+  return eocd;
 }
 
 /**
@@ -221,77 +302,201 @@ export async function exportPack(root, onChunk) {
   }
 
   const { manifest, manifestHash: hash } = await buildManifest(fileMap, { build: active.build });
+  const entries = [
+    { name: MANIFEST_ENTRY, bytes: encoder.encode(JSON.stringify(manifest)), level: 6 },
+    ...manifest.files.map((file) => ({
+      name: file.path,
+      bytes: fileMap.get(file.path),
+      level: classifyCompression(file.path),
+    })),
+  ];
+  if (entries.length > MAX_ENTRIES) throw new Error("exportPack: too many entries");
 
-  let zipError = null;
-  let expectLocalHeader = false;
-  const pending = [];
-  const zip = new Zip((err, data, final) => {
-    if (err) {
-      if (!zipError) zipError = err;
-      return;
-    }
-    if (!data || data.length === 0) return;
-    if (final) {
-      patchCentralTimestamps(data);
-    } else if (expectLocalHeader) {
-      expectLocalHeader = false;
-      if (data.length >= 30 && readU32LE(data, 0) === LOCAL_HEADER_SIG) {
-        data.fill(0, 10, 14);
-      }
-    }
-    pending.push(data);
-  });
+  let offset = 0;
+  const central = [];
 
-  async function flush() {
-    if (zipError) throw zipError;
-    while (pending.length > 0) {
-      const chunk = pending.shift();
-      await onChunk(chunk);
-      if (zipError) throw zipError;
-    }
+  async function emitChunk(chunk) {
+    if (!chunk || chunk.length === 0) return;
+    await onChunk(chunk);
+    offset += chunk.length;
   }
 
-  async function addEntry(name, bytes, level) {
-    const stream = level > 0 ? new ZipDeflate(name, { level }) : new ZipPassThrough(name);
-    stream.mtime = FIXED_ZIP_MTIME;
-    stream.os = 0;
-    stream.attrs = 0;
-    expectLocalHeader = true;
-    zip.add(stream);
-    if (zipError) throw zipError;
-    if (bytes.length === 0) {
-      stream.push(bytes, true);
-      await flush();
-      return;
+  for (const entry of entries) {
+    const nameBytes = encoder.encode(entry.name);
+    if (nameBytes.length > MAX_FILENAME_BYTES) {
+      throw new Error(`exportPack: filename too long: ${entry.name}`);
     }
-    for (let off = 0; off < bytes.length; off += EXPORT_CHUNK_SIZE) {
-      const end = Math.min(off + EXPORT_CHUNK_SIZE, bytes.length);
-      stream.push(bytes.subarray(off, end), end === bytes.length);
-      await flush();
+    const flags = flagsForName(entry.name);
+    const method = entry.level > 0 ? 8 : 0;
+    const payload = method === 8 ? deflateSync(entry.bytes, { level: entry.level }) : entry.bytes;
+    if (payload.length > 0xffffffff || entry.bytes.length > 0xffffffff) {
+      throw new Error(`exportPack: entry exceeds 32-bit zip size limit: ${entry.name}`);
     }
+    if (offset > 0xffffffff) throw new Error("exportPack: archive exceeds 32-bit zip offset limit");
+    const crc = crc32(entry.bytes);
+    const localOffset = offset;
+    await emitChunk(
+      buildLocalHeader(nameBytes, flags, method, crc, payload.length, entry.bytes.length),
+    );
+    for (let off = 0; off < payload.length; off += EXPORT_CHUNK_SIZE) {
+      const end = Math.min(off + EXPORT_CHUNK_SIZE, payload.length);
+      await emitChunk(payload.subarray(off, end));
+    }
+    central.push({
+      nameBytes,
+      flags,
+      method,
+      crc,
+      compSize: payload.length,
+      uncompSize: entry.bytes.length,
+      localOffset,
+    });
   }
 
-  const manifestBytes = encoder.encode(JSON.stringify(manifest));
-  await addEntry(MANIFEST_ENTRY, manifestBytes, 6);
-  for (const file of manifest.files) {
-    await addEntry(file.path, fileMap.get(file.path), classifyCompression(file.path));
+  let centralSize = 0;
+  for (const meta of central) centralSize += 46 + meta.nameBytes.length;
+  if (centralSize > 0xffffffff) throw new Error("exportPack: central directory too large");
+  if (offset > 0xffffffff) throw new Error("exportPack: archive exceeds 32-bit zip offset limit");
+  const cdOffset = offset;
+  const cdBytes = new Uint8Array(centralSize);
+  let pos = 0;
+  for (const meta of central) {
+    writeCentralHeader(cdBytes, pos, meta);
+    pos += 46 + meta.nameBytes.length;
   }
-  zip.end();
-  await flush();
+  await emitChunk(cdBytes);
+  await emitChunk(buildEocd(central.length, centralSize, cdOffset));
 
   return { manifestHash: hash, totalBytes: manifest.totalBytes };
 }
 
-function concatChunks(chunks) {
-  let total = 0;
-  for (const chunk of chunks) total += chunk.length;
-  const out = new Uint8Array(total);
-  let off = 0;
-  for (const chunk of chunks) {
-    out.set(chunk, off);
-    off += chunk.length;
+// --- Streaming, size-aware ZIP reader -------------------------------------
+
+class PackStream {
+  constructor(reader) {
+    this.reader = reader;
+    this.buf = new Uint8Array(0);
+    this.eof = false;
   }
-  return out;
+
+  async pull() {
+    for (;;) {
+      const { value, done } = await this.reader.read();
+      if (done) {
+        this.eof = true;
+        return false;
+      }
+      let chunk;
+      if (value instanceof Uint8Array) chunk = value;
+      else if (value instanceof ArrayBuffer) chunk = new Uint8Array(value);
+      else if (ArrayBuffer.isView(value)) {
+        chunk = new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
+      } else {
+        throw new TypeError("importPack: stream chunks must be Uint8Array");
+      }
+      if (chunk.length === 0) continue;
+      this.buf = chunk;
+      return true;
+    }
+  }
+
+  async readExact(n) {
+    if (n === 0) return new Uint8Array(0);
+    const out = new Uint8Array(n);
+    let off = 0;
+    while (off < n) {
+      if (this.buf.length === 0) {
+        if (!(await this.pull())) throw new Error("importPack: truncated zip stream");
+        continue;
+      }
+      const take = Math.min(this.buf.length, n - off);
+      out.set(this.buf.subarray(0, take), off);
+      off += take;
+      this.buf = take === this.buf.length ? new Uint8Array(0) : this.buf.subarray(take);
+    }
+    return out;
+  }
+
+  async ensureEof() {
+    if (this.buf.length > 0) throw new Error("importPack: trailing data after end of zip");
+    while (!this.eof) {
+      const got = await this.pull();
+      if (got && this.buf.length > 0) throw new Error("importPack: trailing data after end of zip");
+    }
+  }
+}
+
+async function readLocalHeader(bs) {
+  const fixed = await bs.readExact(26);
+  return {
+    version: readU16LE(fixed, 0),
+    flags: readU16LE(fixed, 2),
+    method: readU16LE(fixed, 4),
+    time: readU16LE(fixed, 6),
+    date: readU16LE(fixed, 8),
+    crc: readU32LE(fixed, 10),
+    compSize: readU32LE(fixed, 14),
+    uncompSize: readU32LE(fixed, 18),
+    nameLen: readU16LE(fixed, 22),
+    extraLen: readU16LE(fixed, 24),
+  };
+}
+
+function decodeEntryBytes(header, compBytes, name) {
+  let bytes;
+  if (header.method === 0) {
+    if (header.compSize !== header.uncompSize) {
+      throw new Error(`importPack: size mismatch for ${name}: stored entry sizes differ`);
+    }
+    bytes = compBytes;
+  } else {
+    try {
+      bytes = inflateSync(compBytes);
+    } catch {
+      throw new Error(`importPack: invalid deflate data for ${name}`);
+    }
+  }
+  if (bytes.length !== header.uncompSize) {
+    throw new Error(
+      `importPack: size mismatch for ${name}: expected ${header.uncompSize}, got ${bytes.length}`,
+    );
+  }
+  if (crc32(bytes) !== header.crc) {
+    throw new Error(`importPack: crc32 mismatch for ${name}`);
+  }
+  return bytes;
+}
+
+async function consumeCentralDirectory(bs, firstSig, entryCount) {
+  let sig = firstSig;
+  let count = 0;
+  for (;;) {
+    if (sig === CENTRAL_HEADER_SIG) {
+      const fixed = await bs.readExact(42);
+      const nameLen = readU16LE(fixed, 24);
+      const extraLen = readU16LE(fixed, 26);
+      const commentLen = readU16LE(fixed, 28);
+      if (nameLen > 0) await bs.readExact(nameLen);
+      if (extraLen > 0) await bs.readExact(extraLen);
+      if (commentLen > 0) await bs.readExact(commentLen);
+      count++;
+      sig = readU32LE(await bs.readExact(4), 0);
+      continue;
+    }
+    if (sig === EOCD_SIG) {
+      const rest = await bs.readExact(18);
+      const diskEntries = readU16LE(rest, 4);
+      const totalEntries = readU16LE(rest, 6);
+      const commentLen = readU16LE(rest, 16);
+      if (diskEntries !== count || totalEntries !== count || count !== entryCount) {
+        throw new Error("importPack: central directory entry count mismatch");
+      }
+      if (commentLen > 0) await bs.readExact(commentLen);
+      await bs.ensureEof();
+      return;
+    }
+    throw new Error("importPack: invalid central directory signature");
+  }
 }
 
 function validateImportManifest(obj) {
@@ -368,6 +573,7 @@ export async function importPack(stream, root, onProgress) {
   }
   const progress = typeof onProgress === "function" ? onProgress : null;
   const reader = stream.getReader();
+  const bs = new PackStream(reader);
 
   let gen = null;
   let activated = false;
@@ -376,15 +582,12 @@ export async function importPack(stream, root, onProgress) {
   let manifestHashValue = null;
   let build = null;
   let totalBytes = 0;
-  let receivedBytes = 0;
   let verifiedBytes = 0;
   let lastReported = -1;
-  let entryError = null;
-  let manifestSeen = false;
+  let entryCount = 0;
 
   const seenEntries = new Set();
   const seenDataPaths = new Set();
-  const queue = [];
 
   async function report(bytes) {
     if (!progress) return;
@@ -393,146 +596,116 @@ export async function importPack(stream, root, onProgress) {
     await progress({ bytes, total: totalBytes });
   }
 
-  async function processEntry(entry) {
-    if (entryError) throw entryError;
-    const bytes = concatChunks(entry.chunks);
-    if (entry.manifest) {
-      if (manifestReady) throw new Error("importPack: duplicate manifest.json");
-      let obj;
+  try {
+    for (;;) {
+      let sig;
       try {
-        obj = JSON.parse(decoder.decode(bytes));
-      } catch {
-        throw new Error("importPack: invalid manifest.json");
+        sig = readU32LE(await bs.readExact(4), 0);
+      } catch (err) {
+        if (entryCount === 0) throw new Error("importPack: missing manifest.json");
+        throw err;
       }
-      const validated = validateImportManifest(obj);
-      expectedFiles = validated.byPath;
-      build = validated.manifest.build;
-      totalBytes = validated.manifest.totalBytes;
-      manifestHashValue = await manifestHash(validated.manifest);
-      gen = await newGeneration(root, { build, manifestHash: manifestHashValue });
-      manifestReady = true;
-      await report(0);
-      return;
-    }
-    if (!manifestReady) throw new Error("importPack: data entry before manifest.json");
-    const spec = expectedFiles.get(entry.name);
-    if (!spec) throw new Error(`importPack: extra entry not in manifest: ${entry.name}`);
-    if (entry.size !== spec.size) {
-      throw new Error(
-        `importPack: size mismatch for ${entry.name}: expected ${spec.size}, got ${entry.size}`,
-      );
-    }
-    const actualHash = await sha256Hex(bytes);
-    if (actualHash !== spec.sha256) {
-      throw new Error(`importPack: sha256 mismatch for ${entry.name}`);
-    }
-    await writeOpfsFile(root, `${genPath(gen)}/${entry.name}`, bytes);
-    seenDataPaths.add(entry.name);
-    verifiedBytes += bytes.length;
-    await report(verifiedBytes);
-  }
 
-  async function drain() {
-    if (entryError) throw entryError;
-    while (queue.length > 0 && queue[0].done) {
-      const entry = queue.shift();
-      await processEntry(entry);
-    }
-    if (entryError) throw entryError;
-  }
+      if (sig === CENTRAL_HEADER_SIG || sig === EOCD_SIG) {
+        await consumeCentralDirectory(bs, sig, entryCount);
+        break;
+      }
+      if (sig !== LOCAL_HEADER_SIG) {
+        if (entryCount === 0) {
+          throw new Error("importPack: missing manifest.json (invalid first local header)");
+        }
+        throw new Error("importPack: invalid local file header signature");
+      }
 
-  async function pushChunk(chunk, final) {
-    try {
-      unzip.push(chunk, final);
-    } catch (err) {
-      if (!entryError) entryError = err;
-    }
-    if (entryError) throw entryError;
-    await drain();
-    if (manifestReady && receivedBytes !== lastReported) await report(receivedBytes);
-  }
+      const header = await readLocalHeader(bs);
+      if (header.flags & DATA_DESCRIPTOR_FLAG) {
+        throw new Error("importPack: data descriptor entries are not supported");
+      }
+      if (header.flags & ~UTF8_FLAG) {
+        throw new Error(`importPack: unsupported zip flags: 0x${header.flags.toString(16)}`);
+      }
+      if (header.method !== 0 && header.method !== 8) {
+        throw new Error(`importPack: unsupported compression method: ${header.method}`);
+      }
+      if (header.compSize === 0xffffffff || header.uncompSize === 0xffffffff) {
+        throw new Error("importPack: zip64 entries are not supported");
+      }
 
-  const unzip = new Unzip((file) => {
-    if (entryError) throw entryError;
-    const name = file.name;
-    if (!manifestSeen) {
-      if (name !== MANIFEST_ENTRY) {
+      const nameBytes = await bs.readExact(header.nameLen);
+      if (header.extraLen > 0) await bs.readExact(header.extraLen);
+      const name = decoder.decode(nameBytes);
+
+      if (entryCount === 0 && name !== MANIFEST_ENTRY) {
         throw new Error(
           `importPack: manifest.json must be the first entry (got ${JSON.stringify(name)})`,
         );
       }
-      manifestSeen = true;
-    }
-    if (!validateEntryPath(name)) {
-      throw new Error(`importPack: invalid entry path (traversal rejected): ${JSON.stringify(name)}`);
-    }
-    if (seenEntries.has(name)) throw new Error(`importPack: duplicate entry: ${name}`);
-    seenEntries.add(name);
+      if (!validateEntryPath(name)) {
+        throw new Error(
+          `importPack: invalid entry path (traversal rejected): ${JSON.stringify(name)}`,
+        );
+      }
+      if (seenEntries.has(name)) throw new Error(`importPack: duplicate entry: ${name}`);
+      seenEntries.add(name);
+      entryCount++;
 
-    const entry = {
-      name,
-      chunks: [],
-      size: 0,
-      done: false,
-      expected: null,
-      manifest: name === MANIFEST_ENTRY,
-    };
-    if (manifestReady && !entry.manifest) {
+      if (entryCount === 1) {
+        if (header.uncompSize > MANIFEST_SIZE_CAP) {
+          throw new Error("importPack: manifest.json exceeds size cap");
+        }
+        if (header.method === 0) {
+          if (header.compSize !== header.uncompSize) {
+            throw new Error("importPack: invalid manifest.json size");
+          }
+        } else if (header.compSize > maxCompressedSize(header.uncompSize)) {
+          throw new Error("importPack: manifest.json compressed size exceeds bound");
+        }
+        const compBytes = await bs.readExact(header.compSize);
+        const bytes = decodeEntryBytes(header, compBytes, MANIFEST_ENTRY);
+        let obj;
+        try {
+          obj = JSON.parse(decoder.decode(bytes));
+        } catch {
+          throw new Error("importPack: invalid manifest.json");
+        }
+        const validated = validateImportManifest(obj);
+        expectedFiles = validated.byPath;
+        build = validated.manifest.build;
+        totalBytes = validated.manifest.totalBytes;
+        manifestHashValue = await manifestHash(validated.manifest);
+        gen = await newGeneration(root, { build, manifestHash: manifestHashValue });
+        manifestReady = true;
+        await report(0);
+        continue;
+      }
+
+      if (!manifestReady) throw new Error("importPack: data entry before manifest.json");
       const spec = expectedFiles.get(name);
       if (!spec) throw new Error(`importPack: extra entry not in manifest: ${name}`);
-      entry.expected = spec;
-    }
-    queue.push(entry);
-
-    file.ondata = (err, dat, final) => {
-      if (err) {
-        if (!entryError) {
-          entryError = err instanceof Error ? err : new Error(String(err?.message ?? err));
+      if (header.uncompSize !== spec.size) {
+        throw new Error(
+          `importPack: size mismatch for ${name}: expected ${spec.size}, header says ${header.uncompSize}`,
+        );
+      }
+      if (header.method === 0) {
+        if (header.compSize !== header.uncompSize) {
+          throw new Error(`importPack: size mismatch for ${name}: stored entry sizes differ`);
         }
-        return;
+      } else if (header.compSize > maxCompressedSize(spec.size)) {
+        throw new Error(`importPack: size mismatch for ${name}: compressed size exceeds bound`);
       }
-      if (entryError) return;
-      if (dat && dat.length > 0) {
-        if (entry.manifest) {
-          if (entry.size + dat.length > MANIFEST_SIZE_CAP) {
-            entryError = new Error("importPack: manifest.json exceeds size cap");
-            return;
-          }
-        } else {
-          if (entry.expected && entry.size + dat.length > entry.expected.size) {
-            entryError = new Error(
-              `importPack: size mismatch for ${entry.name}: exceeds expected ${entry.expected.size} bytes`,
-            );
-            return;
-          }
-          receivedBytes += dat.length;
-        }
-        entry.chunks.push(dat.slice());
-        entry.size += dat.length;
+      const compBytes = await bs.readExact(header.compSize);
+      const bytes = decodeEntryBytes(header, compBytes, name);
+      const actualHash = await sha256Hex(bytes);
+      if (actualHash !== spec.sha256) {
+        throw new Error(`importPack: sha256 mismatch for ${name}`);
       }
-      if (final) entry.done = true;
-    };
-    file.start();
-  });
-  unzip.register(UnzipInflate);
-
-  try {
-    for (;;) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      let chunk;
-      if (value instanceof Uint8Array) chunk = value;
-      else if (value instanceof ArrayBuffer) chunk = new Uint8Array(value);
-      else if (ArrayBuffer.isView(value)) {
-        chunk = new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
-      } else {
-        throw new TypeError("importPack: stream chunks must be Uint8Array");
-      }
-      if (chunk.length === 0) continue;
-      await pushChunk(chunk, false);
+      await writeOpfsFile(root, `${genPath(gen)}/${name}`, bytes);
+      seenDataPaths.add(name);
+      verifiedBytes += bytes.length;
+      await report(verifiedBytes);
     }
-    await pushChunk(new Uint8Array(0), true);
-    if (queue.length > 0) throw new Error("importPack: truncated zip entry");
+
     if (!manifestReady) throw new Error("importPack: missing manifest.json");
     for (const path of expectedFiles.keys()) {
       if (!seenDataPaths.has(path)) throw new Error(`importPack: missing entry: ${path}`);

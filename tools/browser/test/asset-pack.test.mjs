@@ -1,12 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import {
-  Zip,
-  ZipDeflate,
-  ZipPassThrough,
-  unzipSync,
-} from "../shim/vendor/fflate.js";
+import { deflateSync, unzipSync, zipSync } from "../shim/vendor/fflate.js";
 import { fakeDirHandle } from "./helpers/fake-opfs.mjs";
 import {
   activate,
@@ -129,6 +124,28 @@ function streamOf(bytes, chunkSize = 7) {
   });
 }
 
+function pullStream(bytes, chunkSize) {
+  const tracker = { pulls: 0, consumed: 0, offset: 0 };
+  tracker.stream = new ReadableStream(
+    {
+      pull(controller) {
+        if (tracker.offset >= bytes.length) {
+          controller.close();
+          return;
+        }
+        const end = Math.min(bytes.length, tracker.offset + chunkSize);
+        const chunk = bytes.slice(tracker.offset, end);
+        tracker.offset = end;
+        tracker.pulls++;
+        tracker.consumed += chunk.length;
+        controller.enqueue(chunk);
+      },
+    },
+    { highWaterMark: 0 },
+  );
+  return tracker;
+}
+
 async function seedActive(root, files, build = "build-1") {
   const gen = await newGeneration(root, { build });
   const map = new Map();
@@ -150,30 +167,108 @@ async function exportBytes(root) {
   return { ...result, chunks, bytes: concat(chunks) };
 }
 
-function makeZip(entries) {
-  const chunks = [];
-  let zipErr = null;
-  const zip = new Zip((err, data, final) => {
-    if (err) {
-      if (!zipErr) zipErr = err;
-      return;
-    }
-    if (data && data.length > 0) chunks.push(data.slice());
-  });
-  for (const entry of entries) {
-    const bytes = bytesOf(entry.data);
-    const level = entry.level ?? 0;
-    const stream =
-      level > 0 ? new ZipDeflate(entry.name, { level }) : new ZipPassThrough(entry.name);
-    stream.mtime = new Date(2020, 0, 1).getTime();
-    zip.add(stream);
-    if (zipErr) throw zipErr;
-    stream.push(bytes, true);
-    if (zipErr) throw zipErr;
+const CRC_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    table[n] = c >>> 0;
   }
-  zip.end();
-  if (zipErr) throw zipErr;
-  return concat(chunks);
+  return table;
+})();
+
+function crc32(bytes) {
+  let c = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+function putU16(bytes, off, value) {
+  bytes[off] = value & 0xff;
+  bytes[off + 1] = (value >>> 8) & 0xff;
+}
+
+function putU32(bytes, off, value) {
+  bytes[off] = value & 0xff;
+  bytes[off + 1] = (value >>> 8) & 0xff;
+  bytes[off + 2] = (value >>> 16) & 0xff;
+  bytes[off + 3] = (value >>> 24) & 0xff;
+}
+
+// Test-side standard ZIP writer matching the pack container: local headers
+// with flag 0 and known sizes/CRC, then central directory + EOCD. Allows
+// arbitrary/duplicate/bad names for rejection tests.
+function makeZip(entries) {
+  const parts = [];
+  const central = [];
+  let offset = 0;
+  for (const entry of entries) {
+    const nameBytes = enc.encode(entry.name);
+    const data = bytesOf(entry.data);
+    const level = entry.level ?? 0;
+    const method = level > 0 ? 8 : 0;
+    const payload = method === 8 ? deflateSync(data, { level }) : data;
+    const crc = crc32(data);
+    const local = new Uint8Array(30 + nameBytes.length);
+    putU32(local, 0, 0x04034b50);
+    putU16(local, 4, 20);
+    putU16(local, 6, 0);
+    putU16(local, 8, method);
+    putU16(local, 10, 0);
+    putU16(local, 12, 0);
+    putU32(local, 14, crc);
+    putU32(local, 18, payload.length);
+    putU32(local, 22, data.length);
+    putU16(local, 26, nameBytes.length);
+    putU16(local, 28, 0);
+    local.set(nameBytes, 30);
+    parts.push(local, payload);
+    central.push({
+      nameBytes,
+      method,
+      crc,
+      compSize: payload.length,
+      uncompSize: data.length,
+      localOffset: offset,
+    });
+    offset += local.length + payload.length;
+  }
+  let centralSize = 0;
+  for (const meta of central) centralSize += 46 + meta.nameBytes.length;
+  const cd = new Uint8Array(centralSize);
+  let pos = 0;
+  for (const meta of central) {
+    putU32(cd, pos, 0x02014b50);
+    putU16(cd, pos + 4, 20);
+    putU16(cd, pos + 6, 20);
+    putU16(cd, pos + 8, 0);
+    putU16(cd, pos + 10, meta.method);
+    putU16(cd, pos + 12, 0);
+    putU16(cd, pos + 14, 0);
+    putU32(cd, pos + 16, meta.crc);
+    putU32(cd, pos + 20, meta.compSize);
+    putU32(cd, pos + 24, meta.uncompSize);
+    putU16(cd, pos + 28, meta.nameBytes.length);
+    putU16(cd, pos + 30, 0);
+    putU16(cd, pos + 32, 0);
+    putU16(cd, pos + 34, 0);
+    putU16(cd, pos + 36, 0);
+    putU32(cd, pos + 38, 0);
+    putU32(cd, pos + 42, meta.localOffset);
+    cd.set(meta.nameBytes, pos + 46);
+    pos += 46 + meta.nameBytes.length;
+  }
+  const eocd = new Uint8Array(22);
+  putU32(eocd, 0, 0x06054b50);
+  putU16(eocd, 4, 0);
+  putU16(eocd, 6, 0);
+  putU16(eocd, 8, central.length);
+  putU16(eocd, 10, central.length);
+  putU32(eocd, 12, centralSize);
+  putU32(eocd, 16, offset);
+  putU16(eocd, 20, 0);
+  parts.push(cd, eocd);
+  return concat(parts);
 }
 
 function rawManifest(files, { build = "build-1", totalBytes } = {}) {
@@ -234,6 +329,9 @@ function centralEntries(bytes) {
     const nameLen = u16(bytes, off + 28);
     const extraLen = u16(bytes, off + 30);
     const commentLen = u16(bytes, off + 32);
+    const crc = u32(bytes, off + 16);
+    const compSize = u32(bytes, off + 20);
+    const uncompSize = u32(bytes, off + 24);
     const localOff = u32(bytes, off + 42);
     const name = dec.decode(bytes.subarray(off + 46, off + 46 + nameLen));
     entries.push({
@@ -242,11 +340,17 @@ function centralEntries(bytes) {
       flags,
       dosTime,
       dosDate,
+      crc,
+      compSize,
+      uncompSize,
       localOff,
       localMethod: u16(bytes, localOff + 8),
       localFlags: u16(bytes, localOff + 6),
       localDosTime: u16(bytes, localOff + 10),
       localDosDate: u16(bytes, localOff + 12),
+      localCrc: u32(bytes, localOff + 14),
+      localCompSize: u32(bytes, localOff + 18),
+      localUncompSize: u32(bytes, localOff + 22),
       localNameLen: u16(bytes, localOff + 26),
       localExtraLen: u16(bytes, localOff + 28),
     });
@@ -498,7 +602,11 @@ test("exportPack is deterministic and uses level 6 for .json and 0 for binaries"
     const expectedMethod = entry.name === "manifest.json" || entry.name.endsWith(".json") ? 8 : 0;
     assert.equal(entry.method, expectedMethod, `central method for ${entry.name}`);
     assert.equal(entry.localMethod, expectedMethod, `local method for ${entry.name}`);
-    assert.equal(entry.localFlags & 0x08, 0x08, "local header uses data descriptor");
+    assert.equal(entry.flags, 0, `central flags for ${entry.name}`);
+    assert.equal(entry.localFlags, 0, `local flags for ${entry.name}`);
+    assert.equal(entry.localCompSize, entry.compSize, `local compressed size for ${entry.name}`);
+    assert.equal(entry.localUncompSize, entry.uncompSize, `local size for ${entry.name}`);
+    assert.equal(entry.localCrc, entry.crc, `local crc for ${entry.name}`);
     assert.equal(entry.dosTime, 0, `central DOS time for ${entry.name}`);
     assert.equal(entry.dosDate, 0, `central DOS date for ${entry.name}`);
     assert.equal(entry.localDosTime, 0, `local DOS time for ${entry.name}`);
@@ -509,6 +617,91 @@ test("exportPack is deterministic and uses level 6 for .json and 0 for binaries"
   assert.deepEqual(parsed["b.bin"], files["b.bin"]);
   assert.equal(dec.decode(parsed["a.json"]), dec.decode(files["a.json"]));
   assert.equal(dec.decode(parsed["nested/d.json"]), dec.decode(files["nested/d.json"]));
+});
+
+test("stored entries containing zip magic bytes round-trip deterministically", async () => {
+  const magic = new Uint8Array([
+    0x50, 0x4b, 0x03, 0x04, 0x14, 0x00, 0x00, 0x00, 0x08, 0x00,
+    0x50, 0x4b, 0x07, 0x08, 0xde, 0xad, 0xbe, 0xef,
+    0x50, 0x4b, 0x01, 0x02, 0x00, 0x00, 0x00, 0x00,
+    0x50, 0x4b, 0x05, 0x06, 0x00, 0x00,
+  ]);
+  const files = {
+    "a-magic.bin": magic,
+    "z-follow.json": enc.encode('{"follow":true}'),
+  };
+  const { root: rootA } = makeRoot();
+  await seedActive(rootA, files, "magic-build");
+  const first = await exportBytes(rootA);
+  const second = await exportBytes(rootA);
+  assert.deepEqual(first.bytes, second.bytes);
+
+  const { root: rootB } = makeRoot();
+  await seedActive(rootB, { "z-follow.json": files["z-follow.json"], "a-magic.bin": magic }, "magic-build");
+  const other = await exportBytes(rootB);
+  assert.deepEqual(other.bytes, first.bytes);
+  assert.equal(other.manifestHash, first.manifestHash);
+
+  const entries = centralEntries(first.bytes);
+  assert.deepEqual(
+    entries.map((entry) => entry.name),
+    ["manifest.json", "a-magic.bin", "z-follow.json"],
+  );
+  assert.equal(entries[1].method, 0);
+  assert.equal(entries[1].compSize, magic.length);
+
+  const unzipped = unzipSync(first.bytes);
+  assert.deepEqual(unzipped["a-magic.bin"], magic);
+  assert.equal(dec.decode(unzipped["z-follow.json"]), dec.decode(files["z-follow.json"]));
+
+  const { root: dst } = makeRoot();
+  const result = await importPack(streamOf(first.bytes, 3), dst);
+  assert.equal(result.manifestHash, first.manifestHash);
+  const active = await readActive(dst);
+  const storedMagic = new Uint8Array(
+    await (await readOpfsFile(dst, `${genPath(active.gen)}/a-magic.bin`)).arrayBuffer(),
+  );
+  const storedFollow = new Uint8Array(
+    await (await readOpfsFile(dst, `${genPath(active.gen)}/z-follow.json`)).arrayBuffer(),
+  );
+  assert.deepEqual(storedMagic, magic);
+  assert.deepEqual(storedFollow, files["z-follow.json"]);
+});
+
+test("exported zip uses standard local headers, CRC-32 and is readable by fflate unzipSync", async () => {
+  const { root } = makeRoot();
+  await seedActive(root, { "crc.txt": "123456789", "data.json": '{"x":1}' }, "crc-build");
+  const exported = await exportBytes(root);
+  const entries = centralEntries(exported.bytes);
+  const crcEntry = entries.find((entry) => entry.name === "crc.txt");
+  assert.ok(crcEntry);
+  assert.equal(crcEntry.method, 0);
+  assert.equal(crcEntry.compSize, 9);
+  assert.equal(crcEntry.uncompSize, 9);
+  assert.equal(crcEntry.crc, 0xcbf43926);
+  assert.equal(crcEntry.localCrc, 0xcbf43926);
+  const parsed = unzipSync(exported.bytes);
+  assert.equal(dec.decode(parsed["crc.txt"]), "123456789");
+  assert.equal(dec.decode(parsed["data.json"]), '{"x":1}');
+});
+
+test("importPack reads a standard flag-0 zip created by fflate zipSync", async () => {
+  const { root } = makeRoot();
+  const file = { path: "items.json", data: '{"ok":1}' };
+  const manifest = rawManifest([file]);
+  const zip = zipSync({
+    "manifest.json": [enc.encode(JSON.stringify(manifest)), { level: 6 }],
+    "items.json": [bytesOf(file.data), { level: 6 }],
+  });
+  const result = await importPack(streamOf(zip, 13), root);
+  assert.equal(result.manifestHash, await manifestHash(manifest));
+  const active = await readActive(root);
+  assert.equal(active.build, "build-1");
+  assert.equal(active.manifestHash, result.manifestHash);
+  const stored = new Uint8Array(
+    await (await readOpfsFile(root, `${genPath(active.gen)}/items.json`)).arrayBuffer(),
+  );
+  assert.deepEqual(stored, bytesOf(file.data));
 });
 
 test("round-trip of directory walk reads nested files from fake OPFS", async () => {
@@ -711,14 +904,14 @@ test("tampered and truncated streams leave the old generation active", async () 
     );
     const exported = await exportBytes(src);
 
-    // Flip one stored payload byte: zip decodes, SHA-256 must reject.
+    // Flip one stored payload byte: CRC-32 must reject.
     const entries = centralEntries(exported.bytes);
     const binEntry = entries.find((entry) => entry.name === "bin.dat");
     assert.ok(binEntry);
     const dataOff = binEntry.localOff + 30 + binEntry.localNameLen + binEntry.localExtraLen;
     const flipped = exported.bytes.slice();
     flipped[dataOff + 10] ^= 0xff;
-    await expectFailure(root, state, old, oldActive, flipped, /sha256 mismatch|hash mismatch/i);
+    await expectFailure(root, state, old, oldActive, flipped, /crc32 mismatch|sha256 mismatch/i);
 
     // Truncated mid-entry (cuts off the stored bin.dat payload).
     const midEntry = exported.bytes.slice(0, dataOff + 5);
@@ -728,12 +921,13 @@ test("tampered and truncated streams leave the old generation active", async () 
     const half = exported.bytes.slice(0, Math.floor(exported.bytes.length / 2));
     await expectFailure(root, state, old, oldActive, half, /.*/);
 
-    // Dropping the trailing central directory alone keeps entry data intact;
-    // the stream codec verifies content via manifest.json, not the EOCD.
+    // Truncated EOCD / central directory tail.
     const noEocd = exported.bytes.slice(0, exported.bytes.length - 12);
-    const { root: noEocdDst } = makeRoot();
-    const result = await importPack(streamOf(noEocd), noEocdDst);
-    assert.equal(result.manifestHash, exported.manifestHash);
+    await expectFailure(root, state, old, oldActive, noEocd, /.*/);
+
+    // Trailing bytes after the EOCD are rejected.
+    const trailing = concat([exported.bytes, new Uint8Array([1, 2, 3])]);
+    await expectFailure(root, state, old, oldActive, trailing, /trailing|end of zip/i);
   });
 });
 
@@ -749,23 +943,104 @@ test("importPack rejects a pack whose manifest arrives late without buffering th
   for (let i = 0; i < zip.length; i += 80) chunks.push(zip.subarray(i, i + 80));
   let pulls = 0;
   let consumed = 0;
-  const stream = new ReadableStream({
-    highWaterMark: 0,
-    pull(controller) {
-      pulls++;
-      if (chunks.length === 0) {
-        controller.close();
-        return;
-      }
-      const next = chunks.shift();
-      consumed += next.length;
-      controller.enqueue(next);
+  const stream = new ReadableStream(
+    {
+      pull(controller) {
+        pulls++;
+        if (chunks.length === 0) {
+          controller.close();
+          return;
+        }
+        const next = chunks.shift();
+        consumed += next.length;
+        controller.enqueue(next);
+      },
     },
-  });
+    { highWaterMark: 0 },
+  );
   await assert.rejects(() => importPack(stream, root), /first entry|manifest/i);
   assert.ok(pulls <= 2, `must fail promptly, pulled ${pulls} chunks`);
   assert.ok(consumed < zip.length / 4, "must not buffer the whole stream");
   assert.equal(await readActive(root), null);
+});
+
+test("importPack rejects extra or oversized first data entries sharing the manifest chunk without reading their payload", async () => {
+  await withOldActive(async ({ root, state, old, oldActive }) => {
+    const listed = { path: "items.bin", data: new Uint8Array([1, 2, 3]) };
+    const manifest = rawManifest([listed]);
+    const listedJson = { path: "items.json", data: '{"ok":1}' };
+    const manifestJson = rawManifest([listedJson]);
+    const assertIntact = async () => {
+      assert.deepEqual(await readActive(root), oldActive);
+      assert.deepEqual(
+        [...state.dirs].filter((dir) => /^d2\/g-[A-Za-z0-9]+$/.test(dir)),
+        [genPath(old.gen)],
+      );
+    };
+    const assertHeaderInFirstChunk = (pack, index) => {
+      const entries = centralEntries(pack);
+      const previous = entries[index - 1];
+      const current = entries[index];
+      const previousEnd =
+        previous.localOff +
+        30 +
+        previous.localNameLen +
+        previous.localExtraLen +
+        previous.localCompSize;
+      const currentHeaderEnd =
+        current.localOff + 30 + current.localNameLen + current.localExtraLen;
+      assert.ok(previousEnd < 65536, "manifest entry ends inside first 64KiB chunk");
+      assert.ok(currentHeaderEnd < 65536, "next entry header is in the same first chunk");
+      assert.ok(pack.length > 250000, "payload spans several chunks");
+    };
+
+    // Extra entry immediately following manifest.json.
+    const extraPayload = new Uint8Array(300000).fill(0x41);
+    const extraPack = packFrom([{ name: "extra.bin", data: extraPayload }, listed], manifest);
+    assert.deepEqual(
+      centralEntries(extraPack).map((entry) => entry.name),
+      ["manifest.json", "extra.bin", "items.bin"],
+    );
+    assertHeaderInFirstChunk(extraPack, 1);
+    const extraTracker = pullStream(extraPack, 65536);
+    await assert.rejects(() => importPack(extraTracker.stream, root), /extra entry/i);
+    assert.equal(extraTracker.pulls, 1, "extra entry rejected without pulling payload chunks");
+    assert.equal(extraTracker.consumed, 65536);
+    await assertIntact();
+
+    // Listed entry whose declared uncompressed size exceeds the manifest size.
+    const oversizedPack = packFrom(
+      [{ name: "items.bin", data: new Uint8Array(300000).fill(0x42) }],
+      manifest,
+    );
+    assertHeaderInFirstChunk(oversizedPack, 1);
+    const oversizedTracker = pullStream(oversizedPack, 65536);
+    await assert.rejects(() => importPack(oversizedTracker.stream, root), /size mismatch/i);
+    assert.equal(oversizedTracker.pulls, 1);
+    assert.equal(oversizedTracker.consumed, 65536);
+    await assertIntact();
+
+    // Deflated listed entry whose header declares an absurd compressed size.
+    const boundedPack = packFrom(
+      [listedJson, { name: "trailing.bin", data: new Uint8Array(300000).fill(0x43) }],
+      manifestJson,
+    );
+    const boundedEntries = centralEntries(boundedPack);
+    const listedEntry = boundedEntries.find((entry) => entry.name === "items.json");
+    assert.ok(listedEntry);
+    assert.equal(listedEntry.method, 8);
+    assertHeaderInFirstChunk(boundedPack, 1);
+    const patched = boundedPack.slice();
+    putU32(patched, listedEntry.localOff + 18, 500000);
+    const boundedTracker = pullStream(patched, 65536);
+    await assert.rejects(
+      () => importPack(boundedTracker.stream, root),
+      /compressed size exceeds bound/i,
+    );
+    assert.equal(boundedTracker.pulls, 1);
+    assert.equal(boundedTracker.consumed, 65536);
+    await assertIntact();
+  });
 });
 
 test("argument validation for exportPack and importPack", async () => {
