@@ -5,10 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
 import { buildWeb, DEFAULTS, REPO_ROOT, STOCK_API } from "../lib/build-web.mjs";
-
-const here = path.dirname(fileURLToPath(import.meta.url));
 
 const API = "https://d2s-api.example.com";
 const BUILD = "20261222.1-fork.1";
@@ -148,6 +145,18 @@ test("missing deminified input fails with the tools/deminify hint", (t) => {
     /run tools\/deminify first/,
   );
   assert.equal(fs.existsSync(fx.output), false);
+});
+
+test("rejects output overlapping the input directory in either direction", (t) => {
+  const fx = makeFixture(t);
+  assert.throws(() => buildWeb(optionsFor(fx, { output: fx.web })), /must not overlap/);
+  assert.throws(
+    () => buildWeb(optionsFor(fx, { output: path.join(fx.web, "build") })),
+    /must not overlap/,
+  );
+  assert.throws(() => buildWeb(optionsFor(fx, { output: path.dirname(fx.web) })), /must not overlap/);
+  assert.equal(fs.existsSync(path.join(fx.web, "build")), false);
+  assert.equal(fs.existsSync(path.join(fx.web, "play/index.html")), true);
 });
 
 test("CLI reports the missing deminified input error", (t) => {
@@ -404,4 +413,60 @@ test("deploy assets: Pages headers, deploy script and Linux notes", () => {
   assert.match(linuxNotes, /D2S_WEB_ORIGINS/);
   assert.match(linuxNotes, /\/ws-signal/);
   assert.match(linuxNotes, /\/v1\/files\/attest/);
+});
+
+test("deploy.sh resolves the repo root and invokes build-web and wrangler from it", (t) => {
+  const pagesDir = DEFAULTS.pagesDir;
+  // tools/browser/deploy/pages -> 4 levels up is the repo root.
+  assert.equal(path.resolve(pagesDir, "../../../.."), REPO_ROOT);
+  const deploySh = path.join(pagesDir, "deploy.sh");
+  const sh = fs.readFileSync(deploySh, "utf8");
+  assert.match(sh, /REPO_ROOT="\$\(cd "\$SCRIPT_DIR\/\.\.\/\.\.\/\.\.\/\.\." && pwd\)"/);
+
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "d2s-deploy-sh-"));
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const bin = path.join(tmp, "bin");
+  const capture = path.join(tmp, "capture");
+  fs.mkdirSync(bin, { recursive: true });
+  fs.mkdirSync(capture, { recursive: true });
+  for (const name of ["node", "npx"]) {
+    const stub = path.join(bin, name);
+    write(
+      stub,
+      `#!/usr/bin/env bash\nset -euo pipefail\n{\n  printf '%s\\n' "$PWD"\n  printf '%s\\n' "$@"\n} > "$CAPTURE_DIR/${name}.log"\n`,
+    );
+    fs.chmodSync(stub, 0o755);
+  }
+  const res = spawnSync(
+    "bash",
+    [deploySh, "--api-base", API, "--build", BUILD, "--project-name", "d2s-test-pages"],
+    {
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        PATH: `${bin}:${process.env.PATH ?? ""}`,
+        CAPTURE_DIR: capture,
+      },
+    },
+  );
+  assert.equal(res.status, 0, res.stderr);
+  const nodeLog = fs.readFileSync(path.join(capture, "node.log"), "utf8").trimEnd().split("\n");
+  assert.equal(nodeLog[0], REPO_ROOT);
+  assert.deepEqual(nodeLog.slice(1), [
+    "tools/browser/lib/build-web.mjs",
+    "--api-base",
+    API,
+    "--build",
+    BUILD,
+  ]);
+  const npxLog = fs.readFileSync(path.join(capture, "npx.log"), "utf8").trimEnd().split("\n");
+  assert.equal(npxLog[0], REPO_ROOT);
+  assert.deepEqual(npxLog.slice(1), [
+    "wrangler",
+    "pages",
+    "deploy",
+    "work/build/web",
+    "--project-name",
+    "d2s-test-pages",
+  ]);
 });

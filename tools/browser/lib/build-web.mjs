@@ -245,8 +245,12 @@ export function buildWeb(options = {}) {
   if (!inputStat.isDirectory()) {
     throw new Error(`build-web: de-minified input is not a directory: ${input} - run tools/deminify first`);
   }
-  if (output === input || output.startsWith(input + path.sep)) {
-    throw new Error("build-web: --output must not be the input directory or inside it");
+  if (
+    output === input ||
+    output.startsWith(input + path.sep) ||
+    input.startsWith(output + path.sep)
+  ) {
+    throw new Error("build-web: --output must not overlap the input directory");
   }
 
   const build = String(options.build ?? "").trim();
