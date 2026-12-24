@@ -14,15 +14,18 @@ import { createPackWorker } from "../shim/asset-pack.worker.js";
 import {
   BUFFERED_LOW_THRESHOLD,
   CONNECT_TIMEOUT_MS,
+  ICE_SERVERS,
   MAX_BUFFERED_AMOUNT,
   MAX_CHUNK_SIZE,
-  STUN_SERVERS,
   SYNC_VERSION,
   candidatePairTypes,
   chunkSizeFor,
   clearSyncStaging,
   connectSignaling,
   createStagingStore,
+  isLanAddress,
+  isLanCandidate,
+  lanOnlySdp,
   makeMeta,
   parseControlMessage,
   preferParallel,
@@ -729,17 +732,13 @@ function receivedBinaryParts(channel) {
 // Pure helpers / tuning
 // ---------------------------------------------------------------------------
 
-test("tuning constants, STUN list and preferParallel mapping", () => {
+test("tuning constants, empty ICE_SERVERS and preferParallel mapping", () => {
   assert.equal(SYNC_VERSION, 1);
   assert.equal(MAX_CHUNK_SIZE, 65536);
   assert.equal(MAX_BUFFERED_AMOUNT, 1048576);
   assert.equal(BUFFERED_LOW_THRESHOLD, 262144);
   assert.equal(CONNECT_TIMEOUT_MS, 8000);
-  assert.deepEqual(
-    STUN_SERVERS.map((server) => server.urls),
-    ["stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478"],
-  );
-  assert.ok(STUN_SERVERS.every((server) => !String(server.urls).startsWith("turn:")));
+  assert.deepEqual(ICE_SERVERS, []);
 
   // unknown / fast -> 1; 1..<3 MB/s -> 2; <1 MB/s -> 4.
   assert.equal(preferParallel(undefined), 1);
@@ -840,6 +839,114 @@ test("candidatePairTypes identifies host vs relayed/srflx selected pairs", () =>
   assert.equal(srflx.remoteType, "srflx");
   assert.equal(candidatePairTypes(new Map()), null);
   assert.equal(candidatePairTypes(null), null);
+});
+
+test("isLanAddress accepts private LAN, loopback, link-local, ULA and mDNS addresses", () => {
+  for (const address of [
+    "10.0.0.5",
+    "172.16.0.1",
+    "172.31.255.254",
+    "192.168.1.20",
+    "127.0.0.1",
+    "169.254.10.2",
+    "::1",
+    "fc00::1",
+    "fd12:3456::1",
+    "fe80::1",
+    "fe80::1%en0",
+    "::ffff:192.168.1.5",
+    "laptop.local",
+  ]) {
+    assert.equal(isLanAddress(address), true, `expected ${JSON.stringify(address)} to be LAN`);
+  }
+});
+
+test("isLanAddress rejects public and malformed addresses", () => {
+  for (const address of [
+    "8.8.8.8",
+    "1.1.1.1",
+    "172.15.255.255",
+    "172.32.0.1",
+    "192.169.0.1",
+    "100.64.0.1",
+    "203.0.113.9",
+    "2001:4860:4860::8888",
+    "example.com",
+    "",
+    null,
+    "999.1.1.1",
+  ]) {
+    assert.equal(isLanAddress(address), false, `expected ${JSON.stringify(address)} not to be LAN`);
+  }
+});
+
+test("isLanCandidate accepts only LAN host candidates", () => {
+  const lanHost = "candidate:1 1 udp 2122260223 192.168.1.5 5000 typ host";
+  assert.equal(isLanCandidate({ candidate: lanHost }), true);
+  assert.equal(isLanCandidate(lanHost), true);
+  assert.equal(isLanCandidate("candidate:2 1 udp 1 abc.local 5000 typ host"), true);
+  assert.equal(isLanCandidate("candidate:3 1 udp 1 fd12:3456::1 5000 typ host"), true);
+  assert.equal(
+    isLanCandidate("a=candidate:4 1 udp 2122260223 10.1.2.3 5000 typ host"),
+    true,
+  );
+
+  for (const candidate of [
+    { candidate: "candidate:5 1 udp 2122260223 8.8.8.8 5000 typ host" },
+    "candidate:6 1 udp 1686052607 192.168.1.5 5000 typ srflx raddr 192.168.1.5 rport 5000",
+    "candidate:7 1 udp 2122260223 192.168.1.5 5000 typ prflx raddr 192.168.1.5 rport 5000",
+    "candidate:8 1 udp 41885439 203.0.113.9 5000 typ relay raddr 203.0.113.9 rport 5000",
+    "candidate:9 1 udp 2122260223 5000 typ host",
+    "candidate:10 1 udp 2122260223  5000 typ host",
+    "",
+    null,
+    undefined,
+    "not a candidate",
+  ]) {
+    assert.equal(
+      isLanCandidate(candidate),
+      false,
+      `expected ${JSON.stringify(candidate)} not to be a LAN candidate`,
+    );
+  }
+});
+
+test("lanOnlySdp strips non-LAN a=candidate lines and preserves the rest", () => {
+  const sdp = [
+    "v=0",
+    "o=- 1 2 IN IP4 127.0.0.1",
+    "s=-",
+    "t=0 0",
+    "a=group:BUNDLE 0",
+    "m=application 9 UDP/DTLS/SCTP webrtc-datachannel",
+    "a=mid:0",
+    "a=candidate:1 1 udp 2122260223 192.168.1.20 5000 typ host",
+    "a=candidate:2 1 udp 2122260223 laptop.local 5001 typ host",
+    "a=candidate:3 1 udp 2122260223 8.8.8.8 5002 typ host",
+    "a=candidate:4 1 udp 1686052607 203.0.113.9 5003 typ srflx raddr 192.168.1.20 rport 5000",
+    "a=candidate:5 1 udp 41885439 203.0.113.9 5004 typ relay raddr 203.0.113.9 rport 5000",
+    "a=end-of-candidates",
+    "",
+  ].join("\r\n");
+  const expected = [
+    "v=0",
+    "o=- 1 2 IN IP4 127.0.0.1",
+    "s=-",
+    "t=0 0",
+    "a=group:BUNDLE 0",
+    "m=application 9 UDP/DTLS/SCTP webrtc-datachannel",
+    "a=mid:0",
+    "a=candidate:1 1 udp 2122260223 192.168.1.20 5000 typ host",
+    "a=candidate:2 1 udp 2122260223 laptop.local 5001 typ host",
+    "a=end-of-candidates",
+    "",
+  ].join("\r\n");
+  assert.equal(lanOnlySdp(sdp), expected);
+  assert.equal(lanOnlySdp(""), "");
+  assert.equal(lanOnlySdp(null), "");
+  assert.equal(lanOnlySdp(undefined), "");
+  assert.equal(lanOnlySdp(42), "");
+  assert.equal(lanOnlySdp({}), "");
 });
 
 // ---------------------------------------------------------------------------
@@ -1137,7 +1244,7 @@ test("sendAssets/receiveAssets transfer a pack with META, chunks and EOF and clo
   // RTC configuration: STUN only, ordered datachannel, bounded chunk size.
   assert.ok(rtc.instances.length >= 2);
   for (const pc of rtc.instances) {
-    assert.deepEqual(pc.config.iceServers, STUN_SERVERS);
+    assert.deepEqual(pc.config.iceServers, ICE_SERVERS);
     assert.equal(JSON.stringify(pc.config).includes("turn:"), false);
     assert.equal(pc.closed, true);
   }
