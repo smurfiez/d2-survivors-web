@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "fflate": "^0.8.4"
+    "fflate": "^0.8.4",
+    "ws": "^8.18.0"
   }
 }
