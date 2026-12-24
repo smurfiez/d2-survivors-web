@@ -135,3 +135,68 @@ test("thread primitives expose clone-safe stubs for browser lanes", () => {
   assert.deepEqual(nested.workerData, { extractLane: { kind: "d2r" } });
   assert.throws(() => new nested.Worker("x"), /cannot spawn workers/);
 });
+
+test("host Worker spawn failures propagate so startLanes can fall back", () => {
+  const shim = createWorkerThreadsShim({
+    parentPort: {},
+    postHost: () => {},
+    workerUrl: "w",
+    sabSize: 64,
+    init: { gen: "g-1" },
+    createWorker: () => {
+      throw new Error("spawn failed");
+    },
+  });
+  assert.throws(() => new shim.Worker("x", { workerData: {} }), /spawn failed/);
+});
+
+test("host Worker startup errors before ready reject the handshake", async () => {
+  for (const fail of [
+    (child) => child.onerror({ message: "startup failed" }),
+    (child) => child.onmessage({ data: { type: "error", error: { message: "init failed" } } }),
+  ]) {
+    const child = new FakeWebWorker();
+    const shim = createWorkerThreadsShim({
+      parentPort: {},
+      postHost: () => {},
+      workerUrl: "w",
+      sabSize: 64,
+      init: { gen: "g-1" },
+      createWorker: () => child,
+    });
+    const worker = new shim.Worker("x", { workerData: {} });
+    const ready = new Promise((resolve, reject) => {
+      worker.on("message", (message) => {
+        if (message?.type === "ready") resolve();
+        else if (message?.type === "error") reject(new Error(message.error?.message ?? "error"));
+      });
+      worker.on("error", reject);
+    });
+    fail(child);
+    await assert.rejects(ready, /startup failed|init failed/);
+  }
+});
+
+test("host Worker forwards errors after ready for mid-run lane rejection", async () => {
+  const child = new FakeWebWorker();
+  const shim = createWorkerThreadsShim({
+    parentPort: {},
+    postHost: () => {},
+    workerUrl: "w",
+    sabSize: 64,
+    init: { gen: "g-1" },
+    createWorker: () => child,
+  });
+  const worker = new shim.Worker("x", { workerData: {} });
+  const messages = [];
+  const errors = [];
+  worker.on("message", (m) => messages.push(m)).on("error", (e) => errors.push(e));
+  child.onmessage({ data: { type: "ready" } });
+  child.onmessage({ data: { type: "error", error: { message: "step failed" } } });
+  child.onerror({ message: "thread crashed" });
+  assert.deepEqual(messages, [
+    { type: "ready" },
+    { type: "error", error: { message: "step failed" } },
+  ]);
+  assert.equal(errors[0].message, "thread crashed");
+});
