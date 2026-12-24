@@ -120,8 +120,8 @@ the first cut; the data template must leave room for it.
    pieces or "Bring the full set to Cain"). Each row: set name, band, Rule name, Warden,
    cleared/Deed marks, best time, title/cosmetic status.
 4. Starting a trial uses the class's banked hero exactly as equipped and his mercenary.
-   Entry requires the full set worn and checks the band's minimum: the trial needs the
-   whole set on (all pieces in the one weapon set the set uses).
+   Entry checks only that the complete set is worn in the active weapon set; there is no
+   hero-level requirement.
 5. **Gear is locked for the trial.** Worn equipment and weapon swap cannot be changed
    inside; the Charms window is as carried at entry and cannot be edited; the mercenary
    keeps his own gear and cannot be re-geared inside. Inventory/stash are unavailable
@@ -135,8 +135,10 @@ the entry confirmation says so.
 
 ### 5.2 Bands and the Trial Boon
 
-Each set belongs to one of three bands, settled from its data (highest required level of
-its pieces; thresholds tunable):
+Each set has one **authored band field**, defaulted from its data (highest required
+level of its pieces; thresholds tunable) and overridable where the set's fantasy calls
+for it — e.g. Cow King's Leathers is authored as Band III despite its low required
+level:
 
 - **Band I — starter/mid sets** (e.g. Sigon's, Angelic, Tancred's): Normal-era difficulty.
 - **Band II — mid/exceptional sets** (e.g. Hwanin's, Naj's, Sazabi's): Nightmare-era.
@@ -171,26 +173,33 @@ item's rolled lines and tempers remain what they are everywhere else.
   belt as carried; no refills or shrines unless a Rule says so.
 - **Trial clock:** time from the first wave arriving to the Warden's fall. It pauses in
   menus and cards as the run clock does. This is the board time.
-- **One Rule**, active from the first wave; **one Deed**, an optional mastery condition
-  tracked for the attempt and shown on the clear screen and boards.
+- **One Rule**, active from the first wave through the Warden fight; **one Deed**, an
+  optional mastery condition tracked for the attempt and shown on the clear screen and
+  boards.
+- **Friendly sources:** unless a Rule says otherwise, a Rule applies to all friendly
+  damage and kills — hero, mercenary and summons alike.
+- **Wave's end** means the moment the next wave starts, or the Warden arrives after
+  wave three; Deed checks that depend on a wave's end use that moment.
 
 ### 5.4 Rules and Deeds — first batch examples
 
 Rules are built from a small shared rule engine (see 5.6), not scripted per trial.
-Sketches only; numbers, packs and exact bosses are left to the builder.
+The table is **replaceable sketches, not binding**: a builder may swap any Rule or Deed
+for one built from the shared primitives, especially where a sketch would need a new
+mechanic. Numbers, packs, Warden and areas are left to the builder.
 
 | Set (band) | Trial & Rule | Warden | Deed |
 |---|---|---|---|
 | Sigon's Complete Steel (I) | **Trial of the Rogue Gate** — monsters stream at a gate with its own life bar; if it falls the trial fails. | A Rogue captain pack, then a super unique archer. | Clear without the gate dropping below half. |
-| Cow King's Leathers (III) | **Trial of the Moo** — cows stampede toward a portal; none may reach it, and each one that does heals the Warden. | The Cow King. | Clear with no cow reaching the portal. |
+| Cow King's Leathers (III) | **Trial of the Moo** — cows stampede toward a portal and keep coming through the Warden fight; each cow that reaches it heals the Warden. | The Cow King. | Clear with no cow reaching the portal. |
 | M'avina's Battle Hymn (III) | **Trial of the Frozen Vale** — only kills on frozen enemies shatter; a shatter chain spreads freeze to nearby monsters. | A cold-themed super unique / act boss. | Shatter twenty frozen monsters in one chain. |
 | Immortal King (III) | **Trial of the Ancients** — no potions drop; the Warden fights in three increasingly enraged aspects. | One of the Ancients (or a super unique), three phases. | Clear without a potion. |
 | Griswold's Legacy (III) | **Trial of the Smith** — lava pools split the arena; the Warden calls forge spirits in waves. | The Smith (scaled). | Clear without stepping in lava. |
-| Tal Rasha's Wrappings (III) | **Trial of the Elements** — packs rotate elemental immunity on a timer; killing a pack with its matching element empowers the hero briefly. | A Council member (scaled). | Kill the Warden with each of the three elements in one fight. |
-| Natalya's Odium (III) | **Trial of the Claw** — marked targets appear; only marked targets can be damaged, and traps/martial arts mark on hit. | A super unique assassin-type (e.g. a scaled act boss). | Clear with no marked target left alive at a wave's end. |
-| Trang-Oul's Avatar (III) | **Trial of the Dragon** — the vampire form is permanent; only fire damage counts and undead keep rising. | A scaled act boss (e.g. Diablo or a super unique dragon). | Clear while keeping the undead count below a threshold. |
+| Tal Rasha's Wrappings (III) | **Trial of the Elements** — packs carry one elemental immunity that rotates on a timer; the Warden cycles its immunity too, and an immune element deals no damage. | A Council member (scaled). | Kill the Warden within one immunity window. |
+| Natalya's Odium (III) | **Trial of the Claw** — marked targets appear; only marked targets can be damaged, and traps/martial arts mark on hit. | A super unique assassin-type (e.g. a scaled act boss). | No marked target is alive when a wave ends. |
+| Trang-Oul's Avatar (III) | **Trial of the Dragon** — the vampire form is permanent; enemy undead keep rising and only fire damage (from any friendly source) hurts them. | A scaled act boss (e.g. Diablo or a super unique dragon). | Kill the Warden with no other monster alive. |
 | Aldur's Watchtower (III) | **Trial of the Grove** — nature only: elemental damage outside summon/plant effects is greatly reduced, and waves include beast packs. | A scaled act boss (e.g. Baal) or super unique. | Clear without a summon dying. |
-| Horazon's Splendor (III) | **Trial of the Grimoire** — elites slain are bound and fight for the hero for the next wave; kills by bound demons count double. | A scaled act boss or super unique caster. | Clear with at least three bound demons alive at the Warden's fall. |
+| Horazon's Splendor (III) | **Trial of the Grimoire** — elites slain are bound and fight for the hero for the rest of the trial, up to three (a new bind replaces the oldest). | A scaled act boss or super unique caster. | The Warden falls with three bound demons alive. |
 
 The rest of the sets draw on the same primitives: element rotations, restricted damage
 sources, zone defense, marked targets, tether/aura zones, timed shrines, Warden phases,
@@ -202,9 +211,11 @@ shifting immunities, and summon/form rules. Each set gets the Rule its fantasy i
   - **Trial Cache** — band-appropriate currency, paid once: Band I gold + Charged
     Essence of Hatred; Band II adds Larzuk's Essence; Band III adds Burning Essence of
     Terror and Festering Essence of Destruction. Amounts tuned with the plan.
-  - **Set Seal** +1 — a save-wide count beside the keys/essences in the inventory, shared
-    by every hero of the save (Softcore and Hardcore counts separate). One Seal per set
-    per save, ever. The trial stays cleared and repeatable.
+  - **Set Seal** — the set is marked cleared and the save's seals earned and unspent
+    both go up by 1: earned is the lifetime count of cleared sets, unspent is the
+    spendable count shown beside the keys/essences in the inventory. Shared by every
+    hero of the save; Softcore and Hardcore saves keep their own. Each set grants one
+    Seal per save, ever. The trial stays cleared and repeatable.
   - **Title** — one per set, drawn from its theme (e.g. "Warden of the Elements" for Tal
     Rasha's), shown with existing title presentation.
   - **Camp cosmetic** — one small light-art unlock per set: a camp banner/pennant it
@@ -214,10 +225,11 @@ shifting immunities, and summon/form rules. Each set gets the Rule its fantasy i
   one-time extra cache (essences). No power.
 - **Repeat clears** — no cache; the attempt can set the per-set best time.
 - **Horadric Cube hook:** Seals are the Cube's endgame jewel ingredient. Interface this
-  doc fixes: Seals are a save-wide count usable in Cube recipes; the Cube spec owns the
-  recipe (proposed: *1 Seal + 1 rare jewel + 1 Festering Essence of Destruction →
-  Rainbow Facet of the trial's element*, the Facet chase of the Cube design). If the
-  Cube ships later, Seals still record completion.
+  doc fixes: an unspent Seal can be spent in Cube recipes; each trial's data row names
+  its `facetElement` (authored where the set has no canonical element) for the proposed
+  recipe *1 unspent Seal + 1 rare jewel + 1 Festering Essence of Destruction → Rainbow
+  Facet of that element*. Spending a Seal lowers unspent only, never earned or the
+  cleared flag. If the Cube ships later, Seals still record completion.
 - **Boards:** a **Trials** tab on the camp's book and the website ladder: per-set
   fastest clear time, Deeds shown, Softcore and Hardcore apart, plus a save's cleared
   sets / Seals total. Online runs rank only through the existing verified replay path.
@@ -230,13 +242,16 @@ shifting immunities, and summon/form rules. Each set gets the Rule its fantasy i
   its parameters. Adding a set usually means a data row, not new code; a new idea gets a
   new primitive only when no existing one fits.
 - **A trial's data row:** `{setId, band, area, wavePacks[3], ruleId + params, wardenId
-  + scale, boonBundle, title, cosmetic, cache, deed}`. Everything else — entry rules,
-  clock, cache payment, Seal, record, board entry, UI text — comes from the shared mode.
+  + scale, boonBundle, title, cosmetic, cache, deed, facetElement}`. `band` defaults
+  from the set's data but is stored per trial so it can be overridden. Everything else
+  — entry rules, clock, cache payment, Seal, record, board entry, UI text — comes from
+  the shared mode.
 - **Batches:** Batch 1 is the ten sets in 5.4; Batch 2 onward covers the remaining D2
   sets (starter sets first as Band I onboarding, then mid sets, then the remaining elite
   and D2R sets) using the same template and rule primitives.
-- **Save records per save:** unlocked sets, cleared sets, Deed flags, Seal count, best
-  time per set (Softcore and Hardcore saves each hold their own).
+- **Save records per save:** unlocked sets, cleared sets (per set), Deed flags, seals
+  earned (lifetime), seals unspent (spendable), best time per set (Softcore and
+  Hardcore saves each hold their own). A later re-spend cannot change earned or cleared.
 
 ### 5.7 What the player sees
 
@@ -261,14 +276,21 @@ Seal and title; the waypoint row and the board update.
 The conversation left these to me; correct any before the plan:
 
 - Approach A (authored 3-wave trials), first batch of ten, rest in batches with shared
-  rule primitives; Trial Mastery as a deferred stretch.
-- Band by set data (highest required level of pieces) with tunable thresholds; hero
-  level and skills are not normalized.
+  rule primitives; Trial Mastery as a deferred stretch. The Batch 1 Rule/Deed sketches
+  are replaceable examples; any that would need a new mechanic may be swapped for an
+  existing primitive.
+- Band is a stored per-trial field, defaulted from the set's data by highest required
+  level and overridable per set (Cow King's Leathers is Band III); hero level and
+  skills are not normalized; entry requires only the full set worn.
 - Gear locked in the trial; charms carried and locked; mercenary allowed with his own
-  gear; no Resurrect and no potions/shrines except as a Rule provides.
+  gear; no Resurrect and no potions/shrines except as a Rule provides. Rules apply to
+  all friendly damage and kills (hero, mercenary, summons) unless stated otherwise, and
+  stay active through the Warden fight; a wave's end is the next wave starting or the
+  Warden arriving.
 - No drops/XP/gold; first clear pays a band cache, one Seal, a title and a light camp
   cosmetic; Deeds pay a small extra cache and a badge; no permanent power.
-- Seals are a shared count feeding the Cube's Rainbow Facet recipe.
+- Seals track earned (lifetime, = cleared sets) and unspent (spendable) counts; Cube
+  recipes spend unspent only and use each trial's authored `facetElement`.
 - Boards are per-set best time plus cleared/Deed counts, Softcore and Hardcore apart;
   online runs verified through the existing replay path.
 
