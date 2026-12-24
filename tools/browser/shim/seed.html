@@ -12,8 +12,9 @@
 </head>
 <body>
   <h1>Seed OPFS (dev only)</h1>
-  <p>Import a zip of a <code>d2/</code> data directory into this origin's OPFS <code>d2/</code> tree.
-     Later imports overwrite earlier files. Writes the manifest marker last.</p>
+  <p>Import a zip of a <code>d2/</code> data directory into a new OPFS generation under
+     <code>d2/g-&lt;ts&gt;/</code>. The new generation is activated last by writing
+     <code>d2/active.json</code>; a failed import leaves the current generation active.</p>
   <input id="zip" type="file" accept=".zip">
   <pre id="status">Choose a .zip file.</pre>
   <script type="module" src="/shim/seed.js"></script>

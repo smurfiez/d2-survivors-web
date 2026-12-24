@@ -1,12 +1,12 @@
-// OPFS helpers for the /d2 tree: path mapping, manifest marker, file access.
-// MANIFEST_PATH is written last after all data files so a half-written tree has
-// no marker (OPFS has no atomic rename).
+// OPFS helpers for the /d2 tree: path mapping, generations, active pointer, file access.
+//
+// Layout: d2/active.json = {build, manifestHash, gen, at} is the active pointer
+// and d2/g-<ts>/ holds the data files of a generation. The pointer is always
+// written LAST (activation) so a half-written generation is never active;
+// activate() then deletes every other g-* generation. Failed runs leave the
+// previous active pointer untouched.
 
-export const MANIFEST_PATH = "d2/.d2s-manifest.json";
-
-// Optional account-backed source config (written by the online integration):
-// { api: "https://server", manifestHash: "...", token: "..." }.
-export const ACCOUNT_CONFIG_PATH = "d2/.d2s-account.json";
+export const MANIFEST_PATH = "d2/active.json";
 
 const TYPES = {
   ".json": "application/json; charset=utf-8",
@@ -31,8 +31,11 @@ const TYPES = {
   ".txt": "text/plain; charset=utf-8",
   ".xml": "application/xml",
   ".gz": "application/gzip",
+  ".zip": "application/zip",
   ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
+  ".html": "text/html; charset=utf-8",
 };
 
 export function contentTypeFor(path) {
@@ -44,8 +47,9 @@ export function contentTypeFor(path) {
 }
 
 /**
- * Map a /d2 URL path into the OPFS tree: "/d2/items.json" -> "d2/items.json".
- * Throws on paths outside /d2 or containing traversal/NUL.
+ * Map a /d2 URL path into a path relative to a generation directory:
+ * "/d2/items.json" -> "items.json". Throws on paths outside /d2 or containing
+ * traversal/NUL/backslash.
  */
 export function d2OpfsPath(urlPath) {
   if (typeof urlPath !== "string") throw new TypeError("d2OpfsPath: urlPath must be a string");
@@ -57,23 +61,35 @@ export function d2OpfsPath(urlPath) {
   } catch {
     throw new Error(`d2OpfsPath: invalid encoding: ${urlPath}`);
   }
-  if (!rest || rest.includes("\0")) throw new Error(`d2OpfsPath: invalid path: ${urlPath}`);
+  if (!rest || rest.includes("\0") || rest.includes("\\")) {
+    throw new Error(`d2OpfsPath: invalid path: ${urlPath}`);
+  }
   const parts = rest.split("/");
   if (parts.some((p) => p === "" || p === "." || p === "..")) {
     throw new Error(`d2OpfsPath: path traversal rejected: ${urlPath}`);
   }
-  return `d2/${parts.join("/")}`;
+  return parts.join("/");
 }
 
-/** True for data JSON URLs (.json); those always come from the network, never OPFS. */
-export function isDataJson(urlPath) {
-  if (typeof urlPath !== "string") return false;
-  const path = urlPath.split(/[?#]/, 1)[0];
-  return path.endsWith(".json");
+// Generation directory names look like g-<timestamp> (safe single segment).
+const GEN_RE = /^g-[A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)*$/;
+
+/** Validate a generation name and return its OPFS directory path ("d2/<gen>"). */
+export function genPath(gen) {
+  if (typeof gen !== "string" || !GEN_RE.test(gen)) {
+    throw new Error(`opfs: invalid generation: ${gen}`);
+  }
+  return `d2/${gen}`;
 }
 
 function validateRelPath(relPath) {
-  if (typeof relPath !== "string" || !relPath || relPath.includes("\0") || relPath.startsWith("/")) {
+  if (
+    typeof relPath !== "string" ||
+    !relPath ||
+    relPath.includes("\0") ||
+    relPath.includes("\\") ||
+    relPath.startsWith("/")
+  ) {
     throw new Error(`opfs: invalid path: ${relPath}`);
   }
   const parts = relPath.split("/");
@@ -107,31 +123,122 @@ export async function writeOpfsFile(root, relPath, data) {
   await writable.close();
 }
 
-async function manifestFile(root) {
-  const parts = MANIFEST_PATH.split("/");
-  if (typeof root.getDirectoryHandle === "function") {
-    // Real OPFS handles (and nested fakes).
-    const dir = await dirHandleFor(root, parts.slice(0, -1), false);
-    return (await dir.getFileHandle(parts.at(-1))).getFile();
-  }
-  // Flat fake root (tests) that accepts the whole path.
-  return (await root.getFileHandle(MANIFEST_PATH)).getFile();
+function validateActive(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const { build, manifestHash, gen, at } = value;
+  if (typeof gen !== "string" || !GEN_RE.test(gen)) return null;
+  if (typeof build !== "string") return null;
+  if (typeof manifestHash !== "string") return null;
+  if (typeof at !== "number" || !Number.isFinite(at)) return null;
+  return { build, manifestHash, gen, at };
 }
 
-/** Read the OPFS manifest marker as parsed JSON, or null when absent/invalid. */
-export async function readManifest(root) {
+/**
+ * Read the active generation pointer (d2/active.json).
+ * Returns {build, manifestHash, gen, at} or null when absent/invalid, including
+ * pointers whose gen is not a safe g-<...> directory name.
+ */
+export async function readActive(root) {
   try {
-    const file = await manifestFile(root);
-    const text = await file.text();
-    return JSON.parse(text);
+    const file = await readOpfsFile(root, MANIFEST_PATH);
+    return validateActive(JSON.parse(await file.text()));
   } catch {
     return null;
   }
 }
 
-/** Write the OPFS manifest marker (call LAST, after every data file). */
-export async function writeManifest(root, manifest) {
-  if (!manifest || typeof manifest !== "object") throw new TypeError("writeManifest: manifest object required");
-  await writeOpfsFile(root, MANIFEST_PATH, JSON.stringify(manifest));
-  return manifest;
+/** Alias: the manifest is the active generation pointer. */
+export async function readManifest(root) {
+  return readActive(root);
+}
+
+/**
+ * Create an empty generation directory d2/g-<ts> and return its name ("g-<ts>").
+ * Write the generation's files under genPath(gen), then call activate() LAST.
+ * @param {FileSystemDirectoryHandle} root
+ * @param {{ build?: string, manifestHash?: string }} [meta]
+ * @returns {Promise<string>} gen name
+ */
+export async function newGeneration(root, meta = {}) {
+  if (!meta || typeof meta !== "object" || Array.isArray(meta)) {
+    throw new TypeError("newGeneration: meta must be an object");
+  }
+  if (meta.build !== undefined && typeof meta.build !== "string") {
+    throw new TypeError("newGeneration: build must be a string");
+  }
+  if (meta.manifestHash !== undefined && typeof meta.manifestHash !== "string") {
+    throw new TypeError("newGeneration: manifestHash must be a string");
+  }
+  const d2 = await root.getDirectoryHandle("d2", { create: true });
+  let ts = Date.now();
+  for (;;) {
+    const gen = `g-${ts}`;
+    let exists = false;
+    try {
+      await d2.getDirectoryHandle(gen, { create: false });
+      exists = true;
+    } catch {
+      exists = false;
+    }
+    if (!exists) {
+      await d2.getDirectoryHandle(gen, { create: true });
+      return gen;
+    }
+    ts++;
+  }
+}
+
+async function listDirNames(dir) {
+  const names = [];
+  if (typeof dir.entries === "function") {
+    for await (const [name] of dir.entries()) names.push(name);
+  } else if (typeof dir.keys === "function") {
+    for await (const name of dir.keys()) names.push(name);
+  } else if (typeof dir[Symbol.asyncIterator] === "function") {
+    for await (const [name] of dir) names.push(name);
+  }
+  return names;
+}
+
+async function cleanupGenerations(root, keepGen) {
+  let d2;
+  try {
+    d2 = await root.getDirectoryHandle("d2", { create: false });
+  } catch {
+    return;
+  }
+  let names;
+  try {
+    names = await listDirNames(d2);
+  } catch {
+    return;
+  }
+  for (const name of names) {
+    if (name === keepGen || !name.startsWith("g-") || !GEN_RE.test(name)) continue;
+    try {
+      await d2.removeEntry(name, { recursive: true });
+    } catch {
+      // Cleanup is best-effort; the new pointer is already active.
+    }
+  }
+}
+
+/**
+ * Activate a generation: write d2/active.json LAST, then delete every other
+ * g-* generation directory. Returns the written pointer.
+ * @param {FileSystemDirectoryHandle} root
+ * @param {{ gen: string, build: string, manifestHash: string }} pointer
+ */
+export async function activate(root, pointer) {
+  if (!pointer || typeof pointer !== "object") {
+    throw new TypeError("activate: pointer object required");
+  }
+  const { gen, build, manifestHash } = pointer;
+  genPath(gen); // validates gen name
+  if (typeof build !== "string") throw new TypeError("activate: build must be a string");
+  if (typeof manifestHash !== "string") throw new TypeError("activate: manifestHash must be a string");
+  const active = { build, manifestHash, gen, at: Date.now() };
+  await writeOpfsFile(root, MANIFEST_PATH, JSON.stringify(active));
+  await cleanupGenerations(root, gen);
+  return active;
 }

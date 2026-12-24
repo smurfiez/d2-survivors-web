@@ -1,50 +1,33 @@
-// Service worker: answers same-origin /d2/* asset requests from OPFS.
-// Data JSONs (.json) are never served from or stored in local storage - they
-// always go to the network. Assets are local-first; a miss falls back to the
-// configured account file archive, else 404 (fail closed).
+// Service worker: answers same-origin /d2/* requests from the active OPFS
+// generation only. active.json -> d2/<gen>/<path>; no active pointer, no
+// network pass-through: a miss is 404 (fail closed). Data JSONs are part of the
+// generation and are served the same way as assets.
 import {
-  ACCOUNT_CONFIG_PATH,
   contentTypeFor,
   d2OpfsPath,
-  isDataJson,
-  readManifest,
+  genPath,
+  readActive,
   readOpfsFile,
 } from "/shim/opfs.js";
 
-const notFound = () => new Response("not found", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
-
-async function readAccountConfig(root) {
-  try {
-    const file = await readOpfsFile(root, ACCOUNT_CONFIG_PATH);
-    const config = JSON.parse(await file.text());
-    return config && typeof config.api === "string" && typeof config.manifestHash === "string" ? config : null;
-  } catch {
-    return null;
-  }
-}
-
-async function fetchFromAccount(root, pathname) {
-  const config = await readAccountConfig(root);
-  if (!config) return null;
-  const rel = d2OpfsPath(pathname).slice("d2/".length);
-  const encoded = rel.split("/").map(encodeURIComponent).join("/");
-  const api = config.api.replace(/\/+$/, "");
-  const headers = {};
-  if (config.token) headers.authorization = `Bearer ${config.token}`;
-  try {
-    const upstream = await fetch(`${api}/v1/files/${encodeURIComponent(config.manifestHash)}/${encoded}`, { headers });
-    return upstream.ok ? upstream : null;
-  } catch {
-    return null;
-  }
-}
+const notFound = () =>
+  new Response("not found", {
+    status: 404,
+    headers: { "content-type": "text/plain; charset=utf-8" },
+  });
 
 async function handleD2Asset(pathname) {
-  const root = await navigator.storage.getDirectory();
-  const manifest = await readManifest(root);
-  if (!manifest) return notFound();
+  let rel;
   try {
-    const file = await readOpfsFile(root, d2OpfsPath(pathname));
+    rel = d2OpfsPath(pathname);
+  } catch {
+    return notFound();
+  }
+  try {
+    const root = await navigator.storage.getDirectory();
+    const active = await readActive(root);
+    if (!active) return notFound();
+    const file = await readOpfsFile(root, `${genPath(active.gen)}/${rel}`);
     return new Response(file, {
       status: 200,
       headers: {
@@ -52,11 +35,6 @@ async function handleD2Asset(pathname) {
         "content-length": String(file.size),
       },
     });
-  } catch {
-    // OPFS miss: fall back to the signed-in account's shared archive.
-  }
-  try {
-    return (await fetchFromAccount(root, pathname)) ?? notFound();
   } catch {
     return notFound();
   }
@@ -82,9 +60,6 @@ if (typeof self !== "undefined" && typeof self.addEventListener === "function") 
     }
     if (url.origin !== self.location.origin) return;
     if (!url.pathname.startsWith("/d2/")) return;
-    const pathname = decodeURIComponent(url.pathname);
-    // Data JSONs always come from the server: don't call respondWith.
-    if (isDataJson(pathname)) return;
-    event.respondWith(handleD2Asset(pathname));
+    event.respondWith(handleD2Asset(url.pathname));
   });
 }
