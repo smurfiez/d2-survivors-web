@@ -1,0 +1,61 @@
+# Cloudflare Pages response headers for the static client origin.
+# COOP/COEP are required only for the setup page (SharedArrayBuffer extraction
+# broker) and must never be sent for /play/* or the shim.
+/setup.html
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+  Cache-Control: no-cache
+
+/setup/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+  Cache-Control: no-cache
+
+/play/*
+  Cache-Control: no-cache
+
+/play
+  Cache-Control: no-cache
+
+/
+  Cache-Control: no-cache
+
+/index.html
+  Cache-Control: no-cache
+
+/shim/*
+  Cache-Control: no-cache
+
+/boot.js
+  Cache-Control: no-cache
+
+/sw.js
+  Cache-Control: no-cache
+
+/extract-worker.cjs
+  Cache-Control: no-cache
+
+/kit/*
+  Cache-Control: no-cache
+
+/manifest.json
+  Cache-Control: no-cache
+
+/changelog.json
+  Cache-Control: no-cache
+
+/site.json
+  Cache-Control: no-cache
+
+# Vite-hashed bundles in /assets/* and the font subsets never change in place.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/fonts-ko/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/fonts-zh/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/fonts-zh-tw/*
+  Cache-Control: public, max-age=31536000, immutable

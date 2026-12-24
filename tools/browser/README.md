@@ -1,0 +1,175 @@
+# tools/browser
+
+Browser port tooling: dev harness, shim/boot/service worker, in-browser
+extractor, replay worker, static build (`build-web`) and deploy notes.
+
+The **browser-only runtime rule** applies: everything that runs runs in the
+browser. Node is only the development harness (`serve.mjs`), the private server
+(auth/replay/attestation/signaling) and the unit-test runner (`node --test`) -
+never a runtime for game logic. Signaling is the only new server duty and relays
+only small JSON.
+
+## De-minified source rule
+
+- The client JS source is the de-minified web tree `work/deminified/web`,
+  produced locally by `tools/deminify` (Babel scope-aware rename + webcrack
+  unminify; same file names/exports so `play/index.html` loads unchanged).
+- `serve.mjs` defaults to `work/deminified/web`; `build-web.mjs` requires it and
+  fails with `run tools/deminify first` when missing.
+- Never serve or deploy the shipped minified bundle; never commit game files.
+  `work/`, `extracted/`, `data/`, `local/` are gitignored (never stage
+  `work/` or `extracted/`).
+- Never hand-edit `work/deminified/web` or `work/build/web`. Fork patches are
+  anchor-checked transforms (`lib/transform.mjs`, `lib/build-web.mjs`) that throw
+  loudly when a game update moves an anchor.
+
+## Run the dev harness
+
+```bash
+node tools/browser/serve.mjs [--port 5299] [--web <dir>] [--data <dir>]
+  [--kit <dir>] [--api-base <url>] [--build <id>] [--replay-fixture <dir>]
+```
+
+Defaults:
+
+- `--web`: `work/deminified/web` if present, else `extracted/desktop/dist/web`.
+- `--data`: `D2_DATA_DIR` or `~/Library/Application Support/D2 Survivors CDP/d2`
+  (falls back to `.../D2 Survivors/d2` when present). Without a data dir,
+  `/d2/*` 404s.
+- `--kit`: `extracted/desktop/dist/replay-kit`.
+- `--port`: `PORT` or `5299`; listens on `http://127.0.0.1:5299`.
+- `--api-base <url>`: private server origin the served JS API constant is
+  rewritten to (also the dev proxy + signaling target). When set and different
+  from the stock API host, startup fails if no `/assets/*.js` contains the stock
+  constant (game build changed). `--build <id>` sets `window.__d2Build`.
+- `--replay-fixture <dir>`: serve a local replay lease fixture for development.
+
+Routes (mirrored by the static Pages build's paths):
+
+```
+GET /                  -> play/index.html
+GET /play/*            -> web/play/* (index.html transformed, see below)
+GET /assets/* /download/* /wiki/* -> as in web/
+GET /setup.html        -> extracted/desktop/dist/setup/index.html (transformed)
+GET /setup/*           -> extracted/desktop/dist/setup/*   (COOP/COEP only here)
+GET /kit/*             -> extracted/desktop/dist/replay-kit/*
+GET /sw.js /shim/* /boot.js -> tools/browser/shim/*
+GET /extract-worker.cjs -> extracted/desktop/dist/extract-worker.cjs
+GET /d2/*              -> service worker: active OPFS generation (no network fallback)
+ALL /v1/* /auth/*      -> dev proxy to --api-base (when set)
+WS  /ws-signal         -> dev signaling relay
+```
+
+Play page transform: replaces
+`<script type="module" crossorigin src="../assets/game-<hash>.js"></script>`
+with an inline `window.__d2GameModule` assignment plus
+`<script type="module" src="/boot.js"></script>`, injects
+`window.__d2Build` and runtime config (`window.__d2ApiBase`,
+`window.__d2SignalUrl`) before `/boot.js`. `boot.js` routes `?sync=<code>` to
+`/shim/sync.html` before the gate, otherwise calls `initShim()` and redirects to
+`/setup.html` when no active OPFS generation exists. Setup HTML rewrites relative
+assets to `/setup/*`, relaxes CSP for the inline config/bootstrap and API origin,
+injects runtime config, the sync-page link and the setup bootstrap before
+`setup.js`. The sync page also gets runtime config injected.
+
+## Build the static site
+
+```bash
+node tools/browser/lib/build-web.mjs --api-base <url> --build <id> \
+  [--input <dir>] [--output <dir>]
+```
+
+- Input default `work/deminified/web` (required; missing input errors with
+  `run tools/deminify first`). Output default `work/build/web` (gitignored build
+  artifact, cleaned and recreated on every build).
+- Deterministic: sorted walk, bytes copied unchanged except transforms, no
+  timestamps, stable `build.json` `{ "apiBase", "build" }` key order. Two builds
+  from the same inputs are byte-identical.
+- Copies the de-minified web tree; rewrites every `/assets/**/*.js` containing
+  the stock constant `https://api.d2survivors.lol` to the normalized
+  `--api-base` (other assets untouched). If `--api-base` differs from the stock
+  constant and no asset holds it, the build fails loudly ("game build changed").
+- Transforms `play/index.html` (`transformPlayHtml` + `injectBuild` + runtime
+  config), injects runtime config into `shim/sync.html`, and assembles the
+  complete static tree: `shim/**` plus root `boot.js`/`sw.js`,
+  `setup/**` plus transformed `setup.html`, `extract-worker.cjs`, `kit/**`, and
+  the Pages `_headers`/`_redirects` files at the output root.
+- Runtime config: `window.__d2ApiBase = <api-base>; window.__d2SignalUrl =
+  <wss://<api-host>/ws-signal>` when `--api-base` is set. When it is empty,
+  both are `""` and the game assets are left unmodified; `sync.js` derives the
+  API base and a same-origin `ws(s)://<location.host>/ws-signal` at runtime.
+  Real deployments always pass `--api-base` (deploy-time argument in
+  `deploy/pages/deploy.sh`).
+
+## Deploy: Pages + Linux split
+
+Two deployables, no game files on either server:
+
+1. **Cloudflare Pages (static client origin).** `deploy/pages/deploy.sh`
+   requires `--api-base`, `--build` and `--project-name` (or env `API_BASE`,
+   `BUILD`, `PROJECT_NAME`), runs `build-web.mjs`, then
+   `npx wrangler pages deploy work/build/web --project-name <name>`.
+   `tools/browser/deploy/pages/_headers` sets COOP/COEP on `/setup.html` and
+   `/setup/*` only (never `/play/*`; the setup page needs SharedArrayBuffer),
+   `no-cache` on `/play/*`, `/shim/*`, `/boot.js`, `/sw.js`,
+   `/extract-worker.cjs`, `/kit/*` and manifests, and immutable caching for
+   hashed `/assets/*` and font subsets. `_redirects` maps `/` to `/play/`.
+   Requires Wrangler auth (`npx wrangler login` or `CLOUDFLARE_API_TOKEN`).
+2. **Linux private server (dynamic).** See `deploy/linux/README.md` and
+   `~/games/d2-private-server/AGENTS.md`. It serves auth, saves, runs,
+   leaderboard, replay lease/verdict, attestation/`/v1/files/attest` and the
+   `/ws-signal` relay only - no game files, no archive routes. Set
+   `D2S_CORS_ORIGINS` to the Pages origin and `D2S_WEB_ORIGINS` to the Pages
+   origin plus local dev origins (`http://127.0.0.1:5299`, ...). Health smoke:
+   `curl -sS https://d2s-api.smurfiez.com/health` and a fork-build header check.
+
+Deploy steps:
+
+1. Server: update/restart `d2s` per its `AGENTS.md`, ensure env origins, remove
+   any leftover `/srv/d2/d2s/data/files`, run health smoke.
+2. Client: produce `work/deminified/web`, then
+   `tools/browser/deploy/pages/deploy.sh --api-base https://d2s-api.smurfiez.com
+   --build <id> --project-name <name>`.
+3. Verify Pages headers: `/setup.html` is cross-origin isolated, `/play/` is
+   not, `/assets/*` is immutable; smoke `/play/`, `/setup.html`, `/shim/sync.html`.
+
+## P2P sync flow
+
+Non-game data never touches a server; assets move device-to-device.
+
+- Open `/shim/sync.html` from the setup page link, or a `?sync=<code>` link
+  (boot routes it before the gate). Runtime config (`window.__d2ApiBase`,
+  `window.__d2SignalUrl`) tells the page which API origin and `/ws-signal`
+  relay to use; defaults derive from the location at runtime.
+- **Send:** sender opens the Send tab, gets a QR code, share URL and 6-character
+  room code. Signaling messages (small JSON only) are relayed by `/ws-signal`;
+  asset bytes go over an ordered WebRTC DataChannel (STUN only, no TURN),
+  chunked to `min(pc.sctp.maxMessageSize, 65536)`, paused above 1 MB buffered
+  and resumed at 256 KB, with META text -> binary -> EOF framing. The signaling
+  WebSocket closes once connected. A failed connection (8 s timeout) points to
+  the manual fallback.
+- **Receive:** scan the QR or enter the room code; the received
+  `d2s-asset-pack/1` zip is validated (traversal/duplicates/size/SHA-256),
+  written to a new OPFS generation (`d2/g-<ts>`) and activated last
+  (`d2/active.json`). Failed runs leave the old generation active.
+- **Manual fallback:** sender uses **Download .zip Pack**; move the `.zip` by
+  cable/cloud/AirDrop, then **Import .zip File** on the receiving device. It
+  runs the same validation/generation activation and needs no connection.
+- **Phone add-to-home-screen note:** after a pack is installed, the sync page
+  shows an Add to Home Screen card (iPhone Safari: Share -> Add to Home Screen;
+  Android Chrome: menu -> Add to Home screen / Install app). This opens the game
+  fullscreen and offline; storage quota is estimated against `totalBytes` up
+  front and `QuotaExceededError` is reported. Safari pre-26 OPFS writes go
+  through `createSyncAccessHandle` in a dedicated worker (no directory rename).
+
+## Tests
+
+```bash
+node --test tools/browser/test/
+```
+
+Plain `node:test`, no CI/lint. Tests cover pack format, traversal/hash checks,
+OPFS generations, shim/bridges, transforms, build-web (temp fixtures, no `work/`
+required), signaling core, sync state machine, audio and touch. Browser smoke
+checks live in `tools/browser/smoke.mjs` (agent-browser driven; play boots, gate,
+save persists, replay fixture, touch, sync page and manual zip import).

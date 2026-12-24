@@ -1,0 +1,3 @@
+# Static Pages deployment mirrors the dev harness route "/" -> "/play/".
+/ /play/ 302
+/play /play/ 302
