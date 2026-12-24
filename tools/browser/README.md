@@ -109,9 +109,12 @@ Two deployables, no game files on either server:
    requires `--api-base`, `--build` and `--project-name` (or env `API_BASE`,
    `BUILD`, `PROJECT_NAME`), runs `build-web.mjs`, then
    `npx wrangler pages deploy work/build/web --project-name <name>`.
-   `tools/browser/deploy/pages/_headers` sets COOP/COEP on `/setup.html` and
-   `/setup/*` only (never `/play/*`; the setup page needs SharedArrayBuffer),
-   `no-cache` on `/play/*`, `/shim/*`, `/boot.js`, `/sw.js`,
+   `tools/browser/deploy/pages/_headers` sets COOP/COEP on `/setup.html`,
+   `/setup/*` and the exact setup extractor worker script
+   `/shim/extract/extractor.worker.js` (Chrome blocks a module worker under
+   COEP unless the worker response itself carries COEP; imported shim modules
+   stay unisolated). Never `/play/*`; the setup page needs SharedArrayBuffer.
+   It also sets `no-cache` on `/play/*`, `/shim/*`, `/boot.js`, `/sw.js`,
    `/extract-worker.cjs`, `/kit/*` and manifests, and immutable caching for
    hashed `/assets/*` and font subsets. `_redirects` maps `/` to `/play/`.
    Requires Wrangler auth (`npx wrangler login` or `CLOUDFLARE_API_TOKEN`).
@@ -130,8 +133,9 @@ Deploy steps:
 2. Client: produce `work/deminified/web`, then
    `tools/browser/deploy/pages/deploy.sh --api-base https://d2s-api.smurfiez.com
    --build <id> --project-name <name>`.
-3. Verify Pages headers: `/setup.html` is cross-origin isolated, `/play/` is
-   not, `/assets/*` is immutable; smoke `/play/`, `/setup.html`, `/shim/sync.html`.
+3. Verify Pages headers: `/setup` (and `/setup.html`) plus
+   `/shim/extract/extractor.worker.js` are cross-origin isolated, `/play/` is
+   not, `/assets/*` is immutable; smoke `/play/`, `/setup`, `/shim/sync.html`.
 
 ## P2P sync flow
 

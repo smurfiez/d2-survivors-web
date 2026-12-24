@@ -417,7 +417,8 @@ test("deploy assets: Pages headers, deploy script and Linux notes", () => {
       blocks.get(current)[line.slice(0, idx).trim().toLowerCase()] = line.slice(idx + 1).trim();
     }
   }
-  for (const setupPath of ["/setup.html", "/setup", "/setup/*"]) {
+  const isolatedPaths = ["/setup.html", "/setup", "/setup/*", "/shim/extract/extractor.worker.js"];
+  for (const setupPath of isolatedPaths) {
     const h = blocks.get(setupPath);
     assert.ok(h, `${setupPath} block present`);
     assert.equal(h["cross-origin-opener-policy"], "same-origin");
@@ -429,7 +430,7 @@ test("deploy assets: Pages headers, deploy script and Linux notes", () => {
   assert.match(blocks.get("/boot.js")["cache-control"], /no-cache/);
   assert.match(blocks.get("/sw.js")["cache-control"], /no-cache/);
   for (const [routePath, h] of blocks) {
-    if (routePath === "/setup.html" || routePath === "/setup" || routePath === "/setup/*") continue;
+    if (isolatedPaths.includes(routePath)) continue;
     assert.equal(h["cross-origin-opener-policy"], undefined, `COOP only on setup (${routePath})`);
     assert.equal(h["cross-origin-embedder-policy"], undefined, `COEP only on setup (${routePath})`);
   }

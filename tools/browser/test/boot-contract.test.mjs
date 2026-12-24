@@ -139,7 +139,15 @@ test("serve.mjs keeps the boot contract and fails closed for /d2 without a servi
     const setupText = await setupHtml.text();
     assert.match(setupText, /script-src 'self' 'unsafe-inline'/);
     assert.match(setupText, /style-src 'self' 'unsafe-inline'/);
+    assert.equal(setupHtml.headers.get("cross-origin-opener-policy"), "same-origin");
+    assert.equal(setupHtml.headers.get("cross-origin-embedder-policy"), "require-corp");
     assert.match(setupText, new RegExp(`window\\.__d2Build = "${buildId.replace(/\./g, "\\.")}";`));
+    // The setup page is cross-origin isolated, so Chrome only loads its module
+    // worker when the worker script response itself carries COEP.
+    const extractWorker = await fetch(`${base}/shim/extract/extractor.worker.js`);
+    assert.equal(extractWorker.status, 200);
+    assert.equal(extractWorker.headers.get("cross-origin-opener-policy"), "same-origin");
+    assert.equal(extractWorker.headers.get("cross-origin-embedder-policy"), "require-corp");
     const touchCss = await fetch(`${base}/shim/touch.css`);
     assert.equal(touchCss.status, 200);
   } finally {

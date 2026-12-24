@@ -208,13 +208,17 @@ function inputFiles(extra = {}) {
 
 // --- setup routes / headers -------------------------------------------------
 
-test("COOP/COEP only on setup", () => {
+test("COOP/COEP on setup and the setup extractor worker only", () => {
   assert.equal(headersFor("/setup.html")["Cross-Origin-Embedder-Policy"], "require-corp");
+  assert.equal(
+    headersFor("/shim/extract/extractor.worker.js")["Cross-Origin-Embedder-Policy"],
+    "require-corp",
+  );
   assert.equal(headersFor("/play/index.html")["Cross-Origin-Embedder-Policy"], undefined);
   assert.match(resolveSetupRoute("/setup.html").file, /desktop\/dist\/setup\//);
 });
 
-test("headersFor adds both isolation headers to setup routes only", () => {
+test("headersFor adds both isolation headers to setup routes and extractor worker only", () => {
   const isolation = {
     "Cross-Origin-Opener-Policy": "same-origin",
     "Cross-Origin-Embedder-Policy": "require-corp",
@@ -225,6 +229,8 @@ test("headersFor adds both isolation headers to setup routes only", () => {
     "/setup/setup.js",
     "/setup/setup.css",
     "/setup.html?reason=first",
+    "/shim/extract/extractor.worker.js",
+    "/shim/extract/extractor.worker.js?v=1",
   ]) {
     assert.deepEqual(headersFor(pathname), isolation, pathname);
   }
@@ -233,6 +239,9 @@ test("headersFor adds both isolation headers to setup routes only", () => {
     "/play/",
     "/play/index.html",
     "/shim/boot.js",
+    "/shim/extract/protocol.js",
+    "/shim/extract/opfs-writer.js",
+    "/shim/extract/extractor.worker.js/",
     "/setup",
     "/setup-evil.html",
     "/setupx/a.js",

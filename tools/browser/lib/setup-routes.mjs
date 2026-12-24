@@ -1,7 +1,9 @@
 // Routes and isolation headers for the desktop setup UI served by the browser
 // dev harness. The setup page lives in the repo-local desktop extract at
-// extracted/desktop/dist/setup/; COOP/COEP are required there only for the
-// SharedArrayBuffer extraction broker and must not leak to /play or the shim.
+// extracted/desktop/dist/setup/; COOP/COEP are required there (and on its
+// extractor worker script, which Chrome blocks under COEP without its own
+// header) for the SharedArrayBuffer extraction broker and must not leak to
+// /play or other shim scripts.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,6 +19,13 @@ export const SETUP_ISOLATION_HEADERS = Object.freeze({
   "Cross-Origin-Opener-Policy": "same-origin",
   "Cross-Origin-Embedder-Policy": "require-corp",
 });
+
+// The setup page's module worker runs inside the page's cross-origin isolated
+// context. Chrome requires the worker script response itself to carry COEP
+// (`coep-frame-resource-needs-coep-header` otherwise); keep this to the worker
+// entry only - its imported modules must stay unisolated (a COEP module import
+// without CORP is blocked).
+export const SETUP_WORKER_PATH = "/shim/extract/extractor.worker.js";
 
 function stripQuery(pathname) {
   if (typeof pathname !== "string") return null;
@@ -45,12 +54,15 @@ function isSetupPath(pathname) {
 }
 
 /**
- * Response headers for a URL pathname. COOP/COEP are set for /setup.html and
- * /setup/* only; every other path gets an empty header object.
+ * Response headers for a URL pathname. COOP/COEP are set for /setup.html,
+ * /setup/* and the setup extractor worker script only; every other path gets
+ * an empty header object.
  * @param {string} pathname
  * @returns {Record<string, string>}
  */
 export function headersFor(pathname) {
+  const decoded = decodePathname(pathname);
+  if (decoded === SETUP_WORKER_PATH) return { ...SETUP_ISOLATION_HEADERS };
   return isSetupPath(pathname) ? { ...SETUP_ISOLATION_HEADERS } : {};
 }
 

@@ -16,6 +16,14 @@
   Cross-Origin-Embedder-Policy: require-corp
   Cache-Control: no-cache
 
+# Setup's module worker runs in the setup page's cross-origin isolated context;
+# Chrome blocks the worker script without COEP on this response. Keep this exact
+# to the worker entry (imported shim modules must not carry COEP).
+/shim/extract/extractor.worker.js
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+  Cache-Control: no-cache
+
 /play/*
   Cache-Control: no-cache
 
