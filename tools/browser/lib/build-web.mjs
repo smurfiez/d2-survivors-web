@@ -316,6 +316,9 @@ export function buildWeb(options = {}) {
     build,
   );
   fs.writeFileSync(path.join(output, "setup.html"), setupHtml);
+  // Pages clean URLs serve /setup from setup.html and /setup/ from setup/index.html;
+  // keep both transformed so direct /setup/ visits are not the untransformed stock HTML.
+  fs.writeFileSync(path.join(output, "setup/index.html"), setupHtml);
 
   // 6. Extractor worker and replay kit.
   fs.copyFileSync(extractWorker, path.join(output, "extract-worker.cjs"));

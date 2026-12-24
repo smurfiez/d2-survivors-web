@@ -6,6 +6,11 @@
   Cross-Origin-Embedder-Policy: require-corp
   Cache-Control: no-cache
 
+/setup
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+  Cache-Control: no-cache
+
 /setup/*
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: require-corp

@@ -230,6 +230,7 @@ test("builds a complete Pages tree with all transforms", (t) => {
 
   // Setup page and assets.
   const setup = read(fx.output, "setup.html");
+  assert.equal(read(fx.output, "setup/index.html"), setup);
   assert.ok(setup.includes('href="/setup/setup.css"'));
   assert.ok(setup.includes('src="/setup/setup.js"'));
   assert.ok(setup.includes('src="/setup/icon-512.png"'));
@@ -250,7 +251,7 @@ test("builds a complete Pages tree with all transforms", (t) => {
   assert.ok(sConfig !== -1 && sConfig < sBootstrap && sBootstrap < sScript);
   assert.equal(read(fx.output, "setup/setup.css"), "body{}\n");
   assert.equal(read(fx.output, "setup/setup.js"), "export const setup = 1;\n");
-  assert.equal(read(fx.output, "setup/index.html"), SETUP_ORIGINAL);
+  assert.equal(read(fx.output, "setup/index.html"), setup);
 
   // Shim, root boot/sw, sync runtime config, extract worker, replay kit.
   assert.equal(read(fx.output, "shim/boot.js"), "// boot\n");
@@ -416,7 +417,7 @@ test("deploy assets: Pages headers, deploy script and Linux notes", () => {
       blocks.get(current)[line.slice(0, idx).trim().toLowerCase()] = line.slice(idx + 1).trim();
     }
   }
-  for (const setupPath of ["/setup.html", "/setup/*"]) {
+  for (const setupPath of ["/setup.html", "/setup", "/setup/*"]) {
     const h = blocks.get(setupPath);
     assert.ok(h, `${setupPath} block present`);
     assert.equal(h["cross-origin-opener-policy"], "same-origin");
@@ -428,7 +429,7 @@ test("deploy assets: Pages headers, deploy script and Linux notes", () => {
   assert.match(blocks.get("/boot.js")["cache-control"], /no-cache/);
   assert.match(blocks.get("/sw.js")["cache-control"], /no-cache/);
   for (const [routePath, h] of blocks) {
-    if (routePath === "/setup.html" || routePath === "/setup/*") continue;
+    if (routePath === "/setup.html" || routePath === "/setup" || routePath === "/setup/*") continue;
     assert.equal(h["cross-origin-opener-policy"], undefined, `COOP only on setup (${routePath})`);
     assert.equal(h["cross-origin-embedder-policy"], undefined, `COEP only on setup (${routePath})`);
   }
