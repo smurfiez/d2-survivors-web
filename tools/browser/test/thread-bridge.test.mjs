@@ -26,7 +26,7 @@ test("host Worker opens a broker, posts thread-init, and forwards events", async
   const shim = createWorkerThreadsShim({
     parentPort: { posted: [] },
     postHost: (message) => host.push(message),
-    workerUrl: "http://x/shim/extract/extractor.worker.js?v=2",
+    workerUrl: "http://x/shim/extract/extractor.worker.js?v=3",
     sabSize: 4096,
     init: { gen: "g-1", includeMusic: true, compression: "fast", aac: true },
     createWorker: (url, options) => {
@@ -44,7 +44,7 @@ test("host Worker opens a broker, posts thread-init, and forwards events", async
   assert.ok(host[0].sab instanceof SharedArrayBuffer);
   assert.equal(host[0].sab.byteLength, 4096);
   assert.equal(made.length, 1);
-  assert.equal(made[0].url, "http://x/shim/extract/extractor.worker.js?v=2");
+  assert.equal(made[0].url, "http://x/shim/extract/extractor.worker.js?v=3");
   const init = made[0].sent[0];
   assert.equal(init.type, "thread-init");
   assert.equal(init.gen, "g-1");
