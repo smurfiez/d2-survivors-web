@@ -918,6 +918,13 @@ test("smoke list: sync.js wires send, receive, quota, fallback import and /play/
   assert.match(js, /type:\s*"module"/);
   assert.match(js, /totalBytes/);
   assert.match(js, /download/i);
+  assert.match(js, /AbortController/);
+  assert.match(js, /signal:\s*controller\?\.signal/);
+  assert.match(js, /signal:\s*state\.receive\.controller\?\.signal/);
+  assert.match(js, /downloadPackFile/);
+  assert.match(js, /addEventListener\("pagehide"/);
+  assert.match(js, /state\.receive\.controller\?\.abort\(\)/);
+  assert.match(js, /state\.receive\.importController\?\.abort\(\)/);
 });
 
 test("smoke list: vendored qrcode.js is MIT-licensed and generates a QR offline", () => {

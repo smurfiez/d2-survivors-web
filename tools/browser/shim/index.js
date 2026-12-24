@@ -37,13 +37,37 @@ const SERVICE_WORKER_CONTROLLER_TIMEOUT_MS = 1500;
 const OWN_FILES_KEY = "d2s:files";
 const OWN_FILES_VALUE = "own";
 
+function isCoarseOnlyPointer(target) {
+  try {
+    const mm = target?.matchMedia;
+    if (typeof mm !== "function") return false;
+    const coarse = Boolean(mm.call(target, "(pointer: coarse)")?.matches);
+    const fine = Boolean(mm.call(target, "(pointer: fine)")?.matches);
+    return coarse && !fine;
+  } catch {
+    return false;
+  }
+}
+
 /** Mark the device's OPFS files as "own" so the stock d2url choice_n() is true. */
 function markOwnFiles(target) {
   try {
     const storage = target?.localStorage;
-    if (storage && typeof storage.setItem === "function") {
-      storage.setItem(OWN_FILES_KEY, OWN_FILES_VALUE);
+    if (!storage || typeof storage.setItem !== "function") return;
+    // Stock fn38 drops "own" files on coarse-only pointers (phones) when
+    // hostedFiles is true, writing "hosted" and reloading. Keep that marker
+    // after the drop so our subsequent boot does not loop; the SW registered
+    // here still serves /d2 and hostedFiles keeps the stock fetch wrapper open.
+    if (isCoarseOnlyPointer(target)) {
+      let current = null;
+      try {
+        if (typeof storage.getItem === "function") current = storage.getItem(OWN_FILES_KEY);
+      } catch {
+        current = null;
+      }
+      if (current === "hosted") return;
     }
+    storage.setItem(OWN_FILES_KEY, OWN_FILES_VALUE);
   } catch {
     // localStorage can be unavailable/blocked; the SW controller still answers /d2.
   }

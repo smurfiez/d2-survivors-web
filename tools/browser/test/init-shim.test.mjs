@@ -226,6 +226,28 @@ test("active initShim registers /sw.js for scope /, waits for controller and set
   assert.equal(storage.get("d2s:files"), "own");
 });
 
+test("a coarse-only phone keeps the stock hosted marker after its one-time drop", async () => {
+  const calls = [];
+  const storage = new Map([["d2s:files", "hosted"]]);
+  const target = makeTarget({ coarse: true });
+  target.localStorage = {
+    getItem(key) {
+      return storage.has(key) ? storage.get(key) : null;
+    },
+    setItem(key, value) {
+      storage.set(key, String(value));
+    },
+  };
+  const ok = await initShim({
+    root: makeRoot(ACTIVE),
+    target,
+    backend: makeBackend(),
+    installers: recordingInstallers(calls),
+  });
+  assert.equal(ok, true);
+  assert.equal(storage.get("d2s:files"), "hosted");
+});
+
 test("gated initShim registers no service worker and does not set d2s:files", async () => {
   const calls = [];
   const registered = [];
