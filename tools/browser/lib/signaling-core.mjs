@@ -244,10 +244,16 @@ export function createRooms({
         removed.push(snapshot(room));
       }
     }
-    for (const [ip, times] of rateHits) {
-      const kept = times.filter((t) => at - t < rateWindowMs);
-      if (kept.length === 0) rateHits.delete(ip);
-      else rateHits.set(ip, kept);
+    // Evict stale per-IP rate-limit buckets (including empty arrays) so a long
+    // run of one-off IPs cannot grow the map without bound.
+    const cutoff = at - rateWindowMs;
+    for (const [ip, times] of [...rateHits]) {
+      const kept = times.filter((t) => t > cutoff);
+      if (kept.length === 0) {
+        rateHits.delete(ip);
+      } else {
+        rateHits.set(ip, kept);
+      }
     }
     return removed;
   }

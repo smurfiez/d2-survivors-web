@@ -11,6 +11,7 @@ import { installDesktopBridge } from "./bridge-desktop.js";
 import { createOnline } from "./online.js";
 import { shouldEnableTouch, installTouch } from "./touch.js";
 import { createReplayManager, FrameGate } from "./replay-manager.js";
+import { ensureValidatorKey } from "./validator-key.js";
 import { createSetupDeps } from "./extract/setup-deps.js?v=3";
 
 const DEFAULT_BUILD = "dev";
@@ -25,6 +26,24 @@ function targetBuild(target) {
     // No global build available.
   }
   return DEFAULT_BUILD;
+}
+
+function targetKitId(target) {
+  try {
+    if (typeof target?.__d2KitId === "string" && target.__d2KitId.trim()) {
+      return target.__d2KitId.trim();
+    }
+  } catch {
+    // No target kit id available.
+  }
+  try {
+    if (typeof globalThis.__d2KitId === "string" && globalThis.__d2KitId.trim()) {
+      return globalThis.__d2KitId.trim();
+    }
+  } catch {
+    // No global kit id available.
+  }
+  return null;
 }
 
 /** Gate the game until an active OPFS generation with a manifest hash exists. */
@@ -302,19 +321,21 @@ function createReplayGate() {
 // Replay transport over fetch with the online session's bearer token.
 // `apiBase` comes from window.__d2ApiBase (injected by serve.mjs); when empty
 // the requests are same-origin relative (dev server proxy/fixture).
-function createReplayTransport({ target, apiBase, online, fetch: fetchOverride }) {
+export function createReplayTransport({ target, apiBase, online, fetch: fetchOverride }) {
   const base = String(apiBase ?? "").replace(/\/+$/, "");
   const getFetch = () => {
     if (typeof fetchOverride === "function") return fetchOverride;
     if (typeof target?.fetch === "function") return target.fetch.bind(target);
     return globalThis.fetch.bind(globalThis);
   };
-  const buildName = () => String(target?.__d2Build ?? DEFAULT_BUILD);
+  const buildName = () => targetBuild(target);
   const headersFor = (json) => {
     const headers = {};
     if (json) headers["content-type"] = "application/json";
     const build = buildName();
     if (build) headers["x-d2s-build"] = build;
+    const kit = targetKitId(target);
+    if (kit) headers["x-d2s-kit"] = kit;
     let token = null;
     try {
       token = online?.token?.() ?? null;
@@ -370,16 +391,35 @@ function createReplayTransport({ target, apiBase, online, fetch: fetchOverride }
       );
       return new Uint8Array(await response.arrayBuffer());
     },
-    async verdict(lease, verdict) {
+    async verdict(leaseOrPayload, legacyVerdict) {
+      if (typeof leaseOrPayload === "string") {
+        const answer = await request(
+          "POST",
+          `/v1/replays/lease/${encodeURIComponent(leaseOrPayload)}`,
+          { verdict: legacyVerdict },
+        );
+        return answer ?? {};
+      }
+      const payload = leaseOrPayload ?? {};
+      const leaseId = payload.leaseId;
+      if (typeof leaseId !== "string" || !leaseId) {
+        throw new Error("replay verdict needs a leaseId");
+      }
       const answer = await request(
         "POST",
-        `/v1/replays/lease/${encodeURIComponent(lease)}`,
-        { verdict },
+        `/v1/replays/lease/${encodeURIComponent(leaseId)}`,
+        payload,
       );
       return answer ?? {};
     },
     async drop(lease) {
       await request("POST", `/v1/replays/lease/${encodeURIComponent(lease)}/drop`, {});
+    },
+    async key(jwk, turnstile) {
+      const body = { jwk };
+      if (typeof turnstile === "string" && turnstile.trim()) body.turnstile = turnstile.trim();
+      const answer = await request("POST", "/v1/replays/key", body);
+      return answer ?? {};
     },
   };
 }
@@ -551,6 +591,80 @@ export async function initShim(options = {}) {
   const report = options.report ?? createReport(setupDeps);
 
   const replayOpts = options.replay ?? {};
+  const kitId = targetKitId(target);
+
+  // Silent validator-key bootstrap on signed-in initShim: best-effort, never
+  // blocks play, and yields null (unsigned verdicts) when WebCrypto/IDB are
+  // unavailable or when the player is signed out.
+  let validatorKey = null;
+  const injectedValidatorKey =
+    options.validatorKey !== undefined ? options.validatorKey : replayOpts.validatorKey;
+  if (injectedValidatorKey === false) {
+    validatorKey = null;
+  } else if (injectedValidatorKey !== undefined && injectedValidatorKey !== null) {
+    validatorKey = injectedValidatorKey;
+  } else {
+    let signedIn = false;
+    try {
+      const token = online?.token?.();
+      signedIn = typeof token === "string" && token.length > 0;
+    } catch {
+      signedIn = false;
+    }
+    let idbFactory = options.indexedDB ?? replayOpts.indexedDB ?? null;
+    if (idbFactory === null) {
+      try {
+        idbFactory = target?.indexedDB ?? (typeof indexedDB !== "undefined" ? indexedDB : null);
+      } catch {
+        idbFactory = null;
+      }
+    }
+    const cryptoImpl =
+      options.crypto ?? replayOpts.crypto ?? target?.crypto ?? globalThis.crypto ?? null;
+    if (signedIn && idbFactory && cryptoImpl?.subtle) {
+      let keyPromise;
+      try {
+        keyPromise = ensureValidatorKey({
+          target,
+          fetch: replayOpts.fetch ?? options.fetch,
+          apiBase,
+          online,
+          build,
+          kitId: kitId ?? undefined,
+          indexedDB: idbFactory,
+          crypto: cryptoImpl,
+          ...(options.validatorKeyOptions ?? replayOpts.validatorKeyOptions ?? {}),
+        });
+      } catch {
+        keyPromise = Promise.resolve(null);
+      }
+      keyPromise = Promise.resolve(keyPromise).catch(() => null);
+      validatorKey = {
+        ready: keyPromise,
+        async signPayload(text) {
+          const key = await new Promise((resolve) => {
+            let settled = false;
+            const finish = (value) => {
+              if (settled) return;
+              settled = true;
+              clearTimeout(timer);
+              resolve(value);
+            };
+            const timer = setTimeout(() => finish(null), 3000);
+            if (timer && typeof timer.unref === "function") timer.unref();
+            Promise.resolve(keyPromise).then(finish, () => finish(null));
+          });
+          if (!key || typeof key.signPayload !== "function") return null;
+          try {
+            return await key.signPayload(text);
+          } catch {
+            return null;
+          }
+        },
+      };
+    }
+  }
+
   let manager;
   let replayGate = null;
   if (typeof replayOpts.setState === "function") {
@@ -578,6 +692,10 @@ export async function initShim(options = {}) {
             // Logging is best-effort.
           }
         }),
+      validatorKey,
+      kitId: () => targetKitId(target),
+      navigator: target?.navigator ?? (typeof globalThis !== "undefined" ? globalThis.navigator : undefined),
+      ...(replayOpts.userAgent !== undefined ? { userAgent: replayOpts.userAgent } : {}),
       publicDir: replayOpts.publicDir,
       d2Dir: replayOpts.d2Dir,
     });

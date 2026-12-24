@@ -1,9 +1,10 @@
 // Replay kit module worker.
 //
 // Protocol (fixed, see the browser-port plan / spec 7.5):
-//   in:  { type: "run", job, publicDir, d2Dir, due }
+//   in:  { type: "run", job, publicDir, d2Dir, due, kitId? }
 //   out: { type: "progress", done, total }
 //        { type: "verdict", verdict }
+//        { type: "timeout", message }
 //        { type: "error", message }
 //
 // In the browser this file runs as a module Web Worker. It prefetches the kit
@@ -42,7 +43,7 @@ export const REQUIRED_KIT_FILES = new Set(["kit.json", "modules.json.gz", "pixi.
 
 /**
  * Encode a run envelope to its wire form (JSON). The message must already be
- * `{ type: "run", job, publicDir, d2Dir, due }`.
+ * `{ type: "run", job, publicDir, d2Dir, due }` (optionally `kitId`).
  */
 export function encodeRun(message) {
   if (!message || typeof message !== "object" || Array.isArray(message)) {
@@ -54,13 +55,15 @@ export function encodeRun(message) {
     throw new TypeError("encodeRun: the run message needs publicDir and d2Dir strings");
   }
   if (!Number.isFinite(message.due)) throw new TypeError("encodeRun: the run message needs a numeric due");
-  return JSON.stringify({
+  const out = {
     type: "run",
     job: message.job,
     publicDir: message.publicDir,
     d2Dir: message.d2Dir,
     due: message.due,
-  });
+  };
+  if (typeof message.kitId === "string" && message.kitId) out.kitId = message.kitId;
+  return JSON.stringify(out);
 }
 
 /**
@@ -73,24 +76,32 @@ export function decodeMessage(raw) {
     throw new TypeError("decodeMessage: the message must be an object");
   }
   switch (message.type) {
-    case "run":
+    case "run": {
       if (message.job === undefined || message.job === null) throw new TypeError("decodeMessage: run needs a job");
       if (typeof message.publicDir !== "string" || typeof message.d2Dir !== "string") {
         throw new TypeError("decodeMessage: run needs publicDir and d2Dir strings");
       }
       if (!Number.isFinite(message.due)) throw new TypeError("decodeMessage: run needs a numeric due");
-      return {
+      if (message.kitId !== undefined && typeof message.kitId !== "string") {
+        throw new TypeError("decodeMessage: run kitId must be a string");
+      }
+      const out = {
         type: "run",
         job: message.job,
         publicDir: message.publicDir,
         d2Dir: message.d2Dir,
         due: message.due,
       };
+      if (typeof message.kitId === "string" && message.kitId) out.kitId = message.kitId;
+      return out;
+    }
     case "progress":
       return { type: "progress", done: Number(message.done) || 0, total: Number(message.total) || 0 };
     case "verdict":
       if (!("verdict" in message)) throw new TypeError("decodeMessage: verdict message needs a verdict");
       return { type: "verdict", verdict: message.verdict };
+    case "timeout":
+      return { type: "timeout", message: String(message.message ?? "") };
     case "error":
       return { type: "error", message: String(message.message ?? "") };
     default:
@@ -117,6 +128,18 @@ function stripNodeModule(source) {
 function kitRootNorm(kitRoot) {
   const clean = String(kitRoot ?? "/kit").replace(/\/+$/, "");
   return clean === "" ? "" : clean.startsWith("/") ? clean : `/${clean}`;
+}
+
+export function normalizeKitId(value) {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+/** Append the `?v=<kitId>` cache-busting query to a /kit/ asset URL. */
+export function kitAssetUrl(path, kitId) {
+  const url = String(path);
+  const id = normalizeKitId(kitId);
+  if (!id) return url;
+  return `${url}${url.includes("?") ? "&" : "?"}v=${encodeURIComponent(id)}`;
 }
 
 function kitFileUrl(kitRoot, rel) {
@@ -224,15 +247,16 @@ function syncFetchBytes(url) {
   return bytes;
 }
 
-function createReplayVfs(files, { kitRoot, d2Dir }) {
+function createReplayVfs(files, { kitRoot, d2Dir, kitId = null }) {
   const base = createVfs(files);
   const fetched = new Map();
   const root = kitRootNorm(kitRoot) || "/";
   const d2 = normalizeVfsPath(d2Dir || "/d2");
+  const version = normalizeKitId(kitId);
 
   const remoteUrlFor = (path) => {
     if (root !== "/" && (path === root || path.startsWith(`${root}/`))) {
-      return `/kit/${path.slice(root.length + 1)}`;
+      return kitAssetUrl(`/kit/${path.slice(root.length + 1)}`, version);
     }
     if (path === d2 || path.startsWith(`${d2}/`)) {
       return `/d2/${path.slice(d2.length + 1)}`;
@@ -300,13 +324,14 @@ function mapKey(kitRoot, rel) {
   return `${root === "" ? "" : root.slice(1)}/${rel}`;
 }
 
-async function fetchKitSource(kitRoot) {
+export async function fetchKitSource(kitRoot, kitId = null) {
   const files = new Map();
+  const version = normalizeKitId(kitId);
 
   const prefetched = await Promise.all(
     KIT_FILES.map(async (rel) => {
       try {
-        const res = await fetch(`/kit/${rel}`);
+        const res = await fetch(kitAssetUrl(`/kit/${rel}`, version));
         if (!res.ok) return { rel, bytes: null, status: res.status };
         return { rel, bytes: new Uint8Array(await res.arrayBuffer()), status: res.status };
       } catch (error) {
@@ -322,7 +347,7 @@ async function fetchKitSource(kitRoot) {
     }
   }
 
-  const sourceRes = await fetch(`/kit/${KIT_WORKER_PATH}`);
+  const sourceRes = await fetch(kitAssetUrl(`/kit/${KIT_WORKER_PATH}`, version));
   if (!sourceRes.ok) throw new Error(`couldn't fetch the replay kit's ${KIT_WORKER_PATH} (HTTP ${sourceRes.status})`);
   const source = await sourceRes.text();
   files.set(mapKey(kitRoot, KIT_WORKER_PATH), new TextEncoder().encode(source));
@@ -460,6 +485,8 @@ function startWorker() {
 
   const succeed = (verdict) => finishWith({ type: "verdict", verdict });
   const fail = (message) => finishWith({ type: "error", message: String(message ?? "the replay failed") });
+  const timeout = (message) =>
+    finishWith({ type: "timeout", message: String(message ?? "the replay ran past its due time") });
 
   // worker_threads.parentPort.postMessage calls globalThis.postMessage; map the
   // kit's messages onto the protocol envelopes instead of leaking them raw.
@@ -473,9 +500,10 @@ function startWorker() {
 
   const runKit = async (run) => {
     const { job, publicDir, d2Dir, due } = run;
+    const kitId = normalizeKitId(run.kitId) ?? normalizeKitId(globalThis.__d2KitId);
     const kitRoot = kitRootFor(publicDir);
-    const { files, source } = await fetchKitSource(kitRoot);
-    const vfs = createReplayVfs(files, { kitRoot, d2Dir });
+    const { files, source } = await fetchKitSource(kitRoot, kitId);
+    const vfs = createReplayVfs(files, { kitRoot, d2Dir, kitId });
     setVfs(vfs);
 
     // Globals the kit bundle expects from Node (it uses `process` directly and
@@ -554,7 +582,7 @@ function startWorker() {
     runStarted = true;
     const remaining = message.due - Date.now();
     deadlineTimer = realSetTimeout(
-      () => fail("the replay ran past its due time"),
+      () => timeout("the replay ran past its due time"),
       Number.isFinite(remaining) ? Math.max(0, remaining) : 0
     );
     runKit(message).catch((error) => fail(errorMessage(error)));

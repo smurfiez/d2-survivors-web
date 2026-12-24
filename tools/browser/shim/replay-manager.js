@@ -2,6 +2,8 @@
 // Browser port of extracted/desktop/dist/main.cjs's startReplays + FrameGate
 // (desktop/replays.ts). All runtime deps are injected (transport, worker spawn,
 // gate, clock, timers, log).
+import { computeProof, signatureMessage } from "./verdict-proof.js";
+import { signPayload as signWithValidatorKey } from "./validator-key.js";
 
 export const ASK_AGAIN_ERROR_MS = 10 * 6e4;
 export const ASK_LEAST_MS = 6e4;
@@ -59,6 +61,24 @@ export class FrameGate {
   }
 }
 
+/** Classify the browser engine from a user-agent string (or navigator-like). */
+export function detectEngineFamily(source) {
+  let ua = "";
+  if (typeof source === "string") {
+    ua = source;
+  } else if (source && typeof source === "object") {
+    if (typeof source.userAgent === "string") ua = source.userAgent;
+    else if (typeof source.navigator?.userAgent === "string") ua = source.navigator.userAgent;
+  }
+  if (!ua) return "other";
+  if (/Firefox\/|FxiOS\/|Gecko\/\d/i.test(ua)) return "gecko";
+  if (/Chrome\/|Chromium\/|CriOS\/|Edg\/|EdgA\/|EdgiOS\/|OPR\/|SamsungBrowser\//i.test(ua)) {
+    return "chromium";
+  }
+  if (/Safari\/|AppleWebKit\//i.test(ua)) return "webkit";
+  return "other";
+}
+
 export function createReplayManager(deps) {
   const { transport, spawn, now, timers, log } = deps;
   const gate = deps.gate ?? {
@@ -76,6 +96,96 @@ export function createReplayManager(deps) {
   let current = null;
   let timer = null;
 
+  function currentUserAgent() {
+    if (typeof deps.userAgent === "string") return deps.userAgent;
+    if (deps.userAgent && typeof deps.userAgent === "object" && typeof deps.userAgent.userAgent === "string") {
+      return deps.userAgent.userAgent;
+    }
+    const nav = deps.navigator ?? null;
+    if (nav && typeof nav.userAgent === "string") return nav.userAgent;
+    try {
+      const targetNav = deps.target?.navigator;
+      if (targetNav && typeof targetNav.userAgent === "string") return targetNav.userAgent;
+    } catch {
+      // Ignore blocked target accessors.
+    }
+    try {
+      return typeof globalThis.navigator?.userAgent === "string" ? globalThis.navigator.userAgent : "";
+    } catch {
+      return "";
+    }
+  }
+
+  function engineFamily() {
+    if (typeof deps.engineFamily === "function") {
+      try {
+        const value = deps.engineFamily();
+        if (typeof value === "string" && value) return value;
+      } catch {
+        // Fall back to user-agent detection.
+      }
+    } else if (typeof deps.engineFamily === "string" && deps.engineFamily) {
+      return deps.engineFamily;
+    }
+    return detectEngineFamily(currentUserAgent());
+  }
+
+  function kitIdForRun() {
+    let fromDep = deps.kitId;
+    if (typeof fromDep === "function") {
+      try {
+        fromDep = fromDep();
+      } catch {
+        fromDep = null;
+      }
+    }
+    if (typeof fromDep === "string" && fromDep.trim()) return fromDep.trim();
+    try {
+      const targetKit = deps.target?.__d2KitId;
+      if (typeof targetKit === "string" && targetKit.trim()) return targetKit.trim();
+    } catch {
+      // Ignore blocked target accessors.
+    }
+    try {
+      const globalKit = globalThis.__d2KitId;
+      if (typeof globalKit === "string" && globalKit.trim()) return globalKit.trim();
+    } catch {
+      // No global kit id available.
+    }
+    return null;
+  }
+
+  async function signVerdict(message) {
+    const candidate = deps.validatorKey;
+    if (!candidate) return null;
+    try {
+      let key = candidate;
+      if (key && typeof key.then === "function") key = await key;
+      if (!key) return null;
+      const sig =
+        typeof key.signPayload === "function"
+          ? await key.signPayload(message)
+          : await signWithValidatorKey(message, key);
+      return typeof sig === "string" && sig ? sig : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function scheduleNextFromAnswer(answer) {
+    const again = Number(answer?.again);
+    const wait = Number.isFinite(again) ? Math.max(ASK_LEAST_MS, again * 1000) : ASK_LEAST_MS;
+    nextAsk = now() + wait;
+  }
+
+  function finishSubmission() {
+    asking = false;
+    if (stopped) return;
+    const wait = nextAsk - now();
+    if (wait > 0) schedule(wait);
+    else void maybeAsk();
+  }
+
   function schedule(ms) {
     if (stopped) return;
     if (timer !== null) { timers.clear(timer); timer = null; }
@@ -86,13 +196,17 @@ export function createReplayManager(deps) {
     if (job.limit !== null) { timers.clear(job.limit); job.limit = null; }
   }
 
-  function finishJob(job, why, { drop = true, backoff = ASK_AGAIN_ERROR_MS } = {}) {
-    if (job.settled) return;
+  function detachJob(job) {
     job.settled = true;
     clearJobTimer(job);
     if (current === job) current = null;
-    if (why) log(why);
     try { job.worker.terminate(); } catch {}
+  }
+
+  function finishJob(job, why, { drop = true, backoff = ASK_AGAIN_ERROR_MS } = {}) {
+    if (job.settled) return;
+    detachJob(job);
+    if (why) log(why);
     if (drop) {
       Promise.resolve()
         .then(() => transport.drop(job.lease))
@@ -105,6 +219,8 @@ export function createReplayManager(deps) {
 
   function startJob(lease, server, build) {
     const { lease: id, job, due } = lease;
+    const nonce = typeof lease.nonce === "string" && lease.nonce ? lease.nonce : null;
+    const jobHash = typeof lease.jobHash === "string" && lease.jobHash ? lease.jobHash : null;
     let runnerJob = null;
     const runner = spawn({
       onMessage: (m) => runnerJob && onMessage(runnerJob, m),
@@ -112,6 +228,10 @@ export function createReplayManager(deps) {
     });
     runnerJob = {
       lease: id,
+      nonce,
+      jobHash,
+      job,
+      due,
       server,
       build,
       worker: runner,
@@ -119,50 +239,96 @@ export function createReplayManager(deps) {
       settled: false,
     };
     current = runnerJob;
+    const limitMs = Number.isFinite(due) ? Math.max(60000, due - now()) : 60000;
     runnerJob.limit = timers.set(() => {
       if (runnerJob.settled) return;
       finishJob(runnerJob, "past its lease");
-    }, Math.max(60000, due - now()));
+    }, limitMs);
+    const kitId = kitIdForRun();
     runner.postMessage({
       type: "run",
       job,
       publicDir: deps.publicDir ?? "/kit/public",
       d2Dir: deps.d2Dir ?? "/d2",
       due,
+      ...(kitId ? { kitId } : {}),
     });
   }
 
-  function onMessage(job, message) {
-    if (job.settled || current !== job) return;
-    if (message && message.type === "error") {
-      finishJob(job, `worker error: ${message.message ?? ""}`);
-      return;
+  function submitVerdict(job, verdict) {
+    detachJob(job);
+    const hasEnvelope = Boolean(job.nonce && job.jobHash);
+    const family = engineFamily();
+    let send;
+    if (!hasEnvelope) {
+      // Minimal pre-hardening lease (no nonce/jobHash): keep the legacy wire
+      // shape so old fixtures/tests keep working.
+      send = () => transport.verdict(job.lease, verdict);
+    } else {
+      send = async () => {
+        const proof = await computeProof(job.nonce, verdict);
+        const message = signatureMessage({
+          leaseId: job.lease,
+          jobHash: job.jobHash,
+          nonce: job.nonce,
+          proof,
+        });
+        const sig = await signVerdict(message);
+        const payload = {
+          status: "ok",
+          leaseId: job.lease,
+          jobHash: job.jobHash,
+          proof,
+          engineFamily: family,
+          ...(sig ? { sig } : {}),
+          verdict,
+        };
+        return transport.verdict(payload);
+      };
     }
-    if (!message || message.type !== "verdict") return;
-    const verdict = message.verdict;
-    job.settled = true;
-    clearJobTimer(job);
-    if (current === job) current = null;
-    try { job.worker.terminate(); } catch {}
     Promise.resolve()
-      .then(() => transport.verdict(job.lease, verdict))
-      .then((answer) => {
-        const again = Number(answer?.again);
-        const wait = Number.isFinite(again) ? Math.max(ASK_LEAST_MS, again * 1000) : ASK_LEAST_MS;
-        nextAsk = now() + wait;
-      })
+      .then(send)
+      .then((answer) => scheduleNextFromAnswer(answer))
       .catch((error) => {
         log(`verdict failed: ${String(error)}`);
         Promise.resolve().then(() => transport.drop(job.lease)).catch(() => {});
         nextAsk = now() + ASK_AGAIN_ERROR_MS;
       })
-      .finally(() => {
-        asking = false;
-        if (stopped) return;
-        const wait = nextAsk - now();
-        if (wait > 0) schedule(wait);
-        else void maybeAsk();
-      });
+      .finally(finishSubmission);
+  }
+
+  function submitTimeout(job) {
+    detachJob(job);
+    const payload = {
+      status: "timeout",
+      leaseId: job.lease,
+      ...(job.jobHash ? { jobHash: job.jobHash } : {}),
+      engineFamily: engineFamily(),
+    };
+    Promise.resolve()
+      .then(() => transport.verdict(payload))
+      .then((answer) => scheduleNextFromAnswer(answer))
+      .catch((error) => {
+        // A timeout is not a dropped/failed lease; never call transport.drop.
+        log(`timeout failed: ${String(error)}`);
+        nextAsk = now() + ASK_AGAIN_ERROR_MS;
+      })
+      .finally(finishSubmission);
+  }
+
+  function onMessage(job, message) {
+    if (job.settled || current !== job) return;
+    if (!message || typeof message !== "object") return;
+    if (message.type === "error") {
+      finishJob(job, `worker error: ${message.message ?? ""}`);
+      return;
+    }
+    if (message.type === "timeout") {
+      submitTimeout(job, message.message);
+      return;
+    }
+    if (message.type !== "verdict") return;
+    submitVerdict(job, message.verdict);
   }
 
   function onExit(job) {
