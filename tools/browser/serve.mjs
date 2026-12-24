@@ -17,7 +17,13 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolveRoute } from "./lib/routes.mjs";
 import { resolveSetupRoute, headersFor } from "./lib/setup-routes.mjs";
-import { transformPlayHtml, rewriteApiBase, injectBuild } from "./lib/transform.mjs";
+import {
+  transformPlayHtml,
+  rewriteApiBase,
+  injectBuild,
+  transformGameAsset,
+  missingGamePatches,
+} from "./lib/transform.mjs";
 import { handleProxy } from "./lib/proxy.mjs";
 import { createReplayFixture } from "./lib/replay-fixture.mjs";
 import { attachSignaling, SIGNAL_PATH } from "./lib/signaling-dev.mjs";
@@ -69,16 +75,16 @@ const opts = {
 // loudly before the server starts.
 const replayFixture = replayFixtureDir ? createReplayFixture(replayFixtureDir) : null;
 
-// When --api-base differs from the stock API host, at least one served .js
-// asset must still contain the compiled constant or the game build changed and
-// the rewrite anchor is gone. Fail at startup instead of silently serving an
-// unrewritten game.
-function assertApiBaseAnchor() {
-  if (!apiBase || apiBase === STOCK_API) return;
+// Every /assets/*.js is transformed at serve time. Scan at startup so a game
+// update that moves a required anchor fails loudly instead of silently serving
+// an unpatched menu or link. Also verify the stock API constant is still
+// present when --api-base differs from the stock API host.
+function validateGameAssets() {
   const assetsDir = path.join(webDir, "assets");
   const stack = [assetsDir];
-  let found = false;
-  while (stack.length && !found) {
+  const appliedPatches = new Set();
+  let hasStockApi = false;
+  while (stack.length) {
     const dir = stack.pop();
     let entries;
     try {
@@ -93,23 +99,31 @@ function assertApiBaseAnchor() {
         continue;
       }
       if (!entry.isFile() || !entry.name.endsWith(".js")) continue;
+      let source;
       try {
-        if (fs.readFileSync(full, "utf8").includes(STOCK_API)) {
-          found = true;
-          break;
-        }
+        source = fs.readFileSync(full, "utf8");
       } catch {
         // Unreadable asset; another one may still hold the constant.
+        continue;
       }
+      const transformed = transformGameAsset(entry.name, source);
+      for (const name of transformed.applied) appliedPatches.add(name);
+      if (source.includes(STOCK_API)) hasStockApi = true;
     }
   }
-  if (!found) {
+  const missing = missingGamePatches(appliedPatches);
+  if (missing.length > 0) {
+    throw new Error(
+      `serve: game build changed - missing game transforms: ${missing.join(", ")}`,
+    );
+  }
+  if (apiBase && apiBase !== STOCK_API && !hasStockApi) {
     throw new Error(
       `serve: no /assets/*.js contains ${STOCK_API} - game build changed; cannot apply --api-base ${apiBase}`,
     );
   }
 }
-assertApiBaseAnchor();
+validateGameAssets();
 
 function signalUrl(req) {
   if (apiBase) {
@@ -315,16 +329,14 @@ const server = http.createServer(async (req, res) => {
       if (build) html = injectBuild(html, build);
       html = injectRuntimeConfig(html, req);
       body = Buffer.from(html, "utf8");
-    } else if (
-      apiBase &&
-      pathname.startsWith("/assets/") &&
-      pathname.endsWith(".js")
-    ) {
+    } else if (pathname.startsWith("/assets/") && pathname.endsWith(".js")) {
       const source = body.toString("utf8");
-      // rewriteApiBase throws on sources without the constant; leave those be.
-      if (source.includes(STOCK_API)) {
-        body = Buffer.from(rewriteApiBase(source, apiBase), "utf8");
+      const transformed = transformGameAsset(path.basename(pathname), source);
+      let next = transformed.source;
+      if (apiBase && source.includes(STOCK_API)) {
+        next = rewriteApiBase(next, apiBase);
       }
+      if (next !== source) body = Buffer.from(next, "utf8");
     }
     res.writeHead(200, {
       "content-type": route.type,

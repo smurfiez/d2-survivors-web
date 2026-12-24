@@ -59,6 +59,13 @@ function freePort() {
   });
 }
 
+test("serve.mjs imports and uses the game UI transforms", () => {
+  const serve = fs.readFileSync(path.join(here, "../serve.mjs"), "utf8");
+  assert.match(serve, /import\s*\{[\s\S]*?\btransformGameAsset\b[\s\S]*?\bmissingGamePatches\b[\s\S]*?\}\s*from\s*"\.\/lib\/transform\.mjs"/);
+  assert.match(serve, /transformGameAsset\(/);
+  assert.match(serve, /missingGamePatches\(/);
+});
+
 test("serve.mjs keeps the boot contract and fails closed for /d2 without a service worker", async () => {
   const port = await freePort();
   const buildId = "20261222.1-fork.1";
@@ -100,6 +107,39 @@ test("serve.mjs keeps the boot contract and fails closed for /d2 without a servi
     assert.match(gameSrc, /setup\.html/);
     assert.match(gameSrc, /serviceWorker\.controller/);
     assert.match(gameSrc, /choice_t\(\)/);
+
+    // Game UI transforms are applied to served screens-* and Game-* assets.
+    const deminifiedAssets = path.join(repoRoot, "work/deminified/web/assets");
+    if (fs.existsSync(deminifiedAssets)) {
+      const screensName = findAsset(deminifiedAssets, "screens-");
+      const gameUiName = fs
+        .readdirSync(deminifiedAssets)
+        .find((name) => /^Game-.*\.js$/.test(name));
+      assert.ok(screensName, "screens-*.js asset present");
+      assert.ok(gameUiName, "Game-*.js asset present");
+
+      const screensRes = await fetch(`${base}/assets/${screensName}`);
+      assert.equal(screensRes.status, 200);
+      const screensSrc = await screensRes.text();
+      assert.ok(screensSrc.includes("PLAY ON MOBILE"));
+      assert.equal(screensSrc.includes("HELP CHECK RUNS"), false);
+      assert.ok(screensSrc.includes("new URL(`/setup.html`, location.origin)"));
+      assert.equal(
+        /new URL\(`[^`]*setup\.html[^`]*`, document\.baseURI\)/.test(screensSrc),
+        false,
+      );
+
+      const gameUiRes = await fetch(`${base}/assets/${gameUiName}`);
+      assert.equal(gameUiRes.status, 200);
+      const gameUiSrc = await gameUiRes.text();
+      assert.ok(
+        gameUiSrc.includes(
+          "mobile: () => lang_g(() => location.assign(new URL(`/shim/sync.html?mode=send&from=play`, location.origin))),",
+        ),
+      );
+      assert.ok(gameUiSrc.includes("new URL(`/setup.html`, location.origin)"));
+      assert.ok(gameUiSrc.includes("new URL(`/setup.html?use=hosted`, location.origin)"));
+    }
 
     const swRes = await fetch(`${base}/sw.js`);
     assert.equal(swRes.status, 200);

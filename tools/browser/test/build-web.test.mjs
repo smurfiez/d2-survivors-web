@@ -39,6 +39,13 @@ const SYNC_ORIGINAL =
 const STOCK_ASSET =
   'const a = "https://api.d2survivors.lol/v1/x"; const b = "https://api.d2survivors.lol";\n';
 const GAME_ASSET = 'export const game = "game-only";\n';
+const GAME_UI_ASSET =
+  "ownFiles: () => lang_g(() => location.assign(new URL(`setup.html`, document.baseURI))),\n" +
+  "ok: () => lang_g(() => location.assign(new URL(`setup.html?use=hosted`, document.baseURI))),\n";
+const SCREENS_ASSET =
+  "let v2127 = v2121.online ? [fn2126(`PLAY ONLINE`, v2124.playOnline ?? v2124.online), fn2126(`PLAY OFFLINE`, v2124.offline)] : [fn2126(`PLAY`, v2124.offline)];\n" +
+  "...(v1863.replays ? [{ label: `HELP CHECK RUNS`, toggle: `replays`, hint: str190 }] : []), ...(v1864 && v1863.files ? [{ label: `GAME FILES`, files: true, hint: `Where art and sound come from` }] : []), obj192];\n" +
+  "if (v2347.files) { lang_g(() => location.assign(new URL(`setup.html`, document.baseURI))); }\n";
 const OTHER_ASSET = 'export const other = "no-api";\n';
 const DEEP_ASSET = 'export const deep = "https://api.d2survivors.lol";\n';
 const PNG_BYTES = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0xff, 0x10]);
@@ -59,6 +66,8 @@ function makeFixture(t) {
   write(path.join(fx.web, "play/index.html"), PLAY_ORIGINAL);
   write(path.join(fx.web, "play/keep.json"), '{"keep":true}\n');
   write(path.join(fx.web, "assets/game-AbC123.js"), GAME_ASSET);
+  write(path.join(fx.web, "assets/Game-Ui456.js"), GAME_UI_ASSET);
+  write(path.join(fx.web, "assets/screens-Scn123.js"), SCREENS_ASSET);
   write(path.join(fx.web, "assets/site-Xyz789.js"), STOCK_ASSET);
   write(path.join(fx.web, "assets/other-NoApi.js"), OTHER_ASSET);
   write(path.join(fx.web, "assets/nested/deep-Test.js"), DEEP_ASSET);
@@ -205,7 +214,22 @@ test("builds a complete Pages tree with all transforms", (t) => {
   assert.equal(read(fx.output, "assets/other-NoApi.js"), OTHER_ASSET);
   // Input tree itself is never modified.
   assert.equal(read(fx.web, "assets/site-Xyz789.js"), STOCK_ASSET);
+  assert.equal(read(fx.web, "assets/screens-Scn123.js"), SCREENS_ASSET);
+  assert.equal(read(fx.web, "assets/Game-Ui456.js"), GAME_UI_ASSET);
   assert.equal(read(fx.web, "play/index.html"), PLAY_ORIGINAL);
+
+  // Game UI transforms patch screens-* and Game-* assets (case-sensitive).
+  const screens = read(fx.output, "assets/screens-Scn123.js");
+  assert.ok(screens.includes("PLAY ON MOBILE"));
+  assert.equal(screens.includes("HELP CHECK RUNS"), false);
+  assert.ok(screens.includes("new URL(`/setup.html`, location.origin)"));
+  const gameUi = read(fx.output, "assets/Game-Ui456.js");
+  assert.ok(
+    gameUi.includes(
+      "mobile: () => lang_g(() => location.assign(new URL(`/shim/sync.html?mode=send&from=play`, location.origin))),",
+    ),
+  );
+  assert.ok(gameUi.includes("new URL(`/setup.html?use=hosted`, location.origin)"));
 
   // Only assets holding the stock constant are rewritten (recursively).
   const site = read(fx.output, "assets/site-Xyz789.js");
@@ -372,6 +396,22 @@ test("fails loudly when api-base differs from stock and no asset holds the const
   write(path.join(fx.web, "assets/site-Xyz789.js"), OTHER_ASSET);
   fs.rmSync(path.join(fx.web, "assets/nested/deep-Test.js"));
   assert.throws(() => buildWeb(optionsFor(fx)), /game build changed/);
+});
+
+test("fails loudly when required game UI transforms are missing or anchors moved", (t) => {
+  const missing = makeFixture(t);
+  fs.rmSync(path.join(missing.web, "assets/screens-Scn123.js"));
+  assert.throws(
+    () => buildWeb(optionsFor(missing)),
+    /missing game transforms: play-on-mobile/,
+  );
+
+  const corrupted = makeFixture(t);
+  write(
+    path.join(corrupted.web, "assets/screens-Scn123.js"),
+    SCREENS_ASSET.replace("PLAY ONLINE", "PLAY NOW"),
+  );
+  assert.throws(() => buildWeb(optionsFor(corrupted)), /PLAY ON MOBILE|game build changed/);
 });
 
 test("fails loudly when play or setup anchors are missing", (t) => {

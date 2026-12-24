@@ -17,7 +17,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { transformPlayHtml, rewriteApiBase, injectBuild } from "./transform.mjs";
+import {
+  transformPlayHtml,
+  rewriteApiBase,
+  injectBuild,
+  transformGameAsset,
+  missingGamePatches,
+} from "./transform.mjs";
 import { hardenSetupCsp } from "./csp.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -271,23 +277,33 @@ export function buildWeb(options = {}) {
   // 1. Copy the de-minified web tree byte-for-byte.
   copyTree(input, output);
 
-  // 2. Rewrite only /assets/**/*.js holding the stock API constant.
+  // 2. Apply anchor-checked game UI transforms to /assets/**/*.js and rewrite
+  // only files holding the stock API constant when --api-base is configured.
   let rewrittenAssets = 0;
-  if (apiBase) {
-    const assetsOutDir = path.join(output, "assets");
-    for (const file of walkFiles(assetsOutDir)) {
-      if (!file.endsWith(".js")) continue;
-      const source = fs.readFileSync(file, "utf8");
-      if (!source.includes(STOCK_API)) continue;
-      const rewritten = rewriteApiBase(source, apiBase);
-      if (rewritten !== source) fs.writeFileSync(file, rewritten);
+  const appliedPatches = new Set();
+  const assetsOutDir = path.join(output, "assets");
+  for (const file of walkFiles(assetsOutDir)) {
+    if (!file.endsWith(".js")) continue;
+    const source = fs.readFileSync(file, "utf8");
+    const transformed = transformGameAsset(path.basename(file), source);
+    for (const name of transformed.applied) appliedPatches.add(name);
+    let next = transformed.source;
+    if (apiBase && source.includes(STOCK_API)) {
+      next = rewriteApiBase(next, apiBase);
       rewrittenAssets += 1;
     }
-    if (apiBase !== STOCK_API && rewrittenAssets === 0) {
-      throw new Error(
-        `build-web: no /assets/**/*.js contains ${STOCK_API} - game build changed; cannot apply --api-base ${apiBase}`,
-      );
-    }
+    if (next !== source) fs.writeFileSync(file, next);
+  }
+  const missingPatches = missingGamePatches(appliedPatches);
+  if (missingPatches.length > 0) {
+    throw new Error(
+      `build-web: game build changed - missing game transforms: ${missingPatches.join(", ")}`,
+    );
+  }
+  if (apiBase && apiBase !== STOCK_API && rewrittenAssets === 0) {
+    throw new Error(
+      `build-web: no /assets/**/*.js contains ${STOCK_API} - game build changed; cannot apply --api-base ${apiBase}`,
+    );
   }
 
   // 3. Play page: module -> /boot.js, fork build id, runtime config.
