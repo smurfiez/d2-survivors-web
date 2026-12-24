@@ -50,6 +50,53 @@ const OTHER_ASSET = 'export const other = "no-api";\n';
 const DEEP_ASSET = 'export const deep = "https://api.d2survivors.lol";\n';
 const PNG_BYTES = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0xff, 0x10]);
 
+const SITE_HOME_API =
+  'var C=globalThis.location?.hostname==="d2survivors.lol"?"https://api.d2survivors.lol/v1/lb":`${globalThis.location?.origin??""}/v1/lb`;\n';
+const SITE_LEADERBOARD_API =
+  'var Ut=globalThis.location?.hostname==="d2survivors.lol"?"https://api.d2survivors.lol/v1/lb":`${globalThis.location?.origin??""}/v1/lb`,D="hc-";\n';
+const SITE_NOTES_JS = "export const notes = 1;\n";
+
+const SITE_INDEX_HTML =
+  '<!doctype html>\n<html lang="en"><head>\n<meta charset="UTF-8" />\n<title>Home</title>\n' +
+  '<link rel="stylesheet" href="assets/home-Test123.css" />\n' +
+  '<script type="module" src="assets/home-Test123.js"></script>\n</head>\n' +
+  '<body class="site"><main><h1>Home page</h1></main></body></html>\n';
+
+const SITE_LEADERBOARDS_HTML =
+  '<!doctype html>\n<html lang="en"><head>\n<title>Leaderboard</title>\n' +
+  '<link rel="stylesheet" href="../assets/leaderboard-Test123.css" />\n' +
+  '<script type="module" src="../assets/leaderboard-Test123.js"></script>\n</head>\n' +
+  '<body class="site"><main class="page lb"><div id="boards"></div></main></body></html>\n';
+
+const SITE_PATCH_NOTES_HTML =
+  '<!doctype html>\n<html lang="en"><head>\n<title>Patch notes</title>\n' +
+  '<link rel="stylesheet" href="../assets/notes-Test123.css" />\n' +
+  '<script type="module" src="../assets/notes-Test123.js"></script>\n</head>\n' +
+  '<body class="site"><main class="page notes"></main></body></html>\n';
+
+const SITE_DOC = (title, desc, en, ko, body) =>
+  '<!doctype html>\n<html lang="en">\n  <head>\n' +
+  `    <title>${title}</title>\n` +
+  `    <meta name="description" content="${desc}" />\n` +
+  '    <link rel="stylesheet" crossorigin href="../assets/site-Old.css">\n' +
+  '  </head>\n' +
+  `  <body class="site doc-page" data-title-en="${en}" data-title-ko="${ko}">\n` +
+  `    <main class="doc"><p>${body}</p></main>\n` +
+  '  </body>\n</html>\n';
+
+const WIKI_SHELL =
+  '<!doctype html>\n<html lang="en">\n  <head>\n    <title>D2 Survivors</title>\n' +
+  '    <meta name="description" content="wiki" />\n' +
+  '    <script type="module" crossorigin src="../assets/wiki-Shell.js"></script>\n' +
+  '    <link rel="stylesheet" crossorigin href="../assets/wiki-Shell.css">\n  </head>\n' +
+  '  <body class="site doc-page wiki" data-title-en="Wiki · D2 Survivors" data-title-ko="위키 · D2 Survivors">\n' +
+  '    <header class="site-bar"><div class="site-bar-in"><nav class="site-pages">' +
+  '<a class="site-page" href="../wiki/" aria-current="page" data-t="navWiki">Wiki</a>' +
+  '<a class="site-page" href="../leaderboards/" data-t="navBoards">Ladder</a>' +
+  '<a class="site-page" href="../faq/" data-t="navFaq">FAQ</a></nav></div></header>\n' +
+  '    <main class="doc wiki-main"><p>wiki</p></main>\n' +
+  '    <footer class="site-footer"><p>footer</p></footer>\n  </body>\n</html>\n';
+
 function makeFixture(t) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "d2s-build-web-"));
   t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -61,6 +108,7 @@ function makeFixture(t) {
     extractWorker: path.join(tmp, "extract-worker.cjs"),
     kit: path.join(tmp, "kit"),
     pages: path.join(tmp, "pages"),
+    site: path.join(tmp, "site"),
     output: path.join(tmp, "out/web"),
   };
   write(path.join(fx.web, "play/index.html"), PLAY_ORIGINAL);
@@ -73,6 +121,8 @@ function makeFixture(t) {
   write(path.join(fx.web, "assets/nested/deep-Test.js"), DEEP_ASSET);
   fs.writeFileSync(path.join(fx.web, "assets/logo.png"), PNG_BYTES);
   write(path.join(fx.web, "download/readme.txt"), "download tree\n");
+  write(path.join(fx.web, "wiki/index.html"), WIKI_SHELL);
+  write(path.join(fx.web, "wiki/search.json"), "[]\n");
 
   write(path.join(fx.setup, "index.html"), SETUP_ORIGINAL);
   write(path.join(fx.setup, "setup.css"), "body{}\n");
@@ -99,6 +149,29 @@ function makeFixture(t) {
 
   write(path.join(fx.pages, "_headers"), "# fixture\n/setup.html\n  Cross-Origin-Opener-Policy: same-origin\n");
   write(path.join(fx.pages, "_redirects"), "/ /play/ 302\n");
+
+  // Vendored official site tree: home, leaderboard, patch notes, doc sources
+  // and their hashed assets/fonts.
+  write(path.join(fx.site, "index.html"), SITE_INDEX_HTML);
+  write(path.join(fx.site, "leaderboards/index.html"), SITE_LEADERBOARDS_HTML);
+  write(path.join(fx.site, "patch-notes/index.html"), SITE_PATCH_NOTES_HTML);
+  write(path.join(fx.site, "docs/faq.html"), SITE_DOC(
+    "FAQ · Test", "Questions about the test game", "FAQ · Test", "자주 묻는 질문 · Test", "faq body",
+  ));
+  write(path.join(fx.site, "docs/privacy.html"), SITE_DOC(
+    "Privacy · Test", "What the test keeps", "Privacy · Test", "개인정보 · Test", "privacy body",
+  ));
+  write(path.join(fx.site, "docs/legal.html"), SITE_DOC(
+    "Legal · Test", "Who runs the test", "Legal · Test", "법적 고지 · Test", "legal body",
+  ));
+  write(path.join(fx.site, "assets/home-Test123.css"), "body{}\n");
+  write(path.join(fx.site, "assets/home-Test123.js"), SITE_HOME_API);
+  write(path.join(fx.site, "assets/leaderboard-Test123.css"), "body{}\n");
+  write(path.join(fx.site, "assets/leaderboard-Test123.js"), SITE_LEADERBOARD_API);
+  write(path.join(fx.site, "assets/notes-Test123.css"), "body{}\n");
+  write(path.join(fx.site, "assets/notes-Test123.js"), SITE_NOTES_JS);
+  write(path.join(fx.site, "assets/fonts/font-Test.woff2"), PNG_BYTES);
+  write(path.join(fx.site, "download/latest.yml"), "version: 2026.1222.1\n");
   return fx;
 }
 
@@ -111,6 +184,7 @@ function optionsFor(fx, extra = {}) {
     extractWorker: fx.extractWorker,
     kitDir: fx.kit,
     pagesDir: fx.pages,
+    siteDir: fx.site,
     apiBase: API,
     build: BUILD,
     ...extra,
@@ -204,6 +278,7 @@ test("builds a complete Pages tree with all transforms", (t) => {
   assert.equal(result.apiBase, API);
   assert.equal(result.build, BUILD);
   assert.equal(result.rewrittenAssets, 2);
+  assert.equal(result.rewrittenSiteAssets, 2);
   assert.equal(fs.existsSync(path.join(fx.output, "stale.txt")), false);
 
   // Input tree is copied; untouched files keep exact bytes.
@@ -304,6 +379,60 @@ test("builds a complete Pages tree with all transforms", (t) => {
   assert.ok(yConfig !== -1 && yHead !== -1 && yScript !== -1 && yQr !== -1);
   assert.ok(yConfig < yHead && yConfig < yScript && yConfig < yQr);
 
+  // Site pages: home, leaderboard, patch notes and docs composed in the wiki
+  // shell; runtime config injected before </head>; site bundles use it as
+  // their API base; vendored assets, fonts and latest.yml are copied.
+  const siteConfig =
+    `<script>window.__d2ApiBase = "${API}"; window.__d2SignalUrl = "wss://${API_HOST}/ws-signal";</script>`;
+  const homeHtml = read(fx.output, "index.html");
+  assert.ok(homeHtml.includes("<h1>Home page</h1>"));
+  assert.ok(homeHtml.includes(siteConfig));
+  assert.ok(homeHtml.indexOf(siteConfig) < homeHtml.indexOf("</head>"));
+  for (const page of ["leaderboards/index.html", "patch-notes/index.html"]) {
+    const html = read(fx.output, page);
+    assert.ok(html.includes(siteConfig), page);
+    assert.ok(html.indexOf(siteConfig) < html.indexOf("</head>"), page);
+  }
+
+  const faq = read(fx.output, "faq/index.html");
+  assert.ok(faq.includes("<title>FAQ · Test</title>"));
+  assert.ok(faq.includes('<meta name="description" content="Questions about the test game" />'));
+  assert.ok(faq.includes('<body class="site doc-page" data-title-en="FAQ · Test" data-title-ko="자주 묻는 질문 · Test">'));
+  assert.ok(faq.includes('<script type="module" crossorigin src="../assets/wiki-Shell.js"></script>'));
+  assert.ok(faq.includes('href="../assets/wiki-Shell.css"'));
+  assert.equal(faq.includes("aria-current=\"page\" data-t=\"navWiki\""), false);
+  assert.ok(faq.includes('href="../faq/" aria-current="page" data-t="navFaq"'));
+  assert.ok(faq.includes('<main class="doc"><p>faq body</p></main>'));
+  assert.ok(faq.includes('<footer class="site-footer"><p>footer</p></footer>'));
+  assert.ok(faq.includes(siteConfig));
+  assert.equal(faq.includes("site-Old.css"), false);
+
+  const privacy = read(fx.output, "privacy/index.html");
+  assert.ok(privacy.includes("<title>Privacy · Test</title>"));
+  assert.ok(privacy.includes('<main class="doc"><p>privacy body</p></main>'));
+  assert.equal(privacy.includes('aria-current="page"'), false);
+  const legal = read(fx.output, "legal/index.html");
+  assert.ok(legal.includes("<title>Legal · Test</title>"));
+  assert.ok(legal.includes('<main class="doc"><p>legal body</p></main>'));
+
+  const homeJs = read(fx.output, "assets/home-Test123.js");
+  assert.equal(homeJs.includes("hostname===\"d2survivors.lol\""), false);
+  assert.equal(homeJs.includes(STOCK_API), false);
+  assert.ok(homeJs.includes('globalThis.__d2ApiBase'));
+  assert.ok(homeJs.includes('/v1/lb'));
+  const leaderboardJs = read(fx.output, "assets/leaderboard-Test123.js");
+  assert.equal(leaderboardJs.includes("hostname===\"d2survivors.lol\""), false);
+  assert.ok(leaderboardJs.includes('globalThis.__d2ApiBase'));
+  assert.ok(leaderboardJs.includes(',D="hc-";'));
+  assert.equal(read(fx.output, "assets/notes-Test123.js"), SITE_NOTES_JS);
+  assert.equal(read(fx.output, "assets/home-Test123.css"), "body{}\n");
+  assert.deepEqual(fs.readFileSync(path.join(fx.output, "assets/fonts/font-Test.woff2")), PNG_BYTES);
+  // Site files never overwrite the game tree.
+  assert.equal(read(fx.output, "download/readme.txt"), "download tree\n");
+  assert.equal(read(fx.output, "download/latest.yml"), "version: 2026.1222.1\n");
+  // Input site tree itself is never modified.
+  assert.equal(read(fx.site, "assets/home-Test123.js"), SITE_HOME_API);
+
   // Pages files and deterministic build metadata.
   assert.equal(
     read(fx.output, "_headers"),
@@ -336,8 +465,11 @@ test("empty api base leaves assets and signal URL unset for runtime derivation",
   const result = buildWeb(optionsFor(fx, { apiBase: "", build: "build-empty" }));
   assert.equal(result.apiBase, "");
   assert.equal(result.rewrittenAssets, 0);
+  assert.equal(result.rewrittenSiteAssets, 2);
   assert.equal(read(fx.output, "assets/site-Xyz789.js"), STOCK_ASSET);
   assert.equal(read(fx.output, "assets/nested/deep-Test.js"), DEEP_ASSET);
+  // The site bundles still use the runtime config, which is empty here.
+  assert.ok(read(fx.output, "assets/home-Test123.js").includes('globalThis.__d2ApiBase || (globalThis.location?.origin ?? "")'));
   const play = read(fx.output, "play/index.html");
   assert.match(play, /<script>window\.__d2ApiBase = ""; window\.__d2SignalUrl = "";<\/script>/);
   const setup = read(fx.output, "setup.html");
@@ -382,8 +514,12 @@ test("stock api base keeps assets unchanged and derives the stock signal URL", (
   const result = buildWeb(optionsFor(fx, { apiBase: `${STOCK_API}/`, build: "build-stock" }));
   assert.equal(result.apiBase, STOCK_API);
   assert.equal(result.rewrittenAssets, 2);
+  assert.equal(result.rewrittenSiteAssets, 2);
   assert.equal(read(fx.output, "assets/site-Xyz789.js"), STOCK_ASSET);
   assert.equal(read(fx.output, "assets/nested/deep-Test.js"), DEEP_ASSET);
+  const homeJs = read(fx.output, "assets/home-Test123.js");
+  assert.equal(homeJs.includes(STOCK_API), false);
+  assert.ok(homeJs.includes("globalThis.__d2ApiBase"));
   const play = read(fx.output, "play/index.html");
   assert.match(
     play,
@@ -412,6 +548,42 @@ test("fails loudly when required game UI transforms are missing or anchors moved
     SCREENS_ASSET.replace("PLAY ONLINE", "PLAY NOW"),
   );
   assert.throws(() => buildWeb(optionsFor(corrupted)), /PLAY ON MOBILE|game build changed/);
+});
+
+test("fails loudly when the site tree or its anchors are missing", (t) => {
+  const missingSite = makeFixture(t);
+  fs.rmSync(path.join(missingSite.site, "index.html"));
+  assert.throws(() => buildWeb(optionsFor(missingSite)), /missing site index\.html/);
+
+  const missingDir = makeFixture(t);
+  fs.rmSync(missingDir.site, { recursive: true, force: true });
+  assert.throws(() => buildWeb(optionsFor(missingDir)), /missing site directory/);
+
+  const missingAnchor = makeFixture(t);
+  write(path.join(missingAnchor.site, "assets/leaderboard-Test123.js"), "export const x = 1;\n");
+  assert.throws(() => buildWeb(optionsFor(missingAnchor)), /API anchor not found - site asset changed/);
+
+  const dirty = makeFixture(t);
+  write(
+    path.join(dirty.site, "index.html"),
+    SITE_INDEX_HTML.replace("</body>", '<script src="/cdn-cgi/scripts/x/email-decode.min.js"></script></body>'),
+  );
+  assert.throws(() => buildWeb(optionsFor(dirty)), /Cloudflare leftovers/);
+
+  const badDoc = makeFixture(t);
+  write(
+    path.join(badDoc.site, "docs/faq.html"),
+    '<!doctype html><html><head><title>x</title></head><body class="site doc-page"><p>no main</p></body></html>',
+  );
+  assert.throws(() => buildWeb(optionsFor(badDoc)), /missing its main, title, description or body tag/);
+
+  const collision = makeFixture(t);
+  write(path.join(collision.site, "assets/logo.png"), PNG_BYTES);
+  assert.throws(() => buildWeb(optionsFor(collision)), /site asset collides with a game asset: assets\/logo\.png/);
+
+  const noShell = makeFixture(t);
+  write(path.join(noShell.web, "wiki/index.html"), "<!doctype html><html><body>no main</body></html>");
+  assert.throws(() => buildWeb(optionsFor(noShell)), /wiki shell changed - <main> not found/);
 });
 
 test("fails loudly when an unhandled asset still has a relative setup link", (t) => {
@@ -497,11 +669,83 @@ test("deploy assets: Pages headers, deploy script and Linux notes", () => {
   assert.match(sh, /node tools\/browser\/lib\/build-web\.mjs --api-base "\$API_BASE" --build "\$BUILD_ID"/);
   assert.match(sh, /npx wrangler pages deploy work\/build\/web --project-name "\$PROJECT_NAME"/);
 
+  const redirects = fs.readFileSync(path.join(pagesDir, "_redirects"), "utf8");
+  const redirectLines = redirects.split("\n").map((line) => line.trim()).filter((line) => line && !line.startsWith("#"));
+  assert.equal(redirectLines.includes("/ /play/ 302"), false);
+  assert.ok(redirectLines.includes("/play /play/ 302"));
+  assert.ok(redirectLines.includes("/play/setup.html /setup 301"));
+  for (const installer of [
+    "D2-Survivors-Setup-win-x64.exe",
+    "D2-Survivors-mac-arm64.dmg",
+    "D2-Survivors-mac-x64.dmg",
+    "D2-Survivors-linux-x64.AppImage",
+  ]) {
+    assert.ok(
+      redirectLines.includes(`/download/${installer} https://d2survivors.lol/download/${installer} 302`),
+      installer,
+    );
+  }
+
   const linuxNotes = fs.readFileSync(path.join(pagesDir, "../linux/README.md"), "utf8");
   assert.match(linuxNotes, /D2S_CORS_ORIGINS/);
   assert.match(linuxNotes, /D2S_WEB_ORIGINS/);
   assert.match(linuxNotes, /\/ws-signal/);
   assert.match(linuxNotes, /\/v1\/files\/attest/);
+});
+
+test("vendored site tree has the official pages, assets, fonts and clean markup", () => {
+  const site = DEFAULTS.siteDir;
+  for (const rel of [
+    "index.html",
+    "leaderboards/index.html",
+    "patch-notes/index.html",
+    "docs/faq.html",
+    "docs/privacy.html",
+    "docs/legal.html",
+    "assets/home-RROY2I7S.css",
+    "assets/leaderboard-KEXKWLQL.css",
+    "assets/notes-EV4SWQPN.css",
+    "assets/home-VRLKWX5T.js",
+    "assets/leaderboard-U65G4VU6.js",
+    "assets/notes-XTXF4XSR.js",
+    "assets/item-words-ebcff90e.json",
+    "download/latest.yml",
+    "assets/fonts/eb-garamond-latin-400-normal-Y34LPGEO.woff2",
+    "assets/fonts/metamorphous-latin-400-normal-MOIPM6WX.woff2",
+  ]) {
+    assert.ok(fs.statSync(path.join(site, rel)).isFile(), rel);
+  }
+  const htmlFiles = [
+    "index.html",
+    "leaderboards/index.html",
+    "patch-notes/index.html",
+    "docs/faq.html",
+    "docs/privacy.html",
+    "docs/legal.html",
+  ];
+  for (const file of htmlFiles) {
+    const text = fs.readFileSync(path.join(site, file), "utf8");
+    for (const bad of ["/cdn-cgi/", "cloudflareinsights", "email-decode", "[email"]) {
+      assert.equal(text.includes(bad), false, `${file} contains ${bad}`);
+    }
+    assert.ok(text.includes("mailto:hello@d2survivors.lol"), file);
+  }
+  assert.ok(fs.readFileSync(path.join(site, "assets/home-VRLKWX5T.js"), "utf8").includes('hostname==="d2survivors.lol"'));
+  assert.ok(fs.readFileSync(path.join(site, "assets/leaderboard-U65G4VU6.js"), "utf8").includes('hostname==="d2survivors.lol"'));
+  for (const css of ["assets/home-RROY2I7S.css", "assets/leaderboard-KEXKWLQL.css", "assets/notes-EV4SWQPN.css"]) {
+    const text = fs.readFileSync(path.join(site, css), "utf8");
+    for (const m of text.matchAll(/url\(\.\/(fonts\/[^)"]+)\)/g)) {
+      assert.ok(fs.statSync(path.join(site, "assets", m[1])).isFile(), `${css} -> ${m[1]}`);
+    }
+  }
+  const home = fs.readFileSync(path.join(site, "index.html"), "utf8");
+  assert.ok(home.includes('href="assets/home-RROY2I7S.css"'));
+  assert.ok(home.includes('src="assets/home-VRLKWX5T.js"'));
+  assert.ok(home.includes('href="wiki/"'));
+  assert.ok(home.includes('href="leaderboards/"'));
+  assert.ok(home.includes('href="patch-notes/"'));
+  const leaderboards = fs.readFileSync(path.join(site, "leaderboards/index.html"), "utf8");
+  assert.ok(leaderboards.includes('data-words="../assets/item-words-ebcff90e.json"'));
 });
 
 test("deploy.sh resolves the repo root and invokes build-web and wrangler from it", (t) => {

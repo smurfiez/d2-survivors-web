@@ -24,6 +24,7 @@ import {
   transformGameAsset,
   missingGamePatches,
   hasRelativeSetupLink,
+  transformSiteAsset,
 } from "./transform.mjs";
 import { hardenSetupCsp } from "./csp.mjs";
 
@@ -51,7 +52,11 @@ export const DEFAULTS = Object.freeze({
   extractWorker: path.join(REPO_ROOT, "extracted/desktop/dist/extract-worker.cjs"),
   kitDir: path.join(REPO_ROOT, "extracted/desktop/dist/replay-kit"),
   pagesDir: path.join(REPO_ROOT, "tools/browser/deploy/pages"),
+  siteDir: path.join(REPO_ROOT, "tools/browser/site"),
 });
+
+const SITE_DOCS = ["faq", "privacy", "legal"];
+const SITE_FORBIDDEN = ["/cdn-cgi/", "cloudflareinsights", "email-decode"];
 
 const jsString = (value) => JSON.stringify(String(value ?? "")).replace(/</g, "\\u003c");
 
@@ -204,6 +209,67 @@ function walkFiles(dir, out = []) {
   return out;
 }
 
+// Copy a site directory into the output tree without overwriting game files.
+function copyTreeNoOverwrite(srcDir, destDir) {
+  fs.mkdirSync(destDir, { recursive: true });
+  for (const entry of sortedEntries(srcDir)) {
+    const src = path.join(srcDir, entry.name);
+    const dest = path.join(destDir, entry.name);
+    if (entry.isDirectory()) {
+      copyTreeNoOverwrite(src, dest);
+    } else if (entry.isFile()) {
+      if (fs.existsSync(dest)) {
+        throw new Error(`build-web: site file collides with an existing game file: ${dest}`);
+      }
+      fs.copyFileSync(src, dest);
+    } else {
+      throw new Error(`build-web: unsupported file type in site tree: ${src}`);
+    }
+  }
+}
+
+function assertCleanSiteHtml(file, html) {
+  for (const needle of SITE_FORBIDDEN) {
+    if (html.includes(needle)) {
+      throw new Error(`build-web: site page still contains ${needle} (Cloudflare leftovers): ${file}`);
+    }
+  }
+}
+
+// Compose a doc page (FAQ, privacy, legal): keep the cleaned archived page's
+// title, description, body attributes and <main>, and wrap them in the game
+// build's wiki shell (head assets, symbols, header, footer) so asset hashes
+// always match the current build.
+function composeDocPage(name, docHtml, wikiHtml) {
+  const docMain = docHtml.match(/<main\b[^>]*>[\s\S]*?<\/main>/);
+  const docBody = docHtml.match(/<body\b[^>]*>/);
+  const docTitle = docHtml.match(/<title>[\s\S]*?<\/title>/);
+  const docDesc = docHtml.match(/<meta\s+name="description"\s+content="([^"]*)"\s*\/?>/);
+  if (!docMain || !docBody || !docTitle || !docDesc) {
+    throw new Error(`build-web: site doc ${name} is missing its main, title, description or body tag`);
+  }
+  const mainIdx = wikiHtml.indexOf("<main");
+  const mainClose = wikiHtml.indexOf("</main>");
+  if (mainIdx === -1 || mainClose === -1) {
+    throw new Error("build-web: wiki shell changed - <main> not found in wiki/index.html");
+  }
+  let before = wikiHtml.slice(0, mainIdx);
+  if (!/<body\b[^>]*>/.test(before) || !/<header class="site-bar"/.test(before)) {
+    throw new Error("build-web: wiki shell changed - header or body not found in wiki/index.html");
+  }
+  before = before.replace(/<body\b[^>]*>/, () => docBody[0]);
+  before = before.replace(/<title>[\s\S]*?<\/title>/, () => docTitle[0]);
+  before = before.replace(
+    /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/,
+    () => `<meta name="description" content="${docDesc[1]}" />`,
+  );
+  before = before.replace(/\s+aria-current="page"/g, "");
+  if (name === "faq") {
+    before = before.replace(/(<a\b[^>]*\bhref="\.\.\/faq\/")/, (_match) => `${_match} aria-current="page"`);
+  }
+  return before + docMain[0] + wikiHtml.slice(mainClose + "</main>".length);
+}
+
 function resolveOption(value, fallback) {
   if (value === undefined || value === null || value === "") return fallback;
   return path.resolve(String(value));
@@ -221,8 +287,9 @@ function resolveOption(value, fallback) {
  *   extractWorker?: string,
  *   kitDir?: string,
  *   pagesDir?: string,
+ *   siteDir?: string,
  * }} [options]
- * @returns {{output: string, apiBase: string, build: string, rewrittenAssets: number}}
+ * @returns {{output: string, apiBase: string, build: string, rewrittenAssets: number, rewrittenSiteAssets: number}}
  */
 export function buildWeb(options = {}) {
   const input = resolveOption(options.input, DEFAULTS.input);
@@ -232,6 +299,7 @@ export function buildWeb(options = {}) {
   const extractWorker = resolveOption(options.extractWorker, DEFAULTS.extractWorker);
   const kitDir = resolveOption(options.kitDir, DEFAULTS.kitDir);
   const pagesDir = resolveOption(options.pagesDir, DEFAULTS.pagesDir);
+  const siteDir = resolveOption(options.siteDir, DEFAULTS.siteDir);
 
   let inputStat;
   try {
@@ -270,6 +338,14 @@ export function buildWeb(options = {}) {
   requireDir(kitDir, "replay kit directory");
   const headersSrc = path.join(pagesDir, "_headers");
   requireFile(headersSrc, "Pages _headers");
+  requireDir(siteDir, "site directory");
+  requireFile(path.join(siteDir, "index.html"), "site index.html");
+  requireFile(path.join(siteDir, "leaderboards/index.html"), "site leaderboards/index.html");
+  requireFile(path.join(siteDir, "patch-notes/index.html"), "site patch-notes/index.html");
+  requireDir(path.join(siteDir, "assets"), "site assets directory");
+  for (const name of SITE_DOCS) {
+    requireFile(path.join(siteDir, "docs", `${name}.html`), `site docs/${name}.html`);
+  }
 
   // Clean recreate: deterministic output with no stale files from older builds.
   fs.rmSync(output, { recursive: true, force: true });
@@ -311,6 +387,67 @@ export function buildWeb(options = {}) {
     throw new Error(
       `build-web: no /assets/**/*.js contains ${STOCK_API} - game build changed; cannot apply --api-base ${apiBase}`,
     );
+  }
+
+  // 2b. Vendored official site pages and assets: the landing page, leaderboard,
+  // patch notes, and the doc pages (FAQ, privacy, legal) composed into the
+  // game build's wiki shell. Copied after the game asset pass so the stock API
+  // rewrite never touches the site bundles (transformSiteAsset handles them).
+  const wikiIndexSrc = path.join(output, "wiki/index.html");
+  requireFile(wikiIndexSrc, "wiki/index.html (for the site doc shell)");
+  const wikiHtml = fs.readFileSync(wikiIndexSrc, "utf8");
+  const siteHtmlFiles = [];
+  const writeSiteHtml = (file, html) => {
+    assertCleanSiteHtml(file, html);
+    fs.writeFileSync(file, html);
+    siteHtmlFiles.push(file);
+  };
+  writeSiteHtml(path.join(output, "index.html"), fs.readFileSync(path.join(siteDir, "index.html"), "utf8"));
+  for (const dir of ["leaderboards", "patch-notes"]) {
+    copyTreeNoOverwrite(path.join(siteDir, dir), path.join(output, dir));
+  }
+  const copiedSiteAssets = [];
+  const siteAssetsDir = path.join(siteDir, "assets");
+  for (const file of walkFiles(siteAssetsDir)) {
+    const rel = path.relative(siteAssetsDir, file);
+    const dest = path.join(output, "assets", rel);
+    if (fs.existsSync(dest)) {
+      throw new Error(`build-web: site asset collides with a game asset: assets/${rel.split(path.sep).join("/")}`);
+    }
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.copyFileSync(file, dest);
+    copiedSiteAssets.push(dest);
+  }
+  if (fs.existsSync(path.join(siteDir, "download"))) {
+    copyTreeNoOverwrite(path.join(siteDir, "download"), path.join(output, "download"));
+  }
+  for (const name of SITE_DOCS) {
+    const docHtml = fs.readFileSync(path.join(siteDir, "docs", `${name}.html`), "utf8");
+    assertCleanSiteHtml(path.join(siteDir, "docs", `${name}.html`), docHtml);
+    fs.mkdirSync(path.join(output, name), { recursive: true });
+    writeSiteHtml(path.join(output, name, "index.html"), composeDocPage(name, docHtml, wikiHtml));
+  }
+  for (const file of [
+    path.join(output, "leaderboards/index.html"),
+    path.join(output, "patch-notes/index.html"),
+  ]) {
+    assertCleanSiteHtml(file, fs.readFileSync(file, "utf8"));
+    siteHtmlFiles.push(file);
+  }
+  for (const file of siteHtmlFiles) {
+    const html = injectRuntimeConfig(fs.readFileSync(file, "utf8"), apiBase, signalUrl);
+    assertCleanSiteHtml(file, html);
+    fs.writeFileSync(file, html);
+  }
+  let rewrittenSiteAssets = 0;
+  for (const file of copiedSiteAssets) {
+    if (!file.endsWith(".js")) continue;
+    const source = fs.readFileSync(file, "utf8");
+    const next = transformSiteAsset(path.basename(file), source);
+    if (next !== source) {
+      fs.writeFileSync(file, next);
+      rewrittenSiteAssets += 1;
+    }
   }
 
   // 3. Play page: module -> /boot.js, fork build id, runtime config.
@@ -358,7 +495,7 @@ export function buildWeb(options = {}) {
     `${JSON.stringify({ apiBase, build }, null, 2)}\n`,
   );
 
-  return { output, apiBase, build, rewrittenAssets };
+  return { output, apiBase, build, rewrittenAssets, rewrittenSiteAssets };
 }
 
 function parseArgs(argv) {
@@ -394,7 +531,7 @@ function main() {
   console.log(
     `build-web: wrote ${path.relative(process.cwd(), result.output) || result.output} ` +
       `(build ${result.build}, api ${result.apiBase || "same-origin"}, ` +
-      `rewrote ${result.rewrittenAssets} asset(s))`,
+      `rewrote ${result.rewrittenAssets} asset(s), ${result.rewrittenSiteAssets} site asset(s))`,
   );
 }
 

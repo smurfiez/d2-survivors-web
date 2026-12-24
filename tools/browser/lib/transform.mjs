@@ -16,6 +16,14 @@ const SCREENS_ASSET_RE = /^screens-[A-Za-z0-9_-]+\.js$/;
 const GAME_ASSET_RE = /^Game-[A-Za-z0-9_-]+\.js$/;
 const SETUP_ASSET_RE = /^(?:screens|Game|game|plain|report)-[A-Za-z0-9_-]+\.js$/;
 
+// The copied official home and leaderboard pages pick the stock API origin
+// from the hostname; the built site instead takes window.__d2ApiBase (set by
+// the runtime config tag, empty for same origin).
+const SITE_API_ASSET_RE = /^(?:home|leaderboard)-[A-Za-z0-9_-]+\.js$/;
+const SITE_API_RE =
+  /globalThis\.location\?\.hostname==="d2survivors\.lol"\?"https:\/\/api\.d2survivors\.lol\/v1\/lb":`\$\{globalThis\.location\?\.origin\?\?""\}\/v1\/lb`/g;
+const SITE_API_REPLACEMENT = '`${globalThis.__d2ApiBase || (globalThis.location?.origin ?? "")}/v1/lb`';
+
 const PLAY_MENU_SOURCE =
   "(let\\s+[A-Za-z_$][\\w$]*\\s*=\\s*[A-Za-z_$][\\w$]*\\.online\\s*\\?\\s*\\[\\s*)" +
   "([A-Za-z_$][\\w$]*)\\(`PLAY ONLINE`,\\s*([A-Za-z_$][\\w$]*)\\.playOnline\\s*\\?\\?\\s*\\3\\.online\\),\\s*" +
@@ -161,6 +169,22 @@ export function transformGameAsset(fileName, source) {
 export function missingGamePatches(applied) {
   const have = applied instanceof Set ? applied : new Set(applied ?? []);
   return REQUIRED_GAME_PATCHES.filter((name) => !have.has(name));
+}
+
+/**
+ * Rewrite the copied site bundles' API base expression to use the runtime
+ * config (window.__d2ApiBase; empty means same origin).
+ * @param {string} fileName
+ * @param {string} source
+ * @returns {string}
+ */
+export function transformSiteAsset(fileName, source) {
+  if (!SITE_API_ASSET_RE.test(fileName)) return source;
+  const matches = [...source.matchAll(SITE_API_RE)];
+  if (matches.length !== 1) {
+    throw new Error(`transformSiteAsset: ${fileName} API anchor not found - site asset changed`);
+  }
+  return source.replace(SITE_API_RE, () => SITE_API_REPLACEMENT);
 }
 
 /**

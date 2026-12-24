@@ -123,6 +123,19 @@ node tools/browser/lib/build-web.mjs --api-base <url> --build <id> \
   complete static tree: `shim/**` plus root `boot.js`/`sw.js`,
   `setup/**` plus transformed `setup.html`, `extract-worker.cjs`, `kit/**`, and
   the Pages `_headers`/`_redirects` files at the output root.
+- Copies the vendored official site tree (`tools/browser/site`, `--site` not
+  exposed; `siteDir` option for tests) into the output: the landing page
+  `index.html`, `leaderboards/index.html`, `patch-notes/index.html`, their
+  hashed CSS/JS/fonts/item-words assets, and `download/latest.yml`. The FAQ,
+  privacy and legal pages are composed from the cleaned archived sources under
+  `site/docs/` (`title`, description, body attributes and `<main>`) into the
+  current game build's `wiki/index.html` shell, so their asset hashes always
+  match the build; the FAQ nav link gets `aria-current="page"`. Site HTML is
+  rejected if it still contains Cloudflare leftovers (`/cdn-cgi/`,
+  `cloudflareinsights`, `email-decode`). The home and leaderboard bundles get
+  the runtime config injected before `</head>` and their stock API expression
+  rewritten to `` `${window.__d2ApiBase || origin}/v1/lb` `` via
+  `transformSiteAsset` (anchor-checked; `/v1/lb` then uses `--api-base`).
 - Runtime config: `window.__d2ApiBase = <api-base>; window.__d2SignalUrl =
   <wss://<api-host>/ws-signal>` when `--api-base` is set. When it is empty,
   both are `""` and the game assets are left unmodified; `sync.js` derives the
@@ -145,7 +158,11 @@ Two deployables, no game files on either server:
    stay unisolated). Never `/play/*`; the setup page needs SharedArrayBuffer.
    It also sets `no-cache` on `/play/*`, `/shim/*`, `/boot.js`, `/sw.js`,
    `/extract-worker.cjs`, `/kit/*` and manifests, and immutable caching for
-   hashed `/assets/*` and font subsets. `_redirects` maps `/` to `/play/`.
+   hashed `/assets/*` and font subsets. `_redirects` keeps `/` as the landing
+   page (the copied official site), keeps `/play /play/ 302`, sends the old
+   `/play/setup.html` link to `/setup` (301), and redirects the official
+   installers to `https://d2survivors.lol/download/` (`download/latest.yml` is
+   vendored so the landing page's version label reads it same-origin).
    Requires Wrangler auth (`npx wrangler login` or `CLOUDFLARE_API_TOKEN`).
 2. **Linux private server (dynamic).** See `deploy/linux/README.md` and
    `~/games/d2-private-server/AGENTS.md`. It serves auth, saves, runs,
