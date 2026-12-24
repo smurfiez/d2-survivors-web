@@ -6,7 +6,8 @@
 #   --build <id>           fork build id baked into /play/ and build.json (required)
 #   --project-name <name>  Cloudflare Pages project name (required)
 #
-# Environment equivalents: API_BASE, BUILD, PROJECT_NAME.
+# Environment equivalents: API_BASE, BUILD, PROJECT_NAME, PAGES_BRANCH (default
+# main, the Pages production branch).
 # Requires: Node 26, the de-minified web tree at work/deminified/web
 # (produced by tools/deminify), extracted/desktop/dist/{setup,replay-kit,extract-worker.cjs},
 # and Wrangler authenticated (`npx wrangler login` or CLOUDFLARE_API_TOKEN).
@@ -16,10 +17,11 @@ usage() {
   cat <<'EOF'
 Usage: tools/browser/deploy/pages/deploy.sh --api-base <url> --build <id> --project-name <name>
 
-Flags (or env API_BASE / BUILD / PROJECT_NAME):
+Flags (or env API_BASE / BUILD / PROJECT_NAME / PAGES_BRANCH):
   --api-base <url>       private server origin baked into the verifier client (required)
   --build <id>           fork build id, e.g. 20261222.1-fork.1 (required)
   --project-name <name>  Cloudflare Pages project name (required)
+  PAGES_BRANCH           target branch (default main = production; set another for a preview)
   -h, --help             show this help
 EOF
 }
@@ -91,4 +93,7 @@ cd "$REPO_ROOT"
 node tools/browser/lib/build-web.mjs --api-base "$API_BASE" --build "$BUILD_ID"
 
 # work/build/web is a complete static tree (bundled _headers/_redirects included).
-npx wrangler pages deploy work/build/web --project-name "$PROJECT_NAME"
+# The Pages project's production branch is main; name it explicitly so
+# deploying from a feature branch still updates https://d2s.smurfiez.com
+# (override with PAGES_BRANCH for a preview deployment).
+npx wrangler pages deploy work/build/web --project-name "$PROJECT_NAME" --branch "${PAGES_BRANCH:-main}"

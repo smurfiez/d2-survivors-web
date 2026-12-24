@@ -667,7 +667,7 @@ test("deploy assets: Pages headers, deploy script and Linux notes", () => {
   const sh = fs.readFileSync(deploySh, "utf8");
   assert.match(sh, /set -euo pipefail/);
   assert.match(sh, /node tools\/browser\/lib\/build-web\.mjs --api-base "\$API_BASE" --build "\$BUILD_ID"/);
-  assert.match(sh, /npx wrangler pages deploy work\/build\/web --project-name "\$PROJECT_NAME"/);
+  assert.match(sh, /npx wrangler pages deploy work\/build\/web --project-name "\$PROJECT_NAME" --branch "\$\{PAGES_BRANCH:-main\}"/);
 
   const redirects = fs.readFileSync(path.join(pagesDir, "_redirects"), "utf8");
   const redirectLines = redirects.split("\n").map((line) => line.trim()).filter((line) => line && !line.startsWith("#"));
@@ -801,5 +801,27 @@ test("deploy.sh resolves the repo root and invokes build-web and wrangler from i
     "work/build/web",
     "--project-name",
     "d2s-test-pages",
+    "--branch",
+    "main",
   ]);
+
+  // PAGES_BRANCH overrides the production branch (preview deployments).
+  const previewCapture = path.join(tmp, "capture-preview");
+  fs.mkdirSync(previewCapture, { recursive: true });
+  const preview = spawnSync(
+    "bash",
+    [deploySh, "--api-base", API, "--build", BUILD, "--project-name", "d2s-test-pages"],
+    {
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        PATH: `${bin}:${process.env.PATH ?? ""}`,
+        CAPTURE_DIR: previewCapture,
+        PAGES_BRANCH: "feat/preview",
+      },
+    },
+  );
+  assert.equal(preview.status, 0, preview.stderr);
+  const previewLog = fs.readFileSync(path.join(previewCapture, "npx.log"), "utf8").trimEnd().split("\n");
+  assert.equal(previewLog.at(-1), "feat/preview");
 });
