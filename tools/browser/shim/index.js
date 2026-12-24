@@ -1,0 +1,615 @@
+// Shim entry: storage mirror, bridge globals, touch layer and replay line.
+// Importable in Node: no browser globals are touched at import time, and every
+// browser dependency has an injection seam on initShim(options) so the whole
+// boot path is unit-testable without a browser.
+import { readActive, sweepOrphanGenerations } from "./opfs.js";
+import { createMirror } from "./storage.js";
+import { createIdbBackend } from "./idb.js";
+import { installAppBridge } from "./bridge-app.js";
+import { installUpdateBridge } from "./bridge-update.js";
+import { installDesktopBridge } from "./bridge-desktop.js";
+import { createOnline } from "./online.js";
+import { shouldEnableTouch, installTouch } from "./touch.js";
+import { createReplayManager, FrameGate } from "./replay-manager.js";
+import { createSetupDeps } from "./extract/setup-deps.js?v=2";
+
+const DEFAULT_BUILD = "dev";
+
+function targetBuild(target) {
+  if (typeof target?.__d2Build === "string" && target.__d2Build) return target.__d2Build;
+  try {
+    if (typeof globalThis.__d2Build === "string" && globalThis.__d2Build) {
+      return globalThis.__d2Build;
+    }
+  } catch {
+    // No global build available.
+  }
+  return DEFAULT_BUILD;
+}
+
+/** Gate the game until an active OPFS generation with a manifest hash exists. */
+export const shouldGate = (active) => !active || !active.manifestHash;
+
+const SERVICE_WORKER_PATH = "/sw.js";
+const SERVICE_WORKER_SCOPE = "/";
+const SERVICE_WORKER_READY_TIMEOUT_MS = 5000;
+const SERVICE_WORKER_CONTROLLER_TIMEOUT_MS = 1500;
+const OWN_FILES_KEY = "d2s:files";
+const OWN_FILES_VALUE = "own";
+
+function isCoarseOnlyPointer(target) {
+  try {
+    const mm = target?.matchMedia;
+    if (typeof mm !== "function") return false;
+    const coarse = Boolean(mm.call(target, "(pointer: coarse)")?.matches);
+    const fine = Boolean(mm.call(target, "(pointer: fine)")?.matches);
+    return coarse && !fine;
+  } catch {
+    return false;
+  }
+}
+
+/** Mark the device's OPFS files as "own" so the stock d2url choice_n() is true. */
+function markOwnFiles(target) {
+  try {
+    const storage = target?.localStorage;
+    if (!storage || typeof storage.setItem !== "function") return;
+    // Stock fn38 drops "own" files on coarse-only pointers (phones) when
+    // hostedFiles is true, writing "hosted" and reloading. Keep that marker
+    // after the drop so our subsequent boot does not loop; the SW registered
+    // here still serves /d2 and hostedFiles keeps the stock fetch wrapper open.
+    if (isCoarseOnlyPointer(target)) {
+      let current = null;
+      try {
+        if (typeof storage.getItem === "function") current = storage.getItem(OWN_FILES_KEY);
+      } catch {
+        current = null;
+      }
+      if (current === "hosted") return;
+    }
+    storage.setItem(OWN_FILES_KEY, OWN_FILES_VALUE);
+  } catch {
+    // localStorage can be unavailable/blocked; the SW controller still answers /d2.
+  }
+}
+
+/**
+ * Register /sw.js (scope /) and best-effort wait for it to be ready and to
+ * control this page. All browser APIs come from target.navigator so Node tests
+ * can inject a fake navigator/serviceWorker. Never throws.
+ */
+async function ensureGameServiceWorker(target, options = {}) {
+  const sw = target?.navigator?.serviceWorker;
+  if (!sw || typeof sw.register !== "function") return false;
+  const readyTimeoutMs = Math.max(0, Number(options.serviceWorkerReadyTimeoutMs ?? SERVICE_WORKER_READY_TIMEOUT_MS));
+  const controllerTimeoutMs = Math.max(
+    0,
+    Number(options.serviceWorkerControllerTimeoutMs ?? SERVICE_WORKER_CONTROLLER_TIMEOUT_MS),
+  );
+  try {
+    await sw.register(options.serviceWorkerPath ?? SERVICE_WORKER_PATH, {
+      scope: options.serviceWorkerScope ?? SERVICE_WORKER_SCOPE,
+    });
+  } catch {
+    return false;
+  }
+  if (sw.ready && typeof sw.ready.then === "function") {
+    await new Promise((resolve) => {
+      let done = false;
+      let timer = null;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        if (timer !== null) clearTimeout(timer);
+        resolve();
+      };
+      timer = setTimeout(finish, readyTimeoutMs);
+      if (timer && typeof timer.unref === "function") timer.unref();
+      Promise.resolve(sw.ready).then(finish, finish);
+    });
+  }
+  if (!sw.controller) {
+    await new Promise((resolve) => {
+      let done = false;
+      let timer = null;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        if (timer !== null) clearTimeout(timer);
+        try {
+          if (typeof sw.removeEventListener === "function") {
+            sw.removeEventListener("controllerchange", onChange);
+          }
+        } catch {
+          // ignore listener cleanup errors
+        }
+        resolve();
+      };
+      const onChange = () => {
+        if (sw.controller) finish();
+      };
+      try {
+        if (typeof sw.addEventListener === "function") {
+          sw.addEventListener("controllerchange", onChange);
+        }
+      } catch {
+        // ignore listener registration errors
+      }
+      timer = setTimeout(finish, controllerTimeoutMs);
+      if (timer && typeof timer.unref === "function") timer.unref();
+      if (sw.controller) finish();
+    });
+  }
+  return true;
+}
+
+function memoryBackend() {
+  return {
+    async loadAll() {
+      return {};
+    },
+    async put() {},
+  };
+}
+
+function defaultLocale(target) {
+  return () => {
+    try {
+      return target?.navigator?.languages?.[0] ?? target?.navigator?.language ?? null;
+    } catch {
+      return null;
+    }
+  };
+}
+
+// Browser Fullscreen API for bridge-app's fullscreen deps.
+function createFullscreen(target) {
+  const listeners = new Set();
+  const doc = target?.document;
+  const emit = () => {
+    let on = false;
+    try {
+      on = Boolean(doc?.fullscreenElement);
+    } catch {
+      on = false;
+    }
+    for (const listener of [...listeners]) {
+      try {
+        listener(on);
+      } catch {
+        // A broken listener must not stop the others.
+      }
+    }
+  };
+  if (doc && typeof doc.addEventListener === "function") {
+    try {
+      doc.addEventListener("fullscreenchange", emit);
+      doc.addEventListener("webkitfullscreenchange", emit);
+    } catch {
+      // No fullscreen events available.
+    }
+  }
+  return {
+    is() {
+      try {
+        return Boolean(doc?.fullscreenElement);
+      } catch {
+        return false;
+      }
+    },
+    set(on) {
+      try {
+        if (on) {
+          const el = doc?.documentElement;
+          if (el && typeof el.requestFullscreen === "function") {
+            return Promise.resolve(el.requestFullscreen()).catch(() => {});
+          }
+        } else if (doc && doc.fullscreenElement && typeof doc.exitFullscreen === "function") {
+          return Promise.resolve(doc.exitFullscreen()).catch(() => {});
+        }
+      } catch {
+        // Fullscreen was refused; bridge callers ignore the result.
+      }
+      return Promise.resolve();
+    },
+    on(listener) {
+      if (typeof listener !== "function") return () => {};
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+}
+
+// app:facts shape (main.cjs) with platform "web" for the browser shim.
+function createFacts(target, active) {
+  return () => {
+    let memory = {};
+    try {
+      const pm = target?.performance?.memory;
+      if (pm && Number.isFinite(pm.usedJSHeapSize)) {
+        const now = Math.round(pm.usedJSHeapSize);
+        memory = { page: { now, peak: now } };
+      }
+    } catch {
+      memory = {};
+    }
+    return {
+      memory,
+      gpu: { webgl: "?", gpu_compositing: "?", angle: "?" },
+      gone: [],
+      asar: "?",
+      data: active
+        ? {
+            app: String(active.build ?? "?"),
+            audio: "?",
+            at: String(active.at ?? ""),
+          }
+        : null,
+      platform: "web",
+    };
+  };
+}
+
+// Local-only report handler: delegates to setup deps' report, normalising its
+// non-numeric default status to a numeric HTTP-like answer for the app bridge.
+function createReport(setupDeps) {
+  return async (body) => {
+    try {
+      const result = await setupDeps?.report?.(body);
+      if (result && typeof result === "object" && typeof result.status === "number") {
+        return result;
+      }
+    } catch {
+      // Reports are best-effort.
+    }
+    return { status: 200, error: null };
+  };
+}
+
+// FrameGate wired like main.cjs's replay manager state(): a run beginning
+// resets the baseline, and each frameP95 update reports whether a replay is
+// currently running.
+function createReplayGate() {
+  const frameGate = new FrameGate();
+  let wasFree = false;
+  let getPending = () => 0;
+  return {
+    bind(get) {
+      getPending = typeof get === "function" ? get : () => 0;
+    },
+    state(next) {
+      const now = Date.now();
+      const free = next?.free === true;
+      if (!free && wasFree) frameGate.runBegan(now);
+      wasFree = free;
+      const p95 = next?.frameP95;
+      if (typeof p95 === "number" && p95 > 0) {
+        let replaying = false;
+        try {
+          replaying = getPending() > 0;
+        } catch {
+          replaying = false;
+        }
+        frameGate.report(p95, replaying, now);
+      }
+    },
+    ok() {
+      return !frameGate.held(Date.now());
+    },
+  };
+}
+
+// Replay transport over fetch with the online session's bearer token.
+// `apiBase` comes from window.__d2ApiBase (injected by serve.mjs); when empty
+// the requests are same-origin relative (dev server proxy/fixture).
+function createReplayTransport({ target, apiBase, online, fetch: fetchOverride }) {
+  const base = String(apiBase ?? "").replace(/\/+$/, "");
+  const getFetch = () => {
+    if (typeof fetchOverride === "function") return fetchOverride;
+    if (typeof target?.fetch === "function") return target.fetch.bind(target);
+    return globalThis.fetch.bind(globalThis);
+  };
+  const buildName = () => String(target?.__d2Build ?? DEFAULT_BUILD);
+  const headersFor = (json) => {
+    const headers = {};
+    if (json) headers["content-type"] = "application/json";
+    const build = buildName();
+    if (build) headers["x-d2s-build"] = build;
+    let token = null;
+    try {
+      token = online?.token?.() ?? null;
+    } catch {
+      token = null;
+    }
+    if (typeof token === "string" && token) headers.authorization = `Bearer ${token}`;
+    return headers;
+  };
+  async function request(method, path, body, { json = true } = {}) {
+    const init = { method, headers: headersFor(body !== undefined) };
+    if (body !== undefined) init.body = JSON.stringify(body);
+    const response = await getFetch()(`${base}${path}`, init);
+    if (!response || response.ok === false || (response.status && response.status >= 400)) {
+      const status = response?.status ?? 0;
+      if (response && typeof response.text === "function") {
+        try {
+          await response.text();
+        } catch {
+          // Ignore body drain errors.
+        }
+      }
+      const error = new Error(`replay ${method} ${path} failed: HTTP ${status}`);
+      error.status = status;
+      throw error;
+    }
+    if (!json) return response;
+    let text = "";
+    try {
+      text = await response.text();
+    } catch {
+      text = "";
+    }
+    if (!text) return {};
+    try {
+      return JSON.parse(text);
+    } catch {
+      return {};
+    }
+  }
+  return {
+    async lease() {
+      const answer = await request("POST", "/v1/replays/lease", { slots: 1 });
+      if (!answer || answer.none || !answer.lease || !answer.job) return null;
+      return answer;
+    },
+    async kit(build) {
+      const response = await request(
+        "GET",
+        `/v1/replays/kit/${encodeURIComponent(build ?? buildName())}`,
+        undefined,
+        { json: false },
+      );
+      return new Uint8Array(await response.arrayBuffer());
+    },
+    async verdict(lease, verdict) {
+      const answer = await request(
+        "POST",
+        `/v1/replays/lease/${encodeURIComponent(lease)}`,
+        { verdict },
+      );
+      return answer ?? {};
+    },
+    async drop(lease) {
+      await request("POST", `/v1/replays/lease/${encodeURIComponent(lease)}/drop`, {});
+    },
+  };
+}
+
+// Spawns the real module worker /shim/replay.worker.js.
+function createReplaySpawn(target, WorkerImpl) {
+  return (handlers) => {
+    const Ctor =
+      WorkerImpl ??
+      target?.Worker ??
+      (typeof globalThis !== "undefined" ? globalThis.Worker : undefined);
+    if (typeof Ctor !== "function") throw new Error("replay: Web Workers are not available");
+    const worker = new Ctor("/shim/replay.worker.js", { type: "module" });
+    const onMessage = (event) => {
+      const message =
+        event && typeof event === "object" && "data" in event ? event.data : event;
+      handlers.onMessage(message);
+    };
+    const onExit = () => handlers.onExit();
+    if (typeof worker.addEventListener === "function") {
+      worker.addEventListener("message", onMessage);
+      worker.addEventListener("error", onExit);
+      worker.addEventListener("messageerror", onExit);
+    } else {
+      worker.onmessage = onMessage;
+      worker.onerror = onExit;
+    }
+    return {
+      postMessage(message) {
+        worker.postMessage(message);
+      },
+      terminate() {
+        try {
+          worker.terminate();
+        } catch {
+          // Already gone.
+        }
+      },
+    };
+  };
+}
+
+function installTouchIfNeeded(target, options, touchInstaller) {
+  const touchOpt = options.touch;
+  let shouldTouch = shouldEnableTouch;
+  let touchInstall = touchInstaller ?? installTouch;
+  if (typeof touchOpt === "boolean") {
+    shouldTouch = () => touchOpt;
+  } else if (touchOpt && typeof touchOpt === "object") {
+    shouldTouch = touchOpt.shouldEnableTouch ?? touchOpt.shouldEnable ?? shouldTouch;
+    touchInstall = touchOpt.installTouch ?? touchOpt.install ?? touchInstall;
+  }
+  const matchMedia =
+    typeof target.matchMedia === "function" ? target.matchMedia.bind(target) : target.matchMedia;
+  if (shouldTouch(matchMedia, target.location?.search)) {
+    touchInstall(target.document);
+  }
+}
+
+/**
+ * Setup-page bootstrap: loads the storage mirror (so attestation can read the
+ * signed-in session token), builds the setup deps and installs `d2desktop`.
+ * Called by the setup page before its own bundle runs; the game gate is not
+ * consulted here (setup is exactly where a missing generation is fixed).
+ *
+ * @param {{ target?: Window, root?: FileSystemDirectoryHandle, backend?: object,
+ *   installers?: Record<string, Function>, online?: object, setupDeps?: object,
+ *   mirror?: object }} [options]
+ * @returns {Promise<object>} the setup deps installed on target.d2desktop
+ */
+export async function initSetup(options = {}) {
+  const target = options.target ?? (typeof window !== "undefined" ? window : {});
+  const installers = {
+    installDesktopBridge,
+    installTouch,
+    createSetupDeps,
+    createOnline,
+    createMirror,
+    createIdbBackend,
+    ...(options.installers ?? {}),
+  };
+  const backend =
+    options.backend ??
+    (typeof indexedDB !== "undefined" ? installers.createIdbBackend() : memoryBackend());
+  const mirror = options.mirror ?? installers.createMirror(backend);
+  const loading = mirror.load().catch(() => {});
+  const online =
+    options.online ??
+    installers.createOnline({ mirror, location: target.location, build: targetBuild(target) });
+  const build = targetBuild(target);
+  const apiBase = target.__d2ApiBase ?? "";
+  const setupDeps =
+    options.setupDeps ??
+    installers.createSetupDeps({ root: options.root, build, apiBase, online });
+  installers.installDesktopBridge(target, setupDeps);
+  installTouchIfNeeded(target, options, installers.installTouch);
+  await loading;
+  return setupDeps;
+}
+
+/**
+ * Initialise the shim. Returns true when an active OPFS generation is present
+ * (bridges, touch layer and replay manager installed), false when the game
+ * must be redirected to /setup.html (nothing installed).
+ *
+ * @param {{
+ *   root?: FileSystemDirectoryHandle,
+ *   target?: Window,
+ *   backend?: { loadAll?: Function, put?: Function },
+ *   installers?: Record<string, Function>,
+ *   online?: object,
+ *   setupDeps?: object,
+ *   replay?: object,
+ *   touch?: boolean | object,
+ *   mirror?: object,
+ *   locale?: Function,
+ *   fullscreen?: object,
+ *   facts?: Function,
+ *   report?: Function,
+ * }} [options]
+ * @returns {Promise<boolean>}
+ */
+export async function initShim(options = {}) {
+  const target = options.target ?? (typeof window !== "undefined" ? window : {});
+  const root = options.root ?? (await navigator.storage.getDirectory());
+  const active = await readActive(root);
+  if (shouldGate(active)) return false;
+
+  // The stock boot gate on /play/ registers sw.js only when localStorage
+  // d2s:files === "own" (and on phones v292 is false, so it never registers).
+  // Register it here for every active device, wait for control, and set the
+  // own marker so choice_n() is true and d2url emits plain /d2/<path> URLs
+  // served by the service worker from the active OPFS generation.
+  const swReady = ensureGameServiceWorker(target, options);
+  try {
+    await sweepOrphanGenerations(root, active.gen);
+  } catch {
+    // Sweeping leaked staging generations is best-effort.
+  }
+
+  const installers = {
+    installUpdateBridge,
+    installAppBridge,
+    installDesktopBridge,
+    installTouch,
+    createSetupDeps,
+    createOnline,
+    createMirror,
+    createIdbBackend,
+    ...(options.installers ?? {}),
+  };
+
+  const backend =
+    options.backend ??
+    (typeof indexedDB !== "undefined" ? installers.createIdbBackend() : memoryBackend());
+  const mirror = options.mirror ?? installers.createMirror(backend);
+  await mirror.load();
+
+  const online =
+    options.online ??
+    installers.createOnline({ mirror, location: target.location, build: targetBuild(target) });
+  const build = targetBuild(target);
+  const apiBase = target.__d2ApiBase ?? "";
+  const setupDeps =
+    options.setupDeps ??
+    installers.createSetupDeps({ root, build, apiBase, online });
+
+  const facts = options.facts ?? createFacts(target, active);
+  const report = options.report ?? createReport(setupDeps);
+
+  const replayOpts = options.replay ?? {};
+  let manager;
+  let replayGate = null;
+  if (typeof replayOpts.setState === "function") {
+    // Prebuilt manager seam for tests.
+    manager = replayOpts;
+  } else {
+    replayGate = replayOpts.gate ?? createReplayGate();
+    manager = createReplayManager({
+      transport:
+        replayOpts.transport ??
+        createReplayTransport({ target, apiBase, online, fetch: replayOpts.fetch }),
+      spawn: replayOpts.spawn ?? createReplaySpawn(target, replayOpts.Worker),
+      gate: replayGate,
+      now: replayOpts.now ?? (() => Date.now()),
+      timers: replayOpts.timers ?? {
+        set: (fn, ms) => setTimeout(fn, ms),
+        clear: (timer) => clearTimeout(timer),
+      },
+      log:
+        replayOpts.log ??
+        ((line) => {
+          try {
+            console.log(`[replays] ${line}`);
+          } catch {
+            // Logging is best-effort.
+          }
+        }),
+      publicDir: replayOpts.publicDir,
+      d2Dir: replayOpts.d2Dir,
+    });
+    if (replayGate && typeof replayGate.bind === "function") {
+      replayGate.bind(() => manager.pending());
+    }
+  }
+
+  installers.installUpdateBridge(target);
+  installers.installAppBridge(target, {
+    mirror,
+    locale: options.locale ?? defaultLocale(target),
+    fullscreen: options.fullscreen ?? createFullscreen(target),
+    online,
+    replays: (state) => {
+      if (replayGate && typeof replayGate.state === "function") {
+        try {
+          replayGate.state(state);
+        } catch {
+          // A gate failure must not block the replay state update.
+        }
+      }
+      manager.setState(state);
+    },
+    facts,
+    report,
+  });
+  installers.installDesktopBridge(target, setupDeps);
+
+  installTouchIfNeeded(target, options, installers.installTouch);
+
+  await swReady;
+  markOwnFiles(target);
+  return true;
+}

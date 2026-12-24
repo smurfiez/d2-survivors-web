@@ -1,7 +1,11 @@
-// Dev-only OPFS seed: import a zip of a d2/ data directory into OPFS.
-// Writes every entry under d2/, then the manifest marker LAST.
-import { readZip } from "../lib/zip.mjs";
-import { writeManifest, writeOpfsFile } from "./opfs.js";
+// Dev-only OPFS seed: import a zip of a d2/ data directory into a new OPFS
+// generation. Writes every entry under d2/<gen>/, then activates d2/active.json
+// LAST; a failed import leaves the previous generation active.
+import { unzipSync } from "./vendor/fflate.js";
+import { activate, genPath, newGeneration, writeOpfsFile } from "./opfs.js";
+
+const SEED_BUILD = "dev";
+const SEED_MANIFEST_HASH = "seed";
 
 function normalizeEntryName(name) {
   let clean = String(name).replace(/\\/g, "/").replace(/^\.\//, "").replace(/^\/+/, "");
@@ -12,36 +16,45 @@ function normalizeEntryName(name) {
   if (parts.some((p) => p === "" || p === "." || p === "..")) {
     throw new Error(`seed: path traversal rejected: ${name}`);
   }
-  return clean;
+  return parts.join("/");
 }
 
 /**
- * Write zip bytes into OPFS as d2/<entry>, then write the dev manifest marker.
- * @returns {Promise<number>} number of files written
+ * Unpack zip bytes into a new generation d2/g-<ts>/, then activate it.
+ * @param {Uint8Array} bytes
+ * @param {FileSystemDirectoryHandle} root
+ * @returns {Promise<{ gen: string, written: number }>}
  */
 export async function seedZip(bytes, root) {
-  const entries = await readZip(bytes);
-  let written = 0;
-  for (const entry of entries) {
-    const rel = normalizeEntryName(entry.name);
+  const entries = unzipSync(bytes);
+  const files = [];
+  for (const [name, data] of Object.entries(entries)) {
+    const rel = normalizeEntryName(name);
     if (!rel) continue;
-    await writeOpfsFile(root, `d2/${rel}`, entry.data);
-    written++;
+    files.push([rel, data]);
   }
-  await writeManifest(root, { build: "dev", manifestHash: "seed", at: Date.now() });
-  return written;
+  if (files.length === 0) throw new Error("seed: zip contains no files");
+  const gen = await newGeneration(root, { build: SEED_BUILD, manifestHash: SEED_MANIFEST_HASH });
+  const dir = genPath(gen);
+  for (const [rel, data] of files) {
+    await writeOpfsFile(root, `${dir}/${rel}`, data);
+  }
+  await activate(root, { gen, build: SEED_BUILD, manifestHash: SEED_MANIFEST_HASH });
+  return { gen, written: files.length };
 }
 
 async function seedFile(file, root, onStatus) {
-  let written = 0;
   try {
+    onStatus(`Reading ${file.name}...`);
     const bytes = new Uint8Array(await file.arrayBuffer());
-    written = await seedZip(bytes, root);
-    onStatus(`Seeded ${written} files into OPFS (manifest: seed).`);
+    onStatus(`Importing ${file.name}...`);
+    const { gen, written } = await seedZip(bytes, root);
+    onStatus(`Seeded ${written} files into generation ${gen} (active).`);
+    return true;
   } catch (err) {
     onStatus(`Seed failed: ${err?.message ?? err}`);
+    return false;
   }
-  return written;
 }
 
 if (typeof document !== "undefined") {

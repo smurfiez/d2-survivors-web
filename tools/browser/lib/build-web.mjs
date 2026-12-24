@@ -1,0 +1,408 @@
+// Build the deployable static site tree (work/build/web) from the de-minified
+// game web tree plus the browser shim, setup UI, extract worker and replay kit.
+//
+//   node tools/browser/lib/build-web.mjs --api-base <url> --build <id>
+//     [--input <dir>] [--output <dir>]
+//
+// Defaults: --input  work/deminified/web  (must come from tools/deminify)
+//           --output work/build/web
+//
+// Transforms mirror tools/browser/serve.mjs: the play page is rewritten to boot
+// through /boot.js and gets the fork build id plus runtime config; JS assets
+// holding the stock API constant are rewritten to --api-base; the setup page is
+// served as /setup.html with /setup/* assets, relaxed CSP, runtime config, the
+// sync page link and the setup bootstrap; shim/sync.html gets the same runtime
+// config. Anchors are verified and missing anchors fail loudly. Output is
+// deterministic (clean recreate, sorted walk, no timestamps).
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  transformPlayHtml,
+  rewriteApiBase,
+  injectBuild,
+  transformGameAsset,
+  missingGamePatches,
+  hasRelativeSetupLink,
+} from "./transform.mjs";
+import { hardenSetupCsp } from "./csp.mjs";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+export const REPO_ROOT = path.resolve(HERE, "../../..");
+
+export const STOCK_API = "https://api.d2survivors.lol";
+const BOOT_TAG = '<script type="module" src="/boot.js"></script>';
+const SETUP_SCRIPT_TAGS = [
+  '<script type="module" src="setup.js"></script>',
+  '<script type="module" src="/setup/setup.js"></script>',
+];
+const SETUP_BOOTSTRAP_TAG =
+  '<script type="module">import { initSetup } from "/shim/index.js?v=2"; await initSetup();</script>\n    ';
+const SETUP_SYNC_LINK =
+  '<p id="d2s-sync-link" style="margin: calc(10 * var(--u, 1px)) 0 0; font-size: calc(12 * var(--u, 1px));">' +
+  '<a href="/shim/sync.html" style="color: var(--gold, #d9b867);">Send/receive files from another device</a>' +
+  "</p>\n    ";
+
+export const DEFAULTS = Object.freeze({
+  input: path.join(REPO_ROOT, "work/deminified/web"),
+  output: path.join(REPO_ROOT, "work/build/web"),
+  shimDir: path.join(REPO_ROOT, "tools/browser/shim"),
+  setupDir: path.join(REPO_ROOT, "extracted/desktop/dist/setup"),
+  extractWorker: path.join(REPO_ROOT, "extracted/desktop/dist/extract-worker.cjs"),
+  kitDir: path.join(REPO_ROOT, "extracted/desktop/dist/replay-kit"),
+  pagesDir: path.join(REPO_ROOT, "tools/browser/deploy/pages"),
+});
+
+const jsString = (value) => JSON.stringify(String(value ?? "")).replace(/</g, "\\u003c");
+
+function normalizeApiBase(raw) {
+  const base = String(raw ?? "").trim().replace(/\/+$/, "");
+  if (!base) return "";
+  let url;
+  try {
+    url = new URL(base);
+  } catch {
+    throw new Error(`build-web: invalid --api-base: ${base}`);
+  }
+  if (!["http:", "https:", "ws:", "wss:"].includes(url.protocol)) {
+    throw new Error(`build-web: invalid --api-base protocol: ${base}`);
+  }
+  return base;
+}
+
+/** ws(s)://<api host>/ws-signal, or "" when no apiBase is configured. */
+function signalUrlFor(apiBase) {
+  if (!apiBase) return "";
+  const url = new URL(apiBase);
+  const proto = url.protocol === "https:" || url.protocol === "wss:" ? "wss:" : "ws:";
+  return `${proto}//${url.host}/ws-signal`;
+}
+
+function runtimeConfigTag(apiBase, signalUrl, build = null) {
+  const buildPart = build ? ` window.__d2Build = ${jsString(build)};` : "";
+  return `<script>window.__d2ApiBase = ${jsString(apiBase)}; window.__d2SignalUrl = ${jsString(signalUrl)};${buildPart}</script>\n    `;
+}
+
+function injectRuntimeConfig(html, apiBase, signalUrl, build = null) {
+  const tag = runtimeConfigTag(apiBase, signalUrl, build);
+  let idx = html.indexOf(BOOT_TAG);
+  if (idx === -1) {
+    for (const setupTag of SETUP_SCRIPT_TAGS) {
+      const found = html.indexOf(setupTag);
+      if (found !== -1) {
+        idx = found;
+        break;
+      }
+    }
+  }
+  if (idx === -1) idx = html.indexOf("</head>");
+  if (idx === -1) {
+    throw new Error("build-web: runtime config anchor not found in HTML");
+  }
+  return html.slice(0, idx) + tag + html.slice(idx);
+}
+
+// Same placement rule as serve.mjs: inside <main> before the legal footer so
+// the setup CSS (which pins .stage to the viewport) cannot hide it.
+function injectSyncLink(html) {
+  if (html.includes('href="/shim/sync.html"')) return html;
+  for (const marker of ['<p class="legal"', "</main>", "</body>"]) {
+    const idx = html.indexOf(marker);
+    if (idx !== -1) return html.slice(0, idx) + SETUP_SYNC_LINK + html.slice(idx);
+  }
+  return html + SETUP_SYNC_LINK;
+}
+
+function transformSetupHtml(html, apiBase, signalUrl, build) {
+  if (!/(<meta\s+http-equiv="Content-Security-Policy"\s+content=")([^"]*)(")/i.test(html)) {
+    throw new Error("build-web: setup CSP meta tag not found - setup build changed");
+  }
+  let out = html.replace(
+    /(<(?:link|script|img)\b[^>]*?\b(?:href|src)=")(?!\/|https?:|data:|#|\?)([^"]*)(")/gi,
+    (_, pre, rel, post) => `${pre}/setup/${rel}${post}`,
+  );
+  out = out.replace(
+    /(<meta\s+http-equiv="Content-Security-Policy"\s+content=")([^"]*)(")/i,
+    (match, pre, policy, post) => `${pre}${hardenSetupCsp(policy, { apiBase })}${post}`,
+  );
+  if (!SETUP_SCRIPT_TAGS.some((tag) => out.includes(tag))) {
+    throw new Error("build-web: setup script tag not found - setup build changed");
+  }
+  out = injectRuntimeConfig(out, apiBase, signalUrl, build);
+  out = injectSyncLink(out);
+  // Install window.d2desktop before the setup bundle runs.
+  let idx = -1;
+  for (const setupTag of SETUP_SCRIPT_TAGS) {
+    const found = out.indexOf(setupTag);
+    if (found !== -1) {
+      idx = found;
+      break;
+    }
+  }
+  if (idx === -1) {
+    throw new Error("build-web: setup script tag not found - setup build changed");
+  }
+  return out.slice(0, idx) + SETUP_BOOTSTRAP_TAG + out.slice(idx);
+}
+
+function sortedEntries(dir) {
+  return fs
+    .readdirSync(dir, { withFileTypes: true })
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+}
+
+function requireDir(dir, label) {
+  let stat;
+  try {
+    stat = fs.statSync(dir);
+  } catch {
+    throw new Error(`build-web: missing ${label}: ${dir}`);
+  }
+  if (!stat.isDirectory()) throw new Error(`build-web: ${label} is not a directory: ${dir}`);
+}
+
+function requireFile(file, label) {
+  let stat;
+  try {
+    stat = fs.statSync(file);
+  } catch {
+    throw new Error(`build-web: missing ${label}: ${file}`);
+  }
+  if (!stat.isFile()) throw new Error(`build-web: ${label} is not a file: ${file}`);
+}
+
+function copyTree(srcDir, destDir) {
+  fs.mkdirSync(destDir, { recursive: true });
+  for (const entry of sortedEntries(srcDir)) {
+    const src = path.join(srcDir, entry.name);
+    const dest = path.join(destDir, entry.name);
+    if (entry.isDirectory()) {
+      copyTree(src, dest);
+    } else if (entry.isFile()) {
+      fs.copyFileSync(src, dest);
+    } else if (entry.isSymbolicLink()) {
+      const stat = fs.statSync(src);
+      if (stat.isDirectory()) copyTree(src, dest);
+      else fs.copyFileSync(src, dest);
+    } else {
+      throw new Error(`build-web: unsupported file type: ${src}`);
+    }
+  }
+}
+
+function copyTreeRequired(srcDir, destDir, label) {
+  requireDir(srcDir, label);
+  copyTree(srcDir, destDir);
+}
+
+function walkFiles(dir, out = []) {
+  for (const entry of sortedEntries(dir)) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) walkFiles(full, out);
+    else if (entry.isFile()) out.push(full);
+  }
+  return out;
+}
+
+function resolveOption(value, fallback) {
+  if (value === undefined || value === null || value === "") return fallback;
+  return path.resolve(String(value));
+}
+
+/**
+ * Build the static site tree.
+ * @param {{
+ *   apiBase?: string,
+ *   build?: string,
+ *   input?: string,
+ *   output?: string,
+ *   shimDir?: string,
+ *   setupDir?: string,
+ *   extractWorker?: string,
+ *   kitDir?: string,
+ *   pagesDir?: string,
+ * }} [options]
+ * @returns {{output: string, apiBase: string, build: string, rewrittenAssets: number}}
+ */
+export function buildWeb(options = {}) {
+  const input = resolveOption(options.input, DEFAULTS.input);
+  const output = resolveOption(options.output, DEFAULTS.output);
+  const shimDir = resolveOption(options.shimDir, DEFAULTS.shimDir);
+  const setupDir = resolveOption(options.setupDir, DEFAULTS.setupDir);
+  const extractWorker = resolveOption(options.extractWorker, DEFAULTS.extractWorker);
+  const kitDir = resolveOption(options.kitDir, DEFAULTS.kitDir);
+  const pagesDir = resolveOption(options.pagesDir, DEFAULTS.pagesDir);
+
+  let inputStat;
+  try {
+    inputStat = fs.statSync(input);
+  } catch {
+    throw new Error(`build-web: de-minified input not found: ${input} - run tools/deminify first`);
+  }
+  if (!inputStat.isDirectory()) {
+    throw new Error(`build-web: de-minified input is not a directory: ${input} - run tools/deminify first`);
+  }
+  if (
+    output === input ||
+    output.startsWith(input + path.sep) ||
+    input.startsWith(output + path.sep)
+  ) {
+    throw new Error("build-web: --output must not overlap the input directory");
+  }
+
+  const build = String(options.build ?? "").trim();
+  if (!build) throw new Error("build-web: --build <id> is required");
+  const apiBase = normalizeApiBase(options.apiBase);
+  const signalUrl = signalUrlFor(apiBase);
+
+  const playIndexSrc = path.join(input, "play/index.html");
+  requireFile(playIndexSrc, "play/index.html");
+  const assetsInputDir = path.join(input, "assets");
+  requireDir(assetsInputDir, "assets directory");
+  requireDir(shimDir, "shim directory");
+  requireFile(path.join(shimDir, "boot.js"), "shim/boot.js");
+  requireFile(path.join(shimDir, "sw.js"), "shim/sw.js");
+  requireFile(path.join(shimDir, "import-worker.js"), "shim/import-worker.js");
+  requireFile(path.join(shimDir, "sync.html"), "shim/sync.html");
+  requireDir(setupDir, "setup directory");
+  requireFile(path.join(setupDir, "index.html"), "setup/index.html");
+  requireFile(extractWorker, "extract-worker.cjs");
+  requireDir(kitDir, "replay kit directory");
+  const headersSrc = path.join(pagesDir, "_headers");
+  requireFile(headersSrc, "Pages _headers");
+
+  // Clean recreate: deterministic output with no stale files from older builds.
+  fs.rmSync(output, { recursive: true, force: true });
+  fs.mkdirSync(output, { recursive: true });
+
+  // 1. Copy the de-minified web tree byte-for-byte.
+  copyTree(input, output);
+
+  // 2. Apply anchor-checked game UI transforms to /assets/**/*.js and rewrite
+  // only files holding the stock API constant when --api-base is configured.
+  let rewrittenAssets = 0;
+  const appliedPatches = new Set();
+  const assetsOutDir = path.join(output, "assets");
+  for (const file of walkFiles(assetsOutDir)) {
+    if (!file.endsWith(".js")) continue;
+    const source = fs.readFileSync(file, "utf8");
+    const transformed = transformGameAsset(path.basename(file), source);
+    if (hasRelativeSetupLink(transformed.source)) {
+      const rel = path.relative(assetsOutDir, file).split(path.sep).join("/");
+      throw new Error(
+        `build-web: game build changed - relative setup link remains in /assets/${rel}`,
+      );
+    }
+    for (const name of transformed.applied) appliedPatches.add(name);
+    let next = transformed.source;
+    if (apiBase && source.includes(STOCK_API)) {
+      next = rewriteApiBase(next, apiBase);
+      rewrittenAssets += 1;
+    }
+    if (next !== source) fs.writeFileSync(file, next);
+  }
+  const missingPatches = missingGamePatches(appliedPatches);
+  if (missingPatches.length > 0) {
+    throw new Error(
+      `build-web: game build changed - missing game transforms: ${missingPatches.join(", ")}`,
+    );
+  }
+  if (apiBase && apiBase !== STOCK_API && rewrittenAssets === 0) {
+    throw new Error(
+      `build-web: no /assets/**/*.js contains ${STOCK_API} - game build changed; cannot apply --api-base ${apiBase}`,
+    );
+  }
+
+  // 3. Play page: module -> /boot.js, fork build id, runtime config.
+  let playHtml = transformPlayHtml(fs.readFileSync(playIndexSrc, "utf8"));
+  playHtml = injectBuild(playHtml, build);
+  playHtml = injectRuntimeConfig(playHtml, apiBase, signalUrl);
+  fs.writeFileSync(path.join(output, "play/index.html"), playHtml);
+
+  // 4. Shim at /shim/** plus /boot.js and /sw.js at the root.
+  copyTreeRequired(shimDir, path.join(output, "shim"), "shim directory");
+  fs.copyFileSync(path.join(shimDir, "boot.js"), path.join(output, "boot.js"));
+  fs.copyFileSync(path.join(shimDir, "sw.js"), path.join(output, "sw.js"));
+  // Stock boot gate status worker (saveTransfer_ra asks ../import/worker.js).
+  fs.mkdirSync(path.join(output, "import"), { recursive: true });
+  fs.copyFileSync(path.join(shimDir, "import-worker.js"), path.join(output, "import/worker.js"));
+  const syncHtmlPath = path.join(output, "shim/sync.html");
+  const syncHtml = injectRuntimeConfig(fs.readFileSync(syncHtmlPath, "utf8"), apiBase, signalUrl);
+  fs.writeFileSync(syncHtmlPath, syncHtml);
+
+  // 5. Setup UI under /setup/* and its transformed /setup.html entry page.
+  copyTreeRequired(setupDir, path.join(output, "setup"), "setup directory");
+  const setupHtml = transformSetupHtml(
+    fs.readFileSync(path.join(setupDir, "index.html"), "utf8"),
+    apiBase,
+    signalUrl,
+    build,
+  );
+  fs.writeFileSync(path.join(output, "setup.html"), setupHtml);
+  // Pages clean URLs serve /setup from setup.html and /setup/ from setup/index.html;
+  // keep both transformed so direct /setup/ visits are not the untransformed stock HTML.
+  fs.writeFileSync(path.join(output, "setup/index.html"), setupHtml);
+
+  // 6. Extractor worker and replay kit.
+  fs.copyFileSync(extractWorker, path.join(output, "extract-worker.cjs"));
+  copyTreeRequired(kitDir, path.join(output, "kit"), "replay kit directory");
+
+  // 7. Pages configuration files.
+  fs.copyFileSync(headersSrc, path.join(output, "_headers"));
+  const redirectsSrc = path.join(pagesDir, "_redirects");
+  if (fs.existsSync(redirectsSrc)) fs.copyFileSync(redirectsSrc, path.join(output, "_redirects"));
+
+  // 8. Deterministic build metadata (stable key order, no timestamp).
+  fs.writeFileSync(
+    path.join(output, "build.json"),
+    `${JSON.stringify({ apiBase, build }, null, 2)}\n`,
+  );
+
+  return { output, apiBase, build, rewrittenAssets };
+}
+
+function parseArgs(argv) {
+  const opts = {};
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === "--help" || arg === "-h") {
+      opts.help = true;
+      continue;
+    }
+    if (!["--api-base", "--build", "--input", "--output"].includes(arg)) {
+      throw new Error(`build-web: unknown argument: ${arg}`);
+    }
+    const value = argv[i + 1];
+    if (value === undefined || value.startsWith("--")) {
+      throw new Error(`build-web: ${arg} requires a value`);
+    }
+    opts[arg.slice(2).replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = value;
+    i += 1;
+  }
+  return opts;
+}
+
+function main() {
+  const opts = parseArgs(process.argv.slice(2));
+  if (opts.help) {
+    console.log(
+      "Usage: node tools/browser/lib/build-web.mjs --api-base <url> --build <id> [--input <dir>] [--output <dir>]",
+    );
+    return;
+  }
+  const result = buildWeb(opts);
+  console.log(
+    `build-web: wrote ${path.relative(process.cwd(), result.output) || result.output} ` +
+      `(build ${result.build}, api ${result.apiBase || "same-origin"}, ` +
+      `rewrote ${result.rewrittenAssets} asset(s))`,
+  );
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    main();
+  } catch (err) {
+    console.error(String(err?.message ?? err));
+    process.exitCode = 1;
+  }
+}

@@ -1,15 +1,19 @@
-// Browser module Web Worker that runs the shipped /extract-worker.cjs
-// unmodified. Input reads go through the synchronous-FS broker shared buffer
-// (the async directory source lives on the setup page); output writes go
-// through the OPFS writer.
+// Browser module Web Worker that runs the shipped /extract-worker.cjs with the
+// browser audio/fs seam applied in memory (the file on disk is never edited).
+// Input reads go through the synchronous-FS broker shared buffer (the async
+// directory source lives on the setup page); output writes go through the OPFS
+// writer into a generation directory d2/<gen>/ (never d2/active.json: the
+// caller activates the generation when it receives done).
 //
 // Host protocol (Incoming/Outgoing):
-//   in : { type: "start", source: "dir" | "input", names: string[], options: { audio: "wav", sab?, root? } }
+//   in : { type: "start", source: "dir" | "input", names: string[], gen?, includeMusic?,
+//          options: { gen?, includeMusic?, compression?, sab?, root? } }
 //        (a SharedArrayBuffer may also be passed as sab/shared/buffer on the
 //         message or in options; a directory handle as root/outputRoot on the
-//         message or in options; otherwise navigator.storage.getDirectory() is used)
+//         message or in options; otherwise navigator.storage.getDirectory() is used;
+//         gen is allocated via newGeneration() when absent; includeMusic defaults true)
 //   out: { type: "progress", message: unknown }   (forwarded progress/at IPC)
-//        { type: "done", count: number }
+//        { type: "done", count: number, gen: string, audio: "m4a" | "wav", warning?, includeMusic }
 //        { type: "error", message: string }
 //
 // Broker response convention (client side, permissive where it can be):
@@ -28,8 +32,16 @@ import {
   STATE_IDLE,
   STATE_RESPONSE,
   HEADER_BYTES,
-} from "./protocol.js";
+} from "./protocol.js?v=2";
 import { createOpfsWriter } from "./opfs-writer.js";
+import { newGeneration } from "../opfs.js";
+import {
+  MUSIC_BITRATE,
+  SOUND_BITRATE_PER_CHANNEL,
+  probeAacEncoder,
+  encodeAacM4a,
+  encodeWavFallback,
+} from "../audio-aac.js";
 import pathShim from "../node/path.js";
 import urlShim from "../node/url.js";
 import zlibShim from "../node/zlib.js";
@@ -38,10 +50,15 @@ import osShim from "../node/os.js";
 import cryptoShim from "../node/crypto.js";
 import childProcessShim from "../node/child_process.js";
 import readlineShim from "../node/readline.js";
+import { applyLaneSeam } from "./lane-seam.js";
+import { createLaneParentPort, createWorkerThreadsShim } from "./thread-bridge.js";
 
 const INSTALL_ROOT = "/in";
 const OUT_ROOT = "/out";
 const WORKER_FILE = "/extract-worker.cjs";
+const NESTED_SAB_SIZE = 1024 * 1024 + HEADER_BYTES;
+const ONE_GIB = 1024 * 1024 * 1024;
+const FOUR_GIB = 4 * ONE_GIB;
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: false });
@@ -54,6 +71,248 @@ function postToHost(message) {
 function errorMessage(err) {
   if (err && typeof err === "object" && "message" in err) return String(err.message);
   return String(err);
+}
+
+function browserOs() {
+  const hardware = Number(globalThis.navigator?.hardwareConcurrency);
+  const cores = Number.isFinite(hardware) && hardware > 0 ? Math.floor(hardware) : 1;
+  const deviceMemory = Number(globalThis.navigator?.deviceMemory);
+  const memoryBytes =
+    Number.isFinite(deviceMemory) && deviceMemory > 0 ? deviceMemory * ONE_GIB : FOUR_GIB;
+  return {
+    ...osShim,
+    availableParallelism: () => Math.max(1, cores),
+    totalmem: () => memoryBytes,
+    freemem: () => memoryBytes,
+  };
+}
+
+function nestedWorkerUrl() {
+  const base = new URL(import.meta.url);
+  const url = new URL("./extractor.worker.js", base);
+  url.search = base.search;
+  return url.href;
+}
+
+// --- audio seam -------------------------------------------------------------
+//
+// The shipped extract-worker.cjs encodes audio in its tools/encode.ts section
+// by spawning afconvert/ffmpeg. Browsers have no system encoder, so the worker
+// replaces that section in the fetched source (in memory only) with a seam
+// that calls writeAudio() here: WebCodecs AAC-LC .m4a via encodeAacM4a (music
+// 72000 bit/s, sfx 64000 bit/s per channel) or the existing PCM WAV encoder
+// when AAC is unavailable. Names and audio.json entry shapes stay those of the
+// desktop extract; only the extension follows the encoder.
+
+export const AUDIO_WAV_SIZE_WARNING =
+  "No AAC encoder in this browser: audio is written as PCM WAV, about eight times larger (~2.1 GB).";
+
+const AUDIO_SEAM_PARAM = "__audioSeam";
+const AUDIO_SEAM_START = /\/\/ tools\/encode\.ts\r?\nvar MUSIC_BITRATE/;
+const AUDIO_SEAM_END = "// tools/extract-all.ts";
+
+/** Audio extension for the probed AAC support: "m4a" when AAC works, else "wav". */
+export function audioExtension(aac) {
+  return aac ? "m4a" : "wav";
+}
+
+/** Desktop encode.ts bitrate rule: 72000 for music, 64000 per channel for sfx. */
+export function audioBitrate(kind, channels) {
+  return kind === "music" ? MUSIC_BITRATE : SOUND_BITRATE_PER_CHANNEL * channels;
+}
+
+/** Relative audio manifest file name (`<base>.<ext>`), e.g. "sounds/foo.m4a". */
+export function audioManifestFile(base, ext) {
+  return `${base}.${ext}`;
+}
+
+/**
+ * Desktop-shaped audio.json entry for a written file: `{ file: "<base>.<ext>", ...extra }`
+ * (extract-worker.cjs adds optional `loop` on variants and `volume` on music).
+ */
+export function audioManifestEntry(base, ext, extra = {}) {
+  if (extra === null || typeof extra !== "object" || Array.isArray(extra)) {
+    throw new TypeError("audioManifestEntry: extra must be an object");
+  }
+  return { file: audioManifestFile(base, ext), ...extra };
+}
+
+/**
+ * Remove music entries from an audio manifest when includeMusic is false:
+ * `music` becomes `{}` and ambience `song` references (which point at music
+ * entries) are dropped. With includeMusic true the manifest passes through.
+ */
+export function filterAudioManifest(manifest, includeMusic = true) {
+  if (!manifest || typeof manifest !== "object") {
+    throw new TypeError("filterAudioManifest: manifest must be an object");
+  }
+  if (includeMusic) return manifest;
+  const next = { ...manifest, music: {} };
+  if (next.ambience && typeof next.ambience === "object" && next.ambience.environs) {
+    const environs = {};
+    for (const [id, env] of Object.entries(next.ambience.environs)) {
+      if (env && typeof env === "object") {
+        const { song, ...rest } = env;
+        environs[id] = rest;
+      } else {
+        environs[id] = env;
+      }
+    }
+    next.ambience = { ...next.ambience, environs };
+  }
+  return next;
+}
+
+/** True for output paths inside the extractor's music/ folder. */
+export function isMusicOutputPath(relPath) {
+  const p = String(relPath).replace(/^\/+/, "");
+  return p === "music" || p.startsWith("music/");
+}
+
+/**
+ * Wrap the sync-FS shim so writes to /out/audio.json pass through
+ * filterAudioManifest(manifest, false) when includeMusic is false. Keeps the
+ * desktop writer's JSON formatting (JSON.stringify(data, null, 2)).
+ */
+function audioManifestFilteredFs(fs) {
+  return {
+    ...fs,
+    writeFileSync(file, data, options) {
+      if (typeof data === "string" && /(^|\/)audio\.json$/.test(String(file).replace(/\\/g, "/"))) {
+        try {
+          const filtered = filterAudioManifest(JSON.parse(data), false);
+          data = JSON.stringify(filtered, null, 2);
+        } catch {
+          // Leave malformed data untouched; the extractor/fs reports it.
+        }
+      }
+      return fs.writeFileSync(file, data, options);
+    },
+  };
+}
+
+/** OPFS writer wrapper that drops music writes when includeMusic is false. */
+export function createMusicFilteredWriter(writer, includeMusic = true) {
+  if (includeMusic) return writer;
+  return {
+    ...writer,
+    async mkdir(path) {
+      if (!isMusicOutputPath(path)) await writer.mkdir(path);
+    },
+    async writeFile(path, bytes) {
+      if (!isMusicOutputPath(path)) await writer.writeFile(path, bytes);
+    },
+  };
+}
+
+/**
+ * Replace the bundled tools/encode.ts section of extract-worker.cjs with the
+ * browser seam. The workspace's original section probes afconvert/ffmpeg via
+ * spawnSync and encodes via execFile; the replacement keeps the same
+ * names/contract (audioEncoder, writeAudio, audioWritten, serveEncodes,
+ * useEncoderThread, stopEncodes) and delegates to the seam object passed as an
+ * extra factory parameter. Never modifies the file on disk.
+ */
+export function applyAudioSeam(source, seamParam = AUDIO_SEAM_PARAM) {
+  if (typeof source !== "string") throw new TypeError("applyAudioSeam: source must be a string");
+  const match = AUDIO_SEAM_START.exec(source);
+  if (!match) throw new Error("extract-worker.cjs audio seam: tools/encode.ts anchor not found");
+  const start = match.index;
+  const end = source.indexOf(AUDIO_SEAM_END, start + match[0].length);
+  if (end < 0) throw new Error("extract-worker.cjs audio seam: tools/extract-all.ts anchor not found");
+  const block =
+    "// tools/encode.ts (browser audio seam: WebCodecs AAC-LC .m4a / PCM .wav fallback, no spawn)\n" +
+    `var audioEncoder = () => ${seamParam}.aac ? { name: "m4a", ext: "m4a" } : null;\n` +
+    `function writeAudio(pcm, base, kind) {\n  return ${seamParam}.writeAudio(pcm, base, kind);\n}\n` +
+    `async function audioWritten() {\n  return ${seamParam}.audioWritten();\n}\n` +
+    "function serveEncodes() {}\n" +
+    "function useEncoderThread() {}\n" +
+    "function stopEncodes() {}\n\n";
+  return source.slice(0, start) + block + source.slice(end);
+}
+
+/**
+ * Create the headless-testable audio seam for one extraction run.
+ *
+ * writeAudio(pcm, base, kind) follows the desktop contract: it returns the
+ * extension synchronously ("m4a" when AAC is enabled, else "wav", with the WAV
+ * bytes written immediately via encodeWavFallback). In the AAC path the encode
+ * job is started immediately and awaited by audioWritten() (called by the
+ * extractor after every step and by its completed-message path). With
+ * includeMusic false, kind === "music" throws so the extractor's own
+ * try/catch skips the entry and no music file or audio.json music entry is
+ * produced.
+ */
+export function createAudioSeam(options = {}) {
+  const aac = Boolean(options.aac);
+  const includeMusic = options.includeMusic !== false;
+  const writeFile = options.writeFile;
+  if (typeof writeFile !== "function") {
+    throw new TypeError("createAudioSeam: writeFile is required");
+  }
+  const encodeAac = options.encodeAac ?? encodeAacM4a;
+  const encodeWav = options.encodeWav ?? encodeWavFallback;
+  const warn = options.warn ?? ((message) => console.warn(message));
+
+  const ext = audioExtension(aac);
+  let pending = [];
+
+  function writeAudio(pcm, base, kind) {
+    if (!includeMusic && kind === "music") {
+      throw new Error("music excluded (includeMusic=false)");
+    }
+    if (!aac) {
+      const wav = encodeWav(pcm);
+      writeFile(`${base}.wav`, wav);
+      return "wav";
+    }
+    const bitrate = audioBitrate(kind, pcm.channels);
+    const job = Promise.resolve()
+      .then(() =>
+        encodeAac({
+          samples: pcm.data,
+          sampleRate: pcm.sampleRate,
+          channels: pcm.channels,
+          bitrate,
+          bitsPerSample: pcm.bitsPerSample,
+        }),
+      )
+      .then((bytes) => {
+        if (!bytes) throw new Error("AAC encoder is not supported");
+        writeFile(`${base}.${ext}`, bytes);
+      })
+      .catch((err) => {
+        warn(`${base}.${ext}: ${errorMessage(err)}`);
+      });
+    pending.push(job);
+    return ext;
+  }
+
+  async function audioWritten() {
+    const jobs = pending;
+    pending = [];
+    await Promise.all(jobs);
+  }
+
+  return {
+    aac,
+    includeMusic,
+    ext,
+    writeAudio,
+    audioWritten,
+    pendingCount: () => pending.length,
+  };
+}
+
+/**
+ * Use the caller-provided generation name or allocate a new empty generation
+ * directory via newGeneration(). Never writes d2/active.json (activation is the
+ * setup-deps caller's job after done).
+ */
+export async function resolveGeneration(rootHandle, supplied) {
+  if (supplied === undefined || supplied === null) return await newGeneration(rootHandle);
+  if (typeof supplied !== "string") throw new TypeError("extractor: gen must be a string");
+  return supplied;
 }
 
 // --- Minimal Buffer for the bundled extractor (Buffer.from/alloc/toString) ---
@@ -897,7 +1156,7 @@ function makeRequire(modules) {
   };
 }
 
-function createHostPort() {
+function createHostPort(doneInfo = {}) {
   const incoming = [];
   let onDone = null;
 
@@ -908,7 +1167,7 @@ function createHostPort() {
         postToHost({ type: "progress", message });
       } else if (message.type === "done") {
         const count = Array.isArray(message.steps) ? message.steps.length : 0;
-        const finish = () => postToHost({ type: "done", count });
+        const finish = () => postToHost({ type: "done", count, ...doneInfo });
         if (onDone) Promise.resolve().then(onDone).then(finish, (err) => postToHost({ type: "error", message: errorMessage(err) }));
         else finish();
       } else if (message.type === "error") {
@@ -951,6 +1210,20 @@ function createHostPort() {
   return port;
 }
 
+function createSyncRuntime({ sab, rootHandle, gen, includeMusic, aac }) {
+  const opfsWriter = createOpfsWriter(rootHandle, gen);
+  const writer = createMusicFilteredWriter(opfsWriter, includeMusic);
+  const createFs = createSyncFs(sab, writer, rootHandle);
+  const fs = includeMusic ? createFs.fs : audioManifestFilteredFs(createFs.fs);
+  const { flushWrites } = createFs;
+  const audioSeam = createAudioSeam({
+    aac,
+    includeMusic,
+    writeFile: (file, bytes) => fs.writeFileSync(file, bytes),
+  });
+  return { fs, flushWrites, audioSeam };
+}
+
 async function resolveOutputRoot(options) {
   const supplied =
     options.root ??
@@ -970,6 +1243,8 @@ async function runExtractor(message) {
   const options = message.options ?? {};
   const names = Array.isArray(message.names) ? message.names.map((name) => String(name)) : [];
   const mode = message.mode ?? options.mode ?? (names.length > 0 ? "parts" : "all");
+  const includeMusicOption = message.includeMusic ?? options.includeMusic;
+  const includeMusic = includeMusicOption === undefined ? true : Boolean(includeMusicOption);
 
   const sab =
     message.sab ??
@@ -981,23 +1256,41 @@ async function runExtractor(message) {
     options.sharedBuffer;
   if (!sab) throw new Error("extractor: start message is missing the broker SharedArrayBuffer");
 
+  // Probe AAC before extraction: real short encode check, never spawns a
+  // system converter. Without AAC the extractor writes PCM .wav instead.
+  const aac = await probeAacEncoder();
+  if (!aac) console.warn(AUDIO_WAV_SIZE_WARNING);
+
   const rootHandle = await resolveOutputRoot({
     root: message.root ?? message.outputRoot ?? message.rootHandle ?? options.root ?? options.outputRoot ?? options.rootHandle,
   });
-  const writer = createOpfsWriter(rootHandle);
-  const { fs, flushWrites } = createSyncFs(sab, writer, rootHandle);
+  const gen = await resolveGeneration(rootHandle, message.gen ?? options.gen);
+  const { fs, flushWrites, audioSeam } = createSyncRuntime({
+    sab,
+    rootHandle,
+    gen,
+    includeMusic,
+    aac,
+  });
 
   if (typeof globalThis.Buffer === "undefined") globalThis.Buffer = BrowserBuffer;
 
-  const port = createHostPort();
+  const port = createHostPort({
+    gen,
+    audio: audioExtension(aac),
+    includeMusic,
+    ...(aac ? {} : { warning: AUDIO_WAV_SIZE_WARNING }),
+  });
   port._setOnDone(flushWrites);
 
+  const useWorkers = options.workers !== false && typeof globalThis.Worker === "function";
+  const lanes = Math.min(4, Math.max(1, Math.round(Number(options.lanes) || 4)));
   const env = {
-    D2_AUDIO: "wav",
+    D2_AUDIO: audioExtension(aac),
     D2_COMPRESSION: options.compression ?? "fast",
     NODE_ENV: "production",
-    D2_WORKERS: "0",
-    D2_LANES: "0",
+    D2_WORKERS: useWorkers ? "1" : "0",
+    D2_LANES: useWorkers ? String(lanes) : "0",
   };
   const argv = ["node", WORKER_FILE, mode, INSTALL_ROOT, OUT_ROOT, ...names];
   const { processShim, messageListeners } = createProcessShim(port, argv, env);
@@ -1006,23 +1299,19 @@ async function runExtractor(message) {
     port._dispatch(data);
   };
 
-  const workerThreads = {
-    isMainThread: true,
-    workerData: undefined,
+  const workerThreads = createWorkerThreadsShim({
     parentPort: port,
-    threadId: 0,
-    Worker: class Worker {
-      constructor() {
-        throw new Error("worker_threads.Worker is not available in the browser extractor");
-      }
+    postHost: (msg) => postToHost(msg),
+    workerUrl: nestedWorkerUrl(),
+    sabSize: NESTED_SAB_SIZE,
+    init: {
+      gen,
+      includeMusic,
+      compression: options.compression ?? "fast",
+      aac,
+      rootHandle,
     },
-    MessageChannel: class MessageChannel {
-      constructor() {
-        throw new Error("worker_threads.MessageChannel is not available in the browser extractor");
-      }
-    },
-    receiveMessageOnPort: () => undefined,
-  };
+  });
 
   const modules = {
     fs,
@@ -1030,7 +1319,7 @@ async function runExtractor(message) {
     url: urlShim,
     zlib,
     timers: timersShim,
-    os: osShim,
+    os: browserOs(),
     worker_threads: workerThreads,
     crypto: cryptoShim,
     child_process: childProcessShim,
@@ -1041,7 +1330,7 @@ async function runExtractor(message) {
 
   const response = await fetch(WORKER_FILE);
   if (!response.ok) throw new Error(`extractor: failed to fetch ${WORKER_FILE}: HTTP ${response.status}`);
-  const source = await response.text();
+  const source = applyLaneSeam(applyAudioSeam(await response.text()));
 
   const moduleObject = { exports: {} };
   const factory = new Function(
@@ -1051,17 +1340,111 @@ async function runExtractor(message) {
     "__dirname",
     "__filename",
     "process",
+    AUDIO_SEAM_PARAM,
     `${source}\n//# sourceURL=${WORKER_FILE}`,
   );
-  factory(require, moduleObject, moduleObject.exports, "/", WORKER_FILE, processShim);
+  factory(require, moduleObject, moduleObject.exports, "/", WORKER_FILE, processShim, audioSeam);
+  return processShim;
+}
+
+async function runThreadWorker(message) {
+  if (!message.workerData?.extractLane) throw new Error("extractor: unsupported thread role");
+  const rootHandle = await resolveOutputRoot({ rootHandle: message.rootHandle });
+  const gen = await resolveGeneration(rootHandle, message.gen);
+
+  let runtimeFlush = null;
+  const lanePort = createLaneParentPort({
+    post: (msg) => postToHost(msg),
+    flushWrites: () => (runtimeFlush ? runtimeFlush() : undefined),
+  });
+
+  const includeMusic = message.includeMusic !== false;
+  const compression = message.compression ?? "fast";
+  const aac = Boolean(message.aac);
+  const runtime = createSyncRuntime({
+    sab: message.sab,
+    rootHandle,
+    gen,
+    includeMusic,
+    aac,
+  });
+  runtimeFlush = runtime.flushWrites;
+
+  if (typeof globalThis.Buffer === "undefined") globalThis.Buffer = BrowserBuffer;
+
+  const env = {
+    D2_AUDIO: audioExtension(aac),
+    D2_COMPRESSION: compression,
+    NODE_ENV: "production",
+    D2_WORKERS: "1",
+    D2_LANES: "0",
+  };
+  const argv = ["node", WORKER_FILE, "all", INSTALL_ROOT, OUT_ROOT];
+  const { processShim } = createProcessShim(lanePort, argv, env);
+
+  const workerThreads = createWorkerThreadsShim({
+    parentPort: lanePort,
+    isMainThread: false,
+    workerData: message.workerData,
+  });
+
+  const modules = {
+    fs: runtime.fs,
+    path: pathShim,
+    url: urlShim,
+    zlib,
+    timers: timersShim,
+    os: browserOs(),
+    worker_threads: workerThreads,
+    crypto: cryptoShim,
+    child_process: childProcessShim,
+    readline: readlineShim,
+    stream,
+  };
+  const require = makeRequire(modules);
+
+  const response = await fetch(WORKER_FILE);
+  if (!response.ok) throw new Error(`extractor: failed to fetch ${WORKER_FILE}: HTTP ${response.status}`);
+  const source = applyLaneSeam(applyAudioSeam(await response.text()));
+
+  const moduleObject = { exports: {} };
+  const factory = new Function(
+    "require",
+    "module",
+    "exports",
+    "__dirname",
+    "__filename",
+    "process",
+    AUDIO_SEAM_PARAM,
+    `${source}\n//# sourceURL=${WORKER_FILE}`,
+  );
+  activeThreadPort = lanePort;
+  try {
+    factory(require, moduleObject, moduleObject.exports, "/", WORKER_FILE, processShim, runtime.audioSeam);
+  } catch (err) {
+    activeThreadPort = null;
+    throw err;
+  }
   return processShim;
 }
 
 let started = false;
+let threadStarted = false;
 let activeProcess = null;
+let activeThreadPort = null;
 
 async function handleHostMessage(data) {
   if (!data || typeof data !== "object") return;
+  if (data.type === "thread-init") {
+    if (threadStarted) return;
+    threadStarted = true;
+    try {
+      await runThreadWorker(data);
+    } catch (err) {
+      postToHost({ type: "error", error: { message: errorMessage(err) } });
+    }
+    return;
+  }
   if (data.type === "start") {
     if (started) return;
     started = true;
@@ -1073,13 +1456,16 @@ async function handleHostMessage(data) {
     return;
   }
   if (activeProcess?._dispatchMessage) activeProcess._dispatchMessage(data);
+  else activeThreadPort?._dispatch(data);
 }
 
+// Only start listening when this module actually runs as a worker (browser
+// Worker/SharedWorker); importing it in Node for tests stays side-effect free.
 if (typeof globalThis.addEventListener === "function") {
   globalThis.addEventListener("message", (event) => {
     void handleHostMessage(event.data);
   });
-} else if ("onmessage" in globalThis) {
+} else if (typeof globalThis.postMessage === "function" && "onmessage" in globalThis) {
   globalThis.onmessage = (event) => {
     void handleHostMessage(event.data);
   };

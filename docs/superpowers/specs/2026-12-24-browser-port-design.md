@@ -1,8 +1,30 @@
 # D2 Survivors browser port - design
 
-Status: revised after builder check. Date: 2026-12-24. **This is a fork**: client, server
+Status: **v3** (2026-12-24). Supersedes v1/v2 where they differ. Date: 2026-12-24. **This is a fork**: client, server
 and build identities are ours. The stock build 2026.1222.1 (`20261222.1 ·64d7f79a4`;
 `app.asar` sha256 pin in AGENTS.md) is only the starting point the fork was cut from.
+
+**v3 decisions** (the binding rules; see `docs/superpowers/plans/2026-12-24-browser-port-v3-plan.md`):
+
+- **No game files on any server.** The private server stores only an account attestation
+  flag `{manifestHash, build, installKind, at}` (the "extracted once" legal record) and
+  relays small signaling JSON. Assets live in device OPFS only.
+- **OPFS generations.** `d2/active.json` = `{build, manifestHash, gen, at}` is written
+  last (activation); data lives in `d2/g-<ts>/<path>`; the service worker answers
+  `/d2/*` from the active generation only, with no network fallback. Extraction,
+  import and seed write a new generation and activate the pointer last; failed runs
+  leave the old generation active.
+- **Pack format `d2s-asset-pack/1`.** A deterministic zip with root `manifest.json` +
+  `/d2/`-relative files, used for P2P transfer and manual download/import.
+- **P2P asset sync.** Client-to-client WebRTC DataChannel transfer with a `ws`
+  signaling server on the private server at `/ws-signal`; a manual `.zip` download/import
+  fallback always works. No TURN.
+- **Audio: AAC-LC `.m4a`** via WebCodecs `AudioEncoder` (`mp4a.40.2`) + vendored MIT
+  `mp4-muxer`; if unsupported, fall back to PCM `.wav` with a size warning and a
+  "no music" toggle. No `afconvert`/`ffmpeg`.
+- **De-minified client source.** The fork serves, patches and deploys
+  `work/deminified/web` (built by `tools/deminify` from the player's own extract,
+  gitignored) - never the shipped minified bundle. Game files are never committed.
 
 ## 1. Intent and the why
 
@@ -64,11 +86,12 @@ not game code.
 - **G8 - Touch-optimized.** Phones and tablets are first-class: landscape-first
   play, safe areas, gesture handling, HUD scaling and touch-sized targets - without
   editing the game bundle.
-- **G9 - Cross-device files.** Once an account has proven it extracted the files
-  from an installation, other devices on that account use the server's copy
-  instead of re-extracting: assets are local-first then server-streamed, data
-  JSONs always come from the server; a browser that already has the assets keeps
-  using them.
+- **G9 - Cross-device assets without server storage.** No game files are stored on any
+  server. Assets move device-to-device over a client-to-client WebRTC P2P transfer
+  signaled by the private server (`/ws-signal`), with a downloadable `.zip` pack and
+  manual file import as the always-available fallback. A browser that already has the
+  assets keeps using its active OPFS generation. Data JSONs are part of the pack and
+  the active generation (the service worker serves `/d2/*` from OPFS only).
 - **G7 - One command.** One command serves everything; the online target is
   configured with `--api-base`.
 
@@ -110,12 +133,24 @@ Anti-goals (failure even if it works):
 - COOP/COEP are set on the setup page only (SharedArrayBuffer for the extraction
   worker), never on the game page (Turnstile and third-party scripts break under
   COEP).
-- Repo rules: no CI/lint; Node code tested with `node --test`; commit prefixes;
-  stage only task paths. Node is only the static origin, the proxy and the unit-test
-  runner - never a runtime for game code.
+- **No game files on any server.** The private server keeps only the account
+  attestation flag `{manifestHash, build, installKind, at}` and relays signaling
+  messages; assets live in device OPFS only.
+- **De-minified client source.** `work/deminified/web` (gitignored) is the served,
+  patched and deployed client; patch via build-time transforms with anchors that throw
+  when missing - never hand-edit `work/deminified/web` and never commit game files.
+- **OPFS generations.** `d2/active.json` + `d2/g-<ts>/<path>`; pointer activated last;
+  failed writes leave the old generation active; the service worker serves the active
+  generation only.
+- **Pack format `d2s-asset-pack/1`** for P2P and manual download/import; fflate
+  streaming; level 0 binaries, level 6 JSON; reject traversal, duplicates, missing or
+  extra entries, size/SHA-256 mismatch.
+- **Documents:** repo rules: no CI/lint; Node code tested with `node --test`; commit
+  prefixes; stage only task paths. Node is only the static origin, the proxy and the
+  unit-test runner - never a runtime for game code.
 - Deployment split: static site on Cloudflare Pages (the client origin), dynamic JS
-  on the user's Linux server (auth, replay leases, CORS). The Linux server serves no
-  game assets.
+  on the user's Linux server (auth, replay leases, CORS, `/ws-signal` signaling). The
+  Linux server serves no game assets.
 - Extracted JS/HTML is untrusted data: read it, never execute it blindly.
 
 ## 5. Verified facts this design rests on
@@ -182,11 +217,12 @@ Two deployables in production, one process in development:
   *client origin*); OPFS, the service worker and the gate live here. Keeping the
   bulk here keeps the Linux server's bandwidth to API calls only.
 - **Dynamic server - the user's Linux server.** The private server (`d2s/`):
-  auth, saves, runs, leaderboard, replay lease/submit, and CORS for the client
-  origin. It serves no game assets.
+  auth, saves, runs, leaderboard, replay lease/submit, CORS for the client
+  origin, account attestation, and the `/ws-signal` WebSocket signaling relay for
+  P2P asset sync. It stores and serves no game assets.
 - **Development harness** `tools/browser/serve.mjs` (Node 26, zero deps) plays
   every role at once at `http://127.0.0.1:5299`: static files, proxy (optional),
-  shim.
+  signaling, replay fixture, shim.
 
 The browser therefore makes real cross-site requests to the private server: it
 answers CORS for the client origin, and auth is its own Better Auth flow (cookies
@@ -201,13 +237,18 @@ GET /play/*            -> extracted/desktop/dist/web/play/*  (index.html transfo
 GET /setup.html        -> extracted/desktop/dist/setup/*      (setup UI, COOP/COEP, 7.8)
 GET /assets/* /download/* /wiki/* -> as in web/
 GET /kit/*             -> extracted/desktop/dist/replay-kit/*
-GET /d2/*              -> service worker: OPFS (extracted in the browser, 7.6)
+GET /d2/*              -> service worker: active OPFS generation (no network fallback)
 GET /sw.js /shim/* /boot.js -> tools/browser/shim/*
+GET /shim/sync.html    -> P2P send/receive + manual pack import page
 ALL /v1/* /auth/*      -> dev proxy to the private server (--api-base, dev only)
+WS  /ws-signal         -> dev signaling relay (lib/signaling-dev.mjs)
 ```
 
 Flags: `--port`, `--web`, `--kit`, `--api-base <url>` (the private server origin the
-served JS is rewritten to; the dev proxy target).
+served JS is rewritten to; the dev proxy/signaling target), `--build`.
+
+Setup routes use `extracted/desktop/dist/setup/`; COOP/COEP are set on
+`/setup.html` and `/setup/*` only.
 
 ### 7.2 Boot, the gate, and the HTML transform
 
@@ -227,12 +268,12 @@ if (!ok) location.replace("/setup.html");
 else import(window.__d2GameModule);   // the stock bundle, untouched
 ```
 
-The service worker (`/sw.js`, scope `/`) answers `/d2/*` from the source chosen in
-7.6: local OPFS if present, else the signed-in account's shared manifest, else
-`404` so the game's own data check fails closed (on phones, with no local files,
-`initShim` resolves the account-backed source before returning). A dev-only
-browser seed page (`/shim/seed.html`) can import a folder into OPFS for
-development and tests; `/play/` still goes through the gate.
+The service worker (`/sw.js`, scope `/`) answers `/d2/*` from the active OPFS
+generation only (`d2/active.json` -> `d2/g-<ts>/<path>`), with no network
+fallback; a missing active pointer or file answers `404` so the game's own data
+check fails closed. A dev-only browser seed page (`/shim/seed.html`) can import a
+zip into a new generation for development and tests; `/play/` still goes through
+the gate. `boot.js` routes `?sync=<code>` to `/shim/sync.html` before the gate.
 
 ### 7.3 The bridge shim
 
@@ -316,32 +357,26 @@ Browser kit execution:
   `worker.mjs` on the same envelope is the oracle by hand, not a committed corpus.
 - Playback rendering is out of scope: this delivers replay execution on clients.
 
-### 7.6 Game data roots
+### 7.6 Game data root: OPFS generations
 
-One namespace, `/d2/`, answered by the service worker per file kind:
+One namespace, `/d2/`, answered by the service worker from the **active OPFS
+generation** with no network pass-through:
 
-- **Data JSONs (`.json`) - always from the server.** Never written to, read from
-  or persisted in local storage. The service worker fetches them from the origin
-  (static data on Pages) / the signed-in account's manifest, build-matched, so a
-  build update never leaves stale data behind. This includes both the extracted
-  game tables (`items.json`, `itemstats.json`, `monsters.json`, ...) and the
-  sprite metadata JSONs.
-- **Assets (`.bin`, `.png`, audio, fonts) - local first, then server.** If the
-  device has them in OPFS (extracted locally or imported) they are used as-is;
-  otherwise (phones) the service worker proxies
-  `<api>/v1/files/<manifestHash>/<path>` with the session token - content-
-  addressed, so responses are immutable and the browser's HTTP cache holds them.
-- **Gate**: no local asset manifest and no signed-in account with the files flag
-  - boot sends the browser to `/setup.html`.
-
-Consequence: a play session needs the server reachable for its JSON data (or the
-browser's own HTTP cache of them); the heavy assets keep working from local
-storage regardless. Desktops extract locally and keep only the assets in OPFS;
-phones default to server-backed assets (a ~1 GB OPFS tree does not fit mobile
-browser quotas). A "download for offline assets" action can materialize them
-wherever storage allows. Local assets are only replaced by an explicit refresh; a
-dev-only seed page (`/shim/seed.html`) can import assets (or an overlay directory)
-into OPFS, later imports winning, mirroring `mods/sync.py`'s replacement model.
+- **Layout.** `d2/active.json` = `{build, manifestHash, gen, at}` is the active
+  pointer, written last (activation). Data lives at `d2/g-<ts>/<path>`. On
+  activation, older `g-*` generations are deleted; a failed extraction/import
+  leaves the old pointer active.
+- **Data JSONs are part of the generation.** The service worker no longer
+  splits `.json` from assets: every `/d2/*` request reads `active.json`, then
+  `d2/<gen>/<d2OpfsPath>` and serves it with a content type, or `404`.
+- **Gate.** No active pointer with a `manifestHash` means boot sends the browser
+  to `/setup.html` (or to sync for `?sync=`). Extraction, pack import and seed
+  all write a new generation and call `activate()` last.
+- **Cross-device.** There is no server copy. A device without assets receives a
+  `d2s-asset-pack/1` zip either over WebRTC P2P (signaled through the private
+  server's `/ws-signal`) or through the manual download/import fallback; both
+  write a new generation and activate it. A dev-only seed page can import a
+  directory zip into a generation.
 
 `find_data_dir()` precedence in `tools/d2s_items.py` stays untouched for the bot.
 
@@ -358,19 +393,22 @@ Run the shipped `extract-worker.cjs` unmodified inside a Web Worker:
   isolation on `/setup.html` (COOP/COEP: `credentialless` if a third-party script
   must load, else `require-corp`).
 - **Output FS.** `writeFileSync`/`mkdirSync` -> OPFS `FileSystemSyncAccessHandle`
-  (synchronous inside a worker). Only assets are kept: the extracted `.json` data
-  files are hashed for the manifest/attestation and then discarded - play reads
-  data from the server (7.6).
+  (synchronous inside a worker), written into a new `d2/g-<ts>/` generation; the
+  caller calls `activate()` on `done`. Safari pre-26 writes OPFS only via
+  `createSyncAccessHandle` in a dedicated worker (the import/extract worker is one).
+- **Audio.** AAC-LC `.m4a` via WebCodecs `AudioEncoder` (`codec: "mp4a.40.2"`,
+  music 72 kbps, sfx 64 kbps/channel) muxed with the vendored MIT `mp4-muxer`
+  (faststart); `audio.json` gets `.m4a` paths. Probe with a real short encode
+  first; if unsupported fall back to PCM `.wav` with the size warning (~2.1 GB
+  vs ~1 GB) and a "no music" (`includeMusic: false`) toggle. No `afconvert` or
+  `ffmpeg` anywhere.
 - **Other shims.** `zlib` -> sync inflate/deflate, `crypto` -> sync md5/sha in JS,
   `worker_threads` -> Web Workers or forced single-threaded mode,
   `os.availableParallelism` -> `navigator.hardwareConcurrency`, `path`/`url` as in
-  7.5, and `afconvert` -> no system converter exists in a browser: write WAV by
-  default (the game plays WAV the same way - it is what Windows/Linux already get),
-  or WebCodecs `AudioEncoder` (Opus/AAC) where the browser supports it, to keep
-  file sizes down. This is identical on every OS, including macOS: no part of this
-  port uses `afconvert`.
+  7.5. No system converter exists in a browser; `afconvert`/`ffmpeg` are never used
+  on any OS, including macOS.
 - **Messages.** The worker's `progress`/`at`/`done` IPC messages are forwarded to
-  the setup page as `setup:progress`.
+  the setup page as `setup:progress`; on `done` the generation is activated.
 - **Exclusivity.** No Node-side extraction exists. The product path and its e2e
   checks are browser-only; pure modules (manifest, broker protocol) are unit-tested
   in Node.
@@ -380,9 +418,11 @@ Run the shipped `extract-worker.cjs` unmodified inside a Web Worker:
 `extracted/desktop/dist/setup/` is served at `/setup.html` (with its assets) and
 driven by the full `d2desktop` shim (7.3): state shape from `main.cjs`'s
 `setup:state`, folder pick, prepare/extract with progress, cancel, play. The gate
-redirects here whenever the browser has no data source - no local manifest and no
-signed-in account with the files flag. On a phone, the setup page's first action
-is sign-in, after which the account-backed source (7.6) is used.
+redirects here whenever the browser has no active OPFS generation. After a
+successful local extraction the shim records the account attestation (best
+effort; no-op signed out), then offers the sync/export flow (`/shim/sync.html`)
+and an add-to-home-screen step for phones. Phones normally receive the pack
+instead of extracting (P2P `?sync=<code>` or manual `.zip` import).
 
 ### 7.9 Online target, the base rewrite and the fork build
 
@@ -411,8 +451,8 @@ auth flow and build ids are ours; they need not match the stock server's.
   a mismatch means the server refuses (`426`-style) and the client disables online
   and prompts a reload via `d2update`. Offline play ignores builds entirely - the
   player runs whatever data they have. The replay kit fetched for a job is the one
-  the server names for the job's build; the data JSONs are served by the server at
-  that same build.
+  the server names for the job's build; the data JSONs come from the device's
+  active OPFS generation.
 
 ### 7.10 Touch optimization (phones + tablets)
 
@@ -434,38 +474,56 @@ the setup page gets the same stylesheet.
   for inputs).
 - **Extraction on touch devices.** Android/Chromium can pick a folder via
   `<input webkitdirectory>`; iOS has neither a directory picker nor
-  `webkitdirectory`. Phones normally do not extract at all: after login with an
-  account that has the files flag they use the server-backed data root (7.6). The
-  legal gate is the account's proof, not the device's storage.
+  `webkitdirectory`. Phones normally do not extract: they receive the asset pack
+  by P2P (`?sync=<code>`) or by importing a `.zip` pack (7.11). Phone fit checks
+  `navigator.storage.estimate()` against the announced total bytes, catches
+  `QuotaExceededError`, and shows an add-to-home-screen step after `pack-done`.
 - **Replay verification on battery.** One lease at a time on slower hardware; honor
   the game's `free` signal and the Battery API where available.
 
-### 7.11 Account file sync (shared, content-addressed)
+### 7.11 P2P asset sync, the pack format, and attestation
 
-The extracted data is large (~985 MB over 17,395 files on a real install) but it
-is the same game data for everyone, so the server keeps ONE copy and accounts
-reference it.
+The extracted data is large (~985 MB over 17,395 files on a real install) and it
+is the same game data for everyone. **No game files are stored on any server.**
 
-- **Proof first (legal, not technical).** The files requirement is legal: an
-  account may only be linked to a manifest after its client extracted the files
-  from an installation itself. `POST /v1/files` carries the manifest plus the
-  extraction attestation (time, install kind, build), and downloads require that
-  attestation - no account gets the archive without having had the files at
-  least once.
-- **Manifest.** The setup page builds a manifest (path, size, sha256 per file;
-  build id) and hashes it. The manifest is over the full extraction (data JSONs
-  included) as the proof; local storage keeps assets only (7.6).
-- **Download on login.** On a device with no local assets: after sign-in, read the
-  account's manifest hash. Assets are fetched per file through the service worker
-  as the game loads them, or optionally downloaded whole for offline use.
-- **Costs.** One archive on disk per distinct manifest (usually one per game
-  build); phones pull per-file traffic, measured in tens of MB per play session
-  and HTTP-cached after. Sharing across users is deliberate: the content is the
-  same extracted game data, and only accounts linked to a manifest can fetch it.
-  Backing the archive with Cloudflare R2 (zero egress) keeps the Linux box's
-  bandwidth tiny - important now that phones read from the server.
-- **Server work.** These endpoints are a companion addition to the private-server
-  plan, like the replay lease endpoints (7.9).
+- **Proof first (legal, not technical).** After a successful *local extraction*
+  the client calls `POST /v1/files/attest {manifestHash, build, installKind, at}`
+  (best effort, bearer token from the online session; no-op when signed out). The
+  server records only that flag on the account and exposes it in `/v1/me`'s
+  `account.files`. It is not called after P2P receive or zip import.
+- **Pack format `d2s-asset-pack/1`.** Root `manifest.json`
+  (`{format, build, totalBytes, files:[{path, size, sha256}]}`, sorted) plus
+  files at their `/d2/`-relative paths. Deterministic (sorted entries, mtime 0);
+  fflate streaming (`Zip`/`Unzip`); level 0 for binaries (`.bin` is zlib, `.png`
+  already compressed), level 6 for `.json`. One codec serves P2P and manual
+  download/import. Import rejects traversal (`..`, leading `/`, `\`, NUL),
+  duplicates, missing/extra entries, and size or SHA-256 mismatch; a failed
+  import leaves the old generation active.
+- **P2P transport.** Signaling is the only new server duty: a `ws` WebSocket
+  server on the private server at `/ws-signal` (`noServer`, `maxPayload 16 KB`):
+  `Map<roomId, {sender, receiver?, expiresAt}>`, 6-char codes from
+  `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`, 120 s TTL, 30 s `unref()` sweep, cleanup on
+  close, messages `CREATE_ROOM`/`ROOM_CREATED`/`JOIN_ROOM`/`PEER_JOINED`/`SIGNAL`/
+  `ERROR`, 20 conn/min/IP, Origin allowlist (`D2S_WEB_ORIGINS` + localhost).
+  WebRTC uses STUN `stun:stun.l.google.com:19302` and
+  `stun:stun.cloudflare.com:3478`; no TURN. DataChannel ordered, chunks =
+  `min(pc.sctp.maxMessageSize, 65536)`, pause above 1 MB buffered, resume at
+  256 KB; `META{totalBytes, version, manifestHash, offset, range?}` text ->
+  binary chunks -> `EOF`; close WS when `connectionState === "connected"`; 8 s
+  no-peer/connect timeout falls back to manual import. Optional parallel
+  `RTCPeerConnection`s tagged `{pc: n}` (default 1; 2-4 only if a 5 s benchmark
+  is under 3 MB/s); resume from the last verified boundary; warn when the
+  selected candidate pair is not host.
+- **Sync page `/shim/sync.html`.** Desktop send mode: create room, show QR of
+  `${origin}/?sync=<roomId>` plus the 6-char code, live state, and **Download
+  .zip Pack**. Mobile receive mode: `?sync=XXXXXX` joins and receives
+  automatically, checks `navigator.storage.estimate()` against
+  `META.totalBytes` (catches `QuotaExceededError`), shows progress, an
+  add-to-home-screen step if not standalone, then `/play/`. Always available and
+  on any P2P failure: **Import .zip File** via the same worker import path, and
+  manual 6-char code entry.
+- **Server work.** The signaling host is a companion addition to the
+  private-server plan; the old archive/upload/serve-file endpoints are removed.
 
 ## 8. Decisions I made (check these while reading)
 
@@ -478,22 +536,24 @@ reference it.
 - No replay parity harness: server acceptance of verdicts on other people's real
   replays is the correctness check (the Node worker stays the manual oracle when
   debugging).
-- `/d2/` is one namespace with two kinds: JSON data always from the server (never
-  stored locally); assets local-first then server. Local storage holds assets only.
+- `/d2/` is one namespace served from the active OPFS generation only (no network
+  fallback); data JSONs and assets live together in a generation.
 - Extraction reuses `extract-worker.cjs`; no CASC/MPQ reimplementation.
+- No game files on any server: only the account attestation flag is recorded; P2P
+  asset sync relays small signaling JSON through the private server's `/ws-signal`.
+- Cross-device transfer uses the `d2s-asset-pack/1` zip codec for both P2P and
+  manual download/import; failed imports leave the old generation active.
 - Touch optimization is injected CSS/JS from the shim, never a game-bundle edit;
-  phones and tablets share one landscape-first layout.
-- Local OPFS assets win over the server copy whenever the device has them. A
-  device with none (a phone) streams assets from the server once signed in to an
-  account that extracted once (legal requirement, not technical).
-- The account file archive is the extracted tree, compressed and content-addressed
-  by manifest hash on the private server (one shared copy, the account holds a
-  reference); devices fetch assets per file, phones never need a local copy, and a
-  desktop can optionally download assets whole for offline use.
-- Browser audio: WAV by default, WebCodecs encoding where available; no part of the
-  port uses `afconvert`. macOS browsers are fully supported.
-- Everything runs in the browser; Node is only the static origin, the proxy and the
-  unit-test runner.
+  phones and tablets share one landscape-first layout, plus an add-to-home-screen
+  step and Safari's worker-only OPFS write path.
+- Browser audio: AAC-LC `.m4a` via WebCodecs + vendored `mp4-muxer`; fallback PCM
+  `.wav` with a size warning and "no music" toggle; no part of the port uses
+  `afconvert`/`ffmpeg`.
+- The served client is the de-minified `work/deminified/web` tree; build-web
+  patches it with anchored transforms and Pages deploys the result. Never the
+  shipped minified bundle, never committed game files.
+- Everything runs in the browser; Node is only the static origin, the proxy, the
+  signaling/replay dev harness and the unit-test runner.
 
 ## 9. Left to the builder
 
@@ -511,16 +571,17 @@ reference it.
 
 ## 10. Test strategy
 
-- `node --test tools/browser/test/`: the HTML transform against the real
-  `play/index.html`; `/d2/` precedence/overlay resolution; shim storage mirror;
-  import-rewrite function; the API base rewrite; manifest writer; dev proxy routing.
-- Browser smoke (agent-browser against the dev server): boot reaches the main menu;
-  the gate redirects to setup when OPFS is empty; with seeded data an offline run
-  starts and a save survives reload.
-- Touch smoke: agent-browser with a phone viewport + touch emulation on `/play/`
-  and `/setup.html` (layout, hit targets, no page scroll/zoom).
-- File sync: manifest/hash round-trip and archive import unit-tested; e2e upload
-  then download on a fresh origin (skipped without an online session).
+- `node --test tools/browser/test/`: pack round-trip/traversal/hash-mismatch/generation
+  activation, service worker generation paths, signaling core, sync state machine,
+  audio wrapper (stubbed encoder + WAV fallback), transforms/build-web, proxy, setup
+  routes, attestation, bridges, replay, extractor seam.
+- Real-device spike (not a task gate): desktop Chrome -> iPhone Safari 100 MB
+  WebRTC benchmark (64 KB frames, 1 vs 2 connections), synthetic 1 GB OPFS
+  write/quota check, AAC `.m4a` `<audio>` playback.
+- Browser smoke (agent-browser against the dev server): boot reaches the main menu
+  from a seeded generation; the gate redirects to setup when OPFS is empty; save
+  survives reload; replay fixture; touch class; sync page in two contexts; manual
+  zip import.
 - Replay e2e: real leased replays run in the browser worker and the server accepts
   the verdicts (skipped without an online session).
 - Extraction: browser e2e from a picked install when present (skipped otherwise);
@@ -543,10 +604,9 @@ reference it.
   endpoints added to the private server.
 - **M4 - In-browser extraction + gate.** Sync-FS broker, OPFS output, setup UI with
   the full `d2desktop` shim, the boot gate; extraction from the local D2R install
-  verified end to end. Account file sync (upload once, download on another device)
-  rides along once the private-server endpoints exist.
+  verified end to end. OPFS generations and pack export/import ride along.
 - **M5 - Touch optimization.** Injected touch layer on play + setup, phone/tablet
-  smoke tests, account-archive import on devices without a picker.
+  smoke tests, P2P pack receive + manual zip import on devices without a picker.
 - **M6 - Packaging and docs.** Pages deploy config, Linux service docs, one-command
   dev serve, README (incl. the private-server and Pages deploy steps), brain note,
   tests green.

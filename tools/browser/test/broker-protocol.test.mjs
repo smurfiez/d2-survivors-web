@@ -47,6 +47,35 @@ test("64-bit offsets split into lo/hi", () => {
   assert.equal(decodeRequest(view).offset, offset);
 });
 
+test("decodeRequest copies shared path bytes instead of decoding a SharedArrayBuffer view", async () => {
+  // Browsers reject TextDecoder.decode() on a SharedArrayBuffer-backed view;
+  // Node accepts it, so emulate the browser's strictness on a fresh module instance.
+  const Original = globalThis.TextDecoder;
+  class BrowserTextDecoder extends Original {
+    decode(input, options) {
+      if (ArrayBuffer.isView(input) && input.buffer instanceof SharedArrayBuffer) {
+        throw new TypeError("The provided ArrayBufferView value must not be shared.");
+      }
+      return super.decode(input, options);
+    }
+  }
+  globalThis.TextDecoder = BrowserTextDecoder;
+  let mod;
+  try {
+    mod = await import(`../shim/extract/protocol.js?browser-textdecoder=${Date.now()}`);
+  } finally {
+    globalThis.TextDecoder = Original;
+  }
+  const view = mod.createView(new SharedArrayBuffer(128));
+  mod.encodeRequest(view, { op: mod.STAT, path: "/in/d2data.mpq" });
+  assert.deepEqual(mod.decodeRequest(view), {
+    op: mod.STAT,
+    path: "/in/d2data.mpq",
+    offset: 0,
+    length: 0,
+  });
+});
+
 test("bounds checks throw on overflow", () => {
   const small = createView(new SharedArrayBuffer(32));
   assert.throws(() => encodeRequest(small, { op: READ, path: "a" }), RangeError);

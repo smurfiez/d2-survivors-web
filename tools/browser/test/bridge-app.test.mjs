@@ -249,9 +249,11 @@ test("replays normalizes state like main.cjs", () => {
   assert.deepEqual(seen, []);
   target.d2app.replays({ on: true, free: 1, server: 5, build: "b", frameP95: Infinity });
   target.d2app.replays({ on: true, free: true, server: "s", build: "b", frameP95: 16.5 });
+  target.d2app.replays({ on: false, free: true, server: "s", build: "b", frameP95: 12 });
   assert.deepEqual(seen, [
     { on: true, free: false, server: null, build: "b", frameP95: null },
     { on: true, free: true, server: "s", build: "b", frameP95: 16.5 },
+    { on: true, free: true, server: "s", build: "b", frameP95: 12 },
   ]);
 });
 
