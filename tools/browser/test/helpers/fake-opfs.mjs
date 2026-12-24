@@ -184,15 +184,21 @@ function fakeFileHandle(root, path) {
 
     async getFile() {
       const bytes = root.files.get(path) ?? new Uint8Array(0);
-      return {
-        size: bytes.length,
+      const makeFile = (data) => ({
+        size: data.length,
         async arrayBuffer() {
-          return bytes.slice().buffer;
+          return data.slice().buffer;
         },
         async text() {
-          return new TextDecoder().decode(bytes);
+          return new TextDecoder().decode(data);
         },
-      };
+        slice(start = 0, end = data.length) {
+          const s = Math.max(0, Math.min(Number(start) || 0, data.length));
+          const e = Math.max(s, Math.min(Number(end) || data.length, data.length));
+          return makeFile(data.slice(s, e));
+        },
+      });
+      return makeFile(bytes);
     },
   };
 }

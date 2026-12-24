@@ -14,6 +14,7 @@ import {
   SYNC_FALLBACK_TIMEOUT_MS,
   addHomeSteps,
   checkQuota,
+  downloadPackFile,
   formatMB,
   formatProgress,
   importZipFile,
@@ -652,6 +653,162 @@ test("importZipFile handles error events without a message and onerror-only work
   onerror({ message: "legacy worker crash" });
   await assert.rejects(legacyPromise, /legacy worker crash/);
   assert.equal(terminated, true);
+});
+
+function makeExportWorker({ chunks = [], totalBytes = 0, error = null } = {}) {
+  const listeners = new Map();
+  const posted = [];
+  let terminated = false;
+  const dispatch = (type, event) => {
+    for (const fn of [...(listeners.get(type) ?? [])]) fn(event);
+  };
+  const worker = {
+    posted,
+    get terminated() {
+      return terminated;
+    },
+    addEventListener(type, fn) {
+      if (!listeners.has(type)) listeners.set(type, new Set());
+      listeners.get(type).add(fn);
+    },
+    removeEventListener(type, fn) {
+      listeners.get(type)?.delete(fn);
+    },
+    postMessage(message) {
+      posted.push(message);
+      if (message.type !== "export-start") return;
+      queueMicrotask(() => {
+        if (terminated) return;
+        if (error) {
+          dispatch("message", { data: { type: "error", message: error } });
+          return;
+        }
+        for (const chunk of chunks) {
+          dispatch("message", { data: { type: "chunk", data: chunk } });
+        }
+        dispatch("message", { data: { type: "export-done", manifestHash: "hash-export", totalBytes } });
+      });
+    },
+    terminate() {
+      terminated = true;
+    },
+  };
+  return worker;
+}
+
+test("downloadPackFile streams chunks to showSaveFilePicker writable without a parts array", async () => {
+  const writes = [];
+  const progress = [];
+  let closed = false;
+  let aborted = false;
+  const pickerCalls = [];
+  const worker = makeExportWorker({
+    chunks: [new Uint8Array([1, 2, 3]).buffer, new Uint8Array([4, 5]).buffer],
+    totalBytes: 99,
+  });
+  const result = await downloadPackFile({
+    createWorker: () => worker,
+    showSaveFilePicker: async (opts) => {
+      pickerCalls.push(opts);
+      return {
+        async createWritable() {
+          return {
+            async write(data) {
+              writes.push([...new Uint8Array(data)]);
+            },
+            async close() {
+              closed = true;
+            },
+            async abort() {
+              aborted = true;
+            },
+          };
+        },
+      };
+    },
+    onProgress: (event) => progress.push(event),
+    saveBlob: () => {
+      throw new Error("blob path must not be used when the picker exists");
+    },
+  });
+  assert.deepEqual(result, { saved: true, method: "file", bytes: 5, totalBytes: 99 });
+  assert.equal(pickerCalls.length, 1);
+  assert.equal(pickerCalls[0].suggestedName, PACK_FILE_NAME);
+  assert.deepEqual(writes, [
+    [1, 2, 3],
+    [4, 5],
+  ]);
+  assert.equal(closed, true);
+  assert.equal(aborted, false);
+  assert.equal(worker.terminated, true);
+  assert.ok(progress.some((event) => event.bytes === 3));
+  assert.equal(progress.at(-1).bytes, 5);
+  assert.equal(progress.at(-1).total, 99);
+});
+
+test("downloadPackFile falls back to a Blob save only when showSaveFilePicker is unavailable", async () => {
+  let saved = null;
+  const chunks = [new Uint8Array([1, 2, 3]).buffer, new Uint8Array([4, 5]).buffer];
+  const worker = makeExportWorker({ chunks, totalBytes: 77 });
+  const result = await downloadPackFile({
+    createWorker: () => worker,
+    showSaveFilePicker: null,
+    saveBlob: async (info) => {
+      saved = info;
+    },
+  });
+  assert.deepEqual(result, { saved: true, method: "blob", bytes: 5, totalBytes: 77 });
+  assert.equal(saved.parts.length, 2);
+  assert.equal(saved.parts[0].byteLength, 3);
+  assert.equal(saved.bytes, 5);
+  assert.equal(saved.totalBytes, 77);
+  assert.equal(saved.fileName, PACK_FILE_NAME);
+  assert.equal(worker.terminated, true);
+});
+
+test("downloadPackFile treats picker AbortError as cancelled without starting a worker", async () => {
+  let created = 0;
+  const result = await downloadPackFile({
+    createWorker: () => {
+      created++;
+      return makeExportWorker({ chunks: [] });
+    },
+    showSaveFilePicker: async () => {
+      const err = new Error("user cancelled");
+      err.name = "AbortError";
+      throw err;
+    },
+    saveBlob: () => {
+      throw new Error("no blob");
+    },
+  });
+  assert.deepEqual(result, { saved: false, cancelled: true, method: "file", bytes: 0 });
+  assert.equal(created, 0);
+});
+
+test("downloadPackFile aborts the writable and terminates the worker on export errors", async () => {
+  let aborted = false;
+  const worker = makeExportWorker({ chunks: [], error: "export failed" });
+  await assert.rejects(
+    downloadPackFile({
+      createWorker: () => worker,
+      showSaveFilePicker: async () => ({
+        async createWritable() {
+          return {
+            async write() {},
+            async close() {},
+            async abort() {
+              aborted = true;
+            },
+          };
+        },
+      }),
+      saveBlob: () => {},
+    }),
+    /export failed/,
+  );
+  assert.equal(aborted, true);
+  assert.equal(worker.terminated, true);
 });
 
 // ---------------------------------------------------------------------------

@@ -613,6 +613,207 @@ export function importZipFile({ file, createWorker, onProgress, signal } = {}) {
   });
 }
 
+function defaultSaveBlob({ parts, fileName }) {
+  const blob = new Blob(parts, { type: "application/zip" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  link.rel = "noopener";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+/**
+ * Export the active OPFS generation through the pack worker and save it as a
+ * .zip. Streams chunks directly to the File System Access writable when
+ * `showSaveFilePicker` is available (no full parts array); falls back to a
+ * Blob download only when the picker is unavailable.
+ *
+ * @param {object} [options]
+ * @param {() => any} [options.createWorker]
+ * @param {Function|null} [options.showSaveFilePicker]
+ * @param {(event: {bytes:number,total:number|null}) => void} [options.onProgress]
+ * @param {(parts: ArrayBuffer[], bytes: number, totalBytes: number, fileName: string) => void} [options.saveBlob]
+ * @param {string} [options.fileName]
+ * @param {object} [options.pickerOptions]
+ * @returns {Promise<{saved:boolean, cancelled?:boolean, method?:string, bytes:number, totalBytes?:number}>}
+ */
+export async function downloadPackFile(options = {}) {
+  const {
+    createWorker = defaultPackWorker,
+    onProgress,
+    fileName = PACK_FILE_NAME,
+    pickerOptions,
+  } = options;
+  const report = (event) => {
+    if (typeof onProgress !== "function") return;
+    try {
+      onProgress(event);
+    } catch {
+      // UI callback errors are isolated.
+    }
+  };
+  const picker = Object.prototype.hasOwnProperty.call(options, "showSaveFilePicker")
+    ? options.showSaveFilePicker
+    : typeof globalThis.showSaveFilePicker === "function"
+      ? globalThis.showSaveFilePicker
+      : null;
+  const saveBlob =
+    typeof options.saveBlob === "function" ? options.saveBlob : defaultSaveBlob;
+
+  let writable = null;
+  if (typeof picker === "function") {
+    let handle;
+    try {
+      handle = await Reflect.apply(picker, globalThis, [
+        {
+          suggestedName: fileName,
+          types: [
+            {
+              description: "D2 Survivors asset pack",
+              accept: { "application/zip": [".zip"] },
+            },
+          ],
+          ...(pickerOptions && typeof pickerOptions === "object" ? pickerOptions : {}),
+        },
+      ]);
+    } catch (err) {
+      if (err && (err.name === "AbortError" || err.code === "AbortError")) {
+        return { saved: false, cancelled: true, method: "file", bytes: 0 };
+      }
+      throw err;
+    }
+    if (!handle || typeof handle.createWritable !== "function") {
+      throw new Error("downloadPackFile: file picker did not return a writable handle");
+    }
+    writable = await handle.createWritable();
+  }
+
+  let worker;
+  try {
+    worker = typeof createWorker === "function" ? createWorker() : defaultPackWorker();
+  } catch (err) {
+    if (writable) {
+      try {
+        if (typeof writable.abort === "function") await writable.abort();
+        else if (typeof writable.close === "function") await writable.close();
+      } catch {
+        // ignore
+      }
+    }
+    throw err;
+  }
+  if (!worker || typeof worker.postMessage !== "function") {
+    if (writable) {
+      try {
+        if (typeof writable.abort === "function") await writable.abort();
+      } catch {
+        // ignore
+      }
+    }
+    throw new Error("downloadPackFile: createWorker did not return a worker");
+  }
+
+  return await new Promise((resolve, reject) => {
+    let settled = false;
+    let bytes = 0;
+    let writeError = null;
+    let writeChain = Promise.resolve();
+    const parts = writable ? null : [];
+    const cleanup = () => {
+      try {
+        if (typeof worker.terminate === "function") worker.terminate();
+      } catch {
+        // ignore
+      }
+    };
+    const fail = (err) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      const abortOrClose = async () => {
+        if (!writable) return;
+        try {
+          if (typeof writable.abort === "function") await writable.abort();
+          else if (typeof writable.close === "function") await writable.close();
+        } catch {
+          // ignore
+        }
+      };
+      abortOrClose().then(
+        () => reject(err),
+        () => reject(err),
+      );
+    };
+    const handleError = (event) => {
+      const message =
+        event && typeof event === "object" && event.message
+          ? String(event.message)
+          : "asset-pack worker failed to load or crashed";
+      fail(new Error(message));
+    };
+    const handleMessage = (event) => {
+      const msg = event && typeof event === "object" && "data" in event ? event.data : event;
+      if (!msg || typeof msg !== "object" || settled) return;
+      if (msg.type === "chunk") {
+        const data = msg.data;
+        const length =
+          data && typeof data.byteLength === "number"
+            ? data.byteLength
+            : data && typeof data.length === "number"
+              ? data.length
+              : 0;
+        bytes += length;
+        if (writable) {
+          writeChain = writeChain
+            .then(() => writable.write(new Uint8Array(data)))
+            .catch((err) => {
+              writeError = writeError ?? err;
+              fail(writeError);
+            });
+        } else {
+          parts.push(data);
+        }
+        report({ bytes, total: null });
+      } else if (msg.type === "export-done") {
+        const totalBytes = typeof msg.totalBytes === "number" ? msg.totalBytes : bytes;
+        writeChain
+          .then(async () => {
+            if (settled || writeError) return;
+            if (writable) {
+              await writable.close();
+            } else {
+              await saveBlob({ parts, bytes, totalBytes, fileName });
+            }
+            if (settled) return;
+            settled = true;
+            cleanup();
+            report({ bytes, total: totalBytes });
+            resolve({ saved: true, method: writable ? "file" : "blob", bytes, totalBytes });
+          })
+          .catch((err) => fail(err));
+      } else if (msg.type === "error") {
+        fail(new Error(msg.message || "asset-pack export failed"));
+      }
+    };
+    if (typeof worker.addEventListener === "function") {
+      worker.addEventListener("message", handleMessage);
+      worker.addEventListener("error", handleError);
+    } else {
+      worker.onmessage = handleMessage;
+      worker.onerror = handleError;
+    }
+    try {
+      worker.postMessage({ type: "export-start" });
+    } catch (err) {
+      fail(err);
+    }
+  });
+}
+
 function yieldToEventLoop() {
   return new Promise((resolve) => setTimeout(resolve, 0));
 }
@@ -1000,7 +1201,8 @@ function startSyncPage() {
   };
 
   // Export the active OPFS generation through the pack worker and download it
-  // as a .zip Blob (chunks are collected as they stream out of exportPack).
+  // as a .zip. Streams directly to a File System Access writable when the
+  // picker is available; falls back to a Blob download otherwise.
   const downloadPack = () => {
     if (state.send.exporting) return;
     state.send.exporting = true;
@@ -1010,71 +1212,29 @@ function startSyncPage() {
       state.send.exporting = false;
       if (els.downloadZip) els.downloadZip.disabled = false;
     };
-    let worker;
-    try {
-      worker = defaultPackWorker();
-    } catch (err) {
-      setMsg(els.downloadStatus, `Couldn't download the pack: ${err?.message ?? err}`, "error");
-      finish();
-      return;
-    }
-    const parts = [];
-    let bytes = 0;
-    let done = false;
-    const cleanup = () => {
-      try {
-        if (typeof worker.terminate === "function") worker.terminate();
-      } catch {
-        // ignore
-      }
-    };
-    const fail = (message) => {
-      if (done) return;
-      done = true;
-      cleanup();
-      setMsg(els.downloadStatus, `Couldn't download the pack: ${message}`, "error");
-      finish();
-    };
-    worker.addEventListener("message", (event) => {
-      const msg = event && typeof event === "object" && "data" in event ? event.data : event;
-      if (!msg || typeof msg !== "object" || done) return;
-      if (msg.type === "chunk") {
-        parts.push(msg.data);
-        bytes += msg.data?.byteLength ?? 0;
+    downloadPackFile({
+      createWorker: defaultPackWorker,
+      onProgress: ({ bytes }) => {
         setMsg(els.downloadStatus, `Preparing .zip Pack… ${formatMB(bytes)}`);
-      } else if (msg.type === "export-done") {
-        done = true;
-        cleanup();
-        try {
-          const blob = new Blob(parts, { type: "application/zip" });
-          const url = URL.createObjectURL(blob);
-          const link = document.createElement("a");
-          link.href = url;
-          link.download = PACK_FILE_NAME;
-          link.rel = "noopener";
-          document.body.appendChild(link);
-          link.click();
-          link.remove();
-          setTimeout(() => URL.revokeObjectURL(url), 60000);
+      },
+    })
+      .then((result) => {
+        if (result && result.cancelled) {
+          setMsg(els.downloadStatus, "Download cancelled.");
+          return;
+        }
+        if (result && result.saved) {
           setMsg(
             els.downloadStatus,
-            `Saved ${PACK_FILE_NAME} (${formatMB(msg.totalBytes ?? bytes)}).`,
+            `Saved ${PACK_FILE_NAME} (${formatMB(result.totalBytes ?? result.bytes)}).`,
             "ok",
           );
-        } catch (err) {
-          setMsg(els.downloadStatus, `Couldn't save the pack: ${err?.message ?? err}`, "error");
         }
-        finish();
-      } else if (msg.type === "error") {
-        fail(msg.message || "export failed");
-      }
-    });
-    worker.addEventListener("error", (event) => fail(event?.message || "worker error"));
-    try {
-      worker.postMessage({ type: "export-start" });
-    } catch (err) {
-      fail(err?.message ?? String(err));
-    }
+      })
+      .catch((err) => {
+        setMsg(els.downloadStatus, `Couldn't download the pack: ${err?.message ?? err}`, "error");
+      })
+      .finally(finish);
   };
 
   // --- receive flow --------------------------------------------------------

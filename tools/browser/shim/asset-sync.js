@@ -686,31 +686,127 @@ function defaultWorkerFactory() {
 // Sender
 // ---------------------------------------------------------------------------
 
+const SPOOL_DIR_PREFIX = "d2s-sync-spool-";
+
+async function createSpoolTarget(root) {
+  if (!root || typeof root.getDirectoryHandle !== "function") return null;
+  const dirName = `${SPOOL_DIR_PREFIX}${Date.now().toString(36)}-${Math.random()
+    .toString(36)
+    .slice(2, 10)}`;
+  let dir = null;
+  try {
+    dir = await root.getDirectoryHandle(dirName, { create: true });
+  } catch {
+    return null;
+  }
+  const cleanup = async () => {
+    try {
+      if (typeof root.removeEntry === "function") {
+        await root.removeEntry(dirName, { recursive: true });
+      }
+    } catch {
+      // Best-effort cleanup of the temp spool directory.
+    }
+  };
+  try {
+    const handle = await dir.getFileHandle("pack.zip", { create: true });
+    if (typeof handle.createWritable !== "function") {
+      await cleanup();
+      return null;
+    }
+    const writable = await handle.createWritable();
+    return { dirName, handle, writable, cleanup };
+  } catch {
+    await cleanup();
+    return null;
+  }
+}
+
 async function collectPack(root, opts = {}) {
-  const parts = [];
-  let length = 0;
-  const result = await exportPack(root, (chunk) => {
-    if (opts.signal?.aborted || opts.shouldAbort?.()) {
-      const err = new Error("asset-sync: export cancelled");
-      err.name = "AbortError";
+  const abortError = () => {
+    const err = new Error("asset-sync: export cancelled");
+    err.name = "AbortError";
+    return err;
+  };
+  const shouldAbort = () => Boolean(opts.signal?.aborted || opts.shouldAbort?.());
+
+  // Prefer spooling export chunks to a temporary OPFS file so the ~1 GB pack
+  // is never buffered in memory; fall back to memory for roots without
+  // writable file support (test fakes / unusual implementations).
+  const spool = await createSpoolTarget(root);
+  if (spool) {
+    let closed = false;
+    let bytesWritten = 0;
+    try {
+      const result = await exportPack(root, async (chunk) => {
+        if (shouldAbort()) throw abortError();
+        await spool.writable.write(chunk);
+        bytesWritten += chunk.length;
+      });
+      await spool.writable.close();
+      closed = true;
+      const file = await spool.handle.getFile();
+      if (file.size !== bytesWritten) {
+        throw new Error("asset-sync: spool size mismatch");
+      }
+      let cleanupDone = false;
+      return {
+        length: file.size,
+        manifestHash: result.manifestHash,
+        totalBytes: result.totalBytes,
+        async read(start, end) {
+          const slice = file.slice(start, end);
+          return new Uint8Array(await slice.arrayBuffer());
+        },
+        cleanup() {
+          if (cleanupDone) return;
+          cleanupDone = true;
+          return spool.cleanup();
+        },
+      };
+    } catch (err) {
+      if (!closed) {
+        try {
+          if (typeof spool.writable.abort === "function") await spool.writable.abort();
+          else if (typeof spool.writable.close === "function") await spool.writable.close();
+        } catch {
+          // Writer may already be errored.
+        }
+      }
+      await spool.cleanup();
       throw err;
     }
-    const copy = chunk.slice();
-    parts.push(copy);
-    length += copy.length;
-  });
-  const bytes = new Uint8Array(length);
-  let offset = 0;
-  for (const part of parts) {
-    bytes.set(part, offset);
-    offset += part.length;
   }
-  return {
-    bytes,
-    manifestHash: result.manifestHash,
-    totalBytes: result.totalBytes,
-    cleanup: () => {},
-  };
+
+  const parts = [];
+  let length = 0;
+  try {
+    const result = await exportPack(root, (chunk) => {
+      if (shouldAbort()) throw abortError();
+      const copy = chunk.slice();
+      parts.push(copy);
+      length += copy.length;
+    });
+    const bytes = new Uint8Array(length);
+    let offset = 0;
+    for (const part of parts) {
+      bytes.set(part, offset);
+      offset += part.length;
+    }
+    parts.length = 0;
+    return {
+      length,
+      manifestHash: result.manifestHash,
+      totalBytes: result.totalBytes,
+      async read(start, end) {
+        return bytes.subarray(start, end);
+      },
+      cleanup() {},
+    };
+  } catch (err) {
+    parts.length = 0;
+    throw err;
+  }
 }
 
 /**
@@ -1007,7 +1103,7 @@ export function sendAssets(opts = {}) {
           fallback("channel-closed");
           return;
         }
-        const totalPack = currentPack.bytes.length;
+        const totalPack = currentPack.length;
         let start = startOffset;
         let range = stream.range ? { ...stream.range } : undefined;
         if (start < 0) start = 0;
@@ -1064,15 +1160,26 @@ export function sendAssets(opts = {}) {
             return;
           }
           const size = Math.min(chunkSizeFor(stream.pc), end - cursor);
-          const chunk = currentPack.bytes.subarray(cursor, cursor + size);
+          let chunk;
+          try {
+            chunk = await currentPack.read(cursor, cursor + size);
+          } catch {
+            fallback("pack-read");
+            return;
+          }
+          if (settled || token !== stream.token) return;
+          if (!chunk || chunk.length === 0) {
+            fallback("pack-read");
+            return;
+          }
           try {
             channel.send(chunk);
           } catch {
             fallback("send-error");
             return;
           }
-          cursor += size;
-          stream.transmitted += size;
+          cursor += chunk.length;
+          stream.transmitted += chunk.length;
           const sent = streams.reduce((sum, s) => sum + s.transmitted, 0);
           progress({
             type: "progress",
@@ -1218,7 +1325,7 @@ export function sendAssets(opts = {}) {
       // The pack is ready: connection setup starts now, so arm the 8 s
       // no-peer/connect deadline here (not while collectPack/exportPack runs).
       armConnectTimer("connect");
-      const totalBytes = currentPack.bytes.length;
+      const totalBytes = currentPack.length;
       const ranges = parallel > 1 ? splitRanges(totalBytes, parallel) : null;
 
       try {

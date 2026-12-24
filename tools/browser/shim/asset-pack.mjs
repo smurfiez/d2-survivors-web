@@ -273,6 +273,13 @@ function buildEocd(count, cdSize, cdOffset) {
 
 /**
  * Stream the active generation as a d2s-asset-pack/1 zip.
+ *
+ * Memory stays bounded to one file/chunk at a time: the first pass reads each
+ * file once to compute its size/CRC/SHA-256 (never keeping the whole tree in
+ * memory), then manifest.json is emitted first and stored binaries stream from
+ * the file in EXPORT_CHUNK_SIZE slices (level-6 JSON files are read/deflated
+ * one at a time). Deterministic bytes are unchanged.
+ *
  * @param {FileSystemDirectoryHandle} root
  * @param {(chunk: Uint8Array) => void | Promise<void>} onChunk
  * @returns {Promise<{manifestHash: string, totalBytes: number}>}
@@ -294,23 +301,38 @@ export async function exportPack(root, onChunk) {
   const relPaths = [];
   await walkFiles(genHandle, "", relPaths);
   relPaths.sort(compareStrings);
+  if (relPaths.length + 1 > MAX_ENTRIES) throw new Error("exportPack: too many entries");
 
-  const fileMap = new Map();
+  // First pass: per-file metadata only (path/size/CRC/SHA-256), one file read
+  // at a time; no tree-wide byte map is retained.
+  const metaByPath = new Map();
+  const manifestFiles = [];
+  let totalBytes = 0;
   for (const rel of relPaths) {
+    if (!validateEntryPath(rel)) throw new Error(`exportPack: invalid path: ${rel}`);
+    if (rel === MANIFEST_ENTRY) {
+      throw new Error("exportPack: manifest.json is a reserved path");
+    }
+    if (metaByPath.has(rel)) throw new Error(`exportPack: duplicate path: ${rel}`);
     const file = await readOpfsFile(root, `${genDir}/${rel}`);
-    fileMap.set(rel, new Uint8Array(await file.arrayBuffer()));
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const size = bytes.length;
+    const crc = crc32(bytes);
+    const sha256 = await sha256Hex(bytes);
+    if (size > 0xffffffff) {
+      throw new Error(`exportPack: entry exceeds 32-bit zip size limit: ${rel}`);
+    }
+    metaByPath.set(rel, { path: rel, size, crc, sha256 });
+    manifestFiles.push({ path: rel, size, sha256 });
+    totalBytes += size;
   }
-
-  const { manifest, manifestHash: hash } = await buildManifest(fileMap, { build: active.build });
-  const entries = [
-    { name: MANIFEST_ENTRY, bytes: encoder.encode(JSON.stringify(manifest)), level: 6 },
-    ...manifest.files.map((file) => ({
-      name: file.path,
-      bytes: fileMap.get(file.path),
-      level: classifyCompression(file.path),
-    })),
-  ];
-  if (entries.length > MAX_ENTRIES) throw new Error("exportPack: too many entries");
+  const manifest = {
+    format: PACK_FORMAT,
+    build: active.build,
+    totalBytes,
+    files: manifestFiles,
+  };
+  const hash = await manifestHash(manifest);
 
   let offset = 0;
   const central = [];
@@ -321,22 +343,24 @@ export async function exportPack(root, onChunk) {
     offset += chunk.length;
   }
 
-  for (const entry of entries) {
-    const nameBytes = encoder.encode(entry.name);
-    if (nameBytes.length > MAX_FILENAME_BYTES) {
-      throw new Error(`exportPack: filename too long: ${entry.name}`);
-    }
-    const flags = flagsForName(entry.name);
-    const method = entry.level > 0 ? 8 : 0;
-    const payload = method === 8 ? deflateSync(entry.bytes, { level: entry.level }) : entry.bytes;
-    if (payload.length > 0xffffffff || entry.bytes.length > 0xffffffff) {
-      throw new Error(`exportPack: entry exceeds 32-bit zip size limit: ${entry.name}`);
+  function checkEntryLimits(name, compressedSize, uncompressedSize) {
+    if (compressedSize > 0xffffffff || uncompressedSize > 0xffffffff) {
+      throw new Error(`exportPack: entry exceeds 32-bit zip size limit: ${name}`);
     }
     if (offset > 0xffffffff) throw new Error("exportPack: archive exceeds 32-bit zip offset limit");
-    const crc = crc32(entry.bytes);
+  }
+
+  async function emitDeflated(name, bytes, level, crcValue, uncompSize) {
+    const payload = deflateSync(bytes, { level });
+    checkEntryLimits(name, payload.length, uncompSize);
+    const nameBytes = encoder.encode(name);
+    if (nameBytes.length > MAX_FILENAME_BYTES) {
+      throw new Error(`exportPack: filename too long: ${name}`);
+    }
+    const flags = flagsForName(name);
     const localOffset = offset;
     await emitChunk(
-      buildLocalHeader(nameBytes, flags, method, crc, payload.length, entry.bytes.length),
+      buildLocalHeader(nameBytes, flags, 8, crcValue, payload.length, uncompSize),
     );
     for (let off = 0; off < payload.length; off += EXPORT_CHUNK_SIZE) {
       const end = Math.min(off + EXPORT_CHUNK_SIZE, payload.length);
@@ -345,12 +369,81 @@ export async function exportPack(root, onChunk) {
     central.push({
       nameBytes,
       flags,
-      method,
-      crc,
+      method: 8,
+      crc: crcValue,
       compSize: payload.length,
-      uncompSize: entry.bytes.length,
+      uncompSize,
       localOffset,
     });
+  }
+
+  async function emitStoredFile(rel, meta) {
+    const nameBytes = encoder.encode(rel);
+    if (nameBytes.length > MAX_FILENAME_BYTES) {
+      throw new Error(`exportPack: filename too long: ${rel}`);
+    }
+    const flags = flagsForName(rel);
+    checkEntryLimits(rel, meta.size, meta.size);
+    const localOffset = offset;
+    await emitChunk(
+      buildLocalHeader(nameBytes, flags, 0, meta.crc, meta.size, meta.size),
+    );
+    const file = await readOpfsFile(root, `${genDir}/${rel}`);
+    if (typeof file.slice === "function") {
+      for (let off = 0; off < meta.size; off += EXPORT_CHUNK_SIZE) {
+        const end = Math.min(off + EXPORT_CHUNK_SIZE, meta.size);
+        const slice = file.slice(off, end);
+        const chunk = new Uint8Array(await slice.arrayBuffer());
+        if (chunk.length !== end - off) {
+          throw new Error(`exportPack: short read for ${rel} at ${off}`);
+        }
+        await emitChunk(chunk);
+      }
+    } else {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      if (bytes.length !== meta.size) {
+        throw new Error(`exportPack: file changed during export: ${rel}`);
+      }
+      for (let off = 0; off < bytes.length; off += EXPORT_CHUNK_SIZE) {
+        const end = Math.min(off + EXPORT_CHUNK_SIZE, bytes.length);
+        await emitChunk(bytes.subarray(off, end));
+      }
+    }
+    central.push({
+      nameBytes,
+      flags,
+      method: 0,
+      crc: meta.crc,
+      compSize: meta.size,
+      uncompSize: meta.size,
+      localOffset,
+    });
+  }
+
+  // Emit manifest.json first (level 6 like every JSON entry).
+  const manifestBytes = encoder.encode(JSON.stringify(manifest));
+  await emitDeflated(
+    MANIFEST_ENTRY,
+    manifestBytes,
+    6,
+    crc32(manifestBytes),
+    manifestBytes.length,
+  );
+
+  // Second pass: emit each data file in sorted manifest order.
+  for (const fileMeta of manifestFiles) {
+    const meta = metaByPath.get(fileMeta.path);
+    const level = classifyCompression(fileMeta.path);
+    if (level > 0) {
+      const file = await readOpfsFile(root, `${genDir}/${fileMeta.path}`);
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      if (bytes.length !== meta.size || crc32(bytes) !== meta.crc) {
+        throw new Error(`exportPack: file changed during export: ${fileMeta.path}`);
+      }
+      await emitDeflated(fileMeta.path, bytes, level, meta.crc, meta.size);
+    } else {
+      await emitStoredFile(fileMeta.path, meta);
+    }
   }
 
   let centralSize = 0;

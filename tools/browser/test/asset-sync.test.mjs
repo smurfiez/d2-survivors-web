@@ -52,14 +52,25 @@ function wrapFile(raw, state, path) {
     },
     async createWritable() {
       let buf = new Uint8Array(0);
+      const append = (data) => {
+        let bytes;
+        if (typeof data === "string") bytes = enc.encode(data);
+        else if (data instanceof Uint8Array) bytes = data.slice();
+        else bytes = new Uint8Array(data).slice();
+        const next = new Uint8Array(buf.length + bytes.length);
+        next.set(buf);
+        next.set(bytes, buf.length);
+        buf = next;
+      };
       return {
         async write(data) {
-          if (typeof data === "string") buf = enc.encode(data);
-          else if (data instanceof Uint8Array) buf = data.slice();
-          else buf = new Uint8Array(data).slice();
+          append(data);
         },
         async close() {
           state.files.set(path, buf.slice());
+        },
+        async abort() {
+          buf = new Uint8Array(0);
         },
       };
     },
@@ -1197,6 +1208,162 @@ test("sendAssets/receiveAssets transfer a pack with META, chunks and EOF and clo
   assert.ok(receiverEvents.some((e) => e.type === "state" && e.state === "done"));
   assert.equal(senderEvents.some((e) => e.type === "warning"), false);
   assert.equal(receiverEvents.some((e) => e.type === "warning"), false);
+});
+
+test("sendAssets spools the pack to an OPFS temp file, cleans it up, and falls back to memory", async () => {
+  function trackSpool(root, events) {
+    const wrap = (dir, prefix = "") => ({
+      kind: "directory",
+      async getDirectoryHandle(name, opts) {
+        const child = await dir.getDirectoryHandle(name, opts);
+        if (name.startsWith("d2s-sync-spool-")) events.spoolDirs.push(name);
+        return wrap(child, prefix ? `${prefix}/${name}` : name);
+      },
+      async getFileHandle(name, opts) {
+        const handle = await dir.getFileHandle(name, opts);
+        const rel = prefix ? `${prefix}/${name}` : name;
+        return {
+          kind: "file",
+          get name() {
+            return handle.name;
+          },
+          getFile() {
+            return handle.getFile();
+          },
+          createSyncAccessHandle:
+            typeof handle.createSyncAccessHandle === "function"
+              ? handle.createSyncAccessHandle.bind(handle)
+              : undefined,
+          async createWritable() {
+            const writable = await handle.createWritable();
+            const record = { path: rel, writes: 0, closed: false, aborted: false };
+            events.writables.push(record);
+            return {
+              async write(data) {
+                record.writes++;
+                events.writeSizes.push(data?.byteLength ?? data?.length ?? 0);
+                return writable.write(data);
+              },
+              async close() {
+                record.closed = true;
+                return writable.close();
+              },
+              async abort() {
+                record.aborted = true;
+                return writable.abort?.();
+              },
+            };
+          },
+        };
+      },
+      removeEntry(name, opts) {
+        if (name.startsWith("d2s-sync-spool-")) events.removedDirs.push(name);
+        return dir.removeEntry(name, opts);
+      },
+      async *entries() {
+        yield* dir.entries();
+      },
+      async *keys() {
+        yield* dir.keys();
+      },
+      async *values() {
+        yield* dir.values();
+      },
+    });
+    return wrap(root);
+  }
+
+  const source = makeRoot();
+  const big = makeBytes(300000, 41);
+  const seeded = await seedActive(
+    source.root,
+    { "a.json": '{"a":1}', "big.bin": big },
+    "build-spool-src",
+  );
+  const dest = makeRoot();
+  await seedActive(dest.root, { "old.json": '{"old":true}' }, "build-spool-old");
+  const events = { spoolDirs: [], removedDirs: [], writables: [], writeSizes: [] };
+  const trackedRoot = trackSpool(source.root, events);
+  const hub = createSignalingHub();
+  const { sender, receiver, roomId } = await makeRoomPair(hub);
+  const rtc = makeFakeWebRTC();
+  const factory = makeFakeWorkerFactory(dest.root);
+  const [sendResult, recvResult] = await Promise.all([
+    sendAssets({
+      ws: sender,
+      root: trackedRoot,
+      RTCPeerConnection: rtc.RTCPeerConnection,
+      timeoutMs: 3000,
+    }),
+    receiveAssets({
+      ws: receiver,
+      roomId,
+      root: dest.root,
+      workerFactory: factory,
+      RTCPeerConnection: rtc.RTCPeerConnection,
+      timeoutMs: 3000,
+      staging: createStagingStore(),
+    }),
+  ]);
+  assert.deepEqual(sendResult, { done: true });
+  assert.equal(recvResult.manifestHash, seeded.manifestHash);
+  assert.equal(events.spoolDirs.length, 1);
+  assert.equal(events.writables.length, 1);
+  assert.match(events.writables[0].path, /d2s-sync-spool-.*\/pack\.zip$/);
+  assert.ok(events.writables[0].writes > 1, "pack chunks were spooled incrementally");
+  assert.equal(events.writables[0].closed, true);
+  assert.equal(events.writables[0].aborted, false);
+  assert.deepEqual(events.removedDirs, events.spoolDirs);
+  assert.equal(
+    [...source.state.dirs].some((dir) => dir.startsWith("d2s-sync-spool-")),
+    false,
+    "spool directory removed on settle",
+  );
+  assert.equal(
+    [...source.state.files.keys()].some((file) => file.startsWith("d2s-sync-spool-")),
+    false,
+    "spool file removed on settle",
+  );
+
+  // Memory fallback: a raw fake root whose file handles lack createWritable().
+  const memState = { files: new Map(), dirs: new Set([""]) };
+  const memRoot = fakeDirHandle(memState);
+  const memSeeded = await seedActive(
+    memRoot,
+    { "m.json": '{"m":1}', "m.bin": makeBytes(20000, 5) },
+    "build-mem-src",
+  );
+  const dest2 = makeRoot();
+  await seedActive(dest2.root, { "old.json": "{}" }, "build-mem-old");
+  const hub2 = createSignalingHub();
+  const pair2 = await makeRoomPair(hub2);
+  const rtc2 = makeFakeWebRTC();
+  const factory2 = makeFakeWorkerFactory(dest2.root);
+  const [sendResult2, recvResult2] = await Promise.all([
+    sendAssets({
+      ws: pair2.sender,
+      root: memRoot,
+      RTCPeerConnection: rtc2.RTCPeerConnection,
+      timeoutMs: 3000,
+    }),
+    receiveAssets({
+      ws: pair2.receiver,
+      roomId: pair2.roomId,
+      root: dest2.root,
+      workerFactory: factory2,
+      RTCPeerConnection: rtc2.RTCPeerConnection,
+      timeoutMs: 3000,
+      staging: createStagingStore(),
+    }),
+  ]);
+  assert.deepEqual(sendResult2, { done: true });
+  assert.equal(recvResult2.manifestHash, memSeeded.manifestHash);
+  assert.equal((await readActive(dest2.root)).manifestHash, memSeeded.manifestHash);
+  assert.equal(
+    [...memState.dirs].some((dir) => dir.startsWith("d2s-sync-spool-")),
+    false,
+    "failed spool capability leaves no temp dir",
+  );
 });
 
 test("non-host selected candidate pair warns via onProgress and console.warn", async () => {

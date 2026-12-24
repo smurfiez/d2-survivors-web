@@ -619,6 +619,133 @@ test("exportPack is deterministic and uses level 6 for .json and 0 for binaries"
   assert.equal(dec.decode(parsed["nested/d.json"]), dec.decode(files["nested/d.json"]));
 });
 
+test("exportPack streams stored binaries in bounded slices without retaining the tree", async () => {
+  const { root } = makeRoot();
+  const bigA = new Uint8Array(700000);
+  const bigB = new Uint8Array(300000);
+  for (let i = 0; i < bigA.length; i++) bigA[i] = (i * 13 + 5) & 0xff;
+  for (let i = 0; i < bigB.length; i++) bigB[i] = (i * 7 + 3) & 0xff;
+  const seeded = await seedActive(
+    root,
+    {
+      "a-big.bin": bigA,
+      "b-big.bin": bigB,
+      "c.json": '{"stream":true}',
+    },
+    "stream-build",
+  );
+
+  const stats = { files: {}, maxChunk: 0, chunks: 0 };
+  const trackedFile = (handle, rel) => ({
+    kind: "file",
+    get name() {
+      return handle.name;
+    },
+    async getFile() {
+      const file = await handle.getFile();
+      const stat = (stats.files[rel.split("/").at(-1)] ??= {
+        arrayBuffers: 0,
+        arrayBufferBytes: 0,
+        sliceCalls: 0,
+        sliceBytes: 0,
+        inFlight: 0,
+        maxInFlight: 0,
+      });
+      return {
+        get size() {
+          return file.size;
+        },
+        async arrayBuffer() {
+          stat.arrayBuffers++;
+          stat.inFlight++;
+          stat.maxInFlight = Math.max(stat.maxInFlight, stat.inFlight);
+          try {
+            const buf = await file.arrayBuffer();
+            stat.arrayBufferBytes += buf.byteLength;
+            return buf;
+          } finally {
+            stat.inFlight--;
+          }
+        },
+        slice(start, end) {
+          stat.sliceCalls++;
+          const part = file.slice(start, end);
+          return {
+            get size() {
+              return part.size;
+            },
+            async arrayBuffer() {
+              stat.inFlight++;
+              stat.maxInFlight = Math.max(stat.maxInFlight, stat.inFlight);
+              try {
+                const buf = await part.arrayBuffer();
+                stat.sliceBytes += buf.byteLength;
+                return buf;
+              } finally {
+                stat.inFlight--;
+              }
+            },
+          };
+        },
+        async text() {
+          return file.text();
+        },
+      };
+    },
+  });
+  const trackedDir = (dir, prefix = "") => ({
+    kind: "directory",
+    async getDirectoryHandle(name, opts) {
+      const child = await dir.getDirectoryHandle(name, opts);
+      return trackedDir(child, prefix ? `${prefix}/${name}` : name);
+    },
+    async getFileHandle(name, opts) {
+      const handle = await dir.getFileHandle(name, opts);
+      return trackedFile(handle, prefix ? `${prefix}/${name}` : name);
+    },
+    removeEntry(name, opts) {
+      return dir.removeEntry(name, opts);
+    },
+    async *entries() {
+      yield* dir.entries();
+    },
+    async *keys() {
+      yield* dir.keys();
+    },
+    async *values() {
+      yield* dir.values();
+    },
+  });
+
+  const chunks = [];
+  const result = await exportPack(trackedDir(root), async (chunk) => {
+    stats.chunks++;
+    stats.maxChunk = Math.max(stats.maxChunk, chunk.length);
+    chunks.push(chunk.slice());
+  });
+  assert.equal(result.manifestHash, seeded.manifestHash);
+  assert.ok(stats.maxChunk <= 256 * 1024, `max emitted chunk ${stats.maxChunk}`);
+  for (const [rel, size] of [
+    ["a-big.bin", bigA.length],
+    ["b-big.bin", bigB.length],
+  ]) {
+    const stat = stats.files[rel];
+    assert.ok(stat, `stats for ${rel}`);
+    assert.equal(stat.arrayBuffers, 1, `${rel}: full read only for hashing`);
+    assert.ok(
+      stat.sliceCalls >= Math.ceil(size / (256 * 1024)),
+      `${rel}: streamed ${stat.sliceCalls} slices`,
+    );
+    assert.equal(stat.maxInFlight, 1, `${rel}: reads are sequential`);
+    assert.ok(stat.sliceBytes >= size, `${rel}: full payload streamed via slices`);
+  }
+  const bytes = concat(chunks);
+  const unzipped = unzipSync(bytes);
+  assert.deepEqual(unzipped["a-big.bin"], bigA);
+  assert.deepEqual(unzipped["b-big.bin"], bigB);
+  assert.equal(dec.decode(unzipped["c.json"]), '{"stream":true}');
+});
+
 test("stored entries containing zip magic bytes round-trip deterministically", async () => {
   const magic = new Uint8Array([
     0x50, 0x4b, 0x03, 0x04, 0x14, 0x00, 0x00, 0x00, 0x08, 0x00,
