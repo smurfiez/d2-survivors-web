@@ -607,7 +607,13 @@ test("extract runs the module worker, forwards progress, hashes and activates on
   assert.equal(start.source, "dir");
   assert.deepEqual(start.names, []);
   assert.equal(start.gen, "g-1");
-  assert.deepEqual(start.options, { gen: "g-1", includeMusic: true, compression: "fast" });
+  assert.deepEqual(start.options, {
+    gen: "g-1",
+    includeMusic: true,
+    compression: "fast",
+    workers: true,
+    lanes: 4,
+  });
   assert.ok(start.sab instanceof SharedArrayBuffer);
   assert.ok(start.sab.byteLength >= 1024 * 1024 + HEADER_BYTES);
   assert.equal(worker.terminated, true);
@@ -815,6 +821,8 @@ test("extract broker loop answers worker SAB requests from the input directory s
     gen: "g-1",
     includeMusic: false,
     compression: "fast",
+    workers: true,
+    lanes: 4,
   });
   assert.equal(result.gen, "g-1");
   const active = await readActive(outRoot);
@@ -906,4 +914,32 @@ test("extract opens and later stops broker loops requested by nested workers", a
   Atomics.notify(nestedView.i32, 0, 1);
   await new Promise((resolve) => setTimeout(resolve, 25));
   assert.equal(Atomics.load(nestedView.i32, 0), STATE_REQUEST);
+});
+
+test("extract lane options default to 4 and cap mobile/low-memory runs at 2", async () => {
+  const run = async (extra) => {
+    const root = makeOpfsRoot().root;
+    const harness = createFakeWorkerHarness(({ message, emit }) => {
+      if (message.type !== "start") return;
+      void (async () => {
+        const writer = createOpfsWriter(root, message.gen);
+        await writer.writeFile("items.json", enc.encode("{}"));
+        emit({ type: "done", count: 0, gen: message.gen, audio: "wav" });
+      })().catch((err) => emit({ type: "error", message: String(err) }));
+    });
+    const deps = createSetupDeps({
+      root,
+      gen: "g-1",
+      source: fakeSource(),
+      createWorker: harness.createWorker,
+      ...extra,
+    });
+    await deps.extract("D2");
+    return harness.instances[0].posted[0].options;
+  };
+  assert.deepEqual((await run({})).lanes, 4);
+  assert.deepEqual((await run({ isMobile: true })).lanes, 2);
+  assert.deepEqual((await run({ lanes: 2 })).lanes, 2);
+  assert.deepEqual((await run({ lanes: 99 })).lanes, 4);
+  assert.deepEqual((await run({ workers: false })).workers, false);
 });

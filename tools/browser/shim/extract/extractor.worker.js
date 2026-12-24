@@ -50,10 +50,15 @@ import osShim from "../node/os.js";
 import cryptoShim from "../node/crypto.js";
 import childProcessShim from "../node/child_process.js";
 import readlineShim from "../node/readline.js";
+import { applyLaneSeam } from "./lane-seam.js";
+import { createLaneParentPort, createWorkerThreadsShim } from "./thread-bridge.js";
 
 const INSTALL_ROOT = "/in";
 const OUT_ROOT = "/out";
 const WORKER_FILE = "/extract-worker.cjs";
+const NESTED_SAB_SIZE = 1024 * 1024 + HEADER_BYTES;
+const ONE_GIB = 1024 * 1024 * 1024;
+const FOUR_GIB = 4 * ONE_GIB;
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: false });
@@ -66,6 +71,27 @@ function postToHost(message) {
 function errorMessage(err) {
   if (err && typeof err === "object" && "message" in err) return String(err.message);
   return String(err);
+}
+
+function browserOs() {
+  const hardware = Number(globalThis.navigator?.hardwareConcurrency);
+  const cores = Number.isFinite(hardware) && hardware > 0 ? Math.floor(hardware) : 1;
+  const deviceMemory = Number(globalThis.navigator?.deviceMemory);
+  const memoryBytes =
+    Number.isFinite(deviceMemory) && deviceMemory > 0 ? deviceMemory * ONE_GIB : FOUR_GIB;
+  return {
+    ...osShim,
+    availableParallelism: () => Math.max(1, cores),
+    totalmem: () => memoryBytes,
+    freemem: () => memoryBytes,
+  };
+}
+
+function nestedWorkerUrl() {
+  const base = new URL(import.meta.url);
+  const url = new URL("./extractor.worker.js", base);
+  url.search = base.search;
+  return url.href;
 }
 
 // --- audio seam -------------------------------------------------------------
@@ -1184,6 +1210,20 @@ function createHostPort(doneInfo = {}) {
   return port;
 }
 
+function createSyncRuntime({ sab, rootHandle, gen, includeMusic, aac }) {
+  const opfsWriter = createOpfsWriter(rootHandle, gen);
+  const writer = createMusicFilteredWriter(opfsWriter, includeMusic);
+  const createFs = createSyncFs(sab, writer, rootHandle);
+  const fs = includeMusic ? createFs.fs : audioManifestFilteredFs(createFs.fs);
+  const { flushWrites } = createFs;
+  const audioSeam = createAudioSeam({
+    aac,
+    includeMusic,
+    writeFile: (file, bytes) => fs.writeFileSync(file, bytes),
+  });
+  return { fs, flushWrites, audioSeam };
+}
+
 async function resolveOutputRoot(options) {
   const supplied =
     options.root ??
@@ -1225,11 +1265,13 @@ async function runExtractor(message) {
     root: message.root ?? message.outputRoot ?? message.rootHandle ?? options.root ?? options.outputRoot ?? options.rootHandle,
   });
   const gen = await resolveGeneration(rootHandle, message.gen ?? options.gen);
-  const opfsWriter = createOpfsWriter(rootHandle, gen);
-  const writer = createMusicFilteredWriter(opfsWriter, includeMusic);
-  const createFs = createSyncFs(sab, writer, rootHandle);
-  const fs = includeMusic ? createFs.fs : audioManifestFilteredFs(createFs.fs);
-  const { flushWrites } = createFs;
+  const { fs, flushWrites, audioSeam } = createSyncRuntime({
+    sab,
+    rootHandle,
+    gen,
+    includeMusic,
+    aac,
+  });
 
   if (typeof globalThis.Buffer === "undefined") globalThis.Buffer = BrowserBuffer;
 
@@ -1241,18 +1283,14 @@ async function runExtractor(message) {
   });
   port._setOnDone(flushWrites);
 
-  const audioSeam = createAudioSeam({
-    aac,
-    includeMusic,
-    writeFile: (file, bytes) => fs.writeFileSync(file, bytes),
-  });
-
+  const useWorkers = options.workers !== false && typeof globalThis.Worker === "function";
+  const lanes = Math.min(4, Math.max(1, Math.round(Number(options.lanes) || 4)));
   const env = {
     D2_AUDIO: audioExtension(aac),
     D2_COMPRESSION: options.compression ?? "fast",
     NODE_ENV: "production",
-    D2_WORKERS: "0",
-    D2_LANES: "0",
+    D2_WORKERS: useWorkers ? "1" : "0",
+    D2_LANES: useWorkers ? String(lanes) : "0",
   };
   const argv = ["node", WORKER_FILE, mode, INSTALL_ROOT, OUT_ROOT, ...names];
   const { processShim, messageListeners } = createProcessShim(port, argv, env);
@@ -1261,23 +1299,19 @@ async function runExtractor(message) {
     port._dispatch(data);
   };
 
-  const workerThreads = {
-    isMainThread: true,
-    workerData: undefined,
+  const workerThreads = createWorkerThreadsShim({
     parentPort: port,
-    threadId: 0,
-    Worker: class Worker {
-      constructor() {
-        throw new Error("worker_threads.Worker is not available in the browser extractor");
-      }
+    postHost: (msg) => postToHost(msg),
+    workerUrl: nestedWorkerUrl(),
+    sabSize: NESTED_SAB_SIZE,
+    init: {
+      gen,
+      includeMusic,
+      compression: options.compression ?? "fast",
+      aac,
+      rootHandle,
     },
-    MessageChannel: class MessageChannel {
-      constructor() {
-        throw new Error("worker_threads.MessageChannel is not available in the browser extractor");
-      }
-    },
-    receiveMessageOnPort: () => undefined,
-  };
+  });
 
   const modules = {
     fs,
@@ -1285,7 +1319,7 @@ async function runExtractor(message) {
     url: urlShim,
     zlib,
     timers: timersShim,
-    os: osShim,
+    os: browserOs(),
     worker_threads: workerThreads,
     crypto: cryptoShim,
     child_process: childProcessShim,
@@ -1296,7 +1330,7 @@ async function runExtractor(message) {
 
   const response = await fetch(WORKER_FILE);
   if (!response.ok) throw new Error(`extractor: failed to fetch ${WORKER_FILE}: HTTP ${response.status}`);
-  const source = applyAudioSeam(await response.text());
+  const source = applyLaneSeam(applyAudioSeam(await response.text()));
 
   const moduleObject = { exports: {} };
   const factory = new Function(
@@ -1313,11 +1347,104 @@ async function runExtractor(message) {
   return processShim;
 }
 
+async function runThreadWorker(message) {
+  if (!message.workerData?.extractLane) throw new Error("extractor: unsupported thread role");
+  const rootHandle = await resolveOutputRoot({ rootHandle: message.rootHandle });
+  const gen = await resolveGeneration(rootHandle, message.gen);
+
+  let runtimeFlush = null;
+  const lanePort = createLaneParentPort({
+    post: (msg) => postToHost(msg),
+    flushWrites: () => (runtimeFlush ? runtimeFlush() : undefined),
+  });
+
+  const includeMusic = message.includeMusic !== false;
+  const compression = message.compression ?? "fast";
+  const aac = Boolean(message.aac);
+  const runtime = createSyncRuntime({
+    sab: message.sab,
+    rootHandle,
+    gen,
+    includeMusic,
+    aac,
+  });
+  runtimeFlush = runtime.flushWrites;
+
+  if (typeof globalThis.Buffer === "undefined") globalThis.Buffer = BrowserBuffer;
+
+  const env = {
+    D2_AUDIO: audioExtension(aac),
+    D2_COMPRESSION: compression,
+    NODE_ENV: "production",
+    D2_WORKERS: "1",
+    D2_LANES: "0",
+  };
+  const argv = ["node", WORKER_FILE, "all", INSTALL_ROOT, OUT_ROOT];
+  const { processShim } = createProcessShim(lanePort, argv, env);
+
+  const workerThreads = createWorkerThreadsShim({
+    parentPort: lanePort,
+    isMainThread: false,
+    workerData: message.workerData,
+  });
+
+  const modules = {
+    fs: runtime.fs,
+    path: pathShim,
+    url: urlShim,
+    zlib,
+    timers: timersShim,
+    os: browserOs(),
+    worker_threads: workerThreads,
+    crypto: cryptoShim,
+    child_process: childProcessShim,
+    readline: readlineShim,
+    stream,
+  };
+  const require = makeRequire(modules);
+
+  const response = await fetch(WORKER_FILE);
+  if (!response.ok) throw new Error(`extractor: failed to fetch ${WORKER_FILE}: HTTP ${response.status}`);
+  const source = applyLaneSeam(applyAudioSeam(await response.text()));
+
+  const moduleObject = { exports: {} };
+  const factory = new Function(
+    "require",
+    "module",
+    "exports",
+    "__dirname",
+    "__filename",
+    "process",
+    AUDIO_SEAM_PARAM,
+    `${source}\n//# sourceURL=${WORKER_FILE}`,
+  );
+  activeThreadPort = lanePort;
+  try {
+    factory(require, moduleObject, moduleObject.exports, "/", WORKER_FILE, processShim, runtime.audioSeam);
+  } catch (err) {
+    activeThreadPort = null;
+    throw err;
+  }
+  return processShim;
+}
+
 let started = false;
+let threadStarted = false;
 let activeProcess = null;
+let activeThreadPort = null;
 
 async function handleHostMessage(data) {
   if (!data || typeof data !== "object") return;
+  if (data.type === "thread-init") {
+    if (threadStarted) return;
+    threadStarted = true;
+    try {
+      await runThreadWorker(data);
+    } catch (err) {
+      postToHost({ type: "error", error: { message: errorMessage(err) } });
+    }
+    return;
+  }
   if (data.type === "start") {
     if (started) return;
     started = true;
@@ -1329,6 +1456,7 @@ async function handleHostMessage(data) {
     return;
   }
   if (activeProcess?._dispatchMessage) activeProcess._dispatchMessage(data);
+  else activeThreadPort?._dispatch(data);
 }
 
 // Only start listening when this module actually runs as a worker (browser

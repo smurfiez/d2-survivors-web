@@ -287,6 +287,40 @@ export async function handleBrokerRequest(view, source) {
   return true;
 }
 
+function isCoarsePointer() {
+  try {
+    const matchMediaFn = globalThis.matchMedia;
+    if (typeof matchMediaFn !== "function") return false;
+    return Boolean(matchMediaFn.call(globalThis, "(pointer: coarse)")?.matches);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Resolve browser extraction parallelism from deps and device hints:
+ * workers default true; lanes default 4 on desktop, capped at 2 on coarse /
+ * mobile pointers or navigator.deviceMemory <= 4, clamped to 1..4.
+ * @param {Record<string, any>} [deps]
+ * @returns {{ workers: boolean, lanes: number }}
+ */
+export function resolveExtractionParallelism(deps = {}) {
+  const workers = deps.workers === undefined ? true : Boolean(deps.workers);
+  const nav = globalThis.navigator;
+  const mobile =
+    Boolean(deps.isMobile) || Boolean(nav?.userAgentData?.mobile) || isCoarsePointer();
+  const deviceMemory = Number(nav?.deviceMemory);
+  const lowMemory = Number.isFinite(deviceMemory) && deviceMemory <= 4;
+  const cap = mobile || lowMemory ? 2 : 4;
+  let requested = cap;
+  if (deps.lanes !== undefined && deps.lanes !== null) {
+    const parsed = Math.round(Number(deps.lanes));
+    if (Number.isFinite(parsed)) requested = parsed;
+  }
+  const lanes = Math.min(cap, Math.max(1, requested));
+  return { workers, lanes };
+}
+
 // --- generation hashing / activation ---------------------------------------
 
 function toHex(bytes) {
@@ -383,7 +417,8 @@ function unwrapWorkerMessage(event) {
  * workerUrl, source, pickFolder, showDirectoryPicker, pickInputFiles,
  * document, prepare, report, navigate, onProgress, sha256, now,
  * brokerIntervalMs, setInterval, clearInterval, apiBase, online, fetch,
- * getToken, token, installKind. On a successful local extraction done, the
+ * getToken, token, installKind, workers, lanes, isMobile. On a successful
+ * local extraction done, the
  * generation is attested via postAttest() using deps.fetch, deps.apiBase
  * (falling back to globalThis.__d2ApiBase), the build from resolveBuild(),
  * the token from deps.online.token() / deps.getToken() / deps.token, the done
@@ -656,6 +691,7 @@ export function createSetupDeps(deps = {}) {
 
     const includeMusic = deps.includeMusic ?? deps.options?.includeMusic ?? true;
     const compression = deps.compression ?? deps.options?.compression ?? "fast";
+    const laneOptions = resolveExtractionParallelism(deps);
     const names = Array.isArray(deps.names) ? deps.names.map((name) => String(name)) : [];
     const sabSize = deps.sabSize ?? DEFAULT_SAB_SIZE;
     let sab;
@@ -805,7 +841,7 @@ export function createSetupDeps(deps = {}) {
           names,
           sab,
           gen,
-          options: { gen, includeMusic, compression },
+          options: { gen, includeMusic, compression, ...laneOptions },
         });
       } catch (err) {
         rejectOnce(err);
