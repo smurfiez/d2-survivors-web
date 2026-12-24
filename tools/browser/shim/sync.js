@@ -2,7 +2,7 @@
 //
 // Modes (parsed from location.search):
 //   ?mode=send (or no params on desktop) -> connect signaling, CREATE_ROOM,
-//       show QR (${origin}/?sync=<roomId>) + 6-char code, wait for a peer,
+//       show QR (${origin}/play/?sync=<roomId>) + 6-char code, wait for a peer,
 //       stream the pack with sendAssets, or download the pack as a .zip.
 //   ?mode=send&from=play (or ?from=play) -> focused Play on Mobile entry: same
 //       sender/QR flow with phone copy, no Send/Receive tabs and a Back link.
@@ -97,10 +97,10 @@ export function isPlayOnMobileEntry(search = "") {
   return parseSyncParams(params).mode === "send" && params.get("from") === "play";
 }
 
-/** Share URL encoded into the QR: `${origin}/?sync=<roomId>`. */
+/** Share URL encoded into the QR: `${origin}/play/?sync=<roomId>`. */
 export function syncShareUrl(origin, roomId) {
   const base = String(origin ?? "").replace(/\/+$/, "");
-  return `${base}/?sync=${encodeURIComponent(normalizeRoomCode(roomId))}`;
+  return `${base}/play/?sync=${encodeURIComponent(normalizeRoomCode(roomId))}`;
 }
 
 /** API base from window.__d2ApiBase (defaults to same-origin ""). */

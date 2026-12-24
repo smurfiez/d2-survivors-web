@@ -216,6 +216,17 @@ function snapshot(dir) {
 }
 
 const escapeRe = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+function fingerprinted(out, relStem, ext = ".js") {
+  const dir = path.posix.dirname(relStem);
+  const base = path.posix.basename(relStem);
+  const re = new RegExp(`^${escapeRe(base)}\\.[0-9a-f]{10}${escapeRe(ext)}$`);
+  const hits = fs.readdirSync(path.join(out, dir)).filter((name) => re.test(name));
+  assert.equal(hits.length, 1, `expected one fingerprinted asset for ${relStem}${ext}, got ${hits.join(", ")}`);
+  return path.posix.join(dir, hits[0]);
+}
+function readAsset(out, relStem, ext = ".js") {
+  return read(out, fingerprinted(out, relStem, ext));
+}
 const API_HOST = new URL(API).host;
 const CONFIG_RE_API = new RegExp(
   `window\\.__d2ApiBase = "${escapeRe(API)}"; window\\.__d2SignalUrl = "wss://${escapeRe(API_HOST)}/ws-signal";`,
@@ -294,11 +305,11 @@ test("builds a complete Pages tree with all transforms", (t) => {
   assert.equal(read(fx.web, "play/index.html"), PLAY_ORIGINAL);
 
   // Game UI transforms patch screens-* and Game-* assets (case-sensitive).
-  const screens = read(fx.output, "assets/screens-Scn123.js");
+  const screens = readAsset(fx.output, "assets/screens-Scn123");
   assert.ok(screens.includes("PLAY ON MOBILE"));
   assert.equal(screens.includes("HELP CHECK RUNS"), false);
   assert.ok(screens.includes("new URL(`/setup.html`, location.origin)"));
-  const gameUi = read(fx.output, "assets/Game-Ui456.js");
+  const gameUi = readAsset(fx.output, "assets/Game-Ui456");
   assert.ok(
     gameUi.includes(
       "mobile: () => lang_g(() => location.assign(new URL(`/shim/sync.html?mode=send&from=play`, location.origin))),",
@@ -306,11 +317,12 @@ test("builds a complete Pages tree with all transforms", (t) => {
   );
   assert.ok(gameUi.includes("new URL(`/setup.html?use=hosted`, location.origin)"));
 
-  // Only assets holding the stock constant are rewritten (recursively).
-  const site = read(fx.output, "assets/site-Xyz789.js");
+  // Only assets holding the stock constant are rewritten (recursively); those
+  // changed files get fingerprinted names. game-AbC123.js is unchanged here.
+  const site = readAsset(fx.output, "assets/site-Xyz789");
   assert.equal(site.includes(STOCK_API), false);
   assert.equal((site.match(new RegExp(API.replace(/[.]/g, "\\."), "g")) ?? []).length, 2);
-  const deep = read(fx.output, "assets/nested/deep-Test.js");
+  const deep = readAsset(fx.output, "assets/nested/deep-Test");
   assert.equal(deep.includes(STOCK_API), false);
   assert.equal((deep.match(new RegExp(API.replace(/[.]/g, "\\."), "g")) ?? []).length, 1);
 
@@ -386,6 +398,7 @@ test("builds a complete Pages tree with all transforms", (t) => {
     `<script>window.__d2ApiBase = "${API}"; window.__d2SignalUrl = "wss://${API_HOST}/ws-signal";</script>`;
   const homeHtml = read(fx.output, "index.html");
   assert.ok(homeHtml.includes("<h1>Home page</h1>"));
+  assert.ok(homeHtml.includes('location.replace("/play/" + location.search + location.hash)'));
   assert.ok(homeHtml.includes(siteConfig));
   assert.ok(homeHtml.indexOf(siteConfig) < homeHtml.indexOf("</head>"));
   for (const page of ["leaderboards/index.html", "patch-notes/index.html"]) {
@@ -415,12 +428,14 @@ test("builds a complete Pages tree with all transforms", (t) => {
   assert.ok(legal.includes("<title>Legal · Test</title>"));
   assert.ok(legal.includes('<main class="doc"><p>legal body</p></main>'));
 
-  const homeJs = read(fx.output, "assets/home-Test123.js");
+  assert.ok(homeHtml.includes(`src="${fingerprinted(fx.output, "assets/home-Test123")}"`));
+  assert.ok(read(fx.output, "leaderboards/index.html").includes(`src="../${fingerprinted(fx.output, "assets/leaderboard-Test123")}"`));
+  const homeJs = readAsset(fx.output, "assets/home-Test123");
   assert.equal(homeJs.includes("hostname===\"d2survivors.lol\""), false);
   assert.equal(homeJs.includes(STOCK_API), false);
   assert.ok(homeJs.includes('globalThis.__d2ApiBase'));
   assert.ok(homeJs.includes('/v1/lb'));
-  const leaderboardJs = read(fx.output, "assets/leaderboard-Test123.js");
+  const leaderboardJs = readAsset(fx.output, "assets/leaderboard-Test123");
   assert.equal(leaderboardJs.includes("hostname===\"d2survivors.lol\""), false);
   assert.ok(leaderboardJs.includes('globalThis.__d2ApiBase'));
   assert.ok(leaderboardJs.includes(',D="hc-";'));
@@ -469,7 +484,7 @@ test("empty api base leaves assets and signal URL unset for runtime derivation",
   assert.equal(read(fx.output, "assets/site-Xyz789.js"), STOCK_ASSET);
   assert.equal(read(fx.output, "assets/nested/deep-Test.js"), DEEP_ASSET);
   // The site bundles still use the runtime config, which is empty here.
-  assert.ok(read(fx.output, "assets/home-Test123.js").includes('globalThis.__d2ApiBase || (globalThis.location?.origin ?? "")'));
+  assert.ok(readAsset(fx.output, "assets/home-Test123").includes('globalThis.__d2ApiBase || (globalThis.location?.origin ?? "")'));
   const play = read(fx.output, "play/index.html");
   assert.match(play, /<script>window\.__d2ApiBase = ""; window\.__d2SignalUrl = "";<\/script>/);
   const setup = read(fx.output, "setup.html");
@@ -517,7 +532,7 @@ test("stock api base keeps assets unchanged and derives the stock signal URL", (
   assert.equal(result.rewrittenSiteAssets, 2);
   assert.equal(read(fx.output, "assets/site-Xyz789.js"), STOCK_ASSET);
   assert.equal(read(fx.output, "assets/nested/deep-Test.js"), DEEP_ASSET);
-  const homeJs = read(fx.output, "assets/home-Test123.js");
+  const homeJs = readAsset(fx.output, "assets/home-Test123");
   assert.equal(homeJs.includes(STOCK_API), false);
   assert.ok(homeJs.includes("globalThis.__d2ApiBase"));
   const play = read(fx.output, "play/index.html");
@@ -525,6 +540,65 @@ test("stock api base keeps assets unchanged and derives the stock signal URL", (
     play,
     /<script>window\.__d2ApiBase = "https:\/\/api\.d2survivors\.lol"; window\.__d2SignalUrl = "wss:\/\/api\.d2survivors\.lol\/ws-signal";<\/script>/,
   );
+});
+
+test("changed assets get content-fingerprint names and all references are rewritten", (t) => {
+  const fx = makeFixture(t);
+  write(
+    path.join(fx.web, "assets/game-AbC123.js"),
+    'import { menu } from "./screens-Scn123.js";\n' +
+      "lang_g(() => location.assign(new URL(`setup.html`, document.baseURI)));\n" +
+      "export { menu };\n",
+  );
+  buildWeb(optionsFor(fx));
+
+  const names = (re) => fs.readdirSync(path.join(fx.output, "assets")).filter((n) => re.test(n));
+  const gameEntry = names(/^game-AbC123\.[0-9a-f]{10}\.js$/);
+  const screens = names(/^screens-Scn123\.[0-9a-f]{10}\.js$/);
+  const gameUi = names(/^Game-Ui456\.[0-9a-f]{10}\.js$/);
+  const site = names(/^site-Xyz789\.[0-9a-f]{10}\.js$/);
+  const deep = names(/^home-Test123\.[0-9a-f]{10}\.js$/);
+  const board = names(/^leaderboard-Test123\.[0-9a-f]{10}\.js$/);
+  assert.equal(gameEntry.length, 1);
+  assert.equal(screens.length, 1);
+  assert.equal(gameUi.length, 1);
+  assert.equal(site.length, 1);
+  assert.equal(deep.length, 1);
+  assert.equal(board.length, 1);
+
+  // One shared fingerprint suffix for every changed asset in a build.
+  const suffix = gameEntry[0].match(/\.([0-9a-f]{10})\.js$/)[1];
+  for (const name of [...gameEntry, ...screens, ...gameUi, ...site, ...deep, ...board]) {
+    assert.ok(name.endsWith(`.${suffix}.js`), name);
+  }
+  for (const old of [
+    "game-AbC123.js",
+    "screens-Scn123.js",
+    "Game-Ui456.js",
+    "site-Xyz789.js",
+    "home-Test123.js",
+    "leaderboard-Test123.js",
+  ]) {
+    assert.equal(fs.existsSync(path.join(fx.output, "assets", old)), false, old);
+  }
+  // Unchanged assets keep their original names.
+  assert.equal(fs.existsSync(path.join(fx.output, "assets/other-NoApi.js")), true);
+  assert.equal(fs.existsSync(path.join(fx.output, "assets/nested/deep-Test.bbbbbbbbbb.js")), false);
+  assert.equal(fs.existsSync(path.join(fx.output, "assets/notes-Test123.js")), true);
+  assert.equal(fs.existsSync(path.join(fx.output, "assets/home-Test123.css")), true);
+
+  // HTML, entry chunks and imports point at the fingerprinted files.
+  const play = read(fx.output, "play/index.html");
+  assert.ok(play.includes(`window.__d2GameModule = "/assets/${gameEntry[0]}"`));
+  assert.equal(play.includes("game-AbC123.js"), false);
+  const gameSrc = read(fx.output, `assets/${gameEntry[0]}`);
+  assert.ok(gameSrc.includes(`./${screens[0]}`));
+  assert.ok(gameSrc.includes("new URL(`/setup.html`, location.origin)"));
+  assert.equal(gameSrc.includes("screens-Scn123.js"), false);
+  assert.ok(read(fx.output, "index.html").includes(`src="assets/${deep[0]}"`));
+  assert.ok(read(fx.output, "leaderboards/index.html").includes(`src="../assets/${board[0]}"`));
+  assert.ok(read(fx.output, `assets/${screens[0]}`).includes("PLAY ON MOBILE"));
+  assert.ok(read(fx.output, `assets/${gameUi[0]}`).includes("from=play"));
 });
 
 test("fails loudly when api-base differs from stock and no asset holds the constant", (t) => {

@@ -87,7 +87,8 @@ OFFLINE, loses the `HELP CHECK RUNS` option row, and has its
 ("game build changed") when any required game patch is missing. The sync page
 treats `from=play` in send mode as the focused Play on Mobile presentation
 (phone copy, hidden Send/Receive tabs, visible **Back to the game** link) while
-the QR content stays `${origin}/?sync=<roomId>`; `?sync=` links always land in
+the QR content is `${origin}/play/?sync=<roomId>` (and root `/?sync=` links
+forward to `/play/`); `?sync=` links always land in
 receive mode, even alongside `from=play`. Replay verification is always on: the
 browser bridge normalizes `d2app.replays` with `on: true`, so a stale
 `d2s-help-replays = "0"` cannot disable checks.

@@ -16,6 +16,7 @@
 // deterministic (clean recreate, sorted walk, no timestamps).
 import fs from "node:fs";
 import path from "node:path";
+import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import {
   transformPlayHtml,
@@ -57,6 +58,18 @@ export const DEFAULTS = Object.freeze({
 
 const SITE_DOCS = ["faq", "privacy", "legal"];
 const SITE_FORBIDDEN = ["/cdn-cgi/", "cloudflareinsights", "email-decode"];
+// The landing page owns "/", so legacy /?sync=<code> links are forwarded to
+// /play/ where boot.js routes them to the sync page before the setup gate.
+const ROOT_SYNC_FORWARD =
+  '<script>if (new URLSearchParams(location.search).has("sync")) location.replace("/play/" + location.search + location.hash);</script>';
+function injectRootSyncForward(html) {
+  const head = /<head\b[^>]*>/i.exec(html);
+  if (!head) {
+    throw new Error("build-web: site index.html has no <head> for the sync forward");
+  }
+  const at = head.index + head[0].length;
+  return `${html.slice(0, at)}\n    ${ROOT_SYNC_FORWARD}${html.slice(at)}`;
+}
 
 const jsString = (value) => JSON.stringify(String(value ?? "")).replace(/</g, "\\u003c");
 
@@ -270,6 +283,61 @@ function composeDocPage(name, docHtml, wikiHtml) {
   return before + docMain[0] + wikiHtml.slice(mainClose + "</main>".length);
 }
 
+// Text files that may reference fingerprinted asset basenames.
+const REFERENCE_TEXT_EXTENSIONS = new Set([
+  ".js",
+  ".mjs",
+  ".cjs",
+  ".html",
+  ".htm",
+  ".css",
+  ".json",
+  ".webmanifest",
+  ".xml",
+  ".txt",
+  ".yml",
+  ".yaml",
+  ".svg",
+]);
+const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// Build output reuses upstream-hashed asset names even when fork transforms
+// change their bytes. A custom domain (and browsers) can keep the old bytes
+// under that same URL because /assets/* is cached immutable, so give every
+// changed asset a shared content-fingerprint suffix and rewrite all references.
+function fingerprintChangedAssets(outputDir, changedFiles) {
+  const files = [...new Set(changedFiles)].filter((file) => fs.existsSync(file));
+  if (files.length === 0) return 0;
+  const relOf = (file) => path.relative(outputDir, file).split(path.sep).join("/");
+  files.sort((a, b) => (relOf(a) < relOf(b) ? -1 : relOf(a) > relOf(b) ? 1 : 0));
+  const hash = createHash("sha256");
+  for (const file of files) {
+    hash.update(relOf(file));
+    hash.update("\0");
+    hash.update(fs.readFileSync(file));
+    hash.update("\0");
+  }
+  const suffix = hash.digest("hex").slice(0, 10);
+  const mapping = new Map();
+  for (const file of files) {
+    const ext = path.extname(file);
+    const oldName = path.basename(file);
+    const newName = `${path.basename(file, ext)}.${suffix}${ext}`;
+    fs.renameSync(file, path.join(path.dirname(file), newName));
+    mapping.set(oldName, newName);
+  }
+  const names = [...mapping.keys()].sort((a, b) => b.length - a.length);
+  const pattern = new RegExp(names.map(escapeRegExp).join("|"), "g");
+  for (const file of walkFiles(outputDir)) {
+    const ext = path.extname(file).toLowerCase();
+    if (!REFERENCE_TEXT_EXTENSIONS.has(ext)) continue;
+    const text = fs.readFileSync(file, "utf8");
+    const next = text.replace(pattern, (name) => mapping.get(name) ?? name);
+    if (next !== text) fs.writeFileSync(file, next);
+  }
+  return mapping.size;
+}
+
 function resolveOption(value, fallback) {
   if (value === undefined || value === null || value === "") return fallback;
   return path.resolve(String(value));
@@ -358,6 +426,7 @@ export function buildWeb(options = {}) {
   // only files holding the stock API constant when --api-base is configured.
   let rewrittenAssets = 0;
   const appliedPatches = new Set();
+  const changedAssets = [];
   const assetsOutDir = path.join(output, "assets");
   for (const file of walkFiles(assetsOutDir)) {
     if (!file.endsWith(".js")) continue;
@@ -375,7 +444,10 @@ export function buildWeb(options = {}) {
       next = rewriteApiBase(next, apiBase);
       rewrittenAssets += 1;
     }
-    if (next !== source) fs.writeFileSync(file, next);
+    if (next !== source) {
+      fs.writeFileSync(file, next);
+      changedAssets.push(file);
+    }
   }
   const missingPatches = missingGamePatches(appliedPatches);
   if (missingPatches.length > 0) {
@@ -402,7 +474,10 @@ export function buildWeb(options = {}) {
     fs.writeFileSync(file, html);
     siteHtmlFiles.push(file);
   };
-  writeSiteHtml(path.join(output, "index.html"), fs.readFileSync(path.join(siteDir, "index.html"), "utf8"));
+  writeSiteHtml(
+    path.join(output, "index.html"),
+    injectRootSyncForward(fs.readFileSync(path.join(siteDir, "index.html"), "utf8")),
+  );
   for (const dir of ["leaderboards", "patch-notes"]) {
     copyTreeNoOverwrite(path.join(siteDir, dir), path.join(output, dir));
   }
@@ -446,6 +521,7 @@ export function buildWeb(options = {}) {
     const next = transformSiteAsset(path.basename(file), source);
     if (next !== source) {
       fs.writeFileSync(file, next);
+      changedAssets.push(file);
       rewrittenSiteAssets += 1;
     }
   }
@@ -489,13 +565,14 @@ export function buildWeb(options = {}) {
   const redirectsSrc = path.join(pagesDir, "_redirects");
   if (fs.existsSync(redirectsSrc)) fs.copyFileSync(redirectsSrc, path.join(output, "_redirects"));
 
-  // 8. Deterministic build metadata (stable key order, no timestamp).
+  // 8. Cache-bust changed assets, then deterministic build metadata.
+  const fingerprintedAssets = fingerprintChangedAssets(output, changedAssets);
   fs.writeFileSync(
     path.join(output, "build.json"),
     `${JSON.stringify({ apiBase, build }, null, 2)}\n`,
   );
 
-  return { output, apiBase, build, rewrittenAssets, rewrittenSiteAssets };
+  return { output, apiBase, build, rewrittenAssets, rewrittenSiteAssets, fingerprintedAssets };
 }
 
 function parseArgs(argv) {
@@ -531,7 +608,8 @@ function main() {
   console.log(
     `build-web: wrote ${path.relative(process.cwd(), result.output) || result.output} ` +
       `(build ${result.build}, api ${result.apiBase || "same-origin"}, ` +
-      `rewrote ${result.rewrittenAssets} asset(s), ${result.rewrittenSiteAssets} site asset(s))`,
+      `rewrote ${result.rewrittenAssets} asset(s), ${result.rewrittenSiteAssets} site asset(s), ` +
+      `fingerprinted ${result.fingerprintedAssets} asset(s))`,
   );
 }
 
