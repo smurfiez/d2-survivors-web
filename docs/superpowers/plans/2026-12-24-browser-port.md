@@ -57,7 +57,7 @@ tools/browser/
     bridge-update.js            # d2update
     bridge-desktop.js           # d2desktop (setup)
     online.js                   # online / sign-in / token
-    callback.html               # OAuth callback page
+    signin.html                 # OAuth return page (reads #d2s-signin hash)
     replay.worker.js            # module worker running the kit
     replay-manager.js           # lease/kit/run/submit/drop/again state machine
     kit-vfs.js                  # kit pack parse + in-memory VFS
@@ -933,37 +933,46 @@ git commit -m "feat(browser): API base rewrite and CORS dev proxy"
 
 ---
 
-### Task 15: Sign-in callback and session token
+### Task 15: Sign-in and session token (the d2s web sign-in contract)
 
 **Depends on:** Task 5 (storage interfaces).
 
 **Files:**
 - Create: `tools/browser/shim/online.js`
-- Create: `tools/browser/shim/callback.html`
 - Test: `tools/browser/test/online.test.mjs`
 
 **Interfaces:**
-- Consumes: `mirror` (Task 5).
-- Produces: `createOnline(deps)` -> the `AppDeps.online` object (`request`, `signIn`, `cancel`); `parseCallback(href: string): { code: string, state: string } | null`; `createVerifier(): string`; `challenge(verifier: string): Promise<string>`; `exchangeCode({ fetch, base, code, verifier }): Promise<{ token: string }>`; `onlineBuildState(clientBuild: string, serverBuild: string | null): "ok" | "mismatch"` (online-only check: callers disable online and prompt a `d2update.restart()` reload on mismatch; offline ignores it).
+- Consumes: `mirror` (Task 5). Reads the private server's contract in the `feat/private-server` worktree: `d2s/src/auth/oauth.mjs`, `d2s/src/auth/codes.mjs`, `d2s/src/api/account.mjs`.
+- Produces: `createOnline(deps)` -> the `AppDeps.online` object (`request`, `signIn`, `cancel`); `parseSignInHash(hash: string): { code: string } | { error: string } | null`; `createVerifier(): string`; `challenge(verifier: string): Promise<string>` (SHA-256 of the verifier, base64url); `exchangeCode({ fetch, base, code, verifier }): Promise<{ token: string }>` (POST `/v1/auth/handoff` `{code, verifier, session: "bearer"}`); `onlineBuildState(clientBuild: string, serverBuild: string | null): "ok" | "mismatch"` (online-only check: callers disable online and prompt a `d2update.restart()` reload on mismatch; offline ignores it).
+
+The private server's browser flow (already implemented): `GET ${base}/auth/${provider}/start?to=${encodeURIComponent(pageUrl)}&app=${challenge}` (the page origin must be in the server's `D2S_WEB_ORIGINS`; `to` is the signed-in return page, e.g. `https://<client-origin>/shim/signin.html`); the server redirects back to that page with the result in the URL **fragment** (`#d2s-signin=<code>` or `#d2s-signin-error=<error>`); the client then POSTs the code and its PKCE verifier to `/v1/auth/handoff` and stores the returned bearer token.
 
 - [ ] **Step 1: Implement `shim/online.js`**
 
-`signIn(base, build, provider, lang)`: store `state` + `verifier` in sessionStorage and `location.assign(`${base}/auth/${provider}/start?lang=${lang}&redirect_uri=${encodeURIComponent(origin + "/shim/callback.html")}`)`. `request(base, build, method, path, body)`: `fetch` with `Authorization: Bearer <token>`, `x-d2s-build: build`, JSON; on `401` clear the token. `cancel()`: clears the pending state. `callback.html`: `parseCallback(location.href)` -> `exchangeCode` -> store the token -> `location.replace("/play/")`.
+`createVerifier()`: 32 random bytes base64url. `challenge(verifier)`: `crypto.subtle.digest("SHA-256", utf8(verifier))` base64url. `parseSignInHash`: read `location.hash`, `#d2s-signin=<code>` -> `{code}`, `#d2s-signin-error=<e>` -> `{error}`, else null. `signIn(base, build, provider)`: store `verifier` in sessionStorage, build the page URL as `origin + "/shim/signin.html"`, `location.assign(base + "/auth/" + provider + "/start?to=" + encodeURIComponent(page) + "&app=" + await challenge(verifier))`. `request(base, build, method, path, body)`: `fetch(base + path, {...})` with `Authorization: Bearer <token>`, `x-d2s-build: build`, JSON body; on `401` clear the stored token. `cancel()`: clears the pending verifier. `signin.html` (a tiny page under `/shim/`): `parseSignInHash(location.hash)` -> on code, `exchangeCode` -> store `session.token` in the mirror -> `location.replace("/play/")`; on error, show it and link back.
 
 - [ ] **Step 2: Write `tools/browser/test/online.test.mjs`**
 
 ```js
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseCallback } from "../shim/online.js";
+import { parseSignInHash, challenge, onlineBuildState } from "../shim/online.js";
 
-test("parses the sign-in callback", () => {
-  assert.deepEqual(parseCallback("https://x/shim/callback.html?code=abc&state=s1"), { code: "abc", state: "s1" });
-  assert.equal(parseCallback("https://x/shim/callback.html"), null);
+test("parses the sign-in hash the d2s server returns", () => {
+  assert.deepEqual(parseSignInHash("#d2s-signin=abc"), { code: "abc" });
+  assert.deepEqual(parseSignInHash("#d2s-signin-error=cancelled"), { error: "cancelled" });
+  assert.equal(parseSignInHash(""), null);
+});
+test("the challenge is the base64url SHA-256 of the verifier", async () => {
+  assert.equal(await challenge("hello"), "LPJNul-wow4m6DsqxbninhsWHlwfp0JecwQzYpOLmCQ");
+});
+test("build matching is online-only", () => {
+  assert.equal(onlineBuildState("1.0.0", "1.0.0"), "ok");
+  assert.equal(onlineBuildState("1.0.0", "1.0.1"), "mismatch");
 });
 ```
 
-Plus a `request` test with a fake fetch: assert the headers, and that a `401` clears the stored token; plus `onlineBuildState("1.0.0", "1.0.0") === "ok"` and `onlineBuildState("1.0.0", "1.0.1") === "mismatch"`.
+Plus a `request` test with a fake fetch: assert the headers, and that a `401` clears the stored token.
 
 - [ ] **Step 3: Run**
 
@@ -972,8 +981,8 @@ Run: `node --test tools/browser/test/online.test.mjs` → PASS.
 - [ ] **Step 4: Commit**
 
 ```bash
-git add tools/browser/shim/online.js tools/browser/shim/callback.html tools/browser/test/online.test.mjs
-git commit -m "feat(browser): online session and sign-in callback"
+git add tools/browser/shim/online.js tools/browser/shim/signin.html tools/browser/test/online.test.mjs
+git commit -m "feat(browser): online session and d2s web sign-in"
 ```
 
 ### Task 16: Sync-FS broker protocol (extraction input)
@@ -1308,6 +1317,42 @@ git commit -m "docs(browser): deployment configs and operator docs"
 ```
 
 ---
+
+## Companion server tasks (d2s)
+
+These extend the existing private server in the `feat/private-server` worktree (`d2s/src`, ~2000 lines, 14 test files). Not part of the browser waves; they run against that branch and the browser halves stay testable on fixtures until they land. `node --test d2s/test/` runs them.
+
+### S1: CORS and preflight
+
+**Files:** Modify `d2s/src/http.mjs`, `d2s/src/app.mjs`; Test `d2s/test/cors.test.mjs`
+
+Add `D2S_CORS_ORIGINS` (comma list, default empty = no CORS headers). For a request whose `Origin` is in the list: every response gets `Access-Control-Allow-Origin: <origin>`, `Access-Control-Allow-Credentials: true`, `Vary: Origin`. `OPTIONS` requests answer `204` with `Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS` and `Access-Control-Allow-Headers: authorization, content-type, x-d2s-build`. Test: an allowed origin gets the headers; a foreign origin gets none; preflight answers `204`.
+
+### S2: Fork build id
+
+**Files:** Modify `d2s/src/config.mjs`, `d2s/.env.example`, `d2s/test/health.test.mjs`
+
+`export const BUILD = process.env.D2S_BUILD ?? '20261222.1-fork.1'`; `ACCEPT` default stays `${BUILD},dev`. The existing 426 gate in `app.mjs` is unchanged. Test: the default fork build passes; a stock `20261222.1` is refused once the default no longer lists it.
+
+### S3: Account file record and the shared archive (the "files uploaded?" flag)
+
+**Files:** Modify `d2s/src/db.mjs`, `d2s/src/auth/session.mjs` (`accountJson`), `d2s/src/api/account.mjs` (`/v1/me`), `d2s/src/config.mjs`; Create `d2s/src/api/files.mjs`; Test `d2s/test/files.test.mjs`
+
+- **Schema** (add to `SCHEMA` in `db.mjs`):
+  `account_files (account_id TEXT PRIMARY KEY REFERENCES accounts(id), manifest_hash TEXT NOT NULL, build TEXT, install_kind TEXT, attested_at INTEGER NOT NULL)` and `file_archives (manifest_hash TEXT PRIMARY KEY, created_at INTEGER NOT NULL, bytes INTEGER NOT NULL)`.
+- **The flag on the account:** `accountJson(row)` gains `files: row.files_manifest_hash ? { manifestHash: row.files_manifest_hash, at: row.files_attested_at } : null` (SELECT the join in `requireSession`/`/v1/me`). This is the "has this account uploaded the files" flag the browser reads after login.
+- **Routes** (all `requireSession`):
+  - `POST /v1/files/attest` body `{manifestHash, build, installKind, at}` -> upserts `account_files` for the account; response `{linked: true, upload: !archiveExists}` (`upload` tells the client whether it must send the archive or another account already stored it).
+  - `PUT /v1/files/:manifestHash` body: the zip archive (streamed to `data/files/<manifestHash>.zip`, cap `D2S_FILE_CAP` default 2 GiB); `409 {error:'exists'}` if the archive is already present; on success records `file_archives` and unpacks into `data/files/<manifestHash>/`.
+  - `GET /v1/files/:manifestHash/status` -> `{exists: true|false}`.
+  - `GET /v1/files/:manifestHash/*` -> serve the asset under the unpacked dir, path-traversal guarded, `Cache-Control: private, max-age=31536000, immutable`; `403` unless the account is linked to `manifestHash`; `404` for a missing file.
+- Tests: attest sets the flag visible in `/v1/me`; a second account attesting the same manifest gets `upload: false`; per-file GET works only for a linked account; traversal is refused.
+
+### S4: Real replay leases (replaces the quiet no-op)
+
+**Files:** Modify `d2s/src/api/replays.mjs`, `d2s/src/db.mjs`; Test `d2s/test/replays.test.mjs`
+
+`replay_leases (lease TEXT PRIMARY KEY, run_id TEXT, job_json TEXT, due_at INTEGER, created_at INTEGER)` and `replay_kits (build TEXT PRIMARY KEY, path TEXT, bytes INTEGER)`. `POST /v1/replays/lease` -> the oldest open run needing a verdict, or `{none: true}`; returns `{lease, job, due}`. `POST /v1/replays/lease/:id` accepts `{verdict}` -> stores it, returns `{again: <seconds>}`. `POST /v1/replays/lease/:id/drop` frees the lease. `GET /v1/replays/kit/:build` serves the kit pack stored for that build (404 `no_kit` if absent). Keep the existing no-op body tolerance on renew.
 
 ## Execution Notes
 

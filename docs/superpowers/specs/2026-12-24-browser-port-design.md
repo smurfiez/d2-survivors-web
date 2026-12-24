@@ -252,7 +252,7 @@ handlers (the builder reads the handler for each).
 | | `systemLocale` | `navigator.language` |
 | | `fullScreen` / `setFullScreen(on)` / `onFullScreen` | Fullscreen API + `fullscreenchange` |
 | | `online(base, build, method, path, body)` | `fetch(base + path, {method, credentials: "include", headers: {authorization: token, "x-d2s-build": build, "content-type": "application/json"}, body: body == null ? undefined : JSON.stringify(body)})`; 401 clears the stored token |
-| | `onlineSignIn(base, build, provider, lang)` | `location.assign(base + "/auth/" + provider + "/start?...&redirect_uri=" + origin + "/shim/callback.html")`; callback stores the code and completes `/v1/auth/handoff`, then returns to `/play/` |
+| | `onlineSignIn(base, build, provider, lang)` | `location.assign(base + "/auth/" + provider + "/start?to=" + encodeURIComponent(origin + "/shim/signin.html") + "&app=" + await challenge(verifier))`; the return page reads the `#d2s-signin=<code>` fragment, POSTs `/v1/auth/handoff {code, verifier, session: "bearer"}`, stores the bearer token, returns to `/play/` (the d2s web sign-in contract; origin must be in the server's `D2S_WEB_ORIGINS`) |
 | | `onlineSignInCancel` | cancel flag; pending redirect abandoned |
 | | `replays(state)` | the replay manager (7.5) |
 | | `quit` | `window.close()` (may be ignored) |
@@ -396,9 +396,11 @@ auth flow and build ids are ours; they need not match the stock server's.
   the served copy; the Pages deployment ships the already-rewritten files.
 - **No machine changes.** No `/etc/hosts`, no local CA, no forwarder. The private
   server is addressed directly over HTTPS and answers CORS for the client origin.
-- **Sign-in** is the fork's own flow on the private server (the same
-  `/auth/{provider}/start` -> `?code=` -> `/v1/auth/handoff` pattern is fine, but
-  the fork defines it; the private-server plan's Better Auth bridge is the start).
+- **Sign-in** is the private server's web flow (already in `d2s/src/auth/oauth.mjs`):
+  `GET /auth/{provider}/start?to=<allowlisted client page>&app=<challenge>` redirects
+  back to that page with `#d2s-signin=<code>` (or `#d2s-signin-error=`), and the
+  client exchanges code + PKCE verifier at `POST /v1/auth/handoff` for a bearer
+  token. The client origin must be listed in the server's `D2S_WEB_ORIGINS`.
 - **Replay leasing** needs the private server to implement the lease/kit/verdict
   endpoints; today `/v1/replays/*` is a quiet no-op there. That extension is a
   companion task to the private-server plan and a dependency of G4's e2e check.
