@@ -111,15 +111,25 @@ docs/superpowers/       design specs and implementation plans
 
 A device without assets can receive a `d2s-asset-pack/1` zip over WebRTC P2P,
 signaled through the private server's `/ws-signal` (small JSON only; asset
-bytes go device-to-device, STUN only, no TURN). Open `/shim/sync.html` (or the
-link on the setup page / a `?sync=<code>` link routed by boot): the sender shows
+bytes go device-to-device using LAN-only host candidates, with no STUN or
+TURN). Both devices must be connected to the same Wi-Fi network (same local
+network); different networks, guest Wi-Fi/client isolation, or VPNs cannot
+form a direct connection and must use the `.zip` fallback. Open `/shim/sync.html`
+(or the link on the setup page / a `?sync=<code>` link routed by boot): the sender shows
 a QR code and 6-character code, the receiver scans or enters it, the pack is
 written to a new OPFS generation and activated last. The title menu's **PLAY ON
 MOBILE** button opens a focused QR pairing page (`/shim/sync.html?mode=send&from=play`):
 phone-setup heading and copy, no Send/Receive tabs, and a **Back to the game**
-link, while the QR sender flow is unchanged. If a direct connection
-fails (8 s timeout / blocked network), the sender downloads the `.zip` pack and
-the receiver imports it with **Import .zip File** - no server upload involved.
+link, while the QR sender flow is unchanged. On browsers that can ask for
+microphone permission (including desktop Chrome), the sender first shows
+**Start transfer** and asks for microphone permission once: Chrome uses it only
+to expose this device's Wi-Fi address instead of an mDNS `.local` name that
+Android Chrome cannot resolve, the stream is stopped immediately, and no audio
+is recorded or sent. If permission is denied, the user can continue without a
+microphone or use the `.zip` fallback. If a direct connection
+fails (8 s timeout / blocked network / devices on different networks, guest
+Wi-Fi, or VPN), the sender downloads the `.zip` pack and the receiver imports it
+with **Import .zip File** - no server upload involved.
 
 After a pack is installed, the sync page shows an **Add to Home Screen** card
 with platform steps (iPhone Safari: Share -> Add to Home Screen; Android Chrome:

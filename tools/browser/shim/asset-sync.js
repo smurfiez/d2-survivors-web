@@ -30,7 +30,7 @@
 //     binary chunks = pack bytes starting at `offset` (each <= chunkSizeFor(pc))
 //     text { type: "EOF" } (the literal string "EOF" is accepted on receive)
 //
-// Tuning: STUN only (no TURN), ordered DataChannels, chunk size
+// Tuning: LAN-only host candidates (no STUN or TURN), ordered DataChannels, chunk size
 // min(pc.sctp.maxMessageSize, 65536), pause when bufferedAmount > 1 MiB,
 // bufferedAmountLowThreshold = 256 KiB (resume <= threshold), close the
 // signaling websocket once every RTCPeerConnection is "connected", and an
@@ -47,10 +47,7 @@
 import { exportPack } from "./asset-pack.mjs";
 
 export const SYNC_VERSION = 1;
-export const STUN_SERVERS = Object.freeze([
-  Object.freeze({ urls: "stun:stun.l.google.com:19302" }),
-  Object.freeze({ urls: "stun:stun.cloudflare.com:3478" }),
-]);
+export const ICE_SERVERS = Object.freeze([]);
 export const MAX_CHUNK_SIZE = 65536;
 export const CHUNK_SIZE_FALLBACK = 65536;
 export const MAX_BUFFERED_AMOUNT = 1048576;
@@ -79,6 +76,74 @@ export function preferParallel(rateMBps) {
   if (rateMBps < 1) return 4;
   if (rateMBps < 3) return 2;
   return 1;
+}
+
+/** True for private LAN, loopback, link-local, ULA IPv6, IPv4-mapped private, or .local mDNS addresses. */
+export function isLanAddress(address) {
+  if (typeof address !== "string") return false;
+  let addr = address.trim().toLowerCase();
+  if (!addr) return false;
+  const zone = addr.indexOf("%");
+  if (zone >= 0) addr = addr.slice(0, zone);
+  if (!addr) return false;
+
+  if (addr.endsWith(".local")) {
+    return /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.local$/.test(addr);
+  }
+
+  const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/.exec(addr);
+  if (mapped) return isLanAddress(mapped[1]);
+
+  const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(addr);
+  if (v4) {
+    const octets = v4.slice(1).map(Number);
+    if (octets.some((octet) => octet > 255)) return false;
+    const [a, b] = octets;
+    return (
+      a === 10 ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) ||
+      a === 127 ||
+      (a === 169 && b === 254)
+    );
+  }
+
+  if (!addr.includes(":")) return false;
+  if (addr === "::1") return true;
+  if (!/^[0-9a-f:]+$/.test(addr)) return false;
+  if (addr.includes(":::")) return false;
+  const doubleColon = addr.indexOf("::");
+  if (doubleColon >= 0 && addr.indexOf("::", doubleColon + 2) >= 0) return false;
+  const first = addr.startsWith("::") ? "0" : addr.split(":")[0];
+  if (!/^[0-9a-f]{1,4}$/.test(first)) return false;
+  const hextet = Number.parseInt(first, 16);
+  return (hextet & 0xfe00) === 0xfc00 || (hextet & 0xffc0) === 0xfe80;
+}
+
+/** True only for `typ host` ICE candidates whose address is on the local LAN. */
+export function isLanCandidate(candidate) {
+  let text = candidate;
+  if (candidate && typeof candidate === "object") text = candidate.candidate;
+  if (typeof text !== "string") return false;
+  const line = text.trim();
+  const match = /^(?:a=)?candidate:\S+ \d+ \S+ \d+ (\S+) \d+ typ (\S+)/i.exec(line);
+  if (!match) return false;
+  if (match[2].toLowerCase() !== "host") return false;
+  return isLanAddress(match[1]);
+}
+
+/** Remove non-LAN `a=candidate:` lines from an SDP blob, preserving all other lines. */
+export function lanOnlySdp(sdp) {
+  if (typeof sdp !== "string" || sdp.length === 0) return "";
+  const sep = sdp.includes("\r\n") ? "\r\n" : "\n";
+  return sdp
+    .split(/\r?\n/)
+    .filter((line) => {
+      const trimmed = line.trimStart();
+      if (!trimmed.startsWith("a=candidate:")) return true;
+      return isLanCandidate(trimmed);
+    })
+    .join(sep);
 }
 
 /** Chunk size for a connection: min(pc.sctp.maxMessageSize, 65536). */
@@ -1000,6 +1065,7 @@ export function sendAssets(opts = {}) {
     };
 
     const addRemoteCandidate = async (stream, candidate) => {
+      if (!isLanCandidate(candidate)) return;
       try {
         await stream.pc.addIceCandidate(candidate);
       } catch {
@@ -1022,6 +1088,7 @@ export function sendAssets(opts = {}) {
         if (settled) return;
         const candidate = event && event.candidate;
         if (!candidate) return;
+        if (!isLanCandidate(candidate)) return;
         const payload = { kind: "candidate", candidate: serializeCandidate(candidate) };
         if (stream.allowLocalCandidates) {
           try {
@@ -1271,9 +1338,10 @@ export function sendAssets(opts = {}) {
       const stream = streams.find((s) => s.index === pcIndex);
       if (!stream) return;
       if (payload.kind === "answer") {
-        await stream.pc.setRemoteDescription({ type: "answer", sdp: payload.sdp });
+        await stream.pc.setRemoteDescription({ type: "answer", sdp: lanOnlySdp(payload.sdp) });
         flushRemoteCandidates(stream);
       } else if (payload.kind === "candidate") {
+        if (!isLanCandidate(payload.candidate)) return;
         if (stream.pc.remoteDescription) await addRemoteCandidate(stream, payload.candidate);
         else stream.remoteCandidates.push(payload.candidate);
       }
@@ -1349,7 +1417,7 @@ export function sendAssets(opts = {}) {
             failed: false,
           };
           streams.push(stream);
-          const pc = new RTC({ iceServers: STUN_SERVERS });
+          const pc = new RTC({ iceServers: ICE_SERVERS });
           stream.pc = pc;
           wirePc(stream);
           const channel = pc.createDataChannel(DATA_CHANNEL_LABEL, { ordered: true });
@@ -1364,7 +1432,7 @@ export function sendAssets(opts = {}) {
           await stream.pc.setLocalDescription(offer);
           if (settled) return;
           const desc = stream.pc.localDescription ?? offer;
-          sendSignal(stream, { kind: "offer", sdp: desc.sdp, count: parallel });
+          sendSignal(stream, { kind: "offer", sdp: lanOnlySdp(desc.sdp), count: parallel });
           if (settled) return;
           flushLocalCandidates(stream);
         }
@@ -1930,6 +1998,7 @@ export function receiveAssets(opts = {}) {
         if (settled) return;
         const candidate = event && event.candidate;
         if (!candidate) return;
+        if (!isLanCandidate(candidate)) return;
         const payload = { kind: "candidate", candidate: serializeCandidate(candidate) };
         if (rec.allowLocalCandidates) {
           try {
@@ -1979,6 +2048,7 @@ export function receiveAssets(opts = {}) {
     };
 
     const addRemoteCandidate = async (rec, candidate) => {
+      if (!isLanCandidate(candidate)) return;
       try {
         await rec.pc.addIceCandidate(candidate);
       } catch {
@@ -2004,7 +2074,7 @@ export function receiveAssets(opts = {}) {
       } else {
         expectedCount = Math.max(expectedCount, index);
       }
-      const pc = new RTC({ iceServers: STUN_SERVERS });
+      const pc = new RTC({ iceServers: ICE_SERVERS });
       const rec = {
         index,
         pc,
@@ -2024,7 +2094,7 @@ export function receiveAssets(opts = {}) {
         rec.remoteCandidates.push(...early);
         earlyRemoteCandidates.delete(index);
       }
-      await pc.setRemoteDescription({ type: "offer", sdp: payload.sdp });
+      await pc.setRemoteDescription({ type: "offer", sdp: lanOnlySdp(payload.sdp) });
       if (settled) return;
       flushReceiverRemoteCandidates(rec);
       const answer = await pc.createAnswer();
@@ -2032,7 +2102,7 @@ export function receiveAssets(opts = {}) {
       await pc.setLocalDescription(answer);
       if (settled) return;
       const desc = pc.localDescription ?? answer;
-      sendReceiverSignal(rec, { kind: "answer", sdp: desc.sdp });
+      sendReceiverSignal(rec, { kind: "answer", sdp: lanOnlySdp(desc.sdp) });
       flushReceiverLocalCandidates(rec);
     };
 
@@ -2046,6 +2116,7 @@ export function receiveAssets(opts = {}) {
         return;
       }
       if (payload.kind === "candidate") {
+        if (!isLanCandidate(payload.candidate)) return;
         const rec = pcs.get(pcIndex);
         if (!rec) {
           let list = earlyRemoteCandidates.get(pcIndex);

@@ -187,6 +187,9 @@ Deploy steps:
 ## P2P sync flow
 
 Non-game data never touches a server; assets move device-to-device.
+Direct transfer is LAN-only: both devices must be connected to the same Wi-Fi
+network (same local network). Different networks, guest Wi-Fi/client isolation,
+or VPNs cannot form a direct connection and fall back to the `.zip` flow below.
 
 - Open `/shim/sync.html` from the setup page link, or a `?sync=<code>` link
   (boot routes it before the gate). Runtime config (`window.__d2ApiBase`,
@@ -195,12 +198,17 @@ Non-game data never touches a server; assets move device-to-device.
 - **Send:** sender opens the Send tab (or arrives from the title menu's **PLAY ON
   MOBILE** entry `/shim/sync.html?mode=send&from=play`, which shows phone-specific
   status copy, hides the tabs and shows **Back to the game** with the same QR
-  sender), gets a QR code, share URL and 6-character room code. Signaling messages (small JSON only) are relayed by `/ws-signal`;
-  asset bytes go over an ordered WebRTC DataChannel (STUN only, no TURN),
-  chunked to `min(pc.sctp.maxMessageSize, 65536)`, paused above 1 MB buffered
-  and resumed at 256 KB, with META text -> binary -> EOF framing. The signaling
-  WebSocket closes once connected. A failed connection (8 s timeout) points to
-  the manual fallback.
+  sender), presses **Start transfer** (on browsers with `getUserMedia`, this
+  asks for microphone permission once so Chrome exposes a raw LAN host
+  candidate instead of an mDNS `.local` name that Android Chrome cannot
+  resolve; the stream is stopped immediately and no audio is recorded or sent),
+  then gets a QR code, share URL and 6-character room code. Signaling messages (small JSON only) are relayed by `/ws-signal`;
+  asset bytes go over an ordered WebRTC DataChannel using LAN-only host
+  candidates (no STUN or TURN), chunked to `min(pc.sctp.maxMessageSize, 65536)`,
+  paused above 1 MB buffered and resumed at 256 KB, with META text -> binary ->
+  EOF framing. The signaling WebSocket closes once connected. A failed
+  connection (8 s timeout, off-LAN, guest Wi-Fi/client isolation, or VPN)
+  points to the manual fallback.
 - **Receive:** scan the QR or enter the room code (`?sync=<code>` links always
   land in receive mode, even with `from=play`); the received
   `d2s-asset-pack/1` zip is validated (traversal/duplicates/size/SHA-256),
@@ -209,6 +217,7 @@ Non-game data never touches a server; assets move device-to-device.
 - **Manual fallback:** sender uses **Download .zip Pack**; move the `.zip` by
   cable/cloud/AirDrop, then **Import .zip File** on the receiving device. It
   runs the same validation/generation activation and needs no connection.
+  Required across different networks, guest Wi-Fi/client isolation, or VPNs.
 - **Phone add-to-home-screen note:** after a pack is installed, the sync page
   shows an Add to Home Screen card (iPhone Safari: Share -> Add to Home Screen;
   Android Chrome: menu -> Add to Home screen / Install app). This opens the game
