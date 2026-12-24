@@ -242,11 +242,21 @@ export async function encodeAacM4a(options = {}) {
   const { planar: pcm, frames } = planarFromPcm(samples, channels, { planar, bitsPerSample });
 
   const target = new ArrayBufferTarget();
-  const muxer = new Muxer({
-    target,
-    audio: { codec: "aac", numberOfChannels: channels, sampleRate },
-    fastStart: "in-memory",
-  });
+  // mp4-muxer stamps Math.floor(Date.now() / 1e3) into mvhd/tkhd/mdhd.
+  // Pin the clock for its synchronous constructor so m4a bytes (and the
+  // generation manifestHash) are reproducible across runs and lanes.
+  const previousNow = Date.now;
+  Date.now = () => 0;
+  let muxer;
+  try {
+    muxer = new Muxer({
+      target,
+      audio: { codec: "aac", numberOfChannels: channels, sampleRate },
+      fastStart: "in-memory",
+    });
+  } finally {
+    Date.now = previousNow;
+  }
 
   let encoder = null;
   let encodeError = null;
