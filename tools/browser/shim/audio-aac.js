@@ -276,13 +276,21 @@ export async function encodeAacM4a(options = {}) {
       const count = Math.min(CHUNK_FRAMES, frames - offset);
       let audioData = null;
       try {
+        // WebCodecs f32-planar AudioData is channel-major: copy each channel
+        // plane for this chunk into a fresh buffer. Slicing the concatenated
+        // planar PCM contiguously corrupts multi-channel chunks after the first.
+        const chunkData = new Float32Array(count * channels);
+        for (let c = 0; c < channels; c++) {
+          const start = c * frames + offset;
+          chunkData.set(pcm.subarray(start, start + count), c * count);
+        }
         audioData = new AudioDataCtor({
           format: "f32-planar",
           sampleRate,
           numberOfFrames: count,
           numberOfChannels: channels,
           timestamp: Math.round((offset * 1_000_000) / sampleRate),
-          data: pcm.subarray(offset * channels, (offset + count) * channels),
+          data: chunkData,
         });
         encoder.encode(audioData);
       } catch (err) {

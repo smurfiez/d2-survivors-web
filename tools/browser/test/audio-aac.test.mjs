@@ -498,6 +498,49 @@ test("encodeAacM4a accepts interleaved stereo Int16/raw PCM and planar Float32",
   }
 });
 
+test("encodeAacM4a keeps stereo channel planes aligned across multiple chunks", async () => {
+  const stub = installWebCodecsStub();
+  try {
+    const frames = 5000;
+    const channels = 2;
+    const pcm = new Float32Array(frames * channels);
+    for (let i = 0; i < frames; i++) {
+      pcm[i] = i; // left plane
+      pcm[frames + i] = 10000 + i; // right plane
+    }
+    const out = await encodeAacM4a({
+      samples: pcm,
+      planar: true,
+      sampleRate: 44100,
+      channels,
+      bitrate: 128000,
+    });
+    assert.ok(out instanceof Uint8Array);
+    assert.equal(stub.encoded.length, 2);
+    assert.deepEqual(stub.encoded.map((c) => c.numberOfFrames), [4096, 904]);
+    assert.deepEqual(
+      stub.encoded.map((c) => c.timestamp),
+      [0, Math.round((4096 * 1e6) / 44100)],
+    );
+    for (const chunk of stub.encoded) {
+      assert.equal(chunk.numberOfChannels, channels);
+      assert.equal(chunk.data.length, chunk.numberOfFrames * channels);
+    }
+    const first = stub.encoded[0];
+    assert.equal(first.data[0], 0);
+    assert.equal(first.data[4095], 4095);
+    assert.equal(first.data[4096], 10000);
+    assert.equal(first.data[8191], 14095);
+    const second = stub.encoded[1];
+    assert.equal(second.data[0], 4096);
+    assert.equal(second.data[903], 4999);
+    assert.equal(second.data[904], 14096);
+    assert.equal(second.data[1807], 14999);
+  } finally {
+    stub.restore();
+  }
+});
+
 test("encodeAacM4a propagates encoder errors and closes the encoder", async () => {
   {
     const stub = installWebCodecsStub({ failEncode: new Error("encoder exploded") });
