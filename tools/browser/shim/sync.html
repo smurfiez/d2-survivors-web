@@ -46,6 +46,15 @@
       color: var(--gold);
     }
     .sub { margin: 0.4rem 0 0; color: var(--dim); font-size: 0.92rem; }
+    .back-link {
+      display: inline-block;
+      margin-bottom: 0.75rem;
+      color: var(--gold);
+      font-weight: 600;
+      font-size: 0.92rem;
+      text-decoration: none;
+    }
+    .back-link:hover { text-decoration: underline; }
     .tabs {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -205,12 +214,13 @@
 </head>
 <body>
   <main>
+    <a id="back-to-game" class="back-link" href="/play/" hidden>← Back to the game</a>
     <header>
-      <h1>Transfer Assets</h1>
-      <p class="sub">Copy your extracted game files directly to a phone or another browser — nothing is uploaded to a server.</p>
+      <h1 id="page-title">Transfer Assets</h1>
+      <p id="page-sub" class="sub">Copy your extracted game files directly to a phone or another browser — nothing is uploaded to a server.</p>
     </header>
 
-    <div class="tabs" role="tablist" aria-label="Transfer direction">
+    <div id="mode-tabs" class="tabs" role="tablist" aria-label="Transfer direction">
       <button id="tab-send" class="tab" role="tab" aria-controls="panel-send" aria-selected="true" type="button">Send from this device</button>
       <button id="tab-receive" class="tab" role="tab" aria-controls="panel-receive" aria-selected="false" type="button">Receive on this device</button>
     </div>

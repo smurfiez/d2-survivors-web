@@ -4,6 +4,8 @@
 //   ?mode=send (or no params on desktop) -> connect signaling, CREATE_ROOM,
 //       show QR (${origin}/?sync=<roomId>) + 6-char code, wait for a peer,
 //       stream the pack with sendAssets, or download the pack as a .zip.
+//   ?mode=send&from=play (or ?from=play) -> focused Play on Mobile entry: same
+//       sender/QR flow with phone copy, no Send/Receive tabs and a Back link.
 //   ?sync=XXXXXX -> receiving state immediately: JOIN_ROOM -> receiveAssets ->
 //       quota check against META.totalBytes -> progress -> pack-done ->
 //       add-to-home-screen step (unless standalone) -> /play/.
@@ -79,6 +81,20 @@ export function parseSyncParams(search = "") {
   let error = null;
   if (mode === "receive" && sync !== null && !validRoom) error = "invalid-code";
   return { mode, room, sync, error, modeParam };
+}
+
+/**
+ * True when the page was opened as the focused Play on Mobile entry
+ * (`?mode=send&from=play` or `?from=play`), never for receive links.
+ * @param {string|URLSearchParams} [search]
+ * @returns {boolean}
+ */
+export function isPlayOnMobileEntry(search = "") {
+  const params =
+    search instanceof URLSearchParams
+      ? search
+      : new URLSearchParams(String(search ?? "").replace(/^\?/, ""));
+  return parseSyncParams(params).mode === "send" && params.get("from") === "play";
 }
 
 /** Share URL encoded into the QR: `${origin}/?sync=<roomId>`. */
@@ -850,6 +866,10 @@ async function getOpfsRoot() {
 function startSyncPage() {
   const $ = (id) => document.getElementById(id);
   const els = {
+    pageTitle: $("page-title"),
+    pageSub: $("page-sub"),
+    modeTabs: $("mode-tabs"),
+    backToGame: $("back-to-game"),
     tabSend: $("tab-send"),
     tabReceive: $("tab-receive"),
     panelSend: $("panel-send"),
@@ -908,6 +928,21 @@ function startSyncPage() {
     },
     staging: createStagingStore(),
   };
+
+  // Focused Play on Mobile entry: same QR sender without the generic transfer
+  // chrome. Receive links (including ?sync=...&from=play) are never focused.
+  const playOnMobile = isPlayOnMobileEntry(location.search);
+  if (playOnMobile) {
+    document.body?.classList.add("from-play");
+    document.title = "D2 Survivors — Play on Mobile";
+    if (els.pageTitle) els.pageTitle.textContent = "Play on Mobile";
+    if (els.pageSub) {
+      els.pageSub.textContent =
+        "Scan the QR code with your phone to send the game files directly to it — nothing is uploaded to a server.";
+    }
+    if (els.modeTabs) els.modeTabs.hidden = true;
+    if (els.backToGame) els.backToGame.hidden = false;
+  }
 
   // --- small DOM helpers ---------------------------------------------------
   const setBar = (bar, pct) => {
@@ -1107,7 +1142,12 @@ function startSyncPage() {
         updateSendControls();
         showTrack(els.sendProgress);
         setBar(els.sendBar, 100);
-        setSendStatus("Pack sent! The other device is importing it.", "ok");
+        setSendStatus(
+          playOnMobile
+            ? "Pack sent! Your phone is importing it — follow the steps there."
+            : "Pack sent! The other device is importing it.",
+          "ok",
+        );
         setSendWarning("");
       } else {
         state.send.phase = "fallback";
@@ -1169,7 +1209,12 @@ function startSyncPage() {
       if (els.shareUrl) els.shareUrl.textContent = url;
       if (els.sendRoom) els.sendRoom.hidden = false;
       renderQr(url);
-      setSendStatus("Waiting for the other device to scan the code or enter it.", "info");
+      setSendStatus(
+        playOnMobile
+          ? "Waiting for your phone to scan the QR code."
+          : "Waiting for the other device to scan the code or enter it.",
+        "info",
+      );
       state.send.hintTimer = setTimeout(() => {
         if (attempt !== state.send.attempt || state.send.phase !== "waiting") return;
         setSendWarning(

@@ -19,6 +19,7 @@ import {
   formatProgress,
   importZipFile,
   isQuotaError,
+  isPlayOnMobileEntry,
   isStandalone,
   isValidRoomCode,
   normalizeRoomCode,
@@ -110,6 +111,22 @@ test("parseSyncParams: ?mode=receive with and without a code", () => {
   // Unknown mode falls back to sync/default routing.
   assert.equal(parseSyncParams("?mode=weird&sync=ABC234").mode, "receive");
   assert.equal(parseSyncParams("?mode=weird").mode, "send");
+});
+
+test("isPlayOnMobileEntry detects only send mode with from=play", () => {
+  assert.equal(isPlayOnMobileEntry("?mode=send&from=play"), true);
+  assert.equal(isPlayOnMobileEntry("?from=play"), true);
+  assert.equal(isPlayOnMobileEntry("mode=send&from=play"), true);
+  assert.equal(isPlayOnMobileEntry("?mode=receive&from=play"), false);
+  assert.equal(isPlayOnMobileEntry("?sync=ABC234&from=play"), false);
+  assert.equal(isPlayOnMobileEntry("?mode=send"), false);
+  assert.equal(isPlayOnMobileEntry(""), false);
+  assert.equal(isPlayOnMobileEntry(), false);
+  assert.equal(isPlayOnMobileEntry("?mode=send&from=other"), false);
+  assert.equal(isPlayOnMobileEntry(new URLSearchParams("mode=send&from=play")), true);
+  assert.equal(isPlayOnMobileEntry(new URLSearchParams("from=play")), true);
+  assert.equal(isPlayOnMobileEntry(new URLSearchParams("mode=receive&from=play")), false);
+  assert.equal(isPlayOnMobileEntry(new URLSearchParams("sync=ABC234&from=play")), false);
 });
 
 test("normalizeRoomCode / isValidRoomCode", () => {
@@ -857,6 +874,10 @@ test("addHomeSteps returns platform-specific instructions", () => {
 test("smoke list: sync.html has the required controls, offline scripts and no remote assets", () => {
   const html = readShim("sync.html");
   const requiredIds = [
+    "page-title",
+    "page-sub",
+    "mode-tabs",
+    "back-to-game",
     "tab-send",
     "tab-receive",
     "panel-send",
@@ -885,6 +906,11 @@ test("smoke list: sync.html has the required controls, offline scripts and no re
     assert.match(html, new RegExp(`id="${id}"`), `missing #${id}`);
   }
   assert.match(html, /<input id="zip-input" type="file" accept="\.zip/);
+  const backTag = html.match(/<a\b[^>]*\bid="back-to-game"[^>]*>/)?.[0] ?? "";
+  assert.ok(backTag, "missing #back-to-game anchor");
+  assert.match(backTag, /href="\/play\/"/);
+  assert.match(backTag, /\bhidden\b/);
+  assert.match(html, />← Back to the game<\/a>/);
   assert.match(html, /<script src="\/shim\/vendor\/qrcode\.js"><\/script>/);
   assert.match(html, /<script type="module" src="\/shim\/sync\.js"><\/script>/);
   // Offline: no remote scripts/styles/images/fonts.
@@ -912,9 +938,14 @@ test("smoke list: sync.js wires send, receive, quota, fallback import and /play/
     "import-begin",
     "import-end",
     'addEventListener("error"',
+    "isPlayOnMobileEntry",
+    "Play on Mobile",
+    "from=play",
   ]) {
     assert.ok(js.includes(needle), `sync.js missing ${needle}`);
   }
+  assert.match(js, /modeTabs\.hidden\s*=\s*true/);
+  assert.match(js, /backToGame\.hidden\s*=\s*false/);
   assert.match(js, /type:\s*"module"/);
   assert.match(js, /totalBytes/);
   assert.match(js, /download/i);
