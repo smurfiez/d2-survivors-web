@@ -1,9 +1,32 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { transformPlayHtml, rewriteApiBase, injectBuild } from "../lib/transform.mjs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import {
+  REQUIRED_GAME_PATCHES,
+  addMobileNav,
+  addPlayOnMobileButton,
+  fixSetupLinks,
+  injectBuild,
+  missingGamePatches,
+  removeHelpCheckRuns,
+  rewriteApiBase,
+  transformGameAsset,
+  transformPlayHtml,
+} from "../lib/transform.mjs";
 
 const REAL = "extracted/desktop/dist/web/play/index.html";
+
+const SCREENS_SRC = [
+  "let v2127 = v2121.online ? [fn2126(`PLAY ONLINE`, v2124.playOnline ?? v2124.online), fn2126(`PLAY OFFLINE`, v2124.offline)] : [fn2126(`PLAY`, v2124.offline)];",
+  "...(v1863.replays ? [{ label: `HELP CHECK RUNS`, toggle: `replays`, hint: str190 }] : []), ...(v1864 && v1863.files ? [{ label: `GAME FILES`, files: true, hint: `Where art and sound come from` }] : []), obj192];",
+  "if (v2347.files) { lang_g(() => location.assign(new URL(`setup.html`, document.baseURI))); }",
+].join("\n");
+
+const GAME_SRC = [
+  "ownFiles: () => lang_g(() => location.assign(new URL(`setup.html`, document.baseURI))),",
+  "ok: () => lang_g(() => location.assign(new URL(`setup.html?use=hosted`, document.baseURI))),",
+].join("\n");
 
 test("wraps the real game page", () => {
   const out = transformPlayHtml(readFileSync(REAL, "utf8"));
@@ -42,4 +65,103 @@ test("injects the fork build id before the boot script", () => {
   assert.match(out, /window\.__d2Build = "1\.0\.0"/);
   assert.ok(out.indexOf("__d2Build") < out.indexOf("/boot.js"));
   assert.throws(() => injectBuild("<html></html>", "1.0.0"));
+});
+
+test("addPlayOnMobileButton adds PLAY ON MOBILE under both menu branches", () => {
+  const out = addPlayOnMobileButton(SCREENS_SRC);
+  assert.ok(
+    out.includes(
+      "fn2126(`PLAY OFFLINE`, v2124.offline), fn2126(`PLAY ON MOBILE`, v2124.mobile)] : [fn2126(`PLAY`, v2124.offline), fn2126(`PLAY ON MOBILE`, v2124.mobile)]",
+    ),
+    out,
+  );
+  assert.equal((out.match(/PLAY ON MOBILE/g) ?? []).length, 2);
+  assert.throws(() => addPlayOnMobileButton("no menu here"), /game build changed/);
+});
+
+test("removeHelpCheckRuns removes the Help CHECK RUNS spread and keeps GAME FILES", () => {
+  const out = removeHelpCheckRuns(SCREENS_SRC);
+  assert.equal(out.includes("HELP CHECK RUNS"), false);
+  assert.equal(out.includes("toggle: `replays`"), false);
+  assert.ok(out.includes("GAME FILES"));
+  assert.throws(() => removeHelpCheckRuns("no help menu here"), /game build changed/);
+});
+
+test("fixSetupLinks rewrites relative setup URLs to root /setup.html on location.origin", () => {
+  const out = fixSetupLinks(GAME_SRC);
+  assert.ok(out.includes("new URL(`/setup.html`, location.origin)"));
+  assert.ok(out.includes("new URL(`/setup.html?use=hosted`, location.origin)"));
+  assert.equal(out.includes("document.baseURI"), false);
+  assert.throws(() => fixSetupLinks("no setup link here"), /game build changed/);
+});
+
+test("addMobileNav inserts mobile after ownFiles", () => {
+  const out = addMobileNav(fixSetupLinks(GAME_SRC));
+  assert.ok(
+    out.includes(
+      "mobile: () => lang_g(() => location.assign(new URL(`/shim/sync.html?mode=send&from=play`, location.origin))),",
+    ),
+    out,
+  );
+  assert.ok(
+    out.indexOf("ownFiles:") < out.indexOf("mobile:"),
+    "mobile comes after ownFiles",
+  );
+  assert.throws(() => addMobileNav("no own files here"), /game build changed/);
+});
+
+test("transformGameAsset applies the right patches per asset name (case-sensitive)", () => {
+  const screens = transformGameAsset("screens-AbC.js", SCREENS_SRC);
+  for (const name of ["play-on-mobile", "hide-help-check-runs", "setup-links"]) {
+    assert.ok(screens.applied.includes(name), `screens applied missing ${name}`);
+  }
+  assert.ok(screens.source.includes("PLAY ON MOBILE"));
+  assert.equal(screens.source.includes("HELP CHECK RUNS"), false);
+  assert.ok(screens.source.includes("new URL(`/setup.html`, location.origin)"));
+
+  const game = transformGameAsset("Game-Xyz.js", GAME_SRC);
+  for (const name of ["setup-links", "mobile-nav"]) {
+    assert.ok(game.applied.includes(name), `Game applied missing ${name}`);
+  }
+  assert.ok(game.source.includes("/shim/sync.html?mode=send&from=play"));
+
+  for (const name of ["game-Xyz.js", "Game-Xyz.css", "screens-AbC.js.map", "Screens-Xyz.js", "other.js"]) {
+    assert.deepEqual(transformGameAsset(name, GAME_SRC), { source: GAME_SRC, applied: [] }, name);
+  }
+});
+
+test("missingGamePatches lists required patches in order", () => {
+  assert.deepEqual(
+    missingGamePatches(new Set(["play-on-mobile"])),
+    ["hide-help-check-runs", "setup-links", "mobile-nav"],
+  );
+  assert.deepEqual(missingGamePatches(REQUIRED_GAME_PATCHES), []);
+  assert.deepEqual(missingGamePatches([]), [...REQUIRED_GAME_PATCHES]);
+});
+
+test("real de-minified screens and Game assets carry the required patches", () => {
+  const assetsDir = path.resolve("work/deminified/web/assets");
+  if (!existsSync(assetsDir)) return;
+  const screensFile = readdirSync(assetsDir).find((name) => /^screens-.*\.js$/.test(name));
+  const gameFile = readdirSync(assetsDir).find((name) => /^Game-.*\.js$/.test(name));
+  assert.ok(screensFile, "screens-*.js present");
+  assert.ok(gameFile, "Game-*.js present");
+
+  const screensSrc = readFileSync(path.join(assetsDir, screensFile), "utf8");
+  const gameSrc = readFileSync(path.join(assetsDir, gameFile), "utf8");
+  const screens = transformGameAsset(screensFile, screensSrc);
+  const game = transformGameAsset(gameFile, gameSrc);
+
+  assert.deepEqual(screens.applied, ["play-on-mobile", "hide-help-check-runs", "setup-links"]);
+  assert.deepEqual(game.applied, ["setup-links", "mobile-nav"]);
+  const allApplied = new Set([...screens.applied, ...game.applied]);
+  assert.deepEqual(missingGamePatches(allApplied), []);
+
+  assert.ok(screens.source.includes("PLAY ON MOBILE"));
+  assert.equal(screens.source.includes("HELP CHECK RUNS"), false);
+  for (const out of [screens.source, game.source]) {
+    assert.ok(out.includes("new URL(`/setup.html`, location.origin)"));
+    assert.equal(/new URL\(`[^`]*setup\.html[^`]*`, document\.baseURI\)/.test(out), false);
+  }
+  assert.ok(game.source.includes("/shim/sync.html?mode=send&from=play"));
 });
