@@ -140,10 +140,10 @@ test("normalizeRoomCode / isValidRoomCode", () => {
   assert.equal(isValidRoomCode(undefined), false);
 });
 
-test("syncShareUrl builds ${origin}/?sync=<roomId>", () => {
-  assert.equal(syncShareUrl("https://example.test", "abc234"), "https://example.test/?sync=ABC234");
-  assert.equal(syncShareUrl("https://example.test/", "ABC234"), "https://example.test/?sync=ABC234");
-  assert.equal(syncShareUrl("http://localhost:5299", "XYZ789"), "http://localhost:5299/?sync=XYZ789");
+test("syncShareUrl builds ${origin}/play/?sync=<roomId>", () => {
+  assert.equal(syncShareUrl("https://example.test", "abc234"), "https://example.test/play/?sync=ABC234");
+  assert.equal(syncShareUrl("https://example.test/", "ABC234"), "https://example.test/play/?sync=ABC234");
+  assert.equal(syncShareUrl("http://localhost:5299", "XYZ789"), "http://localhost:5299/play/?sync=XYZ789");
 });
 
 test("resolveSignalUrl prefers injected config, then apiBase, then same-origin", () => {
@@ -934,7 +934,7 @@ test("smoke list: sync.js wires send, receive, quota, fallback import and /play/
     "file.stream()",
     "asset-pack.worker.js",
     "d2s-asset-pack.zip",
-    "/?sync=",
+    "/play/?sync=",
     "import-begin",
     "import-end",
     'addEventListener("error"',

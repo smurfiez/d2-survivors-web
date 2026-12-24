@@ -398,6 +398,7 @@ test("builds a complete Pages tree with all transforms", (t) => {
     `<script>window.__d2ApiBase = "${API}"; window.__d2SignalUrl = "wss://${API_HOST}/ws-signal";</script>`;
   const homeHtml = read(fx.output, "index.html");
   assert.ok(homeHtml.includes("<h1>Home page</h1>"));
+  assert.ok(homeHtml.includes('location.replace("/play/" + location.search + location.hash)'));
   assert.ok(homeHtml.includes(siteConfig));
   assert.ok(homeHtml.indexOf(siteConfig) < homeHtml.indexOf("</head>"));
   for (const page of ["leaderboards/index.html", "patch-notes/index.html"]) {

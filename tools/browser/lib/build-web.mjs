@@ -58,6 +58,18 @@ export const DEFAULTS = Object.freeze({
 
 const SITE_DOCS = ["faq", "privacy", "legal"];
 const SITE_FORBIDDEN = ["/cdn-cgi/", "cloudflareinsights", "email-decode"];
+// The landing page owns "/", so legacy /?sync=<code> links are forwarded to
+// /play/ where boot.js routes them to the sync page before the setup gate.
+const ROOT_SYNC_FORWARD =
+  '<script>if (new URLSearchParams(location.search).has("sync")) location.replace("/play/" + location.search + location.hash);</script>';
+function injectRootSyncForward(html) {
+  const head = /<head\b[^>]*>/i.exec(html);
+  if (!head) {
+    throw new Error("build-web: site index.html has no <head> for the sync forward");
+  }
+  const at = head.index + head[0].length;
+  return `${html.slice(0, at)}\n    ${ROOT_SYNC_FORWARD}${html.slice(at)}`;
+}
 
 const jsString = (value) => JSON.stringify(String(value ?? "")).replace(/</g, "\\u003c");
 
@@ -462,7 +474,10 @@ export function buildWeb(options = {}) {
     fs.writeFileSync(file, html);
     siteHtmlFiles.push(file);
   };
-  writeSiteHtml(path.join(output, "index.html"), fs.readFileSync(path.join(siteDir, "index.html"), "utf8"));
+  writeSiteHtml(
+    path.join(output, "index.html"),
+    injectRootSyncForward(fs.readFileSync(path.join(siteDir, "index.html"), "utf8")),
+  );
   for (const dir of ["leaderboards", "patch-notes"]) {
     copyTreeNoOverwrite(path.join(siteDir, dir), path.join(output, dir));
   }
