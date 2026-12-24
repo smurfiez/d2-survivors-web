@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>D2 Survivors Web - sign in</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem; max-width: 40rem; }
+    #status { margin-top: 1rem; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <h1>Sign in</h1>
+  <p id="status">Finishing sign-in...</p>
+  <p><a id="back" href="/play/">Back to the game</a></p>
+  <script type="module">
+    import {
+      parseSignInHash,
+      exchangeCode,
+      takePendingSignIn,
+      clearPendingSignIn,
+    } from "./online.js";
+    import { createMirror } from "./storage.js";
+    import { createIdbBackend } from "./idb.js";
+
+    const status = document.getElementById("status");
+    const show = (text) => {
+      status.textContent = text;
+    };
+
+    const result = parseSignInHash(location.hash);
+    if (!result) {
+      show("No sign-in code was found in this link. Go back to the game and try again.");
+    } else if ("error" in result) {
+      clearPendingSignIn();
+      show(`Sign-in didn't finish (${result.error}). Go back to the game and try again.`);
+    } else {
+      const pending = takePendingSignIn();
+      if (!pending) {
+        show("Sign-in expired or was cancelled. Go back to the game and try again.");
+      } else {
+        const base = pending.base || globalThis.__d2ApiBase || "";
+        try {
+          const { token } = await exchangeCode({
+            fetch: globalThis.fetch.bind(globalThis),
+            base,
+            code: result.code,
+            verifier: pending.verifier,
+          });
+          const mirror = createMirror(createIdbBackend());
+          await mirror.load();
+          mirror.set("session", token, true);
+          await mirror.flush();
+          location.replace("/play/");
+        } catch (err) {
+          show(`Sign-in didn't finish (${err?.message ?? "failed"}). Go back to the game and try again.`);
+        }
+      }
+    }
+  </script>
+</body>
+</html>

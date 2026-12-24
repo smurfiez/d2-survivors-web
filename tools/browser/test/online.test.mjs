@@ -1,0 +1,272 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createMirror } from "../shim/storage.js";
+import {
+  parseSignInHash,
+  challenge,
+  createVerifier,
+  exchangeCode,
+  onlineBuildState,
+  createOnline,
+  sessionToken,
+  storePendingSignIn,
+  takePendingSignIn,
+  clearPendingSignIn,
+  SIGNIN_VERIFIER_KEY,
+  SIGNIN_BASE_KEY,
+} from "../shim/online.js";
+
+test("parses the sign-in hash the d2s server returns", () => {
+  assert.deepEqual(parseSignInHash("#d2s-signin=abc"), { code: "abc" });
+  assert.deepEqual(parseSignInHash("#d2s-signin-error=cancelled"), { error: "cancelled" });
+  assert.equal(parseSignInHash(""), null);
+});
+test("the challenge is the base64url SHA-256 of the verifier", async () => {
+  assert.equal(await challenge("hello"), "LPJNul-wow4m6DsqxbninhsWHlwfp0JecwQzYpOLmCQ");
+});
+test("build matching is online-only", () => {
+  assert.equal(onlineBuildState("1.0.0", "1.0.0"), "ok");
+  assert.equal(onlineBuildState("1.0.0", "1.0.1"), "mismatch");
+});
+
+function fakeBackend() {
+  const puts = [];
+  return {
+    puts,
+    loadAll: async () => ({}),
+    put: async (key, value) => {
+      puts.push([key, value]);
+    },
+  };
+}
+
+function fakeStorage() {
+  const map = new Map();
+  return {
+    map,
+    getItem(key) {
+      return map.has(key) ? map.get(key) : null;
+    },
+    setItem(key, value) {
+      map.set(key, String(value));
+    },
+    removeItem(key) {
+      map.delete(key);
+    },
+  };
+}
+
+function fakeLocation(origin = "https://play.example") {
+  return {
+    origin,
+    assigned: null,
+    assign(url) {
+      this.assigned = url;
+    },
+  };
+}
+
+test("the verifier is 32 random bytes base64url", () => {
+  const a = createVerifier();
+  const b = createVerifier();
+  assert.match(a, /^[A-Za-z0-9_-]{43}$/);
+  assert.match(b, /^[A-Za-z0-9_-]{43}$/);
+  assert.notEqual(a, b);
+});
+
+test("parseSignInHash ignores unrelated hashes and accepts a bare payload", () => {
+  assert.equal(parseSignInHash("#foo=bar"), null);
+  assert.equal(parseSignInHash(undefined), null);
+  assert.deepEqual(parseSignInHash("d2s-signin=xyz"), { code: "xyz" });
+  assert.deepEqual(parseSignInHash("#d2s-signin=abc&d2s-signin-error=denied"), {
+    error: "denied",
+  });
+});
+
+test("onlineBuildState treats an unknown server build as ok", () => {
+  assert.equal(onlineBuildState("20261224.1-fork.1", null), "ok");
+  assert.equal(onlineBuildState("20261224.1-fork.1", "20261224.1-fork.1"), "ok");
+  assert.equal(onlineBuildState("20261224.1-fork.1", "20261224.1-fork.2"), "mismatch");
+});
+
+test("signIn stores the verifier and sends the browser to the server", async () => {
+  const mirror = createMirror(fakeBackend());
+  const storage = fakeStorage();
+  const location = fakeLocation();
+  const online = createOnline({ mirror, sessionStorage: storage, location });
+
+  await online.signIn("https://d2s.example/", "20261224.1-fork.1", "google", "en");
+
+  const verifier = storage.getItem(SIGNIN_VERIFIER_KEY);
+  assert.match(verifier, /^[A-Za-z0-9_-]{43}$/);
+  assert.equal(storage.getItem(SIGNIN_BASE_KEY), "https://d2s.example");
+  const page = "https://play.example/shim/signin.html";
+  assert.equal(
+    location.assigned,
+    `https://d2s.example/auth/google/start?to=${encodeURIComponent(page)}&app=${await challenge(verifier)}`,
+  );
+
+  online.cancel();
+  assert.equal(storage.getItem(SIGNIN_VERIFIER_KEY), null);
+  assert.equal(storage.getItem(SIGNIN_BASE_KEY), null);
+});
+
+test("cancel abandons a redirect still waiting on the challenge", async () => {
+  const mirror = createMirror(fakeBackend());
+  const storage = fakeStorage();
+  const location = fakeLocation();
+  const online = createOnline({ mirror, sessionStorage: storage, location });
+
+  const pending = online.signIn("https://d2s.example", "build", "discord", "ko");
+  online.cancel();
+  await pending;
+
+  assert.equal(location.assigned, null);
+  assert.equal(storage.getItem(SIGNIN_VERIFIER_KEY), null);
+});
+
+test("the pending verifier and base are read once then cleared", () => {
+  const storage = fakeStorage();
+  assert.equal(storePendingSignIn({ verifier: "v", base: "https://d2s.example" }, storage), true);
+  assert.deepEqual(takePendingSignIn(storage), { verifier: "v", base: "https://d2s.example" });
+  assert.equal(takePendingSignIn(storage), null);
+
+  storePendingSignIn({ verifier: "w", base: "" }, storage);
+  clearPendingSignIn(storage);
+  assert.equal(takePendingSignIn(storage), null);
+});
+
+test("request sends the bearer token, build header and JSON body", async () => {
+  const mirror = createMirror(fakeBackend());
+  mirror.set("session", "tok123");
+  const calls = [];
+  const fetch = async (url, init) => {
+    calls.push({ url, init });
+    return { status: 200, ok: true, text: async () => '{"ok":true}' };
+  };
+  const online = createOnline({ mirror, fetch });
+  assert.equal(online.token(), "tok123");
+
+  const res = await online.request(
+    "https://d2s.example",
+    "20261224.1-fork.1",
+    "POST",
+    "/v1/me",
+    '{"a":1}',
+  );
+
+  assert.deepEqual(res, { status: 200, body: '{"ok":true}' });
+  assert.equal(calls[0].url, "https://d2s.example/v1/me");
+  assert.equal(calls[0].init.method, "POST");
+  assert.equal(calls[0].init.credentials, "include");
+  assert.equal(calls[0].init.headers.authorization, "Bearer tok123");
+  assert.equal(calls[0].init.headers["x-d2s-build"], "20261224.1-fork.1");
+  assert.equal(calls[0].init.headers["content-type"], "application/json");
+  assert.equal(calls[0].init.body, '{"a":1}');
+
+  // Object bodies are serialized, and GET requests carry no body/content-type.
+  await online.request("https://d2s.example", "b", "GET", "/v1/notice");
+  assert.equal(calls[1].init.body, undefined);
+  assert.equal(calls[1].init.headers["content-type"], undefined);
+  await online.request("https://d2s.example", "b", "POST", "/v1/claim", { saves: [] });
+  assert.equal(calls[2].init.body, '{"saves":[]}');
+});
+
+test("request clears the stored token on 401", async () => {
+  const backend = fakeBackend();
+  const mirror = createMirror(backend);
+  mirror.set("session", "tok123");
+  const calls = [];
+  const fetch = async (url, init) => {
+    calls.push({ url, init });
+    return {
+      status: calls.length === 1 ? 401 : 200,
+      ok: calls.length !== 1,
+      text: async () => (calls.length === 1 ? '{"error":"bad_session"}' : '{"shut":false}'),
+    };
+  };
+  const online = createOnline({ mirror, fetch });
+
+  const res = await online.request("https://d2s.example", "build", "GET", "/v1/me");
+  assert.deepEqual(res, { status: 401, body: '{"error":"bad_session"}' });
+  assert.equal(online.token(), null);
+  assert.equal(sessionToken(mirror), null);
+  assert.equal(mirror.get("session"), "");
+  assert.deepEqual(backend.puts.at(-1), ["session", ""]);
+  assert.equal(calls[0].init.headers.authorization, "Bearer tok123");
+
+  await online.request("https://d2s.example", "build", "GET", "/v1/notice");
+  assert.equal(calls[1].init.headers.authorization, undefined);
+});
+
+test("request drops the session on sign-out and account deletion", async () => {
+  const mirror = createMirror(fakeBackend());
+  mirror.set("session", "tok123");
+  let calls = 0;
+  const fetch = async () => {
+    calls++;
+    return { status: 200, ok: true, text: async () => "{}" };
+  };
+  const online = createOnline({ mirror, fetch });
+
+  await online.request("https://d2s.example", "build", "POST", "/v1/auth/sign-out");
+  assert.equal(online.token(), null);
+
+  mirror.set("session", "tok456");
+  await online.request("https://d2s.example", "build", "DELETE", "/v1/me");
+  assert.equal(online.token(), null);
+  assert.equal(calls, 2);
+});
+
+test("request reports an unreachable server as status null", async () => {
+  const mirror = createMirror(fakeBackend());
+  mirror.set("session", "tok123");
+  const fetch = async () => {
+    throw new Error("offline");
+  };
+  const online = createOnline({ mirror, fetch });
+  const res = await online.request("https://d2s.example", "build", "GET", "/v1/me");
+  assert.deepEqual(res, { status: null, body: null });
+  assert.equal(online.token(), "tok123");
+});
+
+test("exchangeCode POSTs the code and verifier for a bearer token", async () => {
+  const calls = [];
+  const fetch = async (url, init) => {
+    calls.push({ url, init });
+    return {
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({ account: { id: "a" }, session: { token: "sess-token" } }),
+    };
+  };
+
+  const out = await exchangeCode({
+    fetch,
+    base: "https://d2s.example/",
+    code: "the-code",
+    verifier: "the-verifier",
+  });
+
+  assert.deepEqual(out, { token: "sess-token" });
+  assert.equal(calls[0].url, "https://d2s.example/v1/auth/handoff");
+  assert.equal(calls[0].init.method, "POST");
+  assert.equal(calls[0].init.headers["content-type"], "application/json");
+  assert.deepEqual(JSON.parse(calls[0].init.body), {
+    code: "the-code",
+    verifier: "the-verifier",
+    session: "bearer",
+  });
+});
+
+test("exchangeCode reports the server error", async () => {
+  const fetch = async () => ({
+    ok: false,
+    status: 401,
+    text: async () => '{"error":"cancelled"}',
+  });
+  await assert.rejects(
+    exchangeCode({ fetch, base: "https://d2s.example", code: "c", verifier: "v" }),
+    /cancelled/,
+  );
+});
