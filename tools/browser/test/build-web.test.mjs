@@ -414,6 +414,15 @@ test("fails loudly when required game UI transforms are missing or anchors moved
   assert.throws(() => buildWeb(optionsFor(corrupted)), /PLAY ON MOBILE|game build changed/);
 });
 
+test("fails loudly when an unhandled asset still has a relative setup link", (t) => {
+  const fx = makeFixture(t);
+  write(
+    path.join(fx.web, "assets/extra-Test.js"),
+    "location.assign(new URL(`setup.html`, document.baseURI));\n",
+  );
+  assert.throws(() => buildWeb(optionsFor(fx)), /game build changed/);
+});
+
 test("fails loudly when play or setup anchors are missing", (t) => {
   const fx = makeFixture(t);
 

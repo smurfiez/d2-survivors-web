@@ -23,6 +23,7 @@ import {
   injectBuild,
   transformGameAsset,
   missingGamePatches,
+  hasRelativeSetupLink,
 } from "./lib/transform.mjs";
 import { handleProxy } from "./lib/proxy.mjs";
 import { createReplayFixture } from "./lib/replay-fixture.mjs";
@@ -107,6 +108,11 @@ function validateGameAssets() {
         continue;
       }
       const transformed = transformGameAsset(entry.name, source);
+      if (hasRelativeSetupLink(transformed.source)) {
+        throw new Error(
+          `serve: game build changed - relative setup link remains in /assets/${entry.name}`,
+        );
+      }
       for (const name of transformed.applied) appliedPatches.add(name);
       if (source.includes(STOCK_API)) hasStockApi = true;
     }
@@ -332,6 +338,11 @@ const server = http.createServer(async (req, res) => {
     } else if (pathname.startsWith("/assets/") && pathname.endsWith(".js")) {
       const source = body.toString("utf8");
       const transformed = transformGameAsset(path.basename(pathname), source);
+      if (hasRelativeSetupLink(transformed.source)) {
+        throw new Error(
+          `serve: game build changed - relative setup link remains in ${pathname}`,
+        );
+      }
       let next = transformed.source;
       if (apiBase && source.includes(STOCK_API)) {
         next = rewriteApiBase(next, apiBase);

@@ -23,6 +23,7 @@ import {
   injectBuild,
   transformGameAsset,
   missingGamePatches,
+  hasRelativeSetupLink,
 } from "./transform.mjs";
 import { hardenSetupCsp } from "./csp.mjs";
 
@@ -286,6 +287,12 @@ export function buildWeb(options = {}) {
     if (!file.endsWith(".js")) continue;
     const source = fs.readFileSync(file, "utf8");
     const transformed = transformGameAsset(path.basename(file), source);
+    if (hasRelativeSetupLink(transformed.source)) {
+      const rel = path.relative(assetsOutDir, file).split(path.sep).join("/");
+      throw new Error(
+        `build-web: game build changed - relative setup link remains in /assets/${rel}`,
+      );
+    }
     for (const name of transformed.applied) appliedPatches.add(name);
     let next = transformed.source;
     if (apiBase && source.includes(STOCK_API)) {

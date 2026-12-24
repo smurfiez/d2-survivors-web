@@ -7,6 +7,7 @@ import {
   addMobileNav,
   addPlayOnMobileButton,
   fixSetupLinks,
+  hasRelativeSetupLink,
   injectBuild,
   missingGamePatches,
   removeHelpCheckRuns,
@@ -27,6 +28,16 @@ const GAME_SRC = [
   "ownFiles: () => lang_g(() => location.assign(new URL(`setup.html`, document.baseURI))),",
   "ok: () => lang_g(() => location.assign(new URL(`setup.html?use=hosted`, document.baseURI))),",
 ].join("\n");
+
+const GAME_CHUNK_SRC =
+  "location.replace(new URL(`setup.html${v325 ? `?reason=${v325}` : ``}`, document.baseURI));\n";
+const PLAIN_SRC = [
+  "let fn40 = () => location.assign(new URL(`setup.html`, document.baseURI));",
+  "let icon = new URL(`../icon-512.png`, document.baseURI);",
+  "let uRL37 = new URL(`setup.html${v36 ? `?hosted=${encodeURIComponent(v36)}` : ``}`, document.baseURI);",
+].join("\n");
+const REPORT_SRC =
+  "location.replace(new URL(`setup.html?reason=outdated`, document.baseURI));\n";
 
 test("wraps the real game page", () => {
   const out = transformPlayHtml(readFileSync(REAL, "utf8"));
@@ -95,6 +106,41 @@ test("fixSetupLinks rewrites relative setup URLs to root /setup.html on location
   assert.throws(() => fixSetupLinks("no setup link here"), /game build changed/);
 });
 
+test("fixSetupLinks rewrites dynamic setup template URLs in other game chunks", () => {
+  const game = transformGameAsset("game-CDVx6gyk.js", GAME_CHUNK_SRC);
+  assert.deepEqual(game.applied, ["setup-links"]);
+  assert.equal(
+    game.source,
+    "location.replace(new URL(`/setup.html${v325 ? `?reason=${v325}` : ``}`, location.origin));\n",
+  );
+
+  const report = transformGameAsset("report-ARrbgexO.js", REPORT_SRC);
+  assert.deepEqual(report.applied, ["setup-links"]);
+  assert.equal(
+    report.source,
+    "location.replace(new URL(`/setup.html?reason=outdated`, location.origin));\n",
+  );
+
+  const plain = transformGameAsset("plain-DzC2-BWy.js", PLAIN_SRC);
+  assert.deepEqual(plain.applied, ["setup-links"]);
+  assert.ok(plain.source.includes("location.assign(new URL(`/setup.html`, location.origin))"));
+  assert.ok(
+    plain.source.includes(
+      "new URL(`/setup.html${v36 ? `?hosted=${encodeURIComponent(v36)}` : ``}`, location.origin)",
+    ),
+  );
+  assert.ok(plain.source.includes("new URL(`../icon-512.png`, document.baseURI)"));
+});
+
+test("hasRelativeSetupLink flags leftover setup links for the build/serve guard", () => {
+  assert.equal(hasRelativeSetupLink(SCREENS_SRC), true);
+  assert.equal(hasRelativeSetupLink(GAME_CHUNK_SRC), true);
+  assert.equal(hasRelativeSetupLink(PLAIN_SRC), true);
+  assert.equal(hasRelativeSetupLink(REPORT_SRC), true);
+  assert.equal(hasRelativeSetupLink(fixSetupLinks(SCREENS_SRC)), false);
+  assert.equal(hasRelativeSetupLink("new URL(`../icon-512.png`, document.baseURI)"), false);
+});
+
 test("addMobileNav inserts mobile after ownFiles", () => {
   const out = addMobileNav(fixSetupLinks(GAME_SRC));
   assert.ok(
@@ -125,7 +171,9 @@ test("transformGameAsset applies the right patches per asset name (case-sensitiv
   }
   assert.ok(game.source.includes("/shim/sync.html?mode=send&from=play"));
 
-  for (const name of ["game-Xyz.js", "Game-Xyz.css", "screens-AbC.js.map", "Screens-Xyz.js", "other.js"]) {
+  const lowercaseGame = transformGameAsset("game-Xyz.js", GAME_SRC);
+  assert.deepEqual(lowercaseGame.applied, ["setup-links"]);
+  for (const name of ["Game-Xyz.css", "screens-AbC.js.map", "Screens-Xyz.js", "other.js"]) {
     assert.deepEqual(transformGameAsset(name, GAME_SRC), { source: GAME_SRC, applied: [] }, name);
   }
 });

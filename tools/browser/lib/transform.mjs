@@ -14,6 +14,7 @@ export const REQUIRED_GAME_PATCHES = Object.freeze([
 
 const SCREENS_ASSET_RE = /^screens-[A-Za-z0-9_-]+\.js$/;
 const GAME_ASSET_RE = /^Game-[A-Za-z0-9_-]+\.js$/;
+const SETUP_ASSET_RE = /^(?:screens|Game|game|plain|report)-[A-Za-z0-9_-]+\.js$/;
 
 const PLAY_MENU_SOURCE =
   "(let\\s+[A-Za-z_$][\\w$]*\\s*=\\s*[A-Za-z_$][\\w$]*\\.online\\s*\\?\\s*\\[\\s*)" +
@@ -29,7 +30,7 @@ const HELP_CHECK_RUNS_LABEL_SOURCE =
   "[A-Za-z_$][\\w$]*\\.toggle\\s*===\\s*`replays`\\s*\\?\\s*" +
   "`HELP CHECK RUNS: \\$\\{[^{}]*?(?:`[^`]*`[^{}]*?)*\\}`\\s*:\\s*";
 
-const SETUP_URL_SOURCE = "new URL\\(`(setup\\.html(?:\\?[^`]*)?)`, document\\.baseURI\\)";
+const SETUP_URL_SOURCE = "new URL\\(`(setup\\.html[\\s\\S]*?)`, document\\.baseURI\\)";
 
 const OWN_FILES_SOURCE =
   "^([ \\t]*)ownFiles:\\s*\\(\\)\\s*=>\\s*lang_g\\(\\(\\)\\s*=>\\s*location\\.assign\\(" +
@@ -93,6 +94,26 @@ export function fixSetupLinks(source) {
 }
 
 /**
+ * True when `source` still resolves a setup.html URL against document.baseURI.
+ * Used by build-web and serve to fail loudly if an asset was not rewritten.
+ * @param {string} source
+ * @returns {boolean}
+ */
+export function hasRelativeSetupLink(source) {
+  const text = String(source ?? "");
+  let idx = text.indexOf("document.baseURI");
+  while (idx !== -1) {
+    const start = text.lastIndexOf("new URL(", idx);
+    if (start !== -1) {
+      const between = text.slice(start, idx);
+      if (!between.includes(");") && between.includes("setup.html")) return true;
+    }
+    idx = text.indexOf("document.baseURI", idx + 1);
+  }
+  return false;
+}
+
+/**
  * Add nav.mobile after ownFiles (expects fixSetupLinks applied first).
  * @param {string} source
  * @returns {string}
@@ -120,11 +141,12 @@ export function transformGameAsset(fileName, source) {
     applied.push("play-on-mobile");
     out = removeHelpCheckRuns(out);
     applied.push("hide-help-check-runs");
+  }
+  if (SETUP_ASSET_RE.test(fileName) && hasRelativeSetupLink(out)) {
     out = fixSetupLinks(out);
     applied.push("setup-links");
-  } else if (GAME_ASSET_RE.test(fileName)) {
-    out = fixSetupLinks(out);
-    applied.push("setup-links");
+  }
+  if (GAME_ASSET_RE.test(fileName)) {
     out = addMobileNav(out);
     applied.push("mobile-nav");
   }
