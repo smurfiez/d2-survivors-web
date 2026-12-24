@@ -29,6 +29,13 @@
     };
 
     const result = parseSignInHash(location.hash);
+    try {
+      if (typeof history !== "undefined" && typeof history.replaceState === "function") {
+        history.replaceState(null, "", location.pathname);
+      }
+    } catch {
+      // Best-effort: history replacement may be blocked in opaque origins.
+    }
     if (!result) {
       show("No sign-in code was found in this link. Go back to the game and try again.");
     } else if ("error" in result) {

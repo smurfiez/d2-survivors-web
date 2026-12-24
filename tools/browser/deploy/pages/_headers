@@ -1,4 +1,11 @@
 # Cloudflare Pages response headers for the static client origin.
+# Global security headers apply to every route.
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+
 # COOP/COEP are required only for the setup page (SharedArrayBuffer extraction
 # broker) and must never be sent for /play/* or the shim.
 /setup.html
@@ -26,9 +33,13 @@
 
 /play/*
   Cache-Control: no-cache
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' blob: https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://d2s-api.smurfiez.com wss://d2s-api.smurfiez.com https://challenges.cloudflare.com; worker-src 'self' blob:; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'
 
 /play
   Cache-Control: no-cache
+
+/leaderboards/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' blob: https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://d2s-api.smurfiez.com wss://d2s-api.smurfiez.com https://challenges.cloudflare.com; worker-src 'self' blob:; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'
 
 /
   Cache-Control: no-cache
@@ -38,6 +49,7 @@
 
 /shim/*
   Cache-Control: no-cache
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' blob: https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://d2s-api.smurfiez.com wss://d2s-api.smurfiez.com https://challenges.cloudflare.com; worker-src 'self' blob:; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'
 
 /boot.js
   Cache-Control: no-cache

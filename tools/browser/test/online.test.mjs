@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { createMirror } from "../shim/storage.js";
 import {
   parseSignInHash,
@@ -349,4 +350,110 @@ test("exchangeCode reports the server error", async () => {
     exchangeCode({ fetch, base: "https://d2s.example", code: "c", verifier: "v" }),
     /cancelled/,
   );
+});
+
+test("request sends x-d2s-kit from global __d2KitId or injected kit and omits it when absent", async () => {
+  const hadKit = Object.prototype.hasOwnProperty.call(globalThis, "__d2KitId");
+  const previousKit = globalThis.__d2KitId;
+  try {
+    delete globalThis.__d2KitId;
+    const mirror = createMirror(fakeBackend());
+    const calls = [];
+    const fetch = async (url, init) => {
+      calls.push({ url, init });
+      return { status: 200, ok: true, text: async () => "{}" };
+    };
+
+    const online = createOnline({ mirror, fetch });
+    await online.request("https://d2s.example", "20261224.1-fork.1", "GET", "/v1/me");
+    assert.equal(calls[0].init.headers["x-d2s-build"], "20261224.1-fork.1");
+    assert.equal("x-d2s-kit" in calls[0].init.headers, false);
+
+    globalThis.__d2KitId = " 20261222.1-64d7f79a4-3165e2c388eb ";
+    await online.request("https://d2s.example", "20261224.1-fork.1", "GET", "/v1/me");
+    assert.equal(
+      calls[1].init.headers["x-d2s-kit"],
+      "20261222.1-64d7f79a4-3165e2c388eb",
+    );
+
+    globalThis.__d2KitId = "   ";
+    await online.request("https://d2s.example", "20261224.1-fork.1", "GET", "/v1/me");
+    assert.equal("x-d2s-kit" in calls[2].init.headers, false);
+
+    globalThis.__d2KitId = "kit-global";
+    const injected = createOnline({ mirror, fetch, kit: "kit-injected" });
+    await injected.request("https://d2s.example", "20261224.1-fork.1", "GET", "/v1/me");
+    assert.equal(calls[3].init.headers["x-d2s-kit"], "kit-injected");
+  } finally {
+    if (hadKit) globalThis.__d2KitId = previousKit;
+    else delete globalThis.__d2KitId;
+  }
+});
+
+test("exchangeCode sends x-d2s-build and x-d2s-kit and tolerates missing globals", async () => {
+  const hadBuild = Object.prototype.hasOwnProperty.call(globalThis, "__d2Build");
+  const previousBuild = globalThis.__d2Build;
+  const hadKit = Object.prototype.hasOwnProperty.call(globalThis, "__d2KitId");
+  const previousKit = globalThis.__d2KitId;
+  try {
+    delete globalThis.__d2Build;
+    delete globalThis.__d2KitId;
+    const calls = [];
+    const fetch = async (url, init) => {
+      calls.push({ url, init });
+      return {
+        ok: true,
+        status: 200,
+        text: async () => JSON.stringify({ session: { token: "t" } }),
+      };
+    };
+
+    await exchangeCode({ fetch, base: "https://d2s.example", code: "c", verifier: "v" });
+    assert.equal(calls[0].init.headers["content-type"], "application/json");
+    assert.equal("x-d2s-build" in calls[0].init.headers, false);
+    assert.equal("x-d2s-kit" in calls[0].init.headers, false);
+
+    await exchangeCode({
+      fetch,
+      base: "https://d2s.example",
+      code: "c",
+      verifier: "v",
+      build: "20261224.1-fork.1",
+      kit: "kit-injected",
+    });
+    assert.equal(calls[1].init.headers["x-d2s-build"], "20261224.1-fork.1");
+    assert.equal(calls[1].init.headers["x-d2s-kit"], "kit-injected");
+
+    globalThis.__d2Build = "20261224.1-fork.2";
+    globalThis.__d2KitId = "kit-global";
+    await exchangeCode({ fetch, base: "https://d2s.example", code: "c", verifier: "v" });
+    assert.equal(calls[2].init.headers["x-d2s-build"], "20261224.1-fork.2");
+    assert.equal(calls[2].init.headers["x-d2s-kit"], "kit-global");
+
+    // Explicit build wins over the global; blank kit is never sent.
+    globalThis.__d2KitId = "   ";
+    await exchangeCode({
+      fetch,
+      base: "https://d2s.example",
+      code: "c",
+      verifier: "v",
+      build: "20261224.1-fork.3",
+    });
+    assert.equal(calls[3].init.headers["x-d2s-build"], "20261224.1-fork.3");
+    assert.equal("x-d2s-kit" in calls[3].init.headers, false);
+  } finally {
+    if (hadBuild) globalThis.__d2Build = previousBuild;
+    else delete globalThis.__d2Build;
+    if (hadKit) globalThis.__d2KitId = previousKit;
+    else delete globalThis.__d2KitId;
+  }
+});
+
+test("signin page clears the sign-in fragment from history right after parsing", () => {
+  const html = fs.readFileSync(new URL("../shim/signin.html", import.meta.url), "utf8");
+  const parseIdx = html.indexOf("parseSignInHash(location.hash)");
+  const clearIdx = html.indexOf('history.replaceState(null, "", location.pathname)');
+  assert.ok(parseIdx >= 0);
+  assert.ok(clearIdx > parseIdx);
+  assert.match(html, /typeof history !== "undefined"/);
 });

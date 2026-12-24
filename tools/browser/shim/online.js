@@ -50,6 +50,30 @@ function resolveForkBuild(injected) {
   return null;
 }
 
+/**
+ * The replay-kit identity for anti-cheat request headers (`x-d2s-kit`): an
+ * explicitly injected kit id wins over the global `__d2KitId` stamped by
+ * build-web from kit.lock.json. Returns a trimmed non-empty string or null.
+ */
+function resolveKitId(injected) {
+  if (typeof injected === "string" && injected.trim()) return injected.trim();
+  if (typeof injected === "function") {
+    try {
+      const value = injected();
+      if (typeof value === "string" && value.trim()) return value.trim();
+    } catch {
+      // Fall through to the global kit id.
+    }
+  }
+  try {
+    const globalKit = globalThis.__d2KitId;
+    if (typeof globalKit === "string" && globalKit.trim()) return globalKit.trim();
+  } catch {
+    // No global kit id available.
+  }
+  return null;
+}
+
 function base64url(bytes) {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
@@ -99,10 +123,17 @@ export async function exchangeCode({
   base,
   code,
   verifier,
+  build,
+  kit,
 }) {
+  const requestBuild = resolveForkBuild(build);
+  const requestKit = resolveKitId(kit);
+  const headers = { "content-type": "application/json" };
+  if (requestBuild) headers["x-d2s-build"] = requestBuild;
+  if (requestKit) headers["x-d2s-kit"] = requestKit;
   const response = await fetchImpl(`${normalizeBase(base)}/v1/auth/handoff`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers,
     body: JSON.stringify({ code, verifier, session: "bearer" }),
   });
   let text = "";
@@ -231,7 +262,9 @@ export function createOnline(deps = {}) {
           ? body
           : JSON.stringify(body);
     const requestBuild = resolveForkBuild(deps.build) ?? build;
+    const requestKit = resolveKitId(deps.kit);
     const headers = { "x-d2s-build": requestBuild };
+    if (requestKit) headers["x-d2s-kit"] = requestKit;
     if (payload !== undefined) headers["content-type"] = "application/json";
     if (token) headers.authorization = `Bearer ${token}`;
 

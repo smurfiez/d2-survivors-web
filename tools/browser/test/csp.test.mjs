@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hardenSetupCsp } from "../lib/csp.mjs";
+import fs from "node:fs";
+import { hardenSetupCsp, gameCsp, DEFAULT_GAME_API_BASE } from "../lib/csp.mjs";
 
 test("hardenSetupCsp appends script-src/style-src/connect-src when absent", () => {
   const out = hardenSetupCsp("default-src 'self'; font-src 'self'", {
@@ -38,4 +39,129 @@ test("hardenSetupCsp throws when script-src cannot allow unsafe-inline (nonce/ha
     () => hardenSetupCsp("script-src 'sha256-deadbeef'"),
     /nonce\/hash|unsafe-inline/,
   );
+});
+
+function parseHeaders(text) {
+  const blocks = new Map();
+  let current = null;
+  for (const line of text.split(/\r?\n/)) {
+    if (!line.trim() || line.trim().startsWith("#")) continue;
+    if (!/^\s/.test(line)) {
+      current = line.trim();
+      blocks.set(current, {});
+    } else if (current) {
+      const idx = line.indexOf(":");
+      blocks.get(current)[line.slice(0, idx).trim().toLowerCase()] = line
+        .slice(idx + 1)
+        .trim();
+    }
+  }
+  return blocks;
+}
+
+const headersFile = fs.readFileSync(new URL("../deploy/pages/_headers", import.meta.url), "utf8");
+const headerBlocks = parseHeaders(headersFile);
+const GAME_ROUTES = ["/play/*", "/shim/*", "/leaderboards/*"];
+
+test("Pages _headers sets global security headers on /*", () => {
+  const h = headerBlocks.get("/*");
+  assert.ok(h, "/* block present");
+  assert.equal(h["x-content-type-options"], "nosniff");
+  assert.equal(h["referrer-policy"], "no-referrer");
+  assert.equal(h["x-frame-options"], "DENY");
+  for (const feature of [
+    "camera=()",
+    "microphone=()",
+    "geolocation=()",
+    "payment=()",
+    "usb=()",
+  ]) {
+    assert.ok(h["permissions-policy"].includes(feature), `Permissions-Policy has ${feature}`);
+  }
+  assert.equal(h["content-security-policy"], undefined);
+});
+
+test("gameCsp matches the Pages CSP on play, shim and leaderboards routes", () => {
+  const expected = gameCsp();
+  for (const route of GAME_ROUTES) {
+    assert.equal(
+      headerBlocks.get(route)?.["content-security-policy"],
+      expected,
+      `${route} CSP matches gameCsp()`,
+    );
+  }
+});
+
+test("gameCsp allows self, blob replay workers, API/wss and Turnstile without broad sources", () => {
+  const policy = gameCsp();
+  const directives = Object.fromEntries(
+    policy
+      .split(";")
+      .map((part) => part.trim().split(/\s+/))
+      .map(([name, ...tokens]) => [name, tokens]),
+  );
+  assert.deepEqual(directives["default-src"], ["'self'"]);
+  assert.ok(directives["script-src"].includes("'self'"));
+  assert.ok(directives["script-src"].includes("'unsafe-inline'"));
+  assert.ok(directives["script-src"].includes("blob:"));
+  assert.ok(directives["script-src"].includes("https://challenges.cloudflare.com"));
+  assert.deepEqual(directives["connect-src"], [
+    "'self'",
+    "https://d2s-api.smurfiez.com",
+    "wss://d2s-api.smurfiez.com",
+    "https://challenges.cloudflare.com",
+  ]);
+  assert.deepEqual(directives["worker-src"], ["'self'", "blob:"]);
+  assert.deepEqual(directives["frame-src"], ["https://challenges.cloudflare.com"]);
+  assert.deepEqual(directives["img-src"], ["'self'", "data:", "blob:"]);
+  assert.deepEqual(directives["style-src"], ["'self'", "'unsafe-inline'"]);
+  assert.deepEqual(directives["font-src"], ["'self'", "data:"]);
+  assert.deepEqual(directives["object-src"], ["'none'"]);
+  assert.deepEqual(directives["base-uri"], ["'self'"]);
+  assert.equal(policy.includes("'unsafe-eval'"), false);
+  assert.equal(policy.includes("*"), false);
+  assert.equal(policy.includes("http://"), false);
+});
+
+test("gameCsp derives API and websocket origins from apiBase", () => {
+  const https = gameCsp({ apiBase: "https://api.example.com/v1/" });
+  assert.match(
+    https,
+    /connect-src 'self' https:\/\/api\.example\.com wss:\/\/api\.example\.com https:\/\/challenges\.cloudflare\.com/,
+  );
+  assert.equal(https.includes("d2s-api.smurfiez.com"), false);
+
+  const http = gameCsp({ apiBase: "http://127.0.0.1:8788" });
+  assert.match(
+    http,
+    /connect-src 'self' http:\/\/127\.0\.0\.1:8788 ws:\/\/127\.0\.0\.1:8788 https:\/\/challenges\.cloudflare\.com/,
+  );
+
+  assert.equal(DEFAULT_GAME_API_BASE, "https://d2s-api.smurfiez.com");
+  assert.equal(gameCsp({}), gameCsp({ apiBase: "" }));
+  assert.equal(gameCsp({ apiBase: "not a url" }), gameCsp());
+});
+
+test("Pages _headers keeps COOP/COEP only on setup routes and the extract worker", () => {
+  const isolated = new Set([
+    "/setup.html",
+    "/setup",
+    "/setup/*",
+    "/shim/extract/extractor.worker.js",
+  ]);
+  for (const route of isolated) {
+    const h = headerBlocks.get(route);
+    assert.ok(h, `${route} block present`);
+    assert.equal(h["cross-origin-opener-policy"], "same-origin");
+    assert.equal(h["cross-origin-embedder-policy"], "require-corp");
+  }
+  for (const [route, h] of headerBlocks) {
+    if (isolated.has(route)) continue;
+    assert.equal(h["cross-origin-opener-policy"], undefined, `no COOP on ${route}`);
+    assert.equal(h["cross-origin-embedder-policy"], undefined, `no COEP on ${route}`);
+  }
+  for (const route of GAME_ROUTES) assert.ok(headerBlocks.has(route), `${route} block present`);
+  assert.match(headerBlocks.get("/play/*")["cache-control"], /no-cache/);
+  assert.match(headerBlocks.get("/shim/*")["cache-control"], /no-cache/);
+  assert.match(headerBlocks.get("/assets/*")["cache-control"], /immutable/);
 });

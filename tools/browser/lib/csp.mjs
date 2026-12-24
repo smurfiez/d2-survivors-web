@@ -73,3 +73,41 @@ export function hardenSetupCsp(policy, { apiBase = "" } = {}) {
 
   return directives.map((directive) => directive.tokens.join(" ")).join("; ");
 }
+
+export const DEFAULT_GAME_API_BASE = "https://d2s-api.smurfiez.com";
+const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
+
+function apiOrigins(apiBase) {
+  const raw =
+    typeof apiBase === "string" && apiBase.trim() ? apiBase.trim() : DEFAULT_GAME_API_BASE;
+  let url;
+  try {
+    url = new URL(raw);
+  } catch {
+    url = new URL(DEFAULT_GAME_API_BASE);
+  }
+  const wsProtocol =
+    url.protocol === "https:" ? "wss:" : url.protocol === "http:" ? "ws:" : url.protocol;
+  return { http: url.origin, ws: `${wsProtocol}//${url.host}` };
+}
+
+/**
+ * Content-Security-Policy for the built game pages (/play/*, /shim/*,
+ * /leaderboards/*). Must stay in parity with deploy/pages/_headers so the dev
+ * server and deployed Pages site enforce the same policy.
+ */
+export function gameCsp({ apiBase } = {}) {
+  const { http, ws } = apiOrigins(apiBase);
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'unsafe-inline' blob: ${TURNSTILE_ORIGIN}`,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self' data:",
+    `connect-src 'self' ${http} ${ws} ${TURNSTILE_ORIGIN}`,
+    "worker-src 'self' blob:",
+    `frame-src ${TURNSTILE_ORIGIN}`,
+    "object-src 'none'",
+    "base-uri 'self'",
+  ].join("; ");
+}
