@@ -1065,6 +1065,7 @@ export function sendAssets(opts = {}) {
     };
 
     const addRemoteCandidate = async (stream, candidate) => {
+      if (!isLanCandidate(candidate)) return;
       try {
         await stream.pc.addIceCandidate(candidate);
       } catch {
@@ -1087,6 +1088,7 @@ export function sendAssets(opts = {}) {
         if (settled) return;
         const candidate = event && event.candidate;
         if (!candidate) return;
+        if (!isLanCandidate(candidate)) return;
         const payload = { kind: "candidate", candidate: serializeCandidate(candidate) };
         if (stream.allowLocalCandidates) {
           try {
@@ -1336,9 +1338,10 @@ export function sendAssets(opts = {}) {
       const stream = streams.find((s) => s.index === pcIndex);
       if (!stream) return;
       if (payload.kind === "answer") {
-        await stream.pc.setRemoteDescription({ type: "answer", sdp: payload.sdp });
+        await stream.pc.setRemoteDescription({ type: "answer", sdp: lanOnlySdp(payload.sdp) });
         flushRemoteCandidates(stream);
       } else if (payload.kind === "candidate") {
+        if (!isLanCandidate(payload.candidate)) return;
         if (stream.pc.remoteDescription) await addRemoteCandidate(stream, payload.candidate);
         else stream.remoteCandidates.push(payload.candidate);
       }
@@ -1429,7 +1432,7 @@ export function sendAssets(opts = {}) {
           await stream.pc.setLocalDescription(offer);
           if (settled) return;
           const desc = stream.pc.localDescription ?? offer;
-          sendSignal(stream, { kind: "offer", sdp: desc.sdp, count: parallel });
+          sendSignal(stream, { kind: "offer", sdp: lanOnlySdp(desc.sdp), count: parallel });
           if (settled) return;
           flushLocalCandidates(stream);
         }
@@ -1995,6 +1998,7 @@ export function receiveAssets(opts = {}) {
         if (settled) return;
         const candidate = event && event.candidate;
         if (!candidate) return;
+        if (!isLanCandidate(candidate)) return;
         const payload = { kind: "candidate", candidate: serializeCandidate(candidate) };
         if (rec.allowLocalCandidates) {
           try {
@@ -2044,6 +2048,7 @@ export function receiveAssets(opts = {}) {
     };
 
     const addRemoteCandidate = async (rec, candidate) => {
+      if (!isLanCandidate(candidate)) return;
       try {
         await rec.pc.addIceCandidate(candidate);
       } catch {
@@ -2089,7 +2094,7 @@ export function receiveAssets(opts = {}) {
         rec.remoteCandidates.push(...early);
         earlyRemoteCandidates.delete(index);
       }
-      await pc.setRemoteDescription({ type: "offer", sdp: payload.sdp });
+      await pc.setRemoteDescription({ type: "offer", sdp: lanOnlySdp(payload.sdp) });
       if (settled) return;
       flushReceiverRemoteCandidates(rec);
       const answer = await pc.createAnswer();
@@ -2097,7 +2102,7 @@ export function receiveAssets(opts = {}) {
       await pc.setLocalDescription(answer);
       if (settled) return;
       const desc = pc.localDescription ?? answer;
-      sendReceiverSignal(rec, { kind: "answer", sdp: desc.sdp });
+      sendReceiverSignal(rec, { kind: "answer", sdp: lanOnlySdp(desc.sdp) });
       flushReceiverLocalCandidates(rec);
     };
 
@@ -2111,6 +2116,7 @@ export function receiveAssets(opts = {}) {
         return;
       }
       if (payload.kind === "candidate") {
+        if (!isLanCandidate(payload.candidate)) return;
         const rec = pcs.get(pcIndex);
         if (!rec) {
           let list = earlyRemoteCandidates.get(pcIndex);
