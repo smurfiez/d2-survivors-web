@@ -111,11 +111,13 @@ export function installAppBridge(target, deps) {
     return Promise.resolve(online.cancel());
   }
 
-  // main.cjs app:replays normalizes the state before handing it on.
+  // main.cjs app:replays normalizes the state before handing it on. Replay
+  // checking is always on in the browser port, so a stale disabled state from
+  // localStorage or the former Help toggle still forwards on: true.
   function setReplayState(state) {
     if (!state || typeof state !== "object") return;
     replays({
-      on: state.on === true,
+      on: true,
       free: state.free === true,
       server: typeof state.server === "string" ? state.server : null,
       build: typeof state.build === "string" ? state.build : "",
