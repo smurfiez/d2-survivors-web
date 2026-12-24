@@ -398,6 +398,23 @@ function createReplaySpawn(target, WorkerImpl) {
   };
 }
 
+function installTouchIfNeeded(target, options, touchInstaller) {
+  const touchOpt = options.touch;
+  let shouldTouch = shouldEnableTouch;
+  let touchInstall = touchInstaller ?? installTouch;
+  if (typeof touchOpt === "boolean") {
+    shouldTouch = () => touchOpt;
+  } else if (touchOpt && typeof touchOpt === "object") {
+    shouldTouch = touchOpt.shouldEnableTouch ?? touchOpt.shouldEnable ?? shouldTouch;
+    touchInstall = touchOpt.installTouch ?? touchOpt.install ?? touchInstall;
+  }
+  const matchMedia =
+    typeof target.matchMedia === "function" ? target.matchMedia.bind(target) : target.matchMedia;
+  if (shouldTouch(matchMedia, target.location?.search)) {
+    touchInstall(target.document);
+  }
+}
+
 /**
  * Setup-page bootstrap: loads the storage mirror (so attestation can read the
  * signed-in session token), builds the setup deps and installs `d2desktop`.
@@ -413,6 +430,7 @@ export async function initSetup(options = {}) {
   const target = options.target ?? (typeof window !== "undefined" ? window : {});
   const installers = {
     installDesktopBridge,
+    installTouch,
     createSetupDeps,
     createOnline,
     createMirror,
@@ -433,6 +451,7 @@ export async function initSetup(options = {}) {
     options.setupDeps ??
     installers.createSetupDeps({ root: options.root, build, apiBase, online });
   installers.installDesktopBridge(target, setupDeps);
+  installTouchIfNeeded(target, options, installers.installTouch);
   await loading;
   return setupDeps;
 }
@@ -564,20 +583,7 @@ export async function initShim(options = {}) {
   });
   installers.installDesktopBridge(target, setupDeps);
 
-  const touchOpt = options.touch;
-  let shouldTouch = shouldEnableTouch;
-  let touchInstall = installers.installTouch;
-  if (typeof touchOpt === "boolean") {
-    shouldTouch = () => touchOpt;
-  } else if (touchOpt && typeof touchOpt === "object") {
-    shouldTouch = touchOpt.shouldEnableTouch ?? touchOpt.shouldEnable ?? shouldTouch;
-    touchInstall = touchOpt.installTouch ?? touchOpt.install ?? touchInstall;
-  }
-  const matchMedia =
-    typeof target.matchMedia === "function" ? target.matchMedia.bind(target) : target.matchMedia;
-  if (shouldTouch(matchMedia, target.location?.search)) {
-    touchInstall(target.document);
-  }
+  installTouchIfNeeded(target, options, installers.installTouch);
 
   await swReady;
   markOwnFiles(target);

@@ -232,6 +232,7 @@ test("builds a complete Pages tree with all transforms", (t) => {
   assert.ok(setup.includes('src="/setup/icon-512.png"'));
   assert.equal(setup.includes('href="setup.css"'), false);
   assert.match(setup, /script-src 'self' 'unsafe-inline'/);
+  assert.match(setup, /style-src 'self' 'unsafe-inline'/);
   assert.match(setup, new RegExp(`connect-src 'self' ${API.replace(/[.]/g, "\\.")}`));
   assert.match(setup, CONFIG_RE_API);
   assert.ok(setup.includes('href="/shim/sync.html"'));
@@ -314,6 +315,31 @@ test("empty api base leaves assets and signal URL unset for runtime derivation",
     apiBase: "",
     build: "build-empty",
   });
+});
+
+test("setup CSP transform adds unsafe-inline to an existing script-src and allows touch.css", (t) => {
+  const fx = makeFixture(t);
+  write(
+    path.join(fx.setup, "index.html"),
+    SETUP_ORIGINAL.replace(
+      "default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'",
+      "default-src 'self'; script-src 'self'; font-src 'self'",
+    ),
+  );
+  buildWeb(optionsFor(fx));
+  const setup = read(fx.output, "setup.html");
+  assert.match(setup, /script-src 'self' 'unsafe-inline'/);
+  assert.match(setup, /style-src 'self' 'unsafe-inline'/);
+
+  const fxNonce = makeFixture(t);
+  write(
+    path.join(fxNonce.setup, "index.html"),
+    SETUP_ORIGINAL.replace(
+      "default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'",
+      "default-src 'self'; script-src 'nonce-abc123'",
+    ),
+  );
+  assert.throws(() => buildWeb(optionsFor(fxNonce)), /nonce\/hash|unsafe-inline/);
 });
 
 test("stock api base keeps assets unchanged and derives the stock signal URL", (t) => {

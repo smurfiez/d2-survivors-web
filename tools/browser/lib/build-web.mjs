@@ -18,6 +18,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { transformPlayHtml, rewriteApiBase, injectBuild } from "./transform.mjs";
+import { hardenSetupCsp } from "./csp.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = path.resolve(HERE, "../../..");
@@ -114,19 +115,7 @@ function transformSetupHtml(html, apiBase, signalUrl) {
   );
   out = out.replace(
     /(<meta\s+http-equiv="Content-Security-Policy"\s+content=")([^"]*)(")/i,
-    (match, pre, policy, post) => {
-      let next = policy.trim();
-      if (!/(?:^|;)\s*script-src\b/i.test(next)) next += "; script-src 'self' 'unsafe-inline'";
-      if (apiBase) {
-        try {
-          const origin = new URL(apiBase).origin;
-          if (!/(?:^|;)\s*connect-src\b/i.test(next)) next += `; connect-src 'self' ${origin}`;
-        } catch {
-          // Invalid --api-base already rejected by normalizeApiBase.
-        }
-      }
-      return `${pre}${next}${post}`;
-    },
+    (match, pre, policy, post) => `${pre}${hardenSetupCsp(policy, { apiBase })}${post}`,
   );
   if (!SETUP_SCRIPT_TAGS.some((tag) => out.includes(tag))) {
     throw new Error("build-web: setup script tag not found - setup build changed");

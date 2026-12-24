@@ -123,6 +123,15 @@ test("serve.mjs keeps the boot contract and fails closed for /d2 without a servi
     assert.equal(d2Res.status, 404);
     const setupRes = await fetch(`${base}/play/setup.html`);
     assert.equal(setupRes.status, 404);
+
+    // Dev setup output hardens CSP (inline bootstrap + same-origin touch.css).
+    const setupHtml = await fetch(`${base}/setup.html`);
+    assert.equal(setupHtml.status, 200);
+    const setupText = await setupHtml.text();
+    assert.match(setupText, /script-src 'self' 'unsafe-inline'/);
+    assert.match(setupText, /style-src 'self' 'unsafe-inline'/);
+    const touchCss = await fetch(`${base}/shim/touch.css`);
+    assert.equal(touchCss.status, 200);
   } finally {
     try {
       child.kill("SIGTERM");

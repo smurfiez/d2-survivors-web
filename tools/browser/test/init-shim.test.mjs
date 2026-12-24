@@ -5,6 +5,7 @@ import { installUpdateBridge } from "../shim/bridge-update.js";
 import { installAppBridge } from "../shim/bridge-app.js";
 import { installDesktopBridge } from "../shim/bridge-desktop.js";
 import { createSetupDeps } from "../shim/extract/setup-deps.js";
+import { installTouch } from "../shim/touch.js";
 import { fakeDirHandle } from "./helpers/fake-opfs.mjs";
 
 const enc = new TextEncoder();
@@ -75,6 +76,7 @@ function recordingInstallers(calls) {
     },
     installTouch(doc) {
       calls.push(["touch", doc]);
+      return installTouch(doc);
     },
     createSetupDeps(config) {
       calls.push(["setupDeps", config]);
@@ -448,6 +450,78 @@ test("initSetup installs d2desktop over the setup deps and session mirror", asyn
   assert.equal((await target.d2desktop.state()).platform, "web");
   assert.equal((await target.d2desktop.state()).version, "build-7");
   assert.equal(await deps.prepare("missing"), false);
+});
+
+test("initSetup installs the touch layer on coarse pointers/?touch=1", async () => {
+  function fakeTouchDocument() {
+    const children = [];
+    const classList = () => {
+      const set = new Set();
+      return {
+        add(name) {
+          set.add(name);
+        },
+        remove(name) {
+          set.delete(name);
+        },
+        contains(name) {
+          return set.has(name);
+        },
+      };
+    };
+    return {
+      documentElement: { classList: classList() },
+      body: { classList: classList() },
+      head: {
+        children,
+        querySelector(sel) {
+          if (!sel.startsWith("link")) return null;
+          return children.find((el) => el.attrs?.href === "/shim/touch.css") ?? null;
+        },
+        appendChild(el) {
+          children.push(el);
+          return el;
+        },
+      },
+      querySelector() {
+        return null;
+      },
+      createElement(tag) {
+        return {
+          tagName: tag,
+          attrs: {},
+          getAttribute(key) {
+            return this.attrs[key] ?? null;
+          },
+          setAttribute(key, value) {
+            this.attrs[key] = value;
+          },
+        };
+      },
+      defaultView: { innerWidth: 844, innerHeight: 390, addEventListener() {} },
+      addEventListener() {},
+    };
+  }
+
+  for (const { coarse, search, expectTouch } of [
+    { coarse: true, search: "", expectTouch: true },
+    { coarse: false, search: "?touch=1", expectTouch: true },
+    { coarse: false, search: "", expectTouch: false },
+  ]) {
+    const calls = [];
+    const target = makeTarget({ coarse, search });
+    target.document = fakeTouchDocument();
+    await initSetup({ target, backend: makeBackend(), installers: recordingInstallers(calls) });
+    assert.equal(
+      target.document.documentElement.classList.contains("d2s-touch"),
+      expectTouch,
+      `touch ${coarse}/${search}`,
+    );
+    const links = target.document.head.children.filter(
+      (el) => el.attrs?.href === "/shim/touch.css",
+    );
+    assert.equal(links.length, expectTouch ? 1 : 0, `stylesheet ${coarse}/${search}`);
+  }
 });
 
 test("a prebuilt replay manager seam receives the state from the app bridge", async () => {

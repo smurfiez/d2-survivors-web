@@ -21,6 +21,7 @@ import { transformPlayHtml, rewriteApiBase, injectBuild } from "./lib/transform.
 import { handleProxy } from "./lib/proxy.mjs";
 import { createReplayFixture } from "./lib/replay-fixture.mjs";
 import { attachSignaling, SIGNAL_PATH } from "./lib/signaling-dev.mjs";
+import { hardenSetupCsp } from "./lib/csp.mjs";
 
 const STOCK_API = "https://api.d2survivors.lol";
 const BOOT_TAG = '<script type="module" src="/boot.js"></script>';
@@ -169,19 +170,7 @@ function transformSetupHtml(html, req) {
   );
   out = out.replace(
     /(<meta\s+http-equiv="Content-Security-Policy"\s+content=")([^"]*)(")/i,
-    (match, pre, policy, post) => {
-      let next = policy.trim();
-      if (!/(?:^|;)\s*script-src\b/i.test(next)) next += "; script-src 'self' 'unsafe-inline'";
-      if (apiBase) {
-        try {
-          const origin = new URL(apiBase).origin;
-          if (!/(?:^|;)\s*connect-src\b/i.test(next)) next += `; connect-src 'self' ${origin}`;
-        } catch {
-          // Invalid --api-base: no extra connect-src.
-        }
-      }
-      return `${pre}${next}${post}`;
-    },
+    (match, pre, policy, post) => `${pre}${hardenSetupCsp(policy, { apiBase })}${post}`,
   );
   out = injectRuntimeConfig(out, req);
   out = injectSyncLink(out);
