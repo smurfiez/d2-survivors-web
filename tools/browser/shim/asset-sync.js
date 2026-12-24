@@ -279,6 +279,40 @@ function closeWs(ws) {
   }
 }
 
+function onAbort(signal, fn) {
+  if (!signal) return () => {};
+  if (signal.aborted) {
+    try {
+      fn();
+    } catch {
+      // ignore
+    }
+    return () => {};
+  }
+  if (typeof signal.addEventListener !== "function") return () => {};
+  const listener = () => {
+    try {
+      fn();
+    } catch {
+      // ignore
+    }
+  };
+  try {
+    signal.addEventListener("abort", listener, { once: true });
+  } catch {
+    return () => {};
+  }
+  return () => {
+    try {
+      if (typeof signal.removeEventListener === "function") {
+        signal.removeEventListener("abort", listener);
+      }
+    } catch {
+      // ignore
+    }
+  };
+}
+
 function signalPcArg(count, index) {
   return count > 1 ? index : undefined;
 }
@@ -525,6 +559,10 @@ export function connectSignaling(url, options = {}) {
     closed = true;
     rejectPending(closedError());
     openReject(closedError());
+    // Wake pending sendAssets/receiveAssets operations before dropping the
+    // listeners: they rely on the CLOSE event to stop PCs/transfer immediately
+    // instead of waiting for their connect timeout.
+    emitLocal({ type: "CLOSE", code: 1000, reason: "client" });
     listeners.clear();
     try {
       if (socket.readyState === 0 || socket.readyState === 1) socket.close();
@@ -574,15 +612,52 @@ function disposeStage(stage, store, abortImport) {
   }
   const worker = stage.worker;
   if (!worker) return;
-  try {
-    if (typeof worker.terminate === "function") worker.terminate();
-    else if (abortImport && typeof worker.postMessage === "function") {
-      // Cleanly end the incomplete import so the worker drops the unactivated
-      // generation (old active pointer stays in place).
-      worker.postMessage({ type: "import-end" });
+  const terminate = () => {
+    try {
+      if (typeof worker.terminate === "function") worker.terminate();
+    } catch {
+      // ignore
     }
+  };
+  if (!abortImport) {
+    terminate();
+    return;
+  }
+  if (typeof worker.postMessage !== "function") {
+    terminate();
+    return;
+  }
+  // Ask the pack worker to cancel the import stream so importPack rejects and
+  // removes its unactivated generation (old active pointer stays intact), then
+  // terminate the worker once it reports the error (or after a short grace).
+  let finished = false;
+  let timer = null;
+  let unlisten = () => {};
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    if (timer !== null) clearTimeout(timer);
+    try {
+      unlisten();
+    } catch {
+      // ignore
+    }
+    terminate();
+  };
+  try {
+    unlisten = listen(worker, "message", (event) => {
+      const data = workerMessageData(event);
+      if (data && typeof data === "object" && data.type === "error") finish();
+    });
   } catch {
-    // ignore
+    // If we cannot observe the cancel completion, terminate below.
+  }
+  timer = setTimeout(finish, 1500);
+  if (timer && typeof timer.unref === "function") timer.unref();
+  try {
+    worker.postMessage({ type: "cancel" });
+  } catch {
+    finish();
   }
 }
 
@@ -611,10 +686,15 @@ function defaultWorkerFactory() {
 // Sender
 // ---------------------------------------------------------------------------
 
-async function collectPack(root) {
+async function collectPack(root, opts = {}) {
   const parts = [];
   let length = 0;
   const result = await exportPack(root, (chunk) => {
+    if (opts.signal?.aborted || opts.shouldAbort?.()) {
+      const err = new Error("asset-sync: export cancelled");
+      err.name = "AbortError";
+      throw err;
+    }
     const copy = chunk.slice();
     parts.push(copy);
     length += copy.length;
@@ -625,7 +705,12 @@ async function collectPack(root) {
     bytes.set(part, offset);
     offset += part.length;
   }
-  return { bytes, manifestHash: result.manifestHash, totalBytes: result.totalBytes };
+  return {
+    bytes,
+    manifestHash: result.manifestHash,
+    totalBytes: result.totalBytes,
+    cleanup: () => {},
+  };
 }
 
 /**
@@ -668,14 +753,30 @@ export function sendAssets(opts = {}) {
 
     let settled = false;
     let pack = null;
+    let packPromise = null;
+    let packCleanupDone = false;
     let timerId = null;
     let timerPhase = "idle";
     let unsub = () => {};
+    let abortUnsub = () => {};
     let wsClosedByUs = false;
     let peerResolve = null;
     let peerKnown = typeof ws.hasPeer === "function" && ws.hasPeer();
     const streams = [];
     const warned = new WeakSet();
+
+    const cleanupPack = (value) => {
+      if (packCleanupDone) return;
+      packCleanupDone = true;
+      if (value && typeof value.cleanup === "function") {
+        try {
+          const pending = value.cleanup();
+          if (pending && typeof pending.catch === "function") pending.catch(() => {});
+        } catch {
+          // Pack cleanup is best-effort.
+        }
+      }
+    };
 
     const cleanup = ({ keepPcs = false } = {}) => {
       if (timerId !== null) {
@@ -688,6 +789,13 @@ export function sendAssets(opts = {}) {
       } catch {
         // ignore
       }
+      try {
+        abortUnsub();
+      } catch {
+        // ignore
+      }
+      if (pack) cleanupPack(pack);
+      else if (packPromise) packPromise.then(cleanupPack, () => {});
       if (!keepPcs) {
         for (const stream of streams) {
           try {
@@ -728,7 +836,7 @@ export function sendAssets(opts = {}) {
       fallbackResolve = res;
     });
 
-    const fallback = (reason) => {
+    const fallback = (reason, extra = null) => {
       if (settled) return;
       if (fallbackResolve) {
         const r = fallbackResolve;
@@ -736,7 +844,7 @@ export function sendAssets(opts = {}) {
         r({ kind: "fallback", reason });
       }
       progress({ type: "fallback", reason });
-      finishResolve({ done: false, fallback: "manual" });
+      finishResolve({ done: false, fallback: "manual", ...(extra ?? {}) });
     };
 
     const allConnected = () =>
@@ -1089,12 +1197,12 @@ export function sendAssets(opts = {}) {
       }
     });
 
-    const packPromise = collectPack(root);
+    packPromise = collectPack(root, { signal: opts.signal, shouldAbort: () => settled });
     packPromise.catch(() => {});
-    const packOutcome = packPromise.then(
-      (value) => ({ kind: "pack", pack: value }),
-      (error) => ({ kind: "error", error }),
-    );
+    abortUnsub = onAbort(opts.signal, () => {
+      if (settled) return;
+      fallback("cancelled", { cancelled: true });
+    });
 
     const startOffers = async () => {
       if (settled) return;
@@ -1315,6 +1423,7 @@ export function receiveAssets(opts = {}) {
     let settled = false;
     let timerId = null;
     let unsub = () => {};
+    let abortUnsub = () => {};
     let wsClosedByUs = false;
     const pcs = new Map(); // pc index -> rec
     let expectedCount = 0;
@@ -1332,6 +1441,11 @@ export function receiveAssets(opts = {}) {
       }
       try {
         unsub();
+      } catch {
+        // ignore
+      }
+      try {
+        abortUnsub();
       } catch {
         // ignore
       }
@@ -1378,6 +1492,20 @@ export function receiveAssets(opts = {}) {
       }
       cleanup();
       reject(error);
+    };
+
+    const settleCancelled = (reason = "cancelled") => {
+      if (settled) return;
+      settled = true;
+      // Cancellation is terminal: cancel the worker import so its unactivated
+      // staging generation is removed (old active pointer stays intact).
+      if (stage) {
+        disposeStage(stage, store, true);
+        stage = null;
+      }
+      progress({ type: "fallback", reason });
+      cleanup();
+      resolve({ manifestHash: null, fallback: "manual", cancelled: true });
     };
 
     const clearConnectTimer = () => {
@@ -1841,8 +1969,13 @@ export function receiveAssets(opts = {}) {
       }
     });
 
+    abortUnsub = onAbort(opts.signal, () => {
+      if (!settled) settleCancelled("cancelled");
+    });
+
     (async () => {
       try {
+        if (settled) return;
         const alreadyJoined =
           joined === true || (typeof ws.hasPeer === "function" && ws.hasPeer());
         if (!alreadyJoined) await ws.joinRoom(roomId);

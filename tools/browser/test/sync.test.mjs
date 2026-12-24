@@ -567,6 +567,46 @@ test("importZipFile rejects, cancels the file stream and terminates on worker er
   );
 });
 
+test("importZipFile abort signal cancels the worker and rejects with AbortError", async () => {
+  let cancelled = false;
+  const file = {
+    name: "d2s-asset-pack.zip",
+    size: 100,
+    stream() {
+      return new ReadableStream({
+        start() {},
+        cancel() {
+          cancelled = true;
+        },
+      });
+    },
+  };
+  const worker = fakeWorker({
+    auto: [
+      {
+        when: "cancel",
+        data: { type: "error", message: "asset-pack worker: import cancelled" },
+      },
+    ],
+  });
+  const controller = new AbortController();
+  const promise = importZipFile({
+    file,
+    createWorker: () => worker,
+    signal: controller.signal,
+  });
+  await tick();
+  assert.deepEqual(
+    worker.posted.map((p) => p.message.type),
+    ["import-begin"],
+  );
+  controller.abort();
+  await assert.rejects(promise, (err) => err.name === "AbortError" || /cancel/i.test(err.message));
+  assert.equal(cancelled, true);
+  assert.equal(worker.terminated, true);
+  assert.ok(worker.posted.some((p) => p.message.type === "cancel"));
+});
+
 test("importZipFile handles error events without a message and onerror-only workers", async () => {
   const real = fakeWorker();
   const promise = importZipFile({

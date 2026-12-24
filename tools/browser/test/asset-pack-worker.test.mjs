@@ -138,6 +138,7 @@ test("decodeMessage validates and normalizes inbound protocol messages", () => {
     totalBytes: 1234,
   });
   assert.deepEqual(decodeMessage({ type: "import-end" }), { type: "import-end" });
+  assert.deepEqual(decodeMessage({ type: "cancel" }), { type: "cancel" });
 
   const buffer = new Uint8Array([1, 2, 3]).buffer;
   assert.equal(decodeMessage({ type: "import-chunk", data: buffer }).data, buffer);
@@ -438,6 +439,74 @@ test("worker reports protocol errors, aborts a bad import and guards busy state"
   assert.equal(busy.messages.filter((m) => m.type === "export-done").length, 1);
   assert.ok(busy.messages.filter((m) => m.type === "chunk").length >= 1);
   assert.equal(busy.messages.at(-1).type, "export-done");
+});
+
+test("worker cancel aborts an active import, cleans its staging generation and stays usable", async () => {
+  const source = makeRoot();
+  const seeded = await seedActive(
+    source.root,
+    {
+      "units/a.json": '{"units":[1,2,3]}',
+      "big.bin": new Uint8Array(200000).fill(7),
+    },
+    "build-cancel-src",
+  );
+  const parts = [];
+  await exportPack(source.root, (chunk) => parts.push(chunk.slice()));
+  const packBytes = concat(parts);
+
+  const dest = makeRoot();
+  const old = await seedActive(dest.root, { "old.json": '{"old":true}' }, "build-cancel-old");
+  const activeBefore = dest.state.files.get("d2/active.json").slice();
+  const gensBefore = [...dest.state.dirs].filter((dir) => /^d2\/g-[^/]+$/.test(dir)).sort();
+
+  const { worker, messages } = makeWorker({ root: dest.root });
+  worker.handleMessage({ type: "import-begin", totalBytes: packBytes.length });
+  worker.handleMessage({ type: "import-chunk", data: packBytes.slice().buffer });
+  // Let the worker create the unactivated staging generation (it waits for
+  // more stream input before central-directory completion/activation).
+  const deadline = Date.now() + 1000;
+  while (
+    Date.now() < deadline &&
+    ![...dest.state.dirs].some(
+      (dir) => /^d2\/g-[^/]+$/.test(dir) && !gensBefore.includes(dir),
+    )
+  ) {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  assert.ok(
+    [...dest.state.dirs].some((dir) => /^d2\/g-[^/]+$/.test(dir) && !gensBefore.includes(dir)),
+    "staging generation created before cancel",
+  );
+  assert.deepEqual(dest.state.files.get("d2/active.json"), activeBefore);
+
+  worker.handleMessage({ type: "cancel" });
+  await worker.whenIdle();
+
+  const errors = messages.filter((m) => m.type === "error");
+  assert.equal(errors.length, 1);
+  assert.match(errors[0].message, /cancel/i);
+  assert.deepEqual(dest.state.files.get("d2/active.json"), activeBefore);
+  const gensAfter = [...dest.state.dirs].filter((dir) => /^d2\/g-[^/]+$/.test(dir)).sort();
+  assert.deepEqual(gensAfter, gensBefore, "unactivated staging generation removed");
+  assert.equal((await readActive(dest.root)).gen, old.gen);
+
+  // Worker is idle again and can import a complete pack.
+  messages.length = 0;
+  worker.handleMessage({ type: "import-begin", totalBytes: packBytes.length });
+  worker.handleMessage({ type: "import-chunk", data: packBytes.slice().buffer });
+  worker.handleMessage({ type: "import-end" });
+  await worker.whenIdle();
+  assert.equal(messages.at(-1).type, "pack-done");
+  assert.equal(messages.at(-1).manifestHash, seeded.manifestHash);
+
+  // Cancel with no active import reports an error instead of crashing.
+  messages.length = 0;
+  worker.handleMessage({ type: "cancel" });
+  await worker.whenIdle();
+  assert.equal(messages.length, 1);
+  assert.equal(messages[0].type, "error");
+  assert.match(messages[0].message, /no active import/i);
 });
 
 test("worker resolves root through getRoot and navigator.storage.getDirectory", async () => {

@@ -94,6 +94,8 @@ export function decodeMessage(raw) {
       return { type: "import-chunk", data: inboundChunkBuffer(raw.data) };
     case "import-end":
       return { type: "import-end" };
+    case "cancel":
+      return { type: "cancel" };
     default:
       throw new TypeError(`decodeMessage: unknown message type ${JSON.stringify(raw.type)}`);
   }
@@ -326,6 +328,18 @@ export function createPackWorker({ root, getRoot, post } = {}) {
           abortActiveImport(error);
         }
         return;
+      case "cancel": {
+        if (mode !== "importing") {
+          sendError(new Error("asset-pack worker: no active import to cancel"));
+          return;
+        }
+        const cancelled = new Error("asset-pack worker: import cancelled");
+        cancelled.name = "AbortError";
+        // Error the stream so importPack rejects, removes its unactivated
+        // generation in its catch/finally, then startOp emits the error.
+        abortActiveImport(cancelled);
+        return;
+      }
     }
   }
 

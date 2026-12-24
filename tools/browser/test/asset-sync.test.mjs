@@ -903,6 +903,160 @@ test("connectSignaling creates/joins rooms, relays SIGNAL with pc tag and closes
   receiver.close();
 });
 
+test("connectSignaling.close notifies listeners before clearing and wakes pending transfers", async () => {
+  const hub = createSignalingHub();
+  const sender = connectSignaling("ws://fake/ws-signal", { WebSocket: hub.WebSocket });
+  await sender.createRoom();
+  const received = [];
+  sender.onMessage((msg) => received.push(msg));
+  const source = makeRoot();
+  await seedActive(source.root, { "a.json": "{}" }, "build-close-wake");
+  const rtc = makeFakeWebRTC();
+  const events = [];
+  const started = Date.now();
+  const sendPromise = sendAssets({
+    ws: sender,
+    root: source.root,
+    onProgress: (event) => events.push(event),
+    RTCPeerConnection: rtc.RTCPeerConnection,
+    timeoutMs: 5000,
+  });
+  await settle(5);
+  sender.close();
+  const result = await withDeadline(sendPromise, 500, "sendAssets close wake");
+  assert.deepEqual(result, { done: false, fallback: "manual" });
+  assert.ok(Date.now() - started < 500);
+  assert.ok(received.some((msg) => msg.type === "CLOSE"));
+  assert.ok(events.some((e) => e.type === "fallback" && e.reason === "ws-closed"));
+
+  // Receiver waiting for an offer wakes on close too.
+  const pair = await makeRoomPair(hub);
+  const dest = makeRoot();
+  await seedActive(dest.root, { "old.json": "{}" }, "build-close-wake-dest");
+  const recvEvents = [];
+  const recvPromise = receiveAssets({
+    ws: pair.receiver,
+    roomId: pair.roomId,
+    root: dest.root,
+    joined: true,
+    onProgress: (event) => recvEvents.push(event),
+    workerFactory: makeFakeWorkerFactory(dest.root),
+    RTCPeerConnection: rtc.RTCPeerConnection,
+    timeoutMs: 5000,
+    staging: createStagingStore(),
+  });
+  await settle(5);
+  pair.receiver.close();
+  const recvResult = await withDeadline(recvPromise, 500, "receiveAssets close wake");
+  assert.deepEqual(recvResult, { manifestHash: null, fallback: "manual" });
+  assert.ok(recvEvents.some((e) => e.type === "fallback" && e.reason === "ws-closed"));
+  pair.sender.close();
+});
+
+test("sendAssets abort signal cancels quickly and closes signaling", async () => {
+  const source = makeRoot();
+  await seedActive(source.root, { "a.json": "{}" }, "build-abort-send");
+  const hub = createSignalingHub();
+  const sender = connectSignaling("ws://fake/ws-signal", { WebSocket: hub.WebSocket });
+  await sender.createRoom();
+  const controller = new AbortController();
+  const rtc = makeFakeWebRTC();
+  const started = Date.now();
+  const sendPromise = sendAssets({
+    ws: sender,
+    root: source.root,
+    signal: controller.signal,
+    RTCPeerConnection: rtc.RTCPeerConnection,
+    timeoutMs: 5000,
+  });
+  await settle(5);
+  controller.abort();
+  const result = await withDeadline(sendPromise, 500, "sendAssets abort");
+  assert.deepEqual(result, { done: false, fallback: "manual", cancelled: true });
+  assert.ok(Date.now() - started < 500);
+  assert.equal(hub.sockets[0].closed, true);
+});
+
+test("receiveAssets abort mid-receive cancels the worker, leaves old active and no orphan gen", async () => {
+  const source = makeRoot();
+  const big = makeBytes(200000, 31);
+  const seeded = await seedActive(
+    source.root,
+    { "a.json": '{"a":1}', "big.bin": big },
+    "build-abort-recv",
+  );
+  const dest = makeRoot();
+  const old = await seedActive(dest.root, { "old.json": '{"old":true}' }, "build-abort-old");
+  const activeBefore = dest.state.files.get("d2/active.json").slice();
+  const staging = createStagingStore();
+  const factory = makeFakeWorkerFactory(dest.root);
+  const hub = createSignalingHub();
+  const { sender, receiver, roomId } = await makeRoomPair(hub);
+  let creatorChannel = null;
+  let binarySent = 0;
+  const rtc = makeFakeWebRTC({
+    onChannel(channel, _pc, side) {
+      if (side !== "creator" || creatorChannel) return;
+      creatorChannel = channel;
+      const origSend = channel.send.bind(channel);
+      channel.send = (data) => {
+        if (typeof data !== "string") {
+          if (binarySent > 0) channel.holdDelivery = true;
+          binarySent++;
+        }
+        return origSend(data);
+      };
+    },
+  });
+  const controller = new AbortController();
+  const recvPromise = receiveAssets({
+    ws: receiver,
+    roomId,
+    root: dest.root,
+    signal: controller.signal,
+    workerFactory: factory,
+    RTCPeerConnection: rtc.RTCPeerConnection,
+    timeoutMs: 5000,
+    staging,
+  });
+  const sendPromise = sendAssets({
+    ws: sender,
+    root: source.root,
+    RTCPeerConnection: rtc.RTCPeerConnection,
+    timeoutMs: 5000,
+  });
+
+  await waitFor(
+    () =>
+      staging.size === 1 &&
+      listGens(dest.state).some((dir) => dir !== `d2/${old.gen}`),
+    { timeout: 3000 },
+  );
+  assert.deepEqual(dest.state.files.get("d2/active.json"), activeBefore);
+
+  controller.abort();
+  const recvResult = await withDeadline(recvPromise, 1000, "receiveAssets abort");
+  assert.deepEqual(recvResult, {
+    manifestHash: null,
+    fallback: "manual",
+    cancelled: true,
+  });
+  assert.equal(staging.size, 0);
+  await waitFor(() => listGens(dest.state).length === 1, { timeout: 2000 });
+  assert.deepEqual(listGens(dest.state), [`d2/${old.gen}`]);
+  assert.deepEqual(dest.state.files.get("d2/active.json"), activeBefore);
+  assert.equal((await readActive(dest.root)).gen, old.gen);
+  await waitFor(() => factory.workers[0]?.terminated === true, { timeout: 2000 });
+  assert.ok(rtc.instances.every((pc) => pc.closed === true));
+
+  sender.close();
+  const sendResult = await withDeadline(sendPromise, 1000, "sendAssets after abort");
+  assert.ok(
+    sendResult.done === true || sendResult.fallback === "manual",
+    "sender settles after receiver cancel",
+  );
+});
+
 // ---------------------------------------------------------------------------
 // End-to-end single-stream transfer
 // ---------------------------------------------------------------------------

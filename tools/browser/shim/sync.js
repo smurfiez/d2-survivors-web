@@ -417,7 +417,7 @@ export class QuotaGateWorker {
  * @param {(event: {direction: "receive", bytes: number, total: number}) => void} [opts.onProgress]
  * @returns {Promise<{manifestHash: string}>}
  */
-export function importZipFile({ file, createWorker, onProgress } = {}) {
+export function importZipFile({ file, createWorker, onProgress, signal } = {}) {
   if (!file || typeof file.stream !== "function") {
     return Promise.reject(new TypeError("importZipFile: file must expose stream()"));
   }
@@ -435,9 +435,36 @@ export function importZipFile({ file, createWorker, onProgress } = {}) {
     }
     let settled = false;
     let reader = null;
+    let abortRequested = false;
+    let abortTimer = null;
+    let abortListener = null;
+    const abortError = () => {
+      const err = new Error("importZipFile: cancelled");
+      err.name = "AbortError";
+      return err;
+    };
+    const cleanup = () => {
+      if (abortTimer !== null) {
+        clearTimeout(abortTimer);
+        abortTimer = null;
+      }
+      if (
+        abortListener &&
+        signal &&
+        typeof signal.removeEventListener === "function"
+      ) {
+        try {
+          signal.removeEventListener("abort", abortListener);
+        } catch {
+          // ignore
+        }
+      }
+      abortListener = null;
+    };
     const finish = (fn, value) => {
       if (settled) return;
       settled = true;
+      cleanup();
       if (reader) {
         try {
           const cancelled = reader.cancel();
@@ -454,6 +481,10 @@ export function importZipFile({ file, createWorker, onProgress } = {}) {
       fn(value);
     };
     const handleError = (event) => {
+      if (abortRequested) {
+        finish(reject, abortError());
+        return;
+      }
       const message =
         event && typeof event === "object" && event.message
           ? String(event.message)
@@ -463,6 +494,12 @@ export function importZipFile({ file, createWorker, onProgress } = {}) {
     const handleMessage = (event) => {
       const msg = event && typeof event === "object" && "data" in event ? event.data : event;
       if (!msg || typeof msg !== "object") return;
+      if (abortRequested) {
+        if (msg.type === "error" || msg.type === "pack-done") {
+          finish(reject, abortError());
+        }
+        return;
+      }
       if (msg.type === "progress") {
         try {
           if (onProgress) {
@@ -477,12 +514,51 @@ export function importZipFile({ file, createWorker, onProgress } = {}) {
         finish(reject, new Error(msg.message || "asset-pack import failed"));
       }
     };
+    const requestAbort = () => {
+      if (settled || abortRequested) return;
+      abortRequested = true;
+      if (reader) {
+        try {
+          const cancelled = reader.cancel();
+          if (cancelled && typeof cancelled.catch === "function") cancelled.catch(() => {});
+        } catch {
+          // ignore
+        }
+      }
+      // Ask the worker to cancel the active import so it removes its
+      // unactivated generation before we terminate it.
+      let postedCancel = false;
+      try {
+        worker.postMessage({ type: "cancel" });
+        postedCancel = true;
+      } catch {
+        postedCancel = false;
+      }
+      if (!postedCancel) {
+        finish(reject, abortError());
+        return;
+      }
+      abortTimer = setTimeout(() => {
+        if (!settled) finish(reject, abortError());
+      }, 1500);
+      if (abortTimer && typeof abortTimer.unref === "function") abortTimer.unref();
+    };
     if (typeof worker.addEventListener === "function") {
       worker.addEventListener("message", handleMessage);
       worker.addEventListener("error", handleError);
     } else {
       worker.onmessage = handleMessage;
       worker.onerror = handleError;
+    }
+    if (signal) {
+      if (signal.aborted) {
+        requestAbort();
+        return;
+      }
+      if (typeof signal.addEventListener === "function") {
+        abortListener = requestAbort;
+        signal.addEventListener("abort", requestAbort, { once: true });
+      }
     }
     const size =
       typeof file.size === "number" && Number.isFinite(file.size) && file.size >= 0
@@ -503,7 +579,7 @@ export function importZipFile({ file, createWorker, onProgress } = {}) {
         reader = stream.getReader();
         let chunks = 0;
         for (;;) {
-          if (settled) {
+          if (settled || abortRequested) {
             try {
               await reader.cancel();
             } catch {
@@ -512,7 +588,7 @@ export function importZipFile({ file, createWorker, onProgress } = {}) {
             return;
           }
           const { value, done } = await reader.read();
-          if (settled) return;
+          if (settled || abortRequested) return;
           if (done) break;
           if (!value || value.byteLength === 0) continue;
           const bytes =
@@ -523,14 +599,15 @@ export function importZipFile({ file, createWorker, onProgress } = {}) {
           chunks++;
           if (chunks % 32 === 0) await yieldToEventLoop();
         }
-        if (!settled) worker.postMessage({ type: "import-end" });
+        if (!settled && !abortRequested) worker.postMessage({ type: "import-end" });
       } catch (err) {
         try {
           if (reader) await reader.cancel();
         } catch {
           // ignore
         }
-        finish(reject, err);
+        if (abortRequested) finish(reject, abortError());
+        else finish(reject, err);
       }
     })();
   });
@@ -608,6 +685,7 @@ function startSyncPage() {
     send: {
       attempt: 0,
       ws: null,
+      controller: null,
       roomId: null,
       shareUrl: null,
       phase: "idle",
@@ -619,6 +697,8 @@ function startSyncPage() {
     receive: {
       attempt: 0,
       ws: null,
+      controller: null,
+      importController: null,
       connected: false,
       packDone: false,
       fallbackTimer: null,
@@ -724,15 +804,25 @@ function startSyncPage() {
     }
   };
 
-  const resetSend = () => {
-    state.send.attempt++;
-    clearSendTimers();
+  const cancelSend = () => {
+    try {
+      state.send.controller?.abort();
+    } catch {
+      // ignore
+    }
+    state.send.controller = null;
     try {
       if (state.send.ws) state.send.ws.close();
     } catch {
       // ignore
     }
     state.send.ws = null;
+  };
+
+  const resetSend = () => {
+    state.send.attempt++;
+    clearSendTimers();
+    cancelSend();
     state.send.roomId = null;
     state.send.shareUrl = null;
     state.send.phase = "idle";
@@ -802,12 +892,15 @@ function startSyncPage() {
     }
     if (attempt !== state.send.attempt) return;
     try {
+      const controller = state.send.controller;
       const result = await sendAssets({
         ws,
         root,
+        signal: controller?.signal,
         onProgress: (event) => handleSendProgress(event, attempt),
       });
       if (attempt !== state.send.attempt) return;
+      if (result && result.cancelled) return;
       if (result && result.done) {
         state.send.phase = "done";
         updateSendControls();
@@ -839,6 +932,7 @@ function startSyncPage() {
 
   const startSendRoom = async () => {
     const attempt = resetSend();
+    state.send.controller = new AbortController();
     state.send.phase = "waiting";
     updateSendControls();
     setSendStatus("Connecting to the sync service…", "info");
@@ -1008,6 +1102,19 @@ function startSyncPage() {
     state.receive.attempt++;
     clearReceiveTimers();
     try {
+      state.receive.controller?.abort();
+    } catch {
+      // ignore
+    }
+    state.receive.controller = null;
+    try {
+      state.receive.importController?.abort();
+    } catch {
+      // ignore
+    }
+    state.receive.importController = null;
+    if (state.receive.importing) state.receive.importing = false;
+    try {
       if (state.receive.ws) state.receive.ws.close();
     } catch {
       // ignore
@@ -1161,6 +1268,7 @@ function startSyncPage() {
     }
     cancelReceive({ clearStaging: false });
     const attempt = state.receive.attempt;
+    state.receive.controller = new AbortController();
     state.receive.packDone = false;
     state.receive.connected = false;
     state.receive.totalBytes = 0;
@@ -1210,12 +1318,14 @@ function startSyncPage() {
         ws,
         roomId: code,
         root,
+        signal: state.receive.controller?.signal,
         staging: state.staging,
         workerFactory: makeQuotaWorkerFactory(attempt),
         onProgress: (event) => handleReceiveProgress(event, attempt),
       });
       if (attempt !== state.receive.attempt) return;
       clearReceiveTimers();
+      if (result && result.cancelled) return;
       if (result && result.fallback) {
         setReceiveStatus("Direct transfer timed out.", "warn");
         setReceiveFallback(
@@ -1239,6 +1349,8 @@ function startSyncPage() {
     if (!file || state.receive.importing) return;
     cancelReceive({ clearStaging: true });
     const attempt = state.receive.attempt;
+    state.receive.controller = null;
+    state.receive.importController = new AbortController();
     state.receive.packDone = false;
     state.receive.importing = true;
     if (els.addHome) els.addHome.hidden = true;
@@ -1263,6 +1375,7 @@ function startSyncPage() {
       const result = await importZipFile({
         file,
         createWorker: defaultPackWorker,
+        signal: state.receive.importController?.signal,
         onProgress: (event) => {
           if (attempt !== state.receive.attempt) return;
           const total = event.total || 0;
@@ -1301,7 +1414,10 @@ function startSyncPage() {
         "The .zip file couldn't be imported. Make sure it is the d2s-asset-pack.zip from the other device and try again.",
       );
     } finally {
-      if (attempt === state.receive.attempt) state.receive.importing = false;
+      if (attempt === state.receive.attempt) {
+        state.receive.importing = false;
+        state.receive.importController = null;
+      }
       if (els.zipInput) els.zipInput.value = "";
     }
   };
@@ -1376,12 +1492,8 @@ function startSyncPage() {
   }
 
   window.addEventListener("pagehide", () => {
-    try {
-      if (state.send.ws) state.send.ws.close();
-      if (state.receive.ws) state.receive.ws.close();
-    } catch {
-      // ignore
-    }
+    cancelSend();
+    cancelReceive({ clearStaging: true });
     try {
       clearSyncStaging(state.staging);
     } catch {
