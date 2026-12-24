@@ -115,7 +115,9 @@ export function decodeRequest(view) {
   if (dataLen < 0 || HEADER_BYTES + pathLen + dataLen > u8.length) {
     throw new RangeError("request payload out of bounds");
   }
-  const path = decoder.decode(u8.subarray(HEADER_BYTES, pathEnd));
+  // Browsers reject TextDecoder.decode() on SharedArrayBuffer-backed views;
+  // slice() copies the path bytes into a non-shared Uint8Array first.
+  const path = decoder.decode(u8.slice(HEADER_BYTES, pathEnd));
   return { op, path, offset, length };
 }
 
