@@ -22,6 +22,7 @@ import {
 import { createDirectorySource, openFromInput } from "./dir-source.js";
 import { activate, genPath, newGeneration } from "../opfs.js";
 import { manifestHash } from "../asset-pack.mjs";
+import { postAttest } from "../attest.js";
 
 export const DEFAULT_WORKER_URL = "/shim/extract/extractor.worker.js";
 export const DEFAULT_SAB_SIZE = 1024 * 1024 + HEADER_BYTES;
@@ -377,8 +378,13 @@ function unwrapWorkerMessage(event) {
  * compression, names, sab, createSab, sabSize, createWorker, Worker,
  * workerUrl, source, pickFolder, showDirectoryPicker, pickInputFiles,
  * document, prepare, report, navigate, onProgress, sha256, now,
- * brokerIntervalMs, setInterval, clearInterval, apiBase, online (kept for
- * T27 attestation wiring).
+ * brokerIntervalMs, setInterval, clearInterval, apiBase, online, fetch,
+ * getToken, token, installKind. On a successful local extraction done, the
+ * generation is attested via postAttest() using deps.fetch, deps.apiBase
+ * (falling back to globalThis.__d2ApiBase), the build from resolveBuild(),
+ * the token from deps.online.token() / deps.getToken() / deps.token, the done
+ * manifestHash and deps.installKind ?? "browser"; attestation is best-effort
+ * and never fails extraction.
  *
  * @param {Record<string, any>} [deps]
  */
@@ -393,6 +399,33 @@ export function createSetupDeps(deps = {}) {
   function resolveBuild() {
     const value = deps.build ?? globalThis.__d2Build ?? "dev";
     return typeof value === "string" && value.length > 0 ? value : String(value);
+  }
+
+  function resolveApiBase() {
+    const value = deps.apiBase ?? globalThis.__d2ApiBase ?? "";
+    return typeof value === "string" ? value : String(value ?? "");
+  }
+
+  function resolveAttestToken() {
+    const readers = [
+      deps.online && typeof deps.online.token === "function"
+        ? () => deps.online.token()
+        : null,
+      typeof deps.getToken === "function" ? () => deps.getToken() : null,
+      deps.token !== undefined
+        ? () => (typeof deps.token === "function" ? deps.token() : deps.token)
+        : null,
+    ];
+    for (const read of readers) {
+      if (!read) continue;
+      try {
+        const value = read();
+        if (typeof value === "string" && value.trim() !== "") return value.trim();
+      } catch {
+        // A failing token seam means signed out; try the next source.
+      }
+    }
+    return null;
   }
 
   function state() {
@@ -672,6 +705,22 @@ export function createSetupDeps(deps = {}) {
         } catch (err) {
           rejectOnce(err);
           return;
+        }
+        if (cancelled || settled) return;
+        // Attest only a successful local extraction (hash + activation done);
+        // best-effort so a failure can never fail or undo the extraction.
+        try {
+          await postAttest({
+            fetch: deps.fetch ?? globalThis.fetch,
+            base: resolveApiBase(),
+            build,
+            token: resolveAttestToken(),
+            manifestHash: result.manifestHash,
+            installKind: deps.installKind ?? "browser",
+            now,
+          });
+        } catch {
+          // Attestation is advisory; ignore any failure.
         }
         if (cancelled || settled) return;
         const seconds = Math.round((now() - startedAt) / 100) / 10;
