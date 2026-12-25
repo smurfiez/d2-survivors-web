@@ -378,13 +378,67 @@ test("verdict backs off by at least ASK_LEAST_MS and stop drops live leases", as
   h.mgr.setState({ on: true, free: true, server: "s", build: "b", frameP95: 16 });
   await FLUSH();
   h.handlers().onMessage({ type: "verdict", verdict: { ok: true } });
-  await FLUSH();
+  await waitFor(() => h.calls.some((c) => Array.isArray(c) && c[0] === "verdict"));
   assert.equal(h.mgr.pending(), 0);
   h.mgr.stop();
   const count = h.calls.length;
   h.mgr.setState({ frameP95: 18 });
   await FLUSH();
   assert.equal(h.calls.length, count);
+});
+
+test("stop() immediately after verdict or during in-flight proof/signing suppresses late transport.verdict", async () => {
+  // 1) stop() called synchronously right after onMessage({ type: "verdict" })
+  const h1 = harness();
+  h1.mgr.setState({ on: true, free: true, server: "s", build: "b", frameP95: 16 });
+  await FLUSH();
+  h1.handlers().onMessage({ type: "verdict", verdict: { ok: true } });
+  h1.mgr.stop();
+  await FLUSH();
+  await FLUSH();
+  assert.equal(
+    h1.calls.some((c) => Array.isArray(c) && c[0] === "verdict"),
+    false,
+    "stop() right after onMessage suppresses verdict submission",
+  );
+
+  // 2) stop() called while signPayload() is still in-flight
+  let resolveSign;
+  const h2 = harness({
+    validatorKey: {
+      signPayload() {
+        return new Promise((resolve) => {
+          resolveSign = resolve;
+        });
+      },
+    },
+  });
+  h2.mgr.setState({ on: true, free: true, server: "s", build: "b", frameP95: 16 });
+  await FLUSH();
+  h2.handlers().onMessage({ type: "verdict", verdict: { ok: true } });
+  await waitFor(() => typeof resolveSign === "function");
+  h2.mgr.stop();
+  resolveSign("c2ln");
+  await FLUSH();
+  await FLUSH();
+  assert.equal(
+    h2.calls.some((c) => Array.isArray(c) && c[0] === "verdict"),
+    false,
+    "stop() during async signing suppresses verdict submission",
+  );
+
+  // 3) stop() called synchronously right after onMessage({ type: "timeout" })
+  const h3 = harness();
+  h3.mgr.setState({ on: true, free: true, server: "s", build: "b", frameP95: 16 });
+  await FLUSH();
+  h3.handlers().onMessage({ type: "timeout", message: "due" });
+  h3.mgr.stop();
+  await FLUSH();
+  assert.equal(
+    h3.calls.some((c) => Array.isArray(c) && c[0] === "verdict"),
+    false,
+    "stop() right after timeout suppresses timeout verdict submission",
+  );
 });
 
 test("createReplayTransport sends build and kit headers on every replay request", async () => {

@@ -45,11 +45,16 @@ function parseHeaders(text) {
   const blocks = new Map();
   let current = null;
   for (const line of text.split(/\r?\n/)) {
-    if (!line.trim() || line.trim().startsWith("#")) continue;
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
     if (!/^\s/.test(line)) {
-      current = line.trim();
-      blocks.set(current, {});
+      current = trimmed;
+      blocks.set(current, { detached: new Set() });
     } else if (current) {
+      if (trimmed.startsWith("!")) {
+        blocks.get(current).detached.add(trimmed.slice(1).trim().toLowerCase());
+        continue;
+      }
       const idx = line.indexOf(":");
       blocks.get(current)[line.slice(0, idx).trim().toLowerCase()] = line
         .slice(idx + 1)
@@ -166,4 +171,32 @@ test("Pages _headers keeps COOP/COEP only on setup routes and the extract worker
   assert.match(headerBlocks.get("/play/*")["cache-control"], /no-cache/);
   assert.match(headerBlocks.get("/shim/*")["cache-control"], /no-cache/);
   assert.match(headerBlocks.get("/assets/*")["cache-control"], /immutable/);
+});
+
+test("Pages _headers keeps microphone=() globally and allows microphone=(self) on sync routes", () => {
+  const routes = [...headerBlocks.keys()];
+  const globalHeaders = headerBlocks.get("/*");
+  assert.ok(globalHeaders["permissions-policy"].includes("microphone=()"));
+
+  const shimIdx = routes.indexOf("/shim/*");
+  assert.ok(shimIdx >= 0, "/shim/* block present");
+
+  for (const syncRoute of ["/shim/sync.html", "/shim/sync"]) {
+    const idx = routes.indexOf(syncRoute);
+    assert.ok(idx > shimIdx, `${syncRoute} must appear after /shim/* so it overrides /*`);
+    const h = headerBlocks.get(syncRoute);
+    assert.ok(h, `${syncRoute} block present`);
+    assert.ok(
+      h.detached.has("permissions-policy"),
+      `${syncRoute} detaches /* Permissions-Policy before overriding`,
+    );
+    assert.equal(
+      h["permissions-policy"],
+      "camera=(), microphone=(self), geolocation=(), payment=(), usb=()",
+    );
+    assert.equal(h.detached.has("cache-control"), false);
+    assert.equal(h.detached.has("content-security-policy"), false);
+  }
+  assert.match(headerBlocks.get("/shim/*")["cache-control"], /no-cache/);
+  assert.equal(headerBlocks.get("/shim/*")["content-security-policy"], gameCsp());
 });

@@ -257,16 +257,22 @@ export function createReplayManager(deps) {
 
   function submitVerdict(job, verdict) {
     detachJob(job);
+    if (stopped) return;
     const hasEnvelope = Boolean(job.nonce && job.jobHash);
     const family = engineFamily();
     let send;
     if (!hasEnvelope) {
       // Minimal pre-hardening lease (no nonce/jobHash): keep the legacy wire
       // shape so old fixtures/tests keep working.
-      send = () => transport.verdict(job.lease, verdict);
+      send = () => {
+        if (stopped) return;
+        return transport.verdict(job.lease, verdict);
+      };
     } else {
       send = async () => {
+        if (stopped) return;
         const proof = await computeProof(job.nonce, verdict);
+        if (stopped) return;
         const message = signatureMessage({
           leaseId: job.lease,
           jobHash: job.jobHash,
@@ -274,6 +280,7 @@ export function createReplayManager(deps) {
           proof,
         });
         const sig = await signVerdict(message);
+        if (stopped) return;
         const payload = {
           status: "ok",
           leaseId: job.lease,
@@ -288,8 +295,12 @@ export function createReplayManager(deps) {
     }
     Promise.resolve()
       .then(send)
-      .then((answer) => scheduleNextFromAnswer(answer))
+      .then((answer) => {
+        if (stopped) return;
+        scheduleNextFromAnswer(answer);
+      })
       .catch((error) => {
+        if (stopped) return;
         log(`verdict failed: ${String(error)}`);
         Promise.resolve().then(() => transport.drop(job.lease)).catch(() => {});
         nextAsk = now() + ASK_AGAIN_ERROR_MS;
@@ -299,6 +310,7 @@ export function createReplayManager(deps) {
 
   function submitTimeout(job) {
     detachJob(job);
+    if (stopped) return;
     const payload = {
       status: "timeout",
       leaseId: job.lease,
@@ -306,9 +318,16 @@ export function createReplayManager(deps) {
       engineFamily: engineFamily(),
     };
     Promise.resolve()
-      .then(() => transport.verdict(payload))
-      .then((answer) => scheduleNextFromAnswer(answer))
+      .then(() => {
+        if (stopped) return;
+        return transport.verdict(payload);
+      })
+      .then((answer) => {
+        if (stopped) return;
+        scheduleNextFromAnswer(answer);
+      })
       .catch((error) => {
+        if (stopped) return;
         // A timeout is not a dropped/failed lease; never call transport.drop.
         log(`timeout failed: ${String(error)}`);
         nextAsk = now() + ASK_AGAIN_ERROR_MS;

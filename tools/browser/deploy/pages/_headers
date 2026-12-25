@@ -51,6 +51,17 @@
   Cache-Control: no-cache
   Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://d2s-api.smurfiez.com wss://d2s-api.smurfiez.com https://challenges.cloudflare.com; worker-src 'self' blob:; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'
 
+# LAN P2P sync uses WebRTC DataChannel, which Android Chrome gates behind a
+# microphone Permissions-Policy check during ICE/offer setup; allow self only on
+# the sync page while keeping microphone=() globally.
+/shim/sync.html
+  ! Permissions-Policy
+  Permissions-Policy: camera=(), microphone=(self), geolocation=(), payment=(), usb=()
+
+/shim/sync
+  ! Permissions-Policy
+  Permissions-Policy: camera=(), microphone=(self), geolocation=(), payment=(), usb=()
+
 /boot.js
   Cache-Control: no-cache
 
