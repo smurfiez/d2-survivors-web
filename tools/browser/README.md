@@ -78,11 +78,16 @@ injects runtime config, the sync-page link and the setup bootstrap before
 
 Game asset transforms: every served/built `/assets/**/*.js` passes through
 `transformGameAsset(fileName, source)` (case-sensitive file-name match).
-`screens-*.js` gets the **PLAY ON MOBILE** menu button under PLAY ONLINE / PLAY
-OFFLINE, loses the `HELP CHECK RUNS` option row, and has its
+`screens-*.js` gets the **PLAY ON MOBILE** menu button in every branch of the
+title menu (online, offline-first and online-unavailable), loses the
+`HELP CHECK RUNS` option row, and has its
 `new URL(\`setup.html...\`, document.baseURI)` URLs rewritten to root
 `/setup.html` on `location.origin`; `Game-*.js` gets the setup-link rewrite plus
-`nav.mobile` (flush saves, navigate to `/shim/sync.html?mode=send&from=play`).
+`nav.mobile` (flush saves, navigate to `/shim/sync.html?mode=send&from=play`)
+and loses the stock Account row warning that online play closes on December 31;
+`saveTransfer-*.js` has the stock online shutdown date gates neutralized (the
+fork's private server, menu order and replay checking stay open instead of
+following the stock Dec 30 / Jan 1 / Feb 1 2026-27 cutoffs).
 `build-web` and `serve.mjs` startup scan `/assets/**/*.js` and fail loudly
 ("game build changed") when any required game patch is missing. The sync page
 treats `from=play` in send mode as the focused Play on Mobile presentation

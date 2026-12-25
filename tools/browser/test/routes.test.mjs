@@ -13,10 +13,10 @@ test("maps the game page and assets", () => {
   assert.equal(resolveRoute("/play/index.html", { webDir }).file, path.join(webDir, "play/index.html"));
   assert.equal(resolveRoute("/play/", { webDir }).file, path.join(webDir, "play/index.html"));
   assert.equal(resolveRoute("/", { webDir }).file, path.join(webDir, "play/index.html"));
-  assert.equal(resolveRoute("/assets/game-CDVx6gyk.js", { webDir }).type, "text/javascript; charset=utf-8");
+  assert.equal(resolveRoute("/assets/game-BY9nUTq1.js", { webDir }).type, "text/javascript; charset=utf-8");
   assert.equal(
-    resolveRoute("/assets/game-CDVx6gyk.js", { webDir }).file,
-    path.join(webDir, "assets/game-CDVx6gyk.js"),
+    resolveRoute("/assets/game-BY9nUTq1.js", { webDir }).file,
+    path.join(webDir, "assets/game-BY9nUTq1.js"),
   );
 });
 

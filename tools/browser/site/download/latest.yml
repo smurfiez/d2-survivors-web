@@ -1,8 +1,8 @@
-version: 2026.1222.1
+version: 2026.1224.1
 files:
-  - url: D2-Survivors-20261222.1-win-x64-setup.exe
-    sha512: zn/Ws5aUanudVkCXTV3pnv5/DGpOAiCteC1ZbBDIqOwZfd6QLSy3Se9EL0m32KDKj0JtUJrBbL08QLdNVUZdPA==
-    size: 143553311
-path: D2-Survivors-20261222.1-win-x64-setup.exe
-sha512: zn/Ws5aUanudVkCXTV3pnv5/DGpOAiCteC1ZbBDIqOwZfd6QLSy3Se9EL0m32KDKj0JtUJrBbL08QLdNVUZdPA==
-releaseDate: '2026-12-22T14:21:32.308Z'
+  - url: D2-Survivors-20261224.1-win-x64-setup.exe
+    sha512: Y2l1oAEewXS0x3lMVFqhVZOmogA3A7KpsMPhQa/MSyYqFGDu1zkjrH636ahUeypeQzVzHhL5UY5wNospwiAWow==
+    size: 143593728
+path: D2-Survivors-20261224.1-win-x64-setup.exe
+sha512: Y2l1oAEewXS0x3lMVFqhVZOmogA3A7KpsMPhQa/MSyYqFGDu1zkjrH636ahUeypeQzVzHhL5UY5wNospwiAWow==
+releaseDate: '2026-12-24T08:36:45.070Z'

@@ -68,7 +68,7 @@ docs/superpowers/       design specs and implementation plans
    private server and relays `/ws-signal`:
 
    ```bash
-   node tools/browser/serve.mjs --api-base https://d2s-api.smurfiez.com --build 20261222.1-fork.1
+   node tools/browser/serve.mjs --api-base https://d2s-api.smurfiez.com --build 20261224.1-fork.1
    # http://127.0.0.1:5299/play/
    ```
 

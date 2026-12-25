@@ -20,10 +20,13 @@ export const REQUIRED_GAME_PATCHES = Object.freeze([
   "hide-help-check-runs",
   "setup-links",
   "mobile-nav",
+  "keep-online-open",
+  "hide-online-closing-notice",
 ]);
 
 const SCREENS_ASSET_RE = /^screens-[A-Za-z0-9_-]+\.js$/;
 const GAME_ASSET_RE = /^Game-[A-Za-z0-9_-]+\.js$/;
+const SAVE_TRANSFER_ASSET_RE = /^saveTransfer-[A-Za-z0-9_-]+\.js$/;
 const SETUP_ASSET_RE = /^(?:screens|Game|game|plain|report)-[A-Za-z0-9_-]+\.js$/;
 
 // The copied official home and leaderboard pages pick the stock API origin
@@ -34,10 +37,14 @@ const SITE_API_RE =
   /globalThis\.location\?\.hostname==="d2survivors\.lol"\?"https:\/\/api\.d2survivors\.lol\/v1\/lb":`\$\{globalThis\.location\?\.origin\?\?""\}\/v1\/lb`/g;
 const SITE_API_REPLACEMENT = '`${globalThis.__d2ApiBase || (globalThis.location?.origin ?? "")}/v1/lb`';
 
+// 20261224.1 split the main menu into PLAY ONLINE, PLAY OFFLINE (now `PLAY`
+// when online is unavailable) and an order-sensitive list (offline first once
+// the stock server's sunset date passes). Match all three lines so the fork
+// keeps its PLAY ON MOBILE entry in every branch.
 const PLAY_MENU_SOURCE =
-  "(let\\s+[A-Za-z_$][\\w$]*\\s*=\\s*[A-Za-z_$][\\w$]*\\.online\\s*\\?\\s*\\[\\s*)" +
-  "([A-Za-z_$][\\w$]*)\\(`PLAY ONLINE`,\\s*([A-Za-z_$][\\w$]*)\\.playOnline\\s*\\?\\?\\s*\\3\\.online\\),\\s*" +
-  "\\2\\(`PLAY OFFLINE`,\\s*\\3\\.offline\\)(\\s*\\]\\s*:\\s*\\[\\s*)(\\2\\(`PLAY`,\\s*\\3\\.offline\\))(\\s*\\])";
+  "([ \\t]*)let\\s+([A-Za-z_$][\\w$]*)\\s*=\\s*([A-Za-z_$][\\w$]*)\\(`PLAY ONLINE`,\\s*([A-Za-z_$][\\w$]*)\\.playOnline\\s*\\?\\?\\s*\\4\\.online\\);\\n" +
+  "\\1let\\s+([A-Za-z_$][\\w$]*)\\s*=\\s*\\3\\(([A-Za-z_$][\\w$]*)\\.online\\s*\\?\\s*`PLAY OFFLINE`\\s*:\\s*`PLAY`,\\s*\\4\\.offline\\);\\n" +
+  "\\1let\\s+([A-Za-z_$][\\w$]*)\\s*=\\s*\\6\\.online\\s*\\?\\s*([A-Za-z_$][\\w$]*)\\(\\)\\s*\\?\\s*\\[\\s*\\5\\s*,\\s*\\2\\s*\\]\\s*:\\s*\\[\\s*\\2\\s*,\\s*\\5\\s*\\]\\s*:\\s*\\[\\s*\\5\\s*\\]\\s*;";
 
 const HELP_CHECK_RUNS_SOURCE =
   "\\.\\.\\.\\([A-Za-z_$][\\w$]*\\.replays\\s*\\?\\s*\\[\\s*\\{\\s*" +
@@ -49,6 +56,26 @@ const HELP_CHECK_RUNS_LABEL_SOURCE =
   "`HELP CHECK RUNS: \\$\\{[^{}]*?(?:`[^`]*`[^{}]*?)*\\}`\\s*:\\s*";
 
 const SETUP_URL_SOURCE = "new URL\\(`(setup\\.html[\\s\\S]*?)`, document\\.baseURI\\)";
+
+// The stock client force-retires its online service on fixed dates (Dec 30
+// notice, Jan 1 offline-first menu / replay checks off, Feb 1 copy window shut).
+// The fork's private server stays open, so neutralize the four date gates while
+// keeping the date constants in place.
+const ONLINE_SCHEDULE_SOURCE =
+  "var\\s+([A-Za-z_$][\\w$]*)\\s*=\\s*(Date\\.UTC\\([^)]*\\));\\n" +
+  "var\\s+([A-Za-z_$][\\w$]*)\\s*=\\s*(Date\\.UTC\\([^)]*\\));\\n" +
+  "var\\s+([A-Za-z_$][\\w$]*)\\s*=\\s*(Date\\.UTC\\([^)]*\\));\\n" +
+  "var\\s+([A-Za-z_$][\\w$]*)\\s*=\\s*\\(([A-Za-z_$][\\w$]*)\\s*=\\s*Date\\.now\\(\\)\\)\\s*=>\\s*\\8\\s*>=\\s*\\1;\\n" +
+  "var\\s+([A-Za-z_$][\\w$]*)\\s*=\\s*\\(([A-Za-z_$][\\w$]*)\\s*=\\s*Date\\.now\\(\\)\\)\\s*=>\\s*\\10\\s*>=\\s*\\3;\\n" +
+  "var\\s+([A-Za-z_$][\\w$]*)\\s*=\\s*\\(([A-Za-z_$][\\w$]*)\\s*=\\s*Date\\.now\\(\\)\\)\\s*=>\\s*\\12\\s*>=\\s*\\5;\\n" +
+  "var\\s+([A-Za-z_$][\\w$]*)\\s*=\\s*\\(([A-Za-z_$][\\w$]*)\\s*=\\s*Date\\.now\\(\\)\\)\\s*=>\\s*!\\11\\(\\14\\)\\s*\\|\\|\\s*!!\\s*([A-Za-z_$][\\w$]*)\\(`softcore`\\)\\s*\\|\\|\\s*!!\\s*\\15\\(`hardcore`\\);";
+
+// The stock Account screen warns that online play closes on December 31.
+// The fork's online play does not close, so drop that row.
+const ONLINE_CLOSING_NOTICE_SOURCE =
+  "let\\s+([A-Za-z_$][\\w$]*)\\s*=\\s*\\(\\)\\s*=>\\s*([A-Za-z_$][\\w$]*)\\.live\\s*\\|\\|\\s*([A-Za-z_$][\\w$]*)\\(\\)\\s*\\?\\s*\\[\\]\\s*:\\s*\\[\\s*\\{\\s*" +
+  "text:\\s*([A-Za-z_$][\\w$]*)\\.soon,\\s*color:\\s*`gold`,\\s*gap:\\s*10\\s*\\},\\s*\\{\\s*" +
+  "text:\\s*\\4\\.how,\\s*color:\\s*`grey`,\\s*gap:\\s*4\\s*\\}\\s*\\];";
 
 const OWN_FILES_SOURCE =
   "^([ \\t]*)ownFiles:\\s*\\(\\)\\s*=>\\s*lang_g\\(\\(\\)\\s*=>\\s*location\\.assign\\(" +
@@ -70,12 +97,12 @@ function replaceExactlyOne(source, patternSource, flags, name, replacer) {
  * @returns {string}
  */
 export function addPlayOnMobileButton(source) {
-  return replaceExactlyOne(source, PLAY_MENU_SOURCE, "", "addPlayOnMobileButton", (match, prefix, factory, nav, between, fallback, end) => {
+  return replaceExactlyOne(source, PLAY_MENU_SOURCE, "", "addPlayOnMobileButton", (match, indent, online, factory, nav, offline, ctx, list, sunset) => {
     const mobile = `${factory}(\`PLAY ON MOBILE\`, ${nav}.mobile)`;
     return (
-      `${prefix}${factory}(\`PLAY ONLINE\`, ${nav}.playOnline ?? ${nav}.online), ` +
-      `${factory}(\`PLAY OFFLINE\`, ${nav}.offline), ${mobile}` +
-      `${between}${fallback}, ${mobile}${end}`
+      `${indent}let ${online} = ${factory}(\`PLAY ONLINE\`, ${nav}.playOnline ?? ${nav}.online);\n` +
+      `${indent}let ${offline} = ${factory}(${ctx}.online ? \`PLAY OFFLINE\` : \`PLAY\`, ${nav}.offline);\n` +
+      `${indent}let ${list} = ${ctx}.online ? ${sunset}() ? [${offline}, ${online}, ${mobile}] : [${online}, ${offline}, ${mobile}] : [${offline}, ${mobile}];`
     );
   });
 }
@@ -132,6 +159,33 @@ export function hasRelativeSetupLink(source) {
 }
 
 /**
+ * Neutralize the stock client's fixed online shutdown dates so the fork's
+ * private server, menu order and replay checking stay open indefinitely.
+ * @param {string} source
+ * @returns {string}
+ */
+export function keepOnlineOpen(source) {
+  return replaceExactlyOne(source, ONLINE_SCHEDULE_SOURCE, "", "keepOnlineOpen", (match, c1, e1, c2, e2, c3, e3, f1, _p1, f2, _p2, f3, _p3, f4) => (
+    `var ${c1} = ${e1};\n` +
+    `var ${c2} = ${e2};\n` +
+    `var ${c3} = ${e3};\n` +
+    `var ${f1} = () => false;\n` +
+    `var ${f2} = () => false;\n` +
+    `var ${f3} = () => false;\n` +
+    `var ${f4} = () => true;`
+  ));
+}
+
+/**
+ * Remove the stock "Online play closes on December 31" notice row from Account.
+ * @param {string} source
+ * @returns {string}
+ */
+export function removeOnlineClosingNotice(source) {
+  return replaceExactlyOne(source, ONLINE_CLOSING_NOTICE_SOURCE, "", "removeOnlineClosingNotice", (match, fn) => `let ${fn} = () => [];`);
+}
+
+/**
  * Add nav.mobile after ownFiles (expects fixSetupLinks applied first).
  * @param {string} source
  * @returns {string}
@@ -165,8 +219,14 @@ export function transformGameAsset(fileName, source) {
     applied.push("setup-links");
   }
   if (GAME_ASSET_RE.test(fileName)) {
+    out = removeOnlineClosingNotice(out);
+    applied.push("hide-online-closing-notice");
     out = addMobileNav(out);
     applied.push("mobile-nav");
+  }
+  if (SAVE_TRANSFER_ASSET_RE.test(fileName)) {
+    out = keepOnlineOpen(out);
+    applied.push("keep-online-open");
   }
   return { source: out, applied };
 }

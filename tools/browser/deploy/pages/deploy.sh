@@ -19,7 +19,7 @@ Usage: tools/browser/deploy/pages/deploy.sh --api-base <url> --build <id> --proj
 
 Flags (or env API_BASE / BUILD / PROJECT_NAME / PAGES_BRANCH):
   --api-base <url>       private server origin baked into the verifier client (required)
-  --build <id>           fork build id, e.g. 20261222.1-fork.1 (required)
+  --build <id>           fork build id, e.g. 20261224.1-fork.1 (required)
   --project-name <name>  Cloudflare Pages project name (required)
   PAGES_BRANCH           target branch (default main = production; set another for a preview)
   -h, --help             show this help

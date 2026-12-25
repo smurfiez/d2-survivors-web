@@ -32,7 +32,7 @@ commands. The deploy-relevant settings for the browser fork are:
   ```bash
   curl -sS https://d2s-api.smurfiez.com/health
   curl -sS -o /dev/null -w '%{http_code}\n' \
-    -H 'x-d2s-build: 20261222.1-fork.1' \
+    -H 'x-d2s-build: 20261224.1-fork.1' \
     https://d2s-api.smurfiez.com/health
   # WebSocket upgrade should answer 101 for an allowed Origin (e.g. with websocat/curl).
   ```

@@ -40,12 +40,31 @@ const STOCK_ASSET =
   'const a = "https://api.d2survivors.lol/v1/x"; const b = "https://api.d2survivors.lol";\n';
 const GAME_ASSET = 'export const game = "game-only";\n';
 const GAME_UI_ASSET =
+  "let fn3394 = () => v3293.live || saveTransfer_Yi() ? [] : [{\n" +
+  "    text: report_B.soon,\n" +
+  "    color: `gold`,\n" +
+  "    gap: 10\n" +
+  "  }, {\n" +
+  "    text: report_B.how,\n" +
+  "    color: `grey`,\n" +
+  "    gap: 4\n" +
+  "  }];\n" +
   "ownFiles: () => lang_g(() => location.assign(new URL(`setup.html`, document.baseURI))),\n" +
   "ok: () => lang_g(() => location.assign(new URL(`setup.html?use=hosted`, document.baseURI))),\n";
 const SCREENS_ASSET =
-  "let v2127 = v2121.online ? [fn2126(`PLAY ONLINE`, v2124.playOnline ?? v2124.online), fn2126(`PLAY OFFLINE`, v2124.offline)] : [fn2126(`PLAY`, v2124.offline)];\n" +
+  "  let v2129 = fn2128(`PLAY ONLINE`, v2126.playOnline ?? v2126.online);\n" +
+  "  let v2130 = fn2128(v2123.online ? `PLAY OFFLINE` : `PLAY`, v2126.offline);\n" +
+  "  let v2131 = v2123.online ? saveTransfer_Zi() ? [v2130, v2129] : [v2129, v2130] : [v2130];\n" +
   "...(v1863.replays ? [{ label: `HELP CHECK RUNS`, toggle: `replays`, hint: str190 }] : []), ...(v1864 && v1863.files ? [{ label: `GAME FILES`, files: true, hint: `Where art and sound come from` }] : []), obj192];\n" +
   "if (v2347.files) { lang_g(() => location.assign(new URL(`setup.html`, document.baseURI))); }\n";
+const SAVE_TRANSFER_ASSET =
+  "var v1270 = Date.UTC(2026, 11, 30, 10);\n" +
+  "var v1271 = Date.UTC(2027, 0, 1, 12);\n" +
+  "var v1272 = Date.UTC(2027, 1, 1, 12);\n" +
+  "var fn1273 = (v11967 = Date.now()) => v11967 >= v1270;\n" +
+  "var fn1274 = (v11968 = Date.now()) => v11968 >= v1271;\n" +
+  "var fn1275 = (v11969 = Date.now()) => v11969 >= v1272;\n" +
+  "var fn1276 = (v11970 = Date.now()) => !fn1275(v11970) || !!fn1266(`softcore`) || !!fn1266(`hardcore`);\n";
 const OTHER_ASSET = 'export const other = "no-api";\n';
 const DEEP_ASSET = 'export const deep = "https://api.d2survivors.lol";\n';
 const PNG_BYTES = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0xff, 0x10]);
@@ -116,6 +135,7 @@ function makeFixture(t) {
   write(path.join(fx.web, "assets/game-AbC123.js"), GAME_ASSET);
   write(path.join(fx.web, "assets/Game-Ui456.js"), GAME_UI_ASSET);
   write(path.join(fx.web, "assets/screens-Scn123.js"), SCREENS_ASSET);
+  write(path.join(fx.web, "assets/saveTransfer-SvT123.js"), SAVE_TRANSFER_ASSET);
   write(path.join(fx.web, "assets/site-Xyz789.js"), STOCK_ASSET);
   write(path.join(fx.web, "assets/other-NoApi.js"), OTHER_ASSET);
   write(path.join(fx.web, "assets/nested/deep-Test.js"), DEEP_ASSET);
@@ -302,6 +322,7 @@ test("builds a complete Pages tree with all transforms", (t) => {
   assert.equal(read(fx.web, "assets/site-Xyz789.js"), STOCK_ASSET);
   assert.equal(read(fx.web, "assets/screens-Scn123.js"), SCREENS_ASSET);
   assert.equal(read(fx.web, "assets/Game-Ui456.js"), GAME_UI_ASSET);
+  assert.equal(read(fx.web, "assets/saveTransfer-SvT123.js"), SAVE_TRANSFER_ASSET);
   assert.equal(read(fx.web, "play/index.html"), PLAY_ORIGINAL);
 
   // Game UI transforms patch screens-* and Game-* assets (case-sensitive).
@@ -316,6 +337,10 @@ test("builds a complete Pages tree with all transforms", (t) => {
     ),
   );
   assert.ok(gameUi.includes("new URL(`/setup.html?use=hosted`, location.origin)"));
+  assert.equal(gameUi.includes("report_B.soon"), false);
+  const saveTransfer = readAsset(fx.output, "assets/saveTransfer-SvT123");
+  assert.ok(saveTransfer.includes("var fn1274 = () => false;"));
+  assert.ok(saveTransfer.includes("var fn1276 = () => true;"));
 
   // Only assets holding the stock constant are rewritten (recursively); those
   // changed files get fingerprinted names. game-AbC123.js is unchanged here.
@@ -780,9 +805,9 @@ test("vendored site tree has the official pages, assets, fonts and clean markup"
     "assets/home-RROY2I7S.css",
     "assets/leaderboard-KEXKWLQL.css",
     "assets/notes-EV4SWQPN.css",
-    "assets/home-VRLKWX5T.js",
-    "assets/leaderboard-U65G4VU6.js",
-    "assets/notes-XTXF4XSR.js",
+    "assets/home-ZOO2476P.js",
+    "assets/leaderboard-2MU7KK55.js",
+    "assets/notes-7LWXJDMA.js",
     "assets/item-words-ebcff90e.json",
     "download/latest.yml",
     "assets/fonts/eb-garamond-latin-400-normal-Y34LPGEO.woff2",
@@ -805,8 +830,8 @@ test("vendored site tree has the official pages, assets, fonts and clean markup"
     }
     assert.ok(text.includes("mailto:hello@d2survivors.lol"), file);
   }
-  assert.ok(fs.readFileSync(path.join(site, "assets/home-VRLKWX5T.js"), "utf8").includes('hostname==="d2survivors.lol"'));
-  assert.ok(fs.readFileSync(path.join(site, "assets/leaderboard-U65G4VU6.js"), "utf8").includes('hostname==="d2survivors.lol"'));
+  assert.ok(fs.readFileSync(path.join(site, "assets/home-ZOO2476P.js"), "utf8").includes('hostname==="d2survivors.lol"'));
+  assert.ok(fs.readFileSync(path.join(site, "assets/leaderboard-2MU7KK55.js"), "utf8").includes('hostname==="d2survivors.lol"'));
   for (const css of ["assets/home-RROY2I7S.css", "assets/leaderboard-KEXKWLQL.css", "assets/notes-EV4SWQPN.css"]) {
     const text = fs.readFileSync(path.join(site, css), "utf8");
     for (const m of text.matchAll(/url\(\.\/(fonts\/[^)"]+)\)/g)) {
@@ -815,12 +840,17 @@ test("vendored site tree has the official pages, assets, fonts and clean markup"
   }
   const home = fs.readFileSync(path.join(site, "index.html"), "utf8");
   assert.ok(home.includes('href="assets/home-RROY2I7S.css"'));
-  assert.ok(home.includes('src="assets/home-VRLKWX5T.js"'));
+  assert.ok(home.includes('src="assets/home-ZOO2476P.js"'));
   assert.ok(home.includes('href="wiki/"'));
   assert.ok(home.includes('href="leaderboards/"'));
   assert.ok(home.includes('href="patch-notes/"'));
   const leaderboards = fs.readFileSync(path.join(site, "leaderboards/index.html"), "utf8");
   assert.ok(leaderboards.includes('data-words="../assets/item-words-ebcff90e.json"'));
+  const notes = fs.readFileSync(path.join(site, "patch-notes/index.html"), "utf8");
+  assert.ok(notes.includes('id="v20261224.1"'));
+  assert.ok(notes.includes('src="../assets/notes-7LWXJDMA.js"'));
+  const latest = fs.readFileSync(path.join(site, "download/latest.yml"), "utf8");
+  assert.match(latest, /^version: 2026\.1224\.1$/m);
 });
 
 test("deploy.sh resolves the repo root and invokes build-web and wrangler from it", (t) => {
