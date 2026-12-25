@@ -14,15 +14,18 @@ import { createPackWorker } from "../shim/asset-pack.worker.js";
 import {
   BUFFERED_LOW_THRESHOLD,
   CONNECT_TIMEOUT_MS,
+  ICE_SERVERS,
   MAX_BUFFERED_AMOUNT,
   MAX_CHUNK_SIZE,
-  STUN_SERVERS,
   SYNC_VERSION,
   candidatePairTypes,
   chunkSizeFor,
   clearSyncStaging,
   connectSignaling,
   createStagingStore,
+  isLanAddress,
+  isLanCandidate,
+  lanOnlySdp,
   makeMeta,
   parseControlMessage,
   preferParallel,
@@ -417,6 +420,15 @@ async function makeRoomPair(hub) {
 // Fake RTCPeerConnection / RTCDataChannel pair
 // ---------------------------------------------------------------------------
 
+function withSdpCandidateLines(base, lines) {
+  if (!Array.isArray(lines) || lines.length === 0) return base;
+  return [base, ...lines.map((line) => `a=${String(line).replace(/^a=/, "")}`)].join("\r\n");
+}
+
+function candidateText(candidate) {
+  return candidate && typeof candidate === "object" ? candidate.candidate : candidate;
+}
+
 function makeFakeWebRTC(initial = {}) {
   const state = {
     options: {
@@ -560,27 +572,38 @@ function makeFakeWebRTC(initial = {}) {
       return channel;
     }
     async createOffer() {
-      return { type: "offer", sdp: `fake-offer:${this.id}` };
+      return {
+        type: "offer",
+        sdp: withSdpCandidateLines(`fake-offer:${this.id}`, state.options.sdpCandidateLines),
+      };
     }
     async createAnswer() {
-      return { type: "answer", sdp: `fake-answer:${this.id}` };
+      return {
+        type: "answer",
+        sdp: withSdpCandidateLines(`fake-answer:${this.id}`, state.options.sdpCandidateLines),
+      };
     }
     async setLocalDescription(desc) {
       this.localDescription = desc;
       if (state.options.emitCandidates && typeof this.onicecandidate === "function") {
-        this.onicecandidate({
-          candidate: {
-            candidate: `candidate:${this.id} 1 udp 2122260223 10.0.0.${this.id % 250} 5000 typ host`,
-            sdpMid: "0",
-            sdpMLineIndex: 0,
-          },
-        });
+        const lines = Array.isArray(state.options.candidateLines)
+          ? state.options.candidateLines
+          : [`candidate:${this.id} 1 udp 2122260223 10.0.0.${this.id % 250} 5000 typ host`];
+        for (const candidate of lines) {
+          this.onicecandidate({
+            candidate: {
+              candidate: String(candidate).replace(/^a=/, ""),
+              sdpMid: "0",
+              sdpMLineIndex: 0,
+            },
+          });
+        }
       }
     }
     async setRemoteDescription(desc) {
       this.remoteDescription = desc;
       if (desc.type === "answer") {
-        const id = Number(String(desc.sdp).split(":")[1]);
+        const id = Number(String(desc.sdp).split(/\r?\n/, 1)[0].split(":")[1]);
         const other = state.byId.get(id);
         if (other && other !== this && !this.peer) this.link(other);
       }
@@ -729,17 +752,13 @@ function receivedBinaryParts(channel) {
 // Pure helpers / tuning
 // ---------------------------------------------------------------------------
 
-test("tuning constants, STUN list and preferParallel mapping", () => {
+test("tuning constants, empty ICE_SERVERS and preferParallel mapping", () => {
   assert.equal(SYNC_VERSION, 1);
   assert.equal(MAX_CHUNK_SIZE, 65536);
   assert.equal(MAX_BUFFERED_AMOUNT, 1048576);
   assert.equal(BUFFERED_LOW_THRESHOLD, 262144);
   assert.equal(CONNECT_TIMEOUT_MS, 8000);
-  assert.deepEqual(
-    STUN_SERVERS.map((server) => server.urls),
-    ["stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478"],
-  );
-  assert.ok(STUN_SERVERS.every((server) => !String(server.urls).startsWith("turn:")));
+  assert.deepEqual(ICE_SERVERS, []);
 
   // unknown / fast -> 1; 1..<3 MB/s -> 2; <1 MB/s -> 4.
   assert.equal(preferParallel(undefined), 1);
@@ -840,6 +859,114 @@ test("candidatePairTypes identifies host vs relayed/srflx selected pairs", () =>
   assert.equal(srflx.remoteType, "srflx");
   assert.equal(candidatePairTypes(new Map()), null);
   assert.equal(candidatePairTypes(null), null);
+});
+
+test("isLanAddress accepts private LAN, loopback, link-local, ULA and mDNS addresses", () => {
+  for (const address of [
+    "10.0.0.5",
+    "172.16.0.1",
+    "172.31.255.254",
+    "192.168.1.20",
+    "127.0.0.1",
+    "169.254.10.2",
+    "::1",
+    "fc00::1",
+    "fd12:3456::1",
+    "fe80::1",
+    "fe80::1%en0",
+    "::ffff:192.168.1.5",
+    "laptop.local",
+  ]) {
+    assert.equal(isLanAddress(address), true, `expected ${JSON.stringify(address)} to be LAN`);
+  }
+});
+
+test("isLanAddress rejects public and malformed addresses", () => {
+  for (const address of [
+    "8.8.8.8",
+    "1.1.1.1",
+    "172.15.255.255",
+    "172.32.0.1",
+    "192.169.0.1",
+    "100.64.0.1",
+    "203.0.113.9",
+    "2001:4860:4860::8888",
+    "example.com",
+    "",
+    null,
+    "999.1.1.1",
+  ]) {
+    assert.equal(isLanAddress(address), false, `expected ${JSON.stringify(address)} not to be LAN`);
+  }
+});
+
+test("isLanCandidate accepts only LAN host candidates", () => {
+  const lanHost = "candidate:1 1 udp 2122260223 192.168.1.5 5000 typ host";
+  assert.equal(isLanCandidate({ candidate: lanHost }), true);
+  assert.equal(isLanCandidate(lanHost), true);
+  assert.equal(isLanCandidate("candidate:2 1 udp 1 abc.local 5000 typ host"), true);
+  assert.equal(isLanCandidate("candidate:3 1 udp 1 fd12:3456::1 5000 typ host"), true);
+  assert.equal(
+    isLanCandidate("a=candidate:4 1 udp 2122260223 10.1.2.3 5000 typ host"),
+    true,
+  );
+
+  for (const candidate of [
+    { candidate: "candidate:5 1 udp 2122260223 8.8.8.8 5000 typ host" },
+    "candidate:6 1 udp 1686052607 192.168.1.5 5000 typ srflx raddr 192.168.1.5 rport 5000",
+    "candidate:7 1 udp 2122260223 192.168.1.5 5000 typ prflx raddr 192.168.1.5 rport 5000",
+    "candidate:8 1 udp 41885439 203.0.113.9 5000 typ relay raddr 203.0.113.9 rport 5000",
+    "candidate:9 1 udp 2122260223 5000 typ host",
+    "candidate:10 1 udp 2122260223  5000 typ host",
+    "",
+    null,
+    undefined,
+    "not a candidate",
+  ]) {
+    assert.equal(
+      isLanCandidate(candidate),
+      false,
+      `expected ${JSON.stringify(candidate)} not to be a LAN candidate`,
+    );
+  }
+});
+
+test("lanOnlySdp strips non-LAN a=candidate lines and preserves the rest", () => {
+  const sdp = [
+    "v=0",
+    "o=- 1 2 IN IP4 127.0.0.1",
+    "s=-",
+    "t=0 0",
+    "a=group:BUNDLE 0",
+    "m=application 9 UDP/DTLS/SCTP webrtc-datachannel",
+    "a=mid:0",
+    "a=candidate:1 1 udp 2122260223 192.168.1.20 5000 typ host",
+    "a=candidate:2 1 udp 2122260223 laptop.local 5001 typ host",
+    "a=candidate:3 1 udp 2122260223 8.8.8.8 5002 typ host",
+    "a=candidate:4 1 udp 1686052607 203.0.113.9 5003 typ srflx raddr 192.168.1.20 rport 5000",
+    "a=candidate:5 1 udp 41885439 203.0.113.9 5004 typ relay raddr 203.0.113.9 rport 5000",
+    "a=end-of-candidates",
+    "",
+  ].join("\r\n");
+  const expected = [
+    "v=0",
+    "o=- 1 2 IN IP4 127.0.0.1",
+    "s=-",
+    "t=0 0",
+    "a=group:BUNDLE 0",
+    "m=application 9 UDP/DTLS/SCTP webrtc-datachannel",
+    "a=mid:0",
+    "a=candidate:1 1 udp 2122260223 192.168.1.20 5000 typ host",
+    "a=candidate:2 1 udp 2122260223 laptop.local 5001 typ host",
+    "a=end-of-candidates",
+    "",
+  ].join("\r\n");
+  assert.equal(lanOnlySdp(sdp), expected);
+  assert.equal(lanOnlySdp(""), "");
+  assert.equal(lanOnlySdp(null), "");
+  assert.equal(lanOnlySdp(undefined), "");
+  assert.equal(lanOnlySdp(42), "");
+  assert.equal(lanOnlySdp({}), "");
 });
 
 // ---------------------------------------------------------------------------
@@ -1134,11 +1261,15 @@ test("sendAssets/receiveAssets transfer a pack with META, chunks and EOF and clo
   );
   assert.equal(listGens(dest.state).length, 1);
 
-  // RTC configuration: STUN only, ordered datachannel, bounded chunk size.
+  // RTC configuration: no STUN/TURN (LAN-only host candidates), ordered
+  // datachannel, bounded chunk size.
   assert.ok(rtc.instances.length >= 2);
   for (const pc of rtc.instances) {
-    assert.deepEqual(pc.config.iceServers, STUN_SERVERS);
-    assert.equal(JSON.stringify(pc.config).includes("turn:"), false);
+    assert.deepEqual(pc.config.iceServers, ICE_SERVERS);
+    assert.deepEqual(pc.config.iceServers, []);
+    const config = JSON.stringify(pc.config);
+    assert.equal(config.includes("stun:"), false);
+    assert.equal(config.includes("turn:"), false);
     assert.equal(pc.closed, true);
   }
   const creator = rtc.channels.find((channel) => channel.side === "creator");
@@ -1208,6 +1339,169 @@ test("sendAssets/receiveAssets transfer a pack with META, chunks and EOF and clo
   assert.ok(receiverEvents.some((e) => e.type === "state" && e.state === "done"));
   assert.equal(senderEvents.some((e) => e.type === "warning"), false);
   assert.equal(receiverEvents.some((e) => e.type === "warning"), false);
+});
+
+test("LAN-only sync signals only private/mDNS host candidates and strips non-LAN SDP candidates", async () => {
+  const PUBLIC_HOST = "candidate:11 1 udp 2122260223 8.8.8.8 5000 typ host";
+  const SRFLX =
+    "candidate:12 1 udp 1686052607 203.0.113.9 5001 typ srflx raddr 192.168.1.5 rport 5000";
+  const PRFLX =
+    "candidate:13 1 udp 2122260223 192.168.1.5 5002 typ prflx raddr 192.168.1.5 rport 5000";
+  const RELAY =
+    "candidate:14 1 udp 41885439 203.0.113.9 5003 typ relay raddr 203.0.113.9 rport 5000";
+  const PRIVATE_HOST = "candidate:15 1 udp 2122260223 192.168.1.20 5004 typ host";
+  const MDNS_HOST = "candidate:16 1 udp 2122260223 laptop.local 5005 typ host";
+
+  const source = makeRoot();
+  const seeded = await seedActive(
+    source.root,
+    { "a.json": '{"a":1}', "b.bin": makeBytes(6000, 7) },
+    "build-lan-only",
+  );
+  const dest = makeRoot();
+  await seedActive(dest.root, { "old.json": "{}" }, "build-lan-only-old");
+  const hub = createSignalingHub();
+  const { sender, receiver, roomId } = await makeRoomPair(hub);
+  const rtc = makeFakeWebRTC({
+    maxMessageSize: 4096,
+    emitCandidates: true,
+    candidateLines: [PUBLIC_HOST, SRFLX, PRFLX, RELAY, PRIVATE_HOST, MDNS_HOST],
+    sdpCandidateLines: [PUBLIC_HOST, SRFLX, PRIVATE_HOST],
+  });
+  const [sendResult, recvResult] = await Promise.all([
+    sendAssets({
+      ws: sender,
+      root: source.root,
+      RTCPeerConnection: rtc.RTCPeerConnection,
+      timeoutMs: 2000,
+    }),
+    receiveAssets({
+      ws: receiver,
+      roomId,
+      root: dest.root,
+      workerFactory: makeFakeWorkerFactory(dest.root),
+      RTCPeerConnection: rtc.RTCPeerConnection,
+      timeoutMs: 2000,
+      staging: createStagingStore(),
+    }),
+  ]);
+  assert.deepEqual(sendResult, { done: true });
+  assert.deepEqual(recvResult, { manifestHash: seeded.manifestHash });
+  assert.equal((await readActive(dest.root)).manifestHash, seeded.manifestHash);
+
+  for (const pc of rtc.instances) {
+    assert.deepEqual(pc.config.iceServers, []);
+    assert.ok(pc.remoteDescription, "remote description was set");
+  }
+
+  const signaled = hub.sockets.flatMap((socket) => hub.sentMessages(socket));
+  const candidateSignals = signaled
+    .filter((msg) => msg.type === "SIGNAL" && msg.payload?.kind === "candidate")
+    .map((msg) => candidateText(msg.payload.candidate));
+  assert.ok(candidateSignals.length >= 2);
+  for (const line of candidateSignals) {
+    assert.ok(
+      line === PRIVATE_HOST || line === MDNS_HOST,
+      `unexpected candidate signaled: ${line}`,
+    );
+  }
+
+  const added = rtc.instances.flatMap((pc) => pc.iceCandidates.map(candidateText));
+  assert.ok(added.includes(PRIVATE_HOST));
+  assert.ok(added.includes(MDNS_HOST));
+  for (const line of added) {
+    assert.ok(line === PRIVATE_HOST || line === MDNS_HOST, `unexpected candidate added: ${line}`);
+  }
+
+  const sdpSignals = signaled.filter(
+    (msg) =>
+      msg.type === "SIGNAL" && (msg.payload?.kind === "offer" || msg.payload?.kind === "answer"),
+  );
+  assert.ok(sdpSignals.length >= 2);
+  for (const msg of sdpSignals) {
+    const sdp = String(msg.payload.sdp);
+    assert.equal(sdp.includes(`a=${PUBLIC_HOST}`), false);
+    assert.equal(sdp.includes(`a=${SRFLX}`), false);
+    assert.ok(sdp.includes(`a=${PRIVATE_HOST}`), "signaled SDP keeps the private host candidate");
+  }
+
+  for (const pc of rtc.instances) {
+    const sdp = String(pc.remoteDescription.sdp);
+    assert.equal(sdp.includes(PUBLIC_HOST), false);
+    assert.equal(sdp.includes(SRFLX), false);
+    assert.ok(sdp.includes(`a=${PRIVATE_HOST}`), "remote SDP keeps the private host candidate");
+  }
+});
+
+test("receiver drops non-LAN remote candidates before and after the offer", async () => {
+  const PUBLIC_HOST = "candidate:21 1 udp 2122260223 8.8.8.8 5000 typ host";
+  const SRFLX =
+    "candidate:22 1 udp 1686052607 203.0.113.9 5001 typ srflx raddr 192.168.1.5 rport 5000";
+  const RELAY =
+    "candidate:23 1 udp 41885439 203.0.113.9 5002 typ relay raddr 203.0.113.9 rport 5000";
+  const PRIVATE_HOST = "candidate:24 1 udp 2122260223 192.168.1.20 5003 typ host";
+
+  const source = makeRoot();
+  await seedActive(source.root, { "a.json": "{}" }, "build-remote-candidate-reject");
+  const dest = makeRoot();
+  const hub = createSignalingHub();
+  const { sender, receiver, roomId } = await makeRoomPair(hub);
+  await receiver.joinRoom(roomId);
+  const rtc = makeFakeWebRTC({ emitCandidates: false, neverConnect: true });
+  const recvPromise = receiveAssets({
+    ws: receiver,
+    roomId,
+    root: dest.root,
+    joined: true,
+    workerFactory: makeFakeWorkerFactory(dest.root),
+    RTCPeerConnection: rtc.RTCPeerConnection,
+    timeoutMs: 5000,
+    staging: createStagingStore(),
+  });
+  await settle(5);
+  const senderSocket = hub.sockets[0];
+  const injectCandidate = (line) => {
+    hub.receive(
+      senderSocket,
+      JSON.stringify({
+        type: "SIGNAL",
+        payload: {
+          kind: "candidate",
+          candidate: { candidate: line, sdpMid: "0", sdpMLineIndex: 0 },
+        },
+      }),
+    );
+  };
+
+  // Early candidates arrive before the offer creates the receiver peer connection.
+  for (const line of [PUBLIC_HOST, SRFLX, RELAY, PRIVATE_HOST]) injectCandidate(line);
+  await settle(5);
+
+  const sendPromise = sendAssets({
+    ws: sender,
+    root: source.root,
+    RTCPeerConnection: rtc.RTCPeerConnection,
+    timeoutMs: 5000,
+  });
+  const recvPc = await waitFor(() =>
+    rtc.instances.find((pc) => pc.remoteDescription && pc.remoteDescription.type === "offer"),
+  );
+  await waitFor(() => recvPc.iceCandidates.length >= 1);
+
+  // Candidates arriving after remoteDescription is set take the direct-add path.
+  for (const line of [PUBLIC_HOST, SRFLX, RELAY, PRIVATE_HOST]) injectCandidate(line);
+  await waitFor(() => recvPc.iceCandidates.length >= 2);
+  await settle(10);
+  assert.deepEqual(recvPc.iceCandidates.map(candidateText), [PRIVATE_HOST, PRIVATE_HOST]);
+
+  sender.close();
+  receiver.close();
+  const [sendResult, recvResult] = await Promise.all([
+    withDeadline(sendPromise, 500, "sender settle after ws close"),
+    withDeadline(recvPromise, 500, "receiver settle after ws close"),
+  ]);
+  assert.equal(sendResult.fallback, "manual");
+  assert.equal(recvResult.fallback, "manual");
 });
 
 test("sendAssets spools the pack to an OPFS temp file, cleans it up, and falls back to memory", async () => {

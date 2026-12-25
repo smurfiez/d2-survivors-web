@@ -23,7 +23,7 @@ import {
   createStagingStore,
   receiveAssets,
   sendAssets,
-} from "./asset-sync.js";
+} from "./asset-sync.js?v=4";
 
 export const SYNC_CODE_LENGTH = 6;
 export const SYNC_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -81,6 +81,18 @@ export function parseSyncParams(search = "") {
   let error = null;
   if (mode === "receive" && sync !== null && !validRoom) error = "invalid-code";
   return { mode, room, sync, error, modeParam };
+}
+
+/**
+ * True when the browser can ask for microphone permission. On Chromium,
+ * granting audio-capture permission stops mDNS obfuscation of host ICE
+ * candidates so Android Chrome (no mDNS resolver) can reach this device on LAN.
+ * The captured audio is stopped immediately and never sent anywhere.
+ * @param {Navigator|object} [nav]
+ * @returns {boolean}
+ */
+export function lanPermissionSupported(nav = globalThis.navigator) {
+  return Boolean(nav && nav.mediaDevices && typeof nav.mediaDevices.getUserMedia === "function");
 }
 
 /**
@@ -874,6 +886,11 @@ function startSyncPage() {
     tabReceive: $("tab-receive"),
     panelSend: $("panel-send"),
     panelReceive: $("panel-receive"),
+    sendStartCard: $("send-start-card"),
+    sendCard: $("send-card"),
+    startSend: $("start-send"),
+    startSendAnyway: $("start-send-anyway"),
+    startSendStatus: $("send-start-status"),
     sendState: $("send-state-text"),
     sendProgress: $("send-progress"),
     sendBar: $("send-bar"),
@@ -914,6 +931,8 @@ function startSyncPage() {
       hintTimer: null,
       expiryTimer: null,
       exporting: false,
+      started: false,
+      starting: false,
     },
     receive: {
       attempt: 0,
@@ -938,7 +957,7 @@ function startSyncPage() {
     if (els.pageTitle) els.pageTitle.textContent = "Play on Mobile";
     if (els.pageSub) {
       els.pageSub.textContent =
-        "Scan the QR code with your phone to send the game files directly to it — nothing is uploaded to a server.";
+        "Both devices must be connected to the same Wi-Fi network. Scan the QR code with your phone to send the game files directly — nothing is uploaded to a server. Different networks, guest Wi-Fi/client isolation, or VPNs won't work; use Download .zip instead.";
     }
     if (els.modeTabs) els.modeTabs.hidden = true;
     if (els.backToGame) els.backToGame.hidden = false;
@@ -977,6 +996,42 @@ function startSyncPage() {
     if (!els.receiveFallbackNote) return;
     els.receiveFallbackNote.textContent = text || "";
     els.receiveFallbackNote.hidden = !text;
+  };
+
+  // Chromium hides host ICE candidates behind mDNS .local names unless the
+  // page has microphone/camera permission; Android Chrome cannot resolve mDNS.
+  // Ask for audio permission on an explicit click, stop the stream immediately,
+  // then create the room with raw LAN host candidates.
+  const requestLanAddressPermission = async () => {
+    const media = globalThis.navigator?.mediaDevices;
+    if (!media || typeof media.getUserMedia !== "function") {
+      return { granted: false, supported: false };
+    }
+    try {
+      const stream = await media.getUserMedia({ audio: true });
+      try {
+        for (const track of stream?.getTracks?.() ?? []) {
+          try {
+            track.stop();
+          } catch {
+            // ignore
+          }
+        }
+      } catch {
+        // ignore
+      }
+      return { granted: true, supported: true };
+    } catch (error) {
+      return { granted: false, supported: true, error };
+    }
+  };
+  const showSendStart = () => {
+    if (els.sendCard) els.sendCard.hidden = true;
+    if (els.sendStartCard) els.sendStartCard.hidden = false;
+  };
+  const showSendCard = () => {
+    if (els.sendStartCard) els.sendStartCard.hidden = true;
+    if (els.sendCard) els.sendCard.hidden = false;
   };
 
   // --- QR rendering --------------------------------------------------------
@@ -1074,7 +1129,7 @@ function startSyncPage() {
   const showSendFallbackHint = (reason) => {
     const why = reason ? ` (${reason})` : "";
     setSendWarning(
-      `Direct transfer didn't connect${why}. Download the .zip Pack and open it on the other device, or create a new code and try again.`,
+      `Direct transfer didn't connect${why}. Both devices must be connected to the same Wi-Fi network — different networks, guest Wi-Fi/client isolation, or VPNs won't work. On Chrome, allow microphone access for this site once so this device can share its Wi-Fi address with the other device, then create a new code. Or download the .zip Pack and open it on the other device.`,
     );
   };
 
@@ -1211,14 +1266,14 @@ function startSyncPage() {
       renderQr(url);
       setSendStatus(
         playOnMobile
-          ? "Waiting for your phone to scan the QR code."
-          : "Waiting for the other device to scan the code or enter it.",
+          ? "Waiting for your phone to scan the QR code. Both devices must be connected to the same Wi-Fi network."
+          : "Waiting for the other device to scan the code or enter it. Both devices must be connected to the same Wi-Fi network.",
         "info",
       );
       state.send.hintTimer = setTimeout(() => {
         if (attempt !== state.send.attempt || state.send.phase !== "waiting") return;
         setSendWarning(
-          "Still waiting after 8 seconds? You can download the .zip Pack below and move it to the other device instead.",
+          "Still waiting after 8 seconds? Both devices must be connected to the same Wi-Fi network — different networks, guest Wi-Fi/client isolation, or VPNs won't work. If it still doesn't connect, allow microphone access for this site and create a new code, or download the .zip Pack below and move it to the other device instead.",
         );
       }, SYNC_FALLBACK_TIMEOUT_MS);
       const ttl = Number(expiresAt) - Date.now();
@@ -1297,7 +1352,7 @@ function startSyncPage() {
       if (attempt !== state.receive.attempt) return;
       if (state.receive.connected || state.receive.packDone) return;
       setReceiveFallback(
-        "Still waiting after 8 seconds. The direct connection may be blocked on this network — import the .zip file below or check the code.",
+        "Still waiting after 8 seconds. Both devices must be connected to the same Wi-Fi network — different networks, guest Wi-Fi/client isolation, or VPNs won't work. Import the .zip file below or check the code.",
       );
       setMsg(els.zipStatus, "You can import the .zip Pack at any time — no connection needed.");
     }, SYNC_FALLBACK_TIMEOUT_MS);
@@ -1376,7 +1431,7 @@ function startSyncPage() {
       setMsg(els.receiveMessage, event.message || "Transfer warning", "warn");
     } else if (event.type === "fallback") {
       setReceiveFallback(
-        `Direct transfer stopped (${event.reason || "connection failed"}). Import the .zip file below or ask the other device for a new code.`,
+        `Direct transfer stopped (${event.reason || "connection failed"}). Both devices must be connected to the same Wi-Fi network; import the .zip file below or ask the other device for a new code.`,
       );
     }
   };
@@ -1457,7 +1512,7 @@ function startSyncPage() {
       setMsg(els.receiveMessage, `Receive failed: ${message}`, "error");
     }
     setReceiveFallback(
-      "Direct transfer didn't finish. Import the .zip file below or ask the other device for a new code.",
+      "Direct transfer didn't finish. Both devices must be connected to the same Wi-Fi network — different networks, guest Wi-Fi/client isolation, or VPNs block it. Import the .zip file below or ask the other device for a new code.",
     );
   };
 
@@ -1466,7 +1521,7 @@ function startSyncPage() {
     if (!isValidRoomCode(code)) {
       setMsg(
         els.manualError,
-        "Enter the 6-character code shown on the other device (letters/numbers, no 0, 1, I or O).",
+        "Enter the 6-character code shown on the other device (letters/numbers, no 0, 1, I or O). Both devices must be connected to the same Wi-Fi network.",
         "error",
       );
       return;
@@ -1535,7 +1590,7 @@ function startSyncPage() {
       if (result && result.fallback) {
         setReceiveStatus("Direct transfer timed out.", "warn");
         setReceiveFallback(
-          "Direct transfer didn't connect within 8 seconds or the link dropped. Import the .zip file below or ask the other device for a new code.",
+          "Direct transfer didn't connect within 8 seconds or the link dropped. Both devices must be connected to the same Wi-Fi network — different networks, guest Wi-Fi/client isolation, or VPNs won't work. Import the .zip file below or ask the other device for a new code.",
         );
         return;
       }
@@ -1647,11 +1702,53 @@ function startSyncPage() {
         // ignore
       }
     }
-    if (isSend && state.send.phase === "idle") startSendRoom();
+    if (isSend) {
+      if (!state.send.started && lanPermissionSupported()) {
+        showSendStart();
+      } else {
+        showSendCard();
+        if (state.send.phase === "idle") startSendRoom();
+      }
+    }
   };
 
   if (els.tabSend) els.tabSend.addEventListener("click", () => setMode("send"));
   if (els.tabReceive) els.tabReceive.addEventListener("click", () => setMode("receive"));
+
+  if (els.startSend) {
+    els.startSend.addEventListener("click", async () => {
+      if (state.send.starting) return;
+      state.send.starting = true;
+      els.startSend.disabled = true;
+      if (els.startSendAnyway) els.startSendAnyway.hidden = true;
+      setMsg(els.startSendStatus, "Requesting the local Wi-Fi address…");
+      const permission = await requestLanAddressPermission();
+      state.send.starting = false;
+      els.startSend.disabled = false;
+      if (permission.granted || !permission.supported) {
+        state.send.started = true;
+        setMsg(els.startSendStatus, "");
+        showSendCard();
+        startSendRoom();
+        return;
+      }
+      setMsg(
+        els.startSendStatus,
+        "Microphone permission wasn't granted. Android phones often can't reach this device without it — allow microphone access for this site and try again, or use the .zip Pack below.",
+        "warn",
+      );
+      if (els.startSendAnyway) els.startSendAnyway.hidden = false;
+    });
+  }
+  if (els.startSendAnyway) {
+    els.startSendAnyway.addEventListener("click", () => {
+      if (state.send.starting) return;
+      state.send.started = true;
+      setMsg(els.startSendStatus, "");
+      showSendCard();
+      startSendRoom();
+    });
+  }
 
   if (els.sendNewCode) els.sendNewCode.addEventListener("click", () => startSendRoom());
   if (els.copyLink) {
@@ -1721,11 +1818,14 @@ function startSyncPage() {
       setReceiveStatus("That link's code is missing or invalid.", "warn");
       setMsg(
         els.manualError,
-        "Enter the 6-character code from the other device, or import the .zip file below.",
+        "Enter the 6-character code from the other device, or import the .zip file below. Both devices must be connected to the same Wi-Fi network.",
         "error",
       );
     } else {
-      setReceiveStatus("Enter the pairing code or import a .zip file.", "info");
+      setReceiveStatus(
+        "Enter the pairing code or import a .zip file. Both devices must be connected to the same Wi-Fi network.",
+        "info",
+      );
     }
   }
 }

@@ -20,6 +20,7 @@ import {
   importZipFile,
   isQuotaError,
   isPlayOnMobileEntry,
+  lanPermissionSupported,
   isStandalone,
   isValidRoomCode,
   normalizeRoomCode,
@@ -127,6 +128,13 @@ test("isPlayOnMobileEntry detects only send mode with from=play", () => {
   assert.equal(isPlayOnMobileEntry(new URLSearchParams("from=play")), true);
   assert.equal(isPlayOnMobileEntry(new URLSearchParams("mode=receive&from=play")), false);
   assert.equal(isPlayOnMobileEntry(new URLSearchParams("sync=ABC234&from=play")), false);
+});
+
+test("lanPermissionSupported checks navigator.mediaDevices.getUserMedia", () => {
+  assert.equal(lanPermissionSupported({ mediaDevices: { getUserMedia: () => {} } }), true);
+  assert.equal(lanPermissionSupported({ mediaDevices: {} }), false);
+  assert.equal(lanPermissionSupported({}), false);
+  assert.equal(lanPermissionSupported(null), false);
 });
 
 test("normalizeRoomCode / isValidRoomCode", () => {
@@ -882,6 +890,11 @@ test("smoke list: sync.html has the required controls, offline scripts and no re
     "tab-receive",
     "panel-send",
     "panel-receive",
+    "send-start-card",
+    "send-card",
+    "start-send",
+    "start-send-anyway",
+    "send-start-status",
     "send-state-text",
     "send-bar",
     "send-room",
@@ -912,10 +925,38 @@ test("smoke list: sync.html has the required controls, offline scripts and no re
   assert.match(backTag, /\bhidden\b/);
   assert.match(html, />← Back to the game<\/a>/);
   assert.match(html, /<script src="\/shim\/vendor\/qrcode\.js"><\/script>/);
-  assert.match(html, /<script type="module" src="\/shim\/sync\.js"><\/script>/);
+  assert.match(html, /<script type="module" src="\/shim\/sync\.js\?v=\d+"><\/script>/);
+  assert.match(html, /id="start-send"[^>]*>Start transfer<\/button>/);
+  assert.match(html, /<strong>Why microphone access\?<\/strong>/);
+  assert.match(html, /Desktop Chrome hides this device's Wi-Fi address from other devices as a privacy measure/i);
+  assert.match(html, /Android phones such as Chrome on Android can't resolve that hidden address/i);
+  assert.match(html, /Allowing microphone access lets Chrome share this device's real Wi-Fi address with your phone/i);
+  assert.match(html, /no audio is recorded, kept, or sent anywhere/i);
   // Offline: no remote scripts/styles/images/fonts.
   assert.doesNotMatch(html, /(?:src|href)="https?:\/\//i);
   assert.doesNotMatch(html, /url\(\s*["']?https?:\/\//i);
+  // LAN-only copy: both devices must be on the same Wi-Fi network; off-LAN uses .zip.
+  const sameWifiHtml = html.match(/both devices must be connected to the same Wi-Fi network/gi) ?? [];
+  assert.ok(
+    sameWifiHtml.length >= 4,
+    "sync.html must state the same Wi-Fi network requirement in the main views",
+  );
+  assert.match(
+    html,
+    /id="page-sub"[^>]*>[^<]*both devices must be connected to the same Wi-Fi network/i,
+  );
+  assert.match(
+    html,
+    /both devices must be connected to the same Wi-Fi network\.\s*Scan the QR code/i,
+  );
+  assert.match(
+    html,
+    /<h2>Pair with the sending device<\/h2>\s*<p[^>]*>[^<]*both devices must be connected to the same Wi-Fi network/i,
+  );
+  assert.match(html, /different networks/i);
+  assert.match(html, /guest Wi-Fi/i);
+  assert.match(html, /VPN/i);
+  assert.match(html, /\.zip/i);
 });
 
 test("smoke list: sync.js wires send, receive, quota, fallback import and /play/ redirect", () => {
@@ -939,8 +980,13 @@ test("smoke list: sync.js wires send, receive, quota, fallback import and /play/
     "import-end",
     'addEventListener("error"',
     "isPlayOnMobileEntry",
+    "lanPermissionSupported",
+    "getUserMedia",
+    "audio: true",
+    "Requesting the local Wi-Fi address",
     "Play on Mobile",
     "from=play",
+    "./asset-sync.js?v=",
   ]) {
     assert.ok(js.includes(needle), `sync.js missing ${needle}`);
   }
@@ -956,6 +1002,22 @@ test("smoke list: sync.js wires send, receive, quota, fallback import and /play/
   assert.match(js, /addEventListener\("pagehide"/);
   assert.match(js, /state\.receive\.controller\?\.abort\(\)/);
   assert.match(js, /state\.receive\.importController\?\.abort\(\)/);
+  // LAN-only copy: focused entry and waiting/fallback/error hints require same Wi-Fi.
+  const sameWifiJs = js.match(/both devices must be connected to the same Wi-Fi network/gi) ?? [];
+  assert.ok(
+    sameWifiJs.length >= 5,
+    `sync.js must state the same Wi-Fi network requirement in hints (found ${sameWifiJs.length})`,
+  );
+  assert.match(
+    js,
+    /Both devices must be connected to the same Wi-Fi network\. Scan the QR code with your phone/,
+  );
+  assert.match(js, /different networks, guest Wi-Fi\/client isolation, or VPNs/i);
+  assert.match(
+    js,
+    /Still waiting after 8 seconds\? Both devices must be connected to the same Wi-Fi network/,
+  );
+  assert.match(js, /\.zip Pack/);
 });
 
 test("smoke list: vendored qrcode.js is MIT-licensed and generates a QR offline", () => {
@@ -1038,7 +1100,8 @@ test("serve.mjs injects runtime config into /shim/sync.html before its scripts",
     assert.match(html, new RegExp(`window\\.__d2SignalUrl = "ws://127\\.0\\.0\\.1:${port}/ws-signal"`));
     const configIdx = html.indexOf("window.__d2ApiBase");
     const headEndIdx = html.indexOf("</head>");
-    const syncScriptIdx = html.indexOf('<script type="module" src="/shim/sync.js"></script>');
+    const syncScriptMatch = html.match(/<script type="module" src="\/shim\/sync\.js(\?v=\d+)?"><\/script>/);
+    const syncScriptIdx = syncScriptMatch ? syncScriptMatch.index : -1;
     const qrScriptIdx = html.indexOf('<script src="/shim/vendor/qrcode.js"></script>');
     assert.ok(configIdx !== -1 && headEndIdx !== -1 && syncScriptIdx !== -1 && qrScriptIdx !== -1);
     assert.ok(configIdx < headEndIdx, "config is injected into <head>");

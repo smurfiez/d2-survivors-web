@@ -217,7 +217,7 @@
     <a id="back-to-game" class="back-link" href="/play/" hidden>← Back to the game</a>
     <header>
       <h1 id="page-title">Transfer Assets</h1>
-      <p id="page-sub" class="sub">Copy your extracted game files directly to a phone or another browser — nothing is uploaded to a server.</p>
+      <p id="page-sub" class="sub">Copy your extracted game files directly to a phone or another browser — nothing is uploaded to a server. Both devices must be connected to the same Wi-Fi network.</p>
     </header>
 
     <div id="mode-tabs" class="tabs" role="tablist" aria-label="Transfer direction">
@@ -226,7 +226,18 @@
     </div>
 
     <section id="panel-send" role="tabpanel" aria-labelledby="tab-send">
-      <div class="card">
+      <div id="send-start-card" class="card" hidden>
+        <h2>Start Wi-Fi transfer</h2>
+        <p class="sub" style="margin-top:0">Both devices must be connected to the same Wi-Fi network.</p>
+        <p class="note" style="margin-top:0.75rem"><strong>Why microphone access?</strong> Desktop Chrome hides this device's Wi-Fi address from other devices as a privacy measure. Android phones such as Chrome on Android can't resolve that hidden address, so the transfer would time out. Allowing microphone access lets Chrome share this device's real Wi-Fi address with your phone so it can connect directly over your Wi-Fi. The microphone is stopped immediately — no audio is recorded, kept, or sent anywhere.</p>
+        <div class="row">
+          <button id="start-send" type="button" class="primary">Start transfer</button>
+          <button id="start-send-anyway" type="button" class="ghost" hidden>Continue without microphone</button>
+        </div>
+        <p id="send-start-status" class="msg" aria-live="polite"></p>
+      </div>
+
+      <div id="send-card" class="card" hidden>
         <p id="send-state-text" class="status" aria-live="polite">Starting…</p>
         <div id="send-progress" class="track" role="progressbar" aria-label="Send progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
           <div id="send-bar" class="fill"></div>
@@ -238,7 +249,7 @@
             <div id="room-code" aria-label="Pairing code"></div>
           </div>
           <div>
-            <p class="sub" style="margin-top:0">Scan the QR code with the other device's camera, or open the link there and enter the 6-character code.</p>
+            <p class="sub" style="margin-top:0">Both devices must be connected to the same Wi-Fi network. Scan the QR code with the other device's camera, or open the link there and enter the 6-character code.</p>
             <p id="share-url" class="share-url"></p>
             <div class="row">
               <button id="copy-link" type="button" class="ghost">Copy link</button>
@@ -251,7 +262,7 @@
 
       <div class="card">
         <h2>No direct connection?</h2>
-        <p class="sub" style="margin-top:0">Save the asset pack as a <code>.zip</code> file and move it to the other device yourself (cable, cloud drive, AirDrop…). Then choose <strong>Import .zip File</strong> on the receiving device.</p>
+        <p class="sub" style="margin-top:0">Both devices must be connected to the same Wi-Fi network. Different networks, guest Wi-Fi/client isolation, or VPNs won't work — save the asset pack as a <code>.zip</code> file and move it to the other device yourself (cable, cloud drive, AirDrop…). Then choose <strong>Import .zip File</strong> on the receiving device.</p>
         <div class="row">
           <button id="download-zip" type="button" class="primary">Download .zip Pack</button>
         </div>
@@ -261,7 +272,7 @@
 
     <section id="panel-receive" role="tabpanel" aria-labelledby="tab-receive" hidden>
       <div class="card">
-        <p id="receive-state-text" class="status" aria-live="polite">Waiting for a code or a .zip file.</p>
+        <p id="receive-state-text" class="status" aria-live="polite">Waiting for a code or a .zip file. Both devices must be connected to the same Wi-Fi network.</p>
         <div id="receive-progress" class="track" role="progressbar" aria-label="Receive progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
           <div id="receive-bar" class="fill"></div>
         </div>
@@ -280,7 +291,7 @@
 
       <div class="card">
         <h2>Pair with the sending device</h2>
-        <p class="sub" style="margin-top:0">Enter the 6-character code shown on the other device.</p>
+        <p class="sub" style="margin-top:0">Both devices must be connected to the same Wi-Fi network. Enter the 6-character code shown on the other device.</p>
         <form id="manual-code-form" novalidate>
           <div class="field">
             <label class="field-label" for="manual-code">Pairing code</label>
@@ -295,7 +306,7 @@
 
       <div class="card">
         <h2>Import .zip File</h2>
-        <p class="sub" style="margin-top:0">Got a <code>d2s-asset-pack.zip</code> from the other device? Import it here — always available, no connection needed.</p>
+        <p class="sub" style="margin-top:0">Got a <code>d2s-asset-pack.zip</code> from the other device? Import it here — required across different networks, guest Wi-Fi/client isolation, or VPNs, and always available with no connection.</p>
         <div class="row">
           <label class="file-btn" for="zip-input">
             Import .zip File
@@ -310,6 +321,6 @@
   </main>
 
   <script src="/shim/vendor/qrcode.js"></script>
-  <script type="module" src="/shim/sync.js"></script>
+  <script type="module" src="/shim/sync.js?v=4"></script>
 </body>
 </html>
