@@ -100,7 +100,7 @@ export function gameCsp({ apiBase } = {}) {
   const { http, ws } = apiOrigins(apiBase);
   return [
     "default-src 'self'",
-    `script-src 'self' 'unsafe-inline' blob: ${TURNSTILE_ORIGIN}`,
+    `script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: ${TURNSTILE_ORIGIN}`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self' data:",

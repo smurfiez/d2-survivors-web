@@ -103,6 +103,8 @@ test("gameCsp allows self, blob replay workers, API/wss and Turnstile without br
   assert.deepEqual(directives["default-src"], ["'self'"]);
   assert.ok(directives["script-src"].includes("'self'"));
   assert.ok(directives["script-src"].includes("'unsafe-inline'"));
+  // PixiJS's startup check and the replay kit's AsyncFunction require eval.
+  assert.ok(directives["script-src"].includes("'unsafe-eval'"));
   assert.ok(directives["script-src"].includes("blob:"));
   assert.ok(directives["script-src"].includes("https://challenges.cloudflare.com"));
   assert.deepEqual(directives["connect-src"], [
@@ -118,7 +120,7 @@ test("gameCsp allows self, blob replay workers, API/wss and Turnstile without br
   assert.deepEqual(directives["font-src"], ["'self'", "data:"]);
   assert.deepEqual(directives["object-src"], ["'none'"]);
   assert.deepEqual(directives["base-uri"], ["'self'"]);
-  assert.equal(policy.includes("'unsafe-eval'"), false);
+  assert.equal(policy.includes("'unsafe-eval'"), true);
   assert.equal(policy.includes("*"), false);
   assert.equal(policy.includes("http://"), false);
 });
