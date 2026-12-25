@@ -95,6 +95,7 @@ test("serve.mjs keeps the boot contract and fails closed for /d2 without a servi
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
     assert.ok(playHtml, `serve did not answer /play/ (stderr: ${stderr.slice(0, 400)})`);
+    assert.match(playHtml, /<style[^>]*>[\s\S]*?body\.no-run #hud[^{]*\{[^}]*visibility:\s*hidden/);
     assert.match(playHtml, /<script>window\.__d2GameModule = "\/assets\/game-[A-Za-z0-9_-]+\.js";<\/script>/);
     assert.match(playHtml, /<script type="module" src="\/boot\.js"><\/script>/);
     assert.equal(playHtml.includes('src="../assets/game-'), false);

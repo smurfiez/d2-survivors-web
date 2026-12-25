@@ -47,6 +47,32 @@ test("wraps the real game page", () => {
   assert.ok(!out.includes("crossorigin src=\"../assets/game-"));
 });
 
+test("hides the static HUD from first paint until the game removes no-run", () => {
+  const html =
+    '<!doctype html><html><head>\n' +
+    '<script type="module" crossorigin src="../assets/game-AbC123.js"></script>\n' +
+    '<link rel="stylesheet" crossorigin href="../assets/game-Xyz.css">\n' +
+    '</head><body class="no-run"><div id="hud"></div></body></html>';
+  const out = transformPlayHtml(html);
+  const style = out.match(/<style[^>]*>([\s\S]*?)<\/style>/);
+  assert.ok(style, "inline critical style is injected into the play page");
+  assert.match(style[1], /body\.no-run #hud[^{]*\{[^}]*visibility:\s*hidden/);
+  assert.match(style[1], /body\.no-run #ctrlpnl/);
+  assert.match(style[1], /body\.no-run #touch/);
+  assert.ok(
+    out.indexOf("<style") < out.indexOf('rel="stylesheet"'),
+    "inline hide rule comes before the game stylesheet links",
+  );
+});
+
+test("fails loudly when the initial no-run body class moves", () => {
+  const html =
+    '<!doctype html><html><head>\n' +
+    '<script type="module" crossorigin src="../assets/game-AbC123.js"></script>\n' +
+    "</head><body><div id=\"hud\"></div></body></html>";
+  assert.throws(() => transformPlayHtml(html), /no-run body not found/);
+});
+
 test("throws when the anchor is missing", () => {
   assert.throws(() => transformPlayHtml("<html></html>"), /game script tag not found/);
 });

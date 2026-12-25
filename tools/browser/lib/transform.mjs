@@ -4,6 +4,16 @@
 const STOCK_API = "https://api.d2survivors.lol";
 const GAME_SCRIPT_RE = /<script type="module" crossorigin src="(\.\.\/assets\/game-[A-Za-z0-9_-]+\.js)"><\/script>/g;
 const BOOT_TAG = '<script type="module" src="/boot.js"></script>';
+// The stock game HUD is in the HTML before the JS modules load, and its
+// visibility rule lives in screens-*.css which is fetched by the JS graph.
+// Until that CSS arrives, a hard refresh paints the bare HUD (0:00, red orb)
+// over the black stage. Hide it from first paint while body.no-run is set; the
+// game removes no-run only once a run/camp is ready. Keep html/body black so
+// the pre-CSS frame is black rather than white.
+const BOOT_HIDE_STYLE =
+  "<style>body.no-run #hud, body.no-run #ctrlpnl, body.no-run #touch { visibility: hidden; } " +
+  "html, body { background: #000; }</style>";
+const NO_RUN_BODY_RE = /<body\b[^>]*\bclass=(["'])[^"']*\bno-run\b[^"']*\1/i;
 
 export const REQUIRED_GAME_PATCHES = Object.freeze([
   "play-on-mobile",
@@ -198,9 +208,15 @@ export function transformPlayHtml(html) {
   if (matches.length !== 1) {
     throw new Error("transformPlayHtml: game script tag not found - game build changed");
   }
+  if (!NO_RUN_BODY_RE.test(html)) {
+    throw new Error("transformPlayHtml: no-run body not found - game build changed");
+  }
   return html.replace(GAME_SCRIPT_RE, (_, rel) => {
     const assetPath = rel.replace(/^\.\.\//, "/");
-    return `<script>window.__d2GameModule = ${JSON.stringify(assetPath)};</script>\n    ${BOOT_TAG}`;
+    return (
+      `${BOOT_HIDE_STYLE}\n    ` +
+      `<script>window.__d2GameModule = ${JSON.stringify(assetPath)};</script>\n    ${BOOT_TAG}`
+    );
   });
 }
 

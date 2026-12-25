@@ -16,7 +16,7 @@ function write(file, content) {
 }
 
 const PLAY_ORIGINAL =
-  '<!doctype html>\n<html><head></head><body>\n' +
+  '<!doctype html>\n<html><head></head><body class="no-run">\n' +
   '<script type="module" crossorigin src="../assets/game-AbC123.js"></script>\n' +
   "</body></html>\n";
 
@@ -329,6 +329,7 @@ test("builds a complete Pages tree with all transforms", (t) => {
   // Play page: module -> boot, build id, runtime config, all before boot.js.
   const play = read(fx.output, "play/index.html");
   assert.match(play, /window\.__d2GameModule = "\/assets\/game-AbC123\.js"/);
+  assert.match(play, /<style[^>]*>[\s\S]*?body\.no-run #hud[^{]*\{[^}]*visibility:\s*hidden/);
   assert.match(play, /window\.__d2Build = "20261222\.1-fork\.1"/);
   assert.match(play, CONFIG_RE_API);
   assert.equal(play.includes('src="../assets/game-'), false);
