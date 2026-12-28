@@ -1,0 +1,27 @@
+# The docs check (tools/docs/check.ts, docs/README.md) for a push or pull request that changes docs only, which ci.yml
+# skips; ci.yml's `npx vitest run` holds every other change to it (tests/docs.test.ts). The checker is plain Node and
+# git, so it needs no install and takes seconds.
+name: Docs
+
+on:
+  push:
+    branches: [main]
+    paths: ['docs/**', '**.md', 'tools/docs.ts', 'tools/docs/**', '.github/workflows/docs.yml']
+  pull_request:
+    paths: ['docs/**', '**.md', 'tools/docs.ts', 'tools/docs/**', '.github/workflows/docs.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: node tools/docs.ts check

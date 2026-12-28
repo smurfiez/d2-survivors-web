@@ -1,0 +1,47 @@
+# The AX42's power-on watchdog (HOR-9386, deploy/watchdog.md, server/ax42Watchdog.ts), on the VPS: live's box asked
+# from outside every 30 s; all down 5 min, the power button through Hetzner Robot, then a hardware reset, then it stops
+# and says so on Discord. Never during a planned update hold or while /var/lib/d2s-watchdog/pause is there.
+# Put on the VPS by deploy/watchdog.sh install, from the owner's terminal:
+#   install -m 644 d2s-ax42-watchdog.service /etc/systemd/system/ && systemctl daemon-reload && systemctl enable --now d2s-ax42-watchdog
+[Unit]
+Description=D2 Survivors AX42 power-on watchdog (Hetzner Robot)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+# server/ax42Watchdog.ts built to JavaScript by deploy/watchdog.sh (the VPS's Node 20 runs no TypeScript).
+ExecStart=/usr/bin/node /opt/d2s-watchdog/ax42Watchdog.mjs
+# HETZNER_ROBOT_USER, HETZNER_ROBOT_PASS, WATCHDOG_WEBHOOK, WATCHDOG_TARGET_IP, WATCHDOG_SSH_PORT: root-owned, mode 600,
+# read by systemd before it drops to the dynamic user. Never in the repo.
+EnvironmentFile=/etc/d2s-ax42-watchdog.env
+# The state file (the calls made, for the cap) and the pause file: /var/lib/d2s-watchdog.
+StateDirectory=d2s-watchdog
+StateDirectoryMode=0700
+Restart=always
+RestartSec=10
+
+# It reads its code, talks HTTPS and TCP out, and writes its own folder: nothing else.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+MemoryMax=128M
+
+[Install]
+WantedBy=multi-user.target

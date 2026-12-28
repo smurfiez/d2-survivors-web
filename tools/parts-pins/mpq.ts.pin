@@ -1,0 +1,53 @@
+// Reads files out of a Diablo II install's MPQ archives, through StormLib's WASM: a folder on disk under Node
+// (NODEFS), or a FileSource (tools/casc/source.ts) in a browser's worker, the files the player picked (sourcefs.ts).
+import { FS, MPQ } from '@wowserhq/stormjs';
+import type { Archives } from './archives.ts';
+import type { FileSource } from './casc/source.ts';
+import { MPQ_ORDER } from './install-check.ts';
+import { sourceFs } from './sourcefs.ts';
+
+export type { Archives };
+
+let mounts = 0;
+
+/** The install's MPQs, the later ones in MPQ_ORDER winning, as the game layers its patch over the expansion and base. */
+export async function openArchives(install: string | FileSource): Promise<Archives> {
+  const mount = mounts++ ? `/d2-${mounts}` : '/d2';
+  FS.mkdir(mount);
+  if (typeof install === 'string') FS.mount(FS.filesystems.NODEFS, { root: install }, mount);
+  else {
+    // The top level's .mpq files, under the names StormLib is asked for (any case on the player's disk).
+    const files = install
+      .list('')
+      .filter((name) => /\.mpq$/i.test(name))
+      .map((name) => ({ path: name, name: name.toLowerCase() }));
+    FS.mount(sourceFs(FS), { source: install, files }, mount);
+  }
+  const opened: Awaited<ReturnType<typeof MPQ.open>>[] = [];
+  for (const name of MPQ_ORDER) {
+    try {
+      opened.unshift(await MPQ.open(`${mount}/${name}`, 'r'));
+    } catch {
+      // Not every install has every archive (speech, for one); skip what's missing.
+    }
+  }
+  return {
+    read(path) {
+      for (const mpq of opened) {
+        if (!mpq.hasFile(path)) continue;
+        const file = mpq.openFile(path);
+        // read() is a view into WASM memory that close() frees, so copy it out first.
+        const data = file.read().slice();
+        file.close();
+        return data;
+      }
+      return null;
+    },
+    has(path) {
+      return opened.some((mpq) => mpq.hasFile(path));
+    },
+    close() {
+      for (const mpq of opened) mpq.close();
+    },
+  };
+}

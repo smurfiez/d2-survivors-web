@@ -1,0 +1,123 @@
+# Incidents
+
+What broke for players or for the server, by date (CET): what happened, the cause, the fix, and what changed afterwards. "Cause not recorded" means the ticket doesn't say. Times and counts are given only where a source has them. Bugs found and fixed before a release aren't here; the lessons drawn from all of this are in [lessons](lessons.md).
+
+## October: the website game
+
+- **About 13 Oct, one-hit deaths in Act I.** A lightning monster's elemental damage was far larger than its physical blow. Elemental hits are now capped against the physical ones (HOR-113).
+- **14 Oct, minimum elemental damage everywhere.** Every missile rolled its lowest elemental damage, because the extractor read a column as `EMax` where D2 spells it `Emax`. The fix raised damage across the game and needed a new extraction and new balance runs (HOR-169).
+- **14 Oct, black screen entering Act II.** Seen under heavy traffic; the likely cause was an art request that stalled with no time limit. Requests now time out and retry, and an act change waits a limited time (HOR-197).
+- **15 Oct, the web server's script refused to run.** Another game on the same server had added its block after this one. Live play wasn't affected (HOR-268).
+- **15–16 Oct, saves overwritten and gold lost.** Two open tabs could write over each other's save, and closing a tab lost the run's gold. One tab now plays at a time, and gold is banked when the page hides (HOR-322, HOR-326).
+- **16 Oct, a Barbarian weaker after a restored act.** About 30% of life and much of the masteries were missing. Tests now round-trip every class (HOR-385).
+- **16 Oct, +skills never reached passives or auras.** The character screen showed them, so nobody noticed. Fixed for every class (HOR-386).
+- **17 Oct, a hero who couldn't die.** A ring's Oak Sage charges made maximum life grow without limit; the lead was the spirit's bonus compounding on itself (HOR-479).
+- **17 Oct, fresh Nightmare and Hell near impossible.** Three changes of the same day combined, and no harness run played that path. Runs for it were added (HOR-483).
+- **17 Oct, immunities broke in full.** Any curse or aura removed them, and the difficulty divisors worked on the wrong side. Both went back to D2's rules (HOR-448, HOR-449).
+- **17 Oct, an error on every frame after Baal.** The act's index was briefly −1 while a saved Act I was continued (HOR-552).
+- **17–18 Oct, textures freed while still drawn.** Going on to Nightmare and long sessions threw a render error, and the deploy's smoke test failed about every other time. Two leaks were fixed in 20261018.3 (HOR-99, HOR-522, HOR-727).
+- **18 Oct, 20261018.1: runs froze at the start of an act.** Act bosses showed as plain shapes, and dozens of reports came in. Stalled downloads neither finished nor retried. Downloads and decodes now time out, the wait at an act is capped, and the smoke test plays through a real act change (HOR-698).
+- **18 Oct, the server's traffic.** About 7.7 TB of the 20 TB monthly allowance went in five days, nearly all to first-time players' art and sound, and the link was full. Downloads were cut, assets were made cacheable for ever and a CDN put in front (HOR-706).
+- **18 Oct, black after switching apps on a phone.** The graphics context was lost and its textures not restored (HOR-694).
+- **18 Oct, Windows graphics memory grew with every kill.** The cause was Chromium's Direct3D 11 path. The desktop app moved to another path in 20261018.6; a website can't choose this (HOR-727, HOR-849).
+- **18 Oct, setup stopped on a read error or on Steam's D2R.** Read errors showed a raw stack trace; Steam's folder layout wasn't known. A first Steam fix assumed Battle.net's storage and failed too, because Steam uses another one (HOR-820, HOR-865, HOR-916).
+- **18 Oct, save codes refused whole.** One unreadable saved run or one item without room was enough. The import now leaves out what it can't read (HOR-871, HOR-902).
+- **19 Oct, 20261019.1: far too much loot.** Elite packs grew with the field with no ceiling, and items a run nearly doubled on Normal. The next build's Terror still paid about twice Hell's items a minute. A new loot model followed in 20261019.3 (HOR-961, HOR-972, HOR-993).
+- **19 Oct, Burning Souls killed in one hit.** Their bolt was multiplied by a life ratio, up to 51 times on Hell (HOR-971, HOR-1002).
+- **19 Oct, kept heroes dropped at the next load.** Three causes in three days: a copied hero's difficulty, a clock limit reached after 25 to 35 tiers, and banked stat points past one a level. The strict reader refused each. The tests had never read a save back (HOR-1003, HOR-1005, HOR-1017).
+- **19 Oct, Windows installs and updates.** The installer said the game was running where PowerShell couldn't start, and every in-app update failed once with an uninstall error (HOR-957, HOR-1085, HOR-1306).
+- **20 Oct, 20261020.3: black tiles and no automap on phones.** Bitmaps were closed after upload to save memory, and Pixi uploaded them again empty. A hotfix turned the closing off (HOR-1455).
+- **20 Oct, iPhones closed the tab at act bosses.** Memory peaked there, and CONTINUE brought players back to before the same peak. Item art alone had held 173 MB from the start (HOR-1249, HOR-1303).
+- **21 Oct, 20261021.1: the camp crashed or froze after a death.** Hotfixed in .3. The smoke test now walks a death and the way back to town (HOR-1934, HOR-1985).
+- **21 Oct, old tabs kept the bad build.** Tabs left open ran the crashing build for hours and sent hundreds of duplicate reports. The website had no "new build" notice (HOR-2079).
+- **21 Oct, the site served the old installer.** The CDN had cached the download for four hours. Installed apps updated properly (HOR-1644). The CDN had also served a days-old file list to the extraction tool, which then missed about 948 files (HOR-1302).
+- **21 Oct, over 20 players couldn't set up with Battle.net's D2R.** The storage reader kept the first index entry for a key, probably a stale one after a D2R update. Trying every entry cured most, not all: some installs held zeroes at the indexed place (HOR-2063, HOR-2247).
+- **21 Oct, a tier 18 hero set aside as unreadable.** Play fell back to the Hell hero. The copy was kept, and 20261022.1 brought it back (HOR-1601).
+- **22 Oct, the first deploy of 20261022.1 failed its smoke test.** The main checkout's extracted files were three days old. Nothing went live (HOR-2218).
+- **22 Oct, website setup failed for everyone with their own files.** New map code used a Node function that the browser's stand-in lacks. It now uses plain byte arrays, with a test (HOR-2344).
+- **22 Oct, the Search for Cain broke in several ways.** Stones vanished, the gibbet locked, a portal opened inside a house, and the quest didn't run in Terror (HOR-2248, HOR-2326 to HOR-2329, HOR-2456).
+- **22 Oct, gear lost and Akara blocked.** Hiring a second mercenary of a kind deleted the first one's gear, and Akara's menu never opened when a quest ring was owed to a full inventory. A "player journey" was added to the smoke test (HOR-2347, HOR-2391, HOR-2395).
+- **23 Oct, Charsi's store dropped wares that didn't fit one page.** The new journey test caught it during a release (HOR-2537, HOR-2608).
+- **23 Oct, a tap bought an item.** On phones the tap that opened Charsi's store also bought what lay under the finger, and the gold couldn't be recovered (HOR-2625).
+- **23 Oct, white discs for monsters on Android,** an earlier fix undone. A placeholder now asks for its art again (HOR-2626).
+- **24 Oct, items marked SELL reached the bag.** Reported within two hours of the new loot filter (HOR-2873).
+- **24 Oct, items lost on reload.** After long climbs their level passed the reader's limit. Prices no longer follow the hero's clock (HOR-2879, HOR-3051).
+- **25 Oct, heroes that "could not be read".** They showed as level 1, because a run had been saved with a difficulty no reader accepted. The heroes were set aside, not lost, and came back with the fix (HOR-3128, HOR-3172).
+- **26 Oct, 20261026.1: phones stalled at wave nine.** Within 20 minutes of the release no boss came. A phone's art budget held the field's art back for the boss, and the boss waited for the wave. Desktop and Node never met it. Hotfixed in .2 (HOR-3319, HOR-3355).
+- **26 Oct, an immortal Necromancer.** Weaken passed 100% damage reduction. It's capped at 75% (HOR-3357, HOR-3477).
+- **21–26 Oct, garbled or black screens.** More textures freed while drawn: entering Tristram, Firefox's WebGPU, summoners (HOR-2159, HOR-2167, HOR-3442).
+- **26–27 Oct, a hero missing from a save code.** The strict reader refused extra counters in a bank copied from a saved run (HOR-3680, HOR-3702).
+- **27 Oct, the phone's Uniques list wouldn't scroll.** 13 reports in 80 minutes. Drag support had set `touch-action: none` on every item. Fixed the same day (HOR-3815, HOR-3875).
+- **27–28 Oct, living Hardcore heroes marked offline.** The leaderboard was stopped for about 15 minutes, and a day later it crashed on an unhandled error. The service now records its own downtime, the marks were cleared, and Hardcore calls retry until answered (HOR-3923, HOR-4106, HOR-4246, HOR-4692).
+- **28 Oct, the move to SQLite crashed twice in its first minute.** The heap was too small for the statistics, which moved to a worker thread. Statistics would also have crashed at about 120,000 runs in one class, from a spread that overflowed the stack (HOR-4145, HOR-4244).
+- **28–29 Oct, no runewords with D2R's files.** They went missing in the desktop app at the feature's launch. Per-level lines also rolled 0 where the table had no value (HOR-4274, HOR-4305, HOR-4414).
+- **29 Oct, some desktop players' runs refused.** After 20261029.1 the leaderboard called their runs not legitimate. Fixed in a later build that day (HOR-4490, HOR-4659).
+- **29 Oct, empty stashes on Android.** Three web players reported it after 20261029.2. Marked done; cause not recorded (HOR-4615).
+- **30 Oct, a dead hero's finds unverified others.** After a Hardcore death, heroes wearing those finds lost their verification, because the fallen hero's tiers weren't counted (HOR-4730).
+- **30 Oct, dropped runewords showed only their runes' lines.** Fixed in 20261030.2 (HOR-4922). That build then drew wells as black squares after an area change (HOR-5051).
+
+## November: the first online weeks
+
+- **1 Nov, the leaderboard's reset went wrong four ways.** A wipe run by run froze the service; two stops lasted eight minutes each; the wipe ran while old builds were still accepted, so about 2,500 runs came back; and one rule refused a class's new skill. Server tools are now tried on a copy of the data first, and a wipe is done with the service stopped (from the owner's notes; no ticket).
+- **1 Nov, three installers built twice.** Two commits landed after the changelog was folded. Nothing is committed between the fold and the release now (from the owner's notes).
+- **2 Nov, a full queue and nothing stored.** Refused runs stayed in the player's queue and were shown as waiting. The cause of those refusals was never confirmed (HOR-5781).
+- **2–4 Nov, the interface drawn transparent or missing.** Reports came mostly from Brave and Firefox after 20261102.1. The fix was ready on the batch branch on 4 November (HOR-5825).
+- **3 Nov, jewels lost.** A right click wore a jewel in a hidden slot, and a reload lost it. Fixed the same day; jewels already gone couldn't be recovered (HOR-6142, HOR-6148).
+- **3 Nov, every desktop Terror run refused.** A local edit left in one file made the build line end in "+", which the service refuses. The release now needs a clean checkout (HOR-6178).
+- **3 Nov, the batch branch left red.** The release folded a changelog fragment that two docs and a test still named (HOR-6104).
+- **4–5 Nov, Uber Tristram's clears refused.** The server held a fight without waves to the waves' minimum time, and resent the refusals for ever (HOR-6643). Retried ubers also spent keys or Stones twice; the ticket is done but doesn't record the fix (HOR-6641).
+- **5–6 Nov, honest runs refused over the Forge.** Older item states were worn until the player opened the camp, and too few past states were kept. The game now settles Forge items at each run's start, and more states are kept (HOR-6719, HOR-7017).
+- **5 Nov, progress lost on the desktop after a restart.** Two reports on 20261105.2, listed as urgent. Cause not recorded in the sources used here (HOR-6705).
+- **11 Nov, a stale simulation on the replay box.** After a beta update it judged honest Terror runs with old code. Version checks, a hold when many players are refused at once, and a moderator's "play again" followed (HOR-7735, HOR-7746).
+- **12 Nov, the disk 94% full.** It was mostly leaderboard backups. They're now kept for two days, and a backup won't start when space is short (HOR-7775).
+- **12 Nov, no beta clear could be placed.** The replay service refused the beta's build name, and the name also failed a pattern on the board. A gate that plays a clear all the way to the board followed (HOR-7804, HOR-7806, HOR-7810).
+- **13 Nov, one beta update took five tries.** A flaky test, a hidden question that let the deploy go on without its migrations, a sign-in rate limit on the smoke test, and a script never run end to end (HOR-7840). The same update left the replay box on an old service, so background jobs waited hours; the update now compares the service's source hash (HOR-7845).
+- **13 Nov, clears stuck.** A moderator's bulk re-check held other players' new clears for 30 minutes or more, and clears stayed "being checked" after their history was settled. Low-priority jobs now step aside, and clears settle themselves (HOR-7856, HOR-7858).
+- **13 Nov, a beta published without its new game data.** Honest runewords read "not legit" and Terror starts looped through reloads. The update now compares the served data with the simulation's (HOR-7861, HOR-7862, HOR-7863).
+- **14 Nov, no online runs with one's own files.** No simulation matched the players' data hash; hosted files were the way round it (HOR-7941).
+- **14 Nov, a slow line ended runs.** A call with no time limit held every later batch. Calls now have one (HOR-7932).
+- **15 Nov, 60 clears stuck behind a race in the replay checker.** An alert's permanent skip list had hidden them. The race was fixed and the skip list dropped (HOR-7724).
+- **15 Nov, a good update rolled back.** One old clear waited behind an old refusal and set off an alert. Settling a refused run also did nothing while answering success (HOR-8035).
+- **16 Nov, 11 GB of temporary folders filled the development Mac.** Replay checks had left them (HOR-8073).
+- **20 Nov, one two-hour run stopped the replay box every nine minutes.** It ran out of memory and took its neighbours down (HOR-8330).
+- **20 Nov, the takedown.** A takedown request came at 17:16, and the website and its hosted game files were down by 20:47. Online was shut and reopened that evening. Desktop downloads, the update feed and online play stayed; the website came back later without game files (HOR-8360, HOR-8691).
+- **21 Nov, launch day: every desktop run refused.** Right after opening at 08:30 every start read "a new build is out". The server had only the checkout's game data, while each app hashes its own extraction. Fixed by 08:48; refused hashes are now logged (HOR-8367).
+- **21 Nov, half-old game data after the update.** Some players' extraction was part old and part new, and every start was refused. Renaming the data folder cured it, and 20261122.1 carried the fix (HOR-8391, HOR-8496).
+- **21–22 Nov, long runs replayed in a loop.** While more than 200 jobs waited, a cap deleted finished verdicts, so Hardcore heroes stayed locked (HOR-8442).
+- **22–23 Nov, the database overloaded.** Run and save calls failed. The causes, one after another: a query run on every queue message (1.9 million times a day), the board's tier picker, the hourly job and the tier summary (HOR-8455, HOR-8458, HOR-8468, HOR-8515).
+- **22 Nov, both replay machines idle.** One Hardcore job buried in the queue held every place. Its hold now lasts a minute. The queue held about 38,000 messages, mostly resends, so waiting jobs moved to the database, to be pulled when there's room (HOR-8466, HOR-8473).
+- **23 Nov, errors at 16%.** Players' replay requests read about 70 million rows an hour for want of indexes. The queries were rewritten (HOR-8519).
+- **23 Nov, checking jammed for about an hour.** By the owner's notes, account objects answer one call at a time and the queue's consumers waited on them with no time limit; the ticket records no cause (HOR-8527).
+- **23 Nov, the storage bill.** About 15 rows were written a request, a rate of $70 to $100 a day ([the whole story](online-costs.md)). Writes were cut on 24 November and the server left the paid platform the day after (HOR-8536).
+- **24 Nov, an analysis query reset the live database.** About 1,800 players' calls failed in two minutes. Live reads now go through an index and a time bound (from the owner's notes). The same day an update went out by the hotfix path, with no warning to players.
+- **25 Nov, a player locked out by a half-done deletion.** The data was gone but the directory entry stayed. Signing in now finishes the deletion (HOR-8635).
+- **30 Nov, crafting broken for about 2.5 hours.** The new server drew items from its own pool while apps were still on the old build, so players got another item than the one they made. The server and the apps have gone live together since (HOR-8872).
+- **30 Nov, shards stalled for 10 to 30 seconds.** One verdict settled an account's whole chain in one call. Chains now settle a few at a time (HOR-8839).
+- **30 Nov, crafted items took about 45 minutes.** The release had reset the boards, so nearly every clear was a top place that only our machines could check. Crafts are now handed over at once (HOR-8811).
+- **30 Nov, honest wins refused.** A clear that fitted in one batch gave its portal command to the act before (HOR-8837), and the page ran one or two unlogged ticks after a boss fell (HOR-8850).
+- **30 Nov, very long runs never settled.** Past about 120,000 actions, `Math.min(...gaps)` overflowed the stack, and the end was tried again every minute (HOR-8820).
+- **30 Nov – 1 Dec, REPLAY TERROR kept the no-loot rule.** One code path refused honest runs and locked Hardcore heroes for about seven hours. A gate that plays every mode before a release came from this (HOR-8883, HOR-8981).
+- **30 Nov – 1 Dec, about 8,300 wins without a board record.** The mercenary's skills had passed level 99, and the record's check dropped them silently (HOR-8921, HOR-8933, HOR-8934).
+- **From 30 Nov, the replay service out of memory every three hours.** The fix then let waiting jobs grow on disk without limit, and a cap was added (HOR-8873, HOR-8946).
+
+## December: the dedicated server
+
+- **1 Dec, the nightly backup filled the disk.** It copied all 52 GB before compressing. The ticket is done but lists only options for the fix (HOR-8913).
+- **1 Dec, a wiki list stuck loading on the new website.** The page was called live without being opened; the plain site hosts no game files for it to read. The list is now built into the page, and changed pages are opened in a browser after every site deploy (HOR-8848).
+- **1–2 Dec, wins waited hours for their places.** Eight replays shared two cores, and a bug parked jobs the box had already taken (HOR-8977).
+- **4 Dec, honest Pandemonium runs refused until the next morning.** The server's rule and the game's write disagreed on key dungeons (HOR-9083).
+- **4 Dec, 1,744 checks stranded.** The hourly clean-up deleted the leases of jobs still open. It now keeps them (HOR-9096).
+- **4–9 Dec, about 19,000 checks no app could take.** Five builds went out without their replay kits, a step done by hand. The release script now puts the kits itself and doesn't finish without them (HOR-9290).
+- **5 Dec, every crafted helm "not legit" for 90 minutes.** A Christmas unique entered the table that crafting ranges are read from. During the hotfix, a stopped update left its notice up, and every run start was refused for 17 minutes; players online fell from 661 to 563. [The day's review](../audits/2026-12-05-release-lessons.md) has the full account (HOR-9141).
+- **5 Dec, checks that never reached the apps.** The answer took longer than the app's 20-second limit while the server still wrote the lease. A new index was behind the slowness: SQLite picked it over the run's key, so each verdict read about 800,000 rows. The query was forced off it (HOR-9127, HOR-9129, HOR-9133).
+- **5 Dec, new installs hung on setup.** The setup's build lacked a constant that the game's build has (`__BUILD__ is not defined`) (HOR-9151).
+- **5 Dec, crafts and essences lost to an update.** The hold had caught players in Tools of the Trade. Every screen now shows a countdown. Cause not recorded (HOR-9147, HOR-9153).
+- **6 Dec, accounts silent for about seven hours.** One call inside an account's turn never returned, and a busy account also ended other players' requests. Every outside call now has a deadline. Which call hung isn't known (HOR-9167, HOR-9174).
+- **13 Dec, the server off for 5 h 45 min.** It lost power and stayed off. The ticket gives no cause; the owner's later note says a neighbour's power supply tripped the rack's breaker. A [watchdog](../../deploy/watchdog.md) on another server now switches it back on (HOR-9386).
+- **13 Dec, a live fix silently removed.** A server update was built from `main` while the fix was only on `batch/next`. The update now refuses a build that lacks a commit already live (HOR-9399, HOR-9400).
+- **14 Dec, the database's shard froze four times, up to 86 seconds.** The website's statistics counted millions of rows with no cache. Totals are now kept by triggers (HOR-9440).
+- **16 Dec, players with modified or Steam data refused after each release.** They looped through extraction. Extra simulation packs let them in, and the data hash now ignores differences in sound alone (HOR-9484, HOR-9488).
+- **16 Dec, older Grand Charms "not legit".** D2R's new items had moved the tables for D2R players. Hotfixed the same evening (HOR-9473, HOR-9478).
+- **16–17 Dec, three releases didn't update the website.** Its audit refused the leaderboard's script. The game's file addresses were taken out of the site's bundle (HOR-9496).
+- **A restore that matched the wrong account.** Heroes and dates alone don't prove whose a deleted account was. Identity is now proven by the address hash in the backup first. Unpacking the large backup on the live server also slowed every shard.
+- **24 Dec, a 15-second restart.** The live server restarted by itself at 06:34 after an automatic Ubuntu update. Nothing was seen lost (HOR-9770).

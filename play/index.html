@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Play D2 Survivors: the free, unofficial Diablo II survivors-like</title>
+    <meta name="description" content="Play D2 Survivors in your browser: a free, unofficial Diablo II fan game in the survivors style, from your own Diablo II or D2R files. Not affiliated with Blizzard Entertainment." />
+    <!-- The canonical link, Open Graph, Twitter's card and the JSON-LD (src/landing/seo.ts, HOR-1121); the desktop app's
+         build leaves them out and keeps the title to the game's name (src/landing/chrome.ts). -->
+    <!--site:seo-->
+    <!-- D2S: "D2S" in Exocet with the SURVIVORS banner's gold-to-ember fill, rendered by us (HOR-80). -->
+    <link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="48x48" href="../favicon-48.png" />
+    <link rel="icon" type="image/png" sizes="512x512" href="../icon-512.png" />
+    <link rel="apple-touch-icon" href="../apple-touch-icon.png" />
+    <link rel="manifest" href="../manifest.json" />
+    <meta name="theme-color" content="#000000" />
+    <!-- No browser's dark mode recolours the game (HOR-3404). Samsung Internet's, Chromium's Auto Dark Theme, inverts
+         the images it takes for icons: item art and the HUD's drawn white. "only light" turns it off and changes
+         nothing where no dark mode is forced; "dark" would restyle the browser's own controls. -->
+    <meta name="color-scheme" content="only light" />
+    <!-- And Dark Reader keeps off (HOR-5825): its dark-theme check takes "only light" for a page with no dark theme of
+         its own, and its dynamic theme then blanks the HUD's art, which is CSS backgrounds fed by --d2-* variables. -->
+    <meta name="darkreader-lock" />
+    <!-- Umami (cookieless, self-hosted) on the live site only: not the dev server, not the desktop app (app://).
+         Fetched with CORS (its server sends Access-Control-Allow-Origin: *), so an error thrown in it reaches the
+         diagnostics with its message and line rather than as a bare "Script error." (HOR-2470). -->
+    <script>
+      if (location.hostname === 'd2survivors.example') {
+        const umami = document.createElement('script');
+        umami.defer = true;
+        umami.crossOrigin = 'anonymous';
+        umami.src = 'https://analytics.example/script.js';
+        umami.dataset.websiteId = '00000000-0000-4000-8000-000000000007';
+        document.head.append(umami);
+      }
+    </script>
+  </head>
+  <body class="no-run">
+    <div id="stage"></div>
+
+    <div id="hud">
+      <div id="build"><div id="skills"></div><div id="passives"></div></div>
+      <div id="clock">0:00</div>
+      <!-- The run at the top right, a row each as D2's automap text (HOR-1025): the area, the act and the difficulty or
+           Terror tier, the kills, a Terror tier's wave (HOR-3067), Charsi's Resurrects left (HOR-2164), a tier's affixes
+           (HOR-548), and the gold found. -->
+      <div id="run-info">
+        <div id="area"></div>
+        <div id="act"></div>
+        <div id="kills">0 kills</div>
+        <div id="tier-wave"></div>
+        <div id="revives"></div>
+        <div id="tier-affixes"></div>
+        <div id="gold">0 gold</div>
+        <div id="dps"></div>
+      </div>
+      <div id="boss" class="hidden">
+        <div id="boss-name"></div>
+        <div id="boss-bar"><div id="boss-fill"></div></div>
+        <div id="boss-mods"></div>
+      </div>
+      <!-- Banners, a chest's haul and overhead messages: one column, so they never overlap (src/game/notices.ts). -->
+      <div id="notices" aria-live="polite"></div>
+      <!-- What was sold and a full inventory: small, in the corner over the mana globe (src/game/hud.ts note, HOR-7131). -->
+      <div id="asides" aria-live="polite"></div>
+      <div id="life"><div id="life-fill"></div><span id="life-text"></span></div>
+      <div id="xp"><div id="xp-fill"></div></div>
+    </div>
+
+    <!-- On touch screens: what Esc, Tab and C do on a keyboard. -->
+    <div id="touch" class="touch-only">
+      <button id="touch-pause">Pause</button>
+      <button id="touch-automap" aria-pressed="false">Automap</button>
+      <button id="touch-quests" class="hidden">Quests</button>
+      <button id="touch-character">Character</button>
+      <!-- Weapon swap's I / II (HOR-5670), in the inventory's tab art: only once set II holds something. -->
+      <button id="touch-swap" class="hidden" aria-label="Weapon set I">I</button>
+    </div>
+
+    <div id="level-up" class="overlay hidden">
+      <h2>Level Up</h2>
+      <p class="hint" id="level-up-hint"></p>
+      <!-- The build's skill and passive slots, filled and empty, and why the offer is attributes when it is (HOR-352). -->
+      <div id="level-up-slots" class="slot-bar"></div>
+      <p id="level-up-why" class="hidden"></p>
+      <div id="choices"></div>
+      <div class="actions">
+        <button id="reroll" data-pad-key="2"></button>
+        <button id="skip" data-pad-key="3"></button>
+        <button id="banish" data-pad-key="5"></button>
+        <button id="autopick" class="hidden"></button>
+      </div>
+    </div>
+
+    <div id="paused" class="overlay hidden">
+      <h2>Paused</h2>
+      <div class="actions pause-menu">
+        <button id="pause-options">Options</button>
+        <button id="pause-report">Report</button>
+        <button id="pause-exit">Save and exit game</button>
+        <button id="pause-resume">Return to game (Esc)</button>
+        <p id="pause-saved" class="hidden"></p>
+      </div>
+      <div class="pause-options hidden">
+        <label>Sound <input id="option-sfx" type="range" min="0" max="1" step="0.05" /></label>
+        <label>Music <input id="option-music" type="range" min="0" max="1" step="0.05" /></label>
+        <label><input id="option-mute" type="checkbox" /> Mute</label>
+        <label><input id="option-auto-stats" type="checkbox" /> Auto stats</label>
+        <div class="actions"><button id="options-back">Previous menu (Esc)</button></div>
+      </div>
+      <p class="legal">Unofficial fan project, not affiliated with Blizzard Entertainment. Diablo II® is a trademark of Blizzard Entertainment, Inc.</p>
+      <p id="build-label" class="legal"></p>
+    </div>
+
+    <div id="game-over" class="overlay hidden">
+      <h2 id="game-over-title" class="death"></h2>
+      <p id="game-over-text"></p>
+      <div class="actions">
+        <button id="restart">Play again (Enter)</button>
+        <button id="to-town" data-pad-key="2">Visit Charsi (T)</button>
+        <button id="to-menu">Main menu (Esc)</button>
+        <button id="game-over-report">Report</button>
+      </div>
+    </div>
+
+    <div id="town" class="overlay hidden">
+      <h2>Charsi's Wares</h2>
+      <p class="hint" id="town-gold"></p>
+      <div id="wares"></div>
+      <div class="actions">
+        <button id="town-inventory">Inventory (I)</button>
+        <button id="town-gamble" class="hidden">Gamble (G)</button>
+        <button id="town-sold">Buy back (B)</button>
+        <button id="town-again" class="hidden">New run (Enter)</button>
+        <button id="town-close">Start a new run (Enter)</button>
+      </div>
+      <p class="legal">Unofficial fan project, not affiliated with Blizzard Entertainment. Diablo II® is a trademark of Blizzard Entertainment, Inc.</p>
+    </div>
+
+    <div id="character" class="overlay hidden">
+      <div id="character-panels">
+        <div class="panel" id="char-stats"></div>
+        <!-- The mercenary's panel (HOR-1682): D2's NpcInv in the stats' place, his four slots and rows, on O. -->
+        <div class="panel" id="merc-panel"><div id="merc-doll"></div></div>
+        <!-- Charsi's wares as D2's store panel, in place of the stats beside the inventory (D2 interface only). -->
+        <div class="panel hidden" id="store-panel"></div>
+        <!-- Her gamble (HOR-173), a second store panel in the same place, for the hero she trades with. -->
+        <div class="panel hidden" id="gamble-panel"></div>
+        <!-- The stash (HOR-145), at Charsi's between runs: D2R's tabs (HOR-405) on D2's store panel in the same place. -->
+        <div class="panel hidden" id="stash-panel">
+          <div id="stash-tabs"></div>
+          <div id="stash"></div>
+        </div>
+        <div class="panel" id="inventory-panel">
+          <div id="paperdoll"></div>
+          <!-- Each hero's Charms window (HOR-1367): her 8×4 grid, where a charm counts, in the paper doll's place while open. -->
+          <div id="charm-panel"><div id="charms"></div></div>
+          <div id="inventory"></div>
+          <p class="hint">Click to pick up · Right-click to equip · Shift-click to sell · Esc to close</p>
+        </div>
+      </div>
+      <button id="char-close" class="touch-only">Close</button>
+      <!-- Portrait in a run, while an item is in hand: drops it at the hero's feet, after a second tap (HOR-214). -->
+      <button id="drop-held" class="touch-only">Drop</button>
+      <!-- Portrait at Charsi's, while an item is in hand: sells it to her in one tap, in Drop's place (HOR-393). -->
+      <button id="sell-held" class="touch-only">Sell</button>
+      <!-- Portrait with the stash open, while an item is in hand: moves it across, stash or inventory, in one tap (HOR-2256). -->
+      <button id="move-held" class="touch-only">Stash</button>
+    </div>
+
+    <!-- The camp's waypoint (HOR-1131): D2's waypoint panel, every start a row under its act's tab (D2 interface only). -->
+    <div id="waypoint" class="overlay hidden">
+      <div id="waypoint-panels"><div class="panel" id="waypoint-panel"></div></div>
+    </div>
+
+    <!-- The camp's leaderboard (HOR-2716): D2's ladder window in the middle of the screen (D2 interface only). -->
+    <div id="leaderboard" class="overlay hidden">
+      <div id="leaderboard-panels"><div class="panel" id="leaderboard-panel"></div></div>
+    </div>
+
+    <!-- D2's Quest Log (HOR-1637): Cain's quests, a tier a tab, where the left panels go (D2 interface only). -->
+    <div id="quest-log" class="overlay hidden">
+      <div id="quest-log-panels"><div class="panel" id="quest-log-panel"></div></div>
+    </div>
+
+    <!-- A person's menu in the camp (HOR-1127, Akara's), over her: D2 interface only. -->
+    <div id="npc-menu" class="hidden"></div>
+
+    <div id="tooltip" class="hidden"></div>
+    <!-- The boxes beside a compared item's (character.ts): the worn gear's (HOR-1605), two for the rings, and the
+         Uniques tab's copy (HOR-3326). -->
+    <div class="worn-box hidden"></div>
+    <div class="worn-box hidden"></div>
+    <div class="worn-box hidden"></div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

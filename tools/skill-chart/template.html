@@ -1,0 +1,1148 @@
+<title>D2 Survivors Evolutions</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Every D2 Survivors class's skills, passives and evolution paths, generated from the game's code at build {{BUILD}}.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans+SC:wght@500;700&amp;family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;1,400&amp;family=Gowun+Batang:wght@400;700&amp;family=Grenze+Gotisch:wght@700&amp;display=swap">
+<style>
+:root {
+  /* Layout: Diablo II's skill panel on dark stone. A masthead states the rule; a strip of class tabs; then, per class,
+     the evolution paths as a left-to-right ledger, the three trees as columns with rows by required level (D2's tiers),
+     the passives, and the oddities. Names wear D2's item colours as the game does: blue skills, gold evolutions,
+     yellow passives. One deliberate dark look. */
+  color-scheme: dark;
+  --ground: #0e0c0a;
+  --slab: #18140f;
+  --slab-lit: #241d15;
+  --edge: #382e22;
+  --edge-lit: #7a6544;
+  --edge-unique: #5e4f31;
+  --edge-rare: #4d4a25;
+  --ember: rgba(150, 72, 24, 0.17);
+  --glint: rgba(255, 236, 200, 0.045);
+  --shade: rgba(0, 0, 0, 0.55);
+  --text: #e5dece;
+  --dim: #a59b87;
+  --faint: #877d6b;
+  --magic: #7878ff;      /* D2 magic blue (105,105,255), lifted a touch for small text: base skills */
+  --unique: #c7b377;     /* D2 unique gold: evolutions */
+  --rare: #ffff64;       /* D2 rare yellow: passives */
+  --red: #ff4d4d;        /* D2 red */
+  --tan: #d0c27d;        /* D2 tan: labels */
+  --focus: #f1e3b0;
+  --d2-white: #ffffff;   /* D2 white: an open tab, a skill's level */
+  --d2-grey: #8f8f8f;    /* D2 grey (105,105,105), lifted to read on the stone: closed tabs, hover notes */
+  --d2-green: #2ee82e;   /* D2 green: the hover's "Receives Bonuses From" */
+  --d2-ink: rgba(0, 0, 0, 0.62);
+  --d2-ink-strong: rgba(8, 6, 4, 0.94);
+  --el-fire: #ff8b4f;
+  --el-cold: #8fc4ff;
+  --el-lightning: #efe36c;
+  --el-poison: #79d662;
+  --el-magic: #c99bff;
+  --el-physical: #bcb09a;
+  --font-display: "Grenze Gotisch", "Iowan Old Style", Georgia, "Times New Roman", serif;
+  --font-body: "Alegreya Sans", "Gowun Batang", "Gill Sans", "Trebuchet MS", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --font-label: "Alegreya Sans SC", "Alegreya Sans", "Gill Sans", "Trebuchet MS", sans-serif;
+  --font-code: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --fs-xs: 0.78rem;
+  --fs-s: 0.84rem;
+  --fs-m: 0.94rem;
+  --fs-b: 1rem;
+  --fs-l: 1.1rem;
+  --fs-xl: 1.4rem;
+  --fs-2xl: 2.3rem;
+  --fs-3xl: clamp(2.6rem, 8vw, 4.2rem);
+}
+
+html { background: var(--ground); }
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: var(--fs-b);
+  line-height: 1.45;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+.page {
+  max-width: 78rem;
+  margin-inline: auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 8px 56px;
+}
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+.m { color: var(--magic); }
+.u { color: var(--unique); }
+.r { color: var(--rare); }
+[lang="ko"] { font-family: "Gowun Batang", var(--font-body); }
+button { font-family: inherit; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* ——— Masthead ——— */
+.mast {
+  padding-block: 34px 26px;
+  background: radial-gradient(ellipse 70% 95% at 22% 0%, var(--ember), transparent 72%);
+}
+.eyebrow {
+  margin: 0 0 10px;
+  font: 700 var(--fs-m)/1 var(--font-label);
+  letter-spacing: 0.12em;
+  color: var(--tan);
+}
+h1 {
+  margin: 0 0 14px;
+  font: 700 var(--fs-3xl)/0.95 var(--font-display);
+  color: var(--unique);
+  letter-spacing: 0.01em;
+  text-wrap: balance;
+  text-shadow: 0 2px 0 var(--shade);
+}
+.lede { margin: 0 0 22px; max-width: 64ch; font-size: var(--fs-l); text-wrap: pretty; }
+.mast-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.box {
+  background: var(--slab);
+  border: 1px solid var(--edge);
+  border-radius: 2px;
+  box-shadow: inset 0 1px 0 var(--glint), 0 2px 0 var(--shade);
+  padding: 16px 18px 18px;
+  min-width: 0;
+}
+.box h2 { margin: 0 0 8px; font: 700 var(--fs-l)/1.2 var(--font-label); letter-spacing: 0.08em; color: var(--tan); }
+.box p { margin: 0 0 10px; max-width: 72ch; }
+.box p:last-child { margin-bottom: 0; }
+.rule { font-size: var(--fs-b); }
+.fine { margin: 12px 0 0; padding: 12px 0 0; border-top: 1px solid var(--edge); list-style: none; display: grid; gap: 6px; color: var(--dim); font-size: var(--fs-m); }
+.fine li, .key li { position: relative; padding-left: 15px; }
+.fine li::before, .key li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 0.62em;
+  width: 5px;
+  height: 5px;
+  background: var(--edge-lit);
+  transform: rotate(45deg);
+}
+.key { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; font-size: var(--fs-m); color: var(--dim); }
+.key b { color: var(--text); font-weight: 500; }
+.key code, .foot code { font-family: var(--font-code); font-size: 0.86em; color: var(--tan); }
+.box .totals { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--edge); font-size: var(--fs-m); color: var(--dim); font-variant-numeric: tabular-nums; }
+.box .totals b { color: var(--text); font-weight: 700; }
+
+/* ——— Class strip ——— */
+.bar {
+  margin-left: calc(-1 * max(16px, env(safe-area-inset-left, 0px)));
+  margin-right: calc(-1 * max(16px, env(safe-area-inset-right, 0px)));
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 10px;
+  background: var(--ground);
+  border-bottom: 1px solid var(--edge);
+  z-index: 10;
+}
+.bar-in { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+.tab {
+  appearance: none;
+  min-height: 40px;
+  padding: 9px 12px;
+  font: 700 var(--fs-m)/1 var(--font-label);
+  letter-spacing: 0.05em;
+  color: var(--dim);
+  background: var(--slab);
+  border: 1px solid var(--edge);
+  border-radius: 2px;
+  cursor: pointer;
+}
+.tab:hover { color: var(--text); border-color: var(--edge-lit); }
+.tab[aria-selected="true"] { color: var(--unique); background: var(--slab-lit); border-color: var(--edge-unique); box-shadow: inset 0 -2px 0 var(--unique); }
+.tools { display: flex; gap: 8px; align-items: center; justify-content: flex-end; flex: 1 1 20rem; }
+.find { display: block; flex: 1 1 14rem; max-width: 22rem; }
+.find input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  font: 400 var(--fs-b)/1.2 var(--font-body);
+  color: var(--text);
+  background: var(--slab);
+  border: 1px solid var(--edge);
+  border-radius: 2px;
+}
+.find input::placeholder { color: var(--faint); opacity: 1; }
+.find input:focus { border-color: var(--edge-lit); }
+.lang { display: flex; flex: none; }
+.lang button {
+  min-height: 40px;
+  padding: 0 11px;
+  font: 700 var(--fs-s)/1 var(--font-label);
+  letter-spacing: 0.04em;
+  color: var(--dim);
+  background: var(--slab);
+  border: 1px solid var(--edge);
+  cursor: pointer;
+}
+.lang button:first-child { border-radius: 2px 0 0 2px; }
+.lang button:last-child { border-radius: 0 2px 2px 0; border-left: 0; }
+.lang button[aria-pressed="true"] { color: var(--ground); background: var(--unique); border-color: var(--unique); }
+.hits { margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: var(--fs-s); color: var(--dim); }
+.hits:empty { display: none; }
+.hits button {
+  padding: 3px 8px;
+  font: 500 var(--fs-s)/1.2 var(--font-body);
+  color: var(--tan);
+  background: var(--slab);
+  border: 1px solid var(--edge);
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+/* ——— A class ——— */
+.view { padding-top: 24px; outline: none; }
+.class-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; }
+.class-name { margin: 0; font: 700 var(--fs-2xl)/1 var(--font-display); color: var(--text); }
+.class-name .alt { margin-left: 10px; font: 400 var(--fs-l)/1 var(--font-body); color: var(--dim); }
+.counts { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: var(--fs-m); color: var(--dim); }
+.counts b { color: var(--text); font-variant-numeric: tabular-nums; }
+.jump { padding: 0; font: inherit; color: var(--tan); background: none; border: 0; border-bottom: 1px dotted var(--tan); cursor: pointer; }
+.sec { margin-top: 30px; }
+.sec > h3 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 4px;
+  font: 700 var(--fs-xl)/1.15 var(--font-label);
+  letter-spacing: 0.06em;
+  color: var(--tan);
+}
+.sec > h3::after { content: ""; flex: 1; border-top: 1px solid var(--edge); }
+.sec h4 { margin: 18px 0 8px; font: 700 var(--fs-m)/1.2 var(--font-label); letter-spacing: 0.08em; color: var(--dim); }
+.sec-note { margin: 0 0 14px; max-width: 78ch; font-size: var(--fs-m); color: var(--dim); }
+
+/* Shared bits */
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  font: 500 var(--fs-xs)/1.3 var(--font-label);
+  letter-spacing: 0.04em;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+.code { font: 600 var(--fs-xs)/1.3 var(--font-code); letter-spacing: 0.02em; color: var(--tan); }
+.el { display: inline-flex; align-items: center; gap: 5px; }
+.el::before { content: ""; width: 7px; height: 7px; background: var(--c); transform: rotate(45deg); flex: none; }
+.el-fire { --c: var(--el-fire); }
+.el-cold { --c: var(--el-cold); }
+.el-lightning { --c: var(--el-lightning); }
+.el-poison { --c: var(--el-poison); }
+.el-magic { --c: var(--el-magic); }
+.el-physical { --c: var(--el-physical); }
+
+/* ——— The game's skill tree panel (T): D2's art in its 320 × 432 frame, each icon on the slot the game gives it.
+   Everything inside is placed in the art's own pixels as percentages, and sized by the panel's width (cqw). ——— */
+.d2wrap { position: relative; display: grid; gap: 14px; align-items: start; }
+.d2pages { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.d2page {
+  position: relative;
+  width: 100%;
+  max-width: 440px;
+  aspect-ratio: 320 / 432;
+  container-type: inline-size;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+}
+.d2slot { position: absolute; width: 15%; height: 11.1111%; background-repeat: no-repeat; cursor: pointer; }
+.d2slot.evo { outline: 1px solid var(--unique); outline-offset: -1px; }
+.d2lvl,
+.d2code { position: absolute; pointer-events: none; }
+/* Where D2 draws a skill's level: the frame's notch right of the icon's foot (style.css .tree-slot .level). */
+.d2lvl { left: 104.1667%; top: 75%; width: 29.1667%; text-align: center; font: 700 3.3cqw/1 var(--font-label); color: var(--d2-white); text-shadow: 0 1px 0 var(--shade); }
+.d2slot.evo .d2lvl { color: var(--unique); }
+.d2code { left: 50%; top: 100%; margin-top: 0.35cqw; transform: translateX(-50%); padding: 0.1cqw 0.7cqw; font: 600 2.55cqw/1.2 var(--font-code); color: var(--tan); background: var(--d2-ink); white-space: nowrap; }
+.d2tab {
+  position: absolute;
+  left: 72.5%;
+  width: 26.25%;
+  height: 24.537%;
+  display: grid;
+  place-items: center;
+  padding: 0 1cqw;
+  border: 0;
+  background: none;
+  font: 700 3.6cqw/1.15 var(--font-label);
+  letter-spacing: 0.02em;
+  color: var(--d2-grey);
+  white-space: pre-line;
+  text-align: center;
+  cursor: pointer;
+}
+.d2tab.open { color: var(--d2-white); cursor: default; }
+.d2tab:not(.open):hover { color: var(--text); }
+.d2box {
+  position: absolute;
+  z-index: 30;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(330px, 100%);
+  display: grid;
+  gap: 3px;
+  padding: 9px 13px;
+  background: var(--d2-ink-strong);
+  border: 1px solid var(--edge);
+  font-size: var(--fs-s);
+  line-height: 1.35;
+  text-align: center;
+  pointer-events: none;
+}
+.d2box b { font-size: var(--fs-b); }
+.d2box .w { color: var(--d2-white); }
+.d2box .g { color: var(--d2-grey); }
+.d2box .grn { color: var(--d2-green); }
+.d2box .red { color: var(--red); }
+.d2box .code { margin-top: 3px; }
+.d2notes { margin: 0; padding: 0; list-style: none; display: grid; gap: 7px; max-width: 92ch; font-size: var(--fs-m); color: var(--dim); }
+.d2notes li { position: relative; padding-left: 15px; }
+.d2notes li::before { content: ""; position: absolute; left: 2px; top: 0.62em; width: 5px; height: 5px; background: var(--edge-lit); transform: rotate(45deg); }
+.d2notes li[data-refs] { cursor: pointer; }
+.d2notes li[data-refs]:hover, .d2notes li.pinned { color: var(--text); }
+
+/* ——— Evolution paths ——— */
+.paths { display: grid; gap: 0; }
+.chain { padding-block: 10px; }
+.chain + .chain { border-top: 1px solid var(--edge); }
+.path { display: flex; flex-wrap: wrap; align-items: stretch; row-gap: 8px; }
+.step { display: flex; align-items: stretch; }
+.node {
+  box-sizing: border-box;
+  width: 12.5rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 10px;
+  background: var(--slab);
+  border: 1px solid var(--edge);
+  border-radius: 2px;
+  box-shadow: inset 0 1px 0 var(--glint);
+  cursor: pointer;
+}
+.node.evo { border-color: var(--edge-unique); }
+.node .nm { font-weight: 700; font-size: var(--fs-b); line-height: 1.2; color: var(--magic); }
+.node.evo .nm { color: var(--unique); }
+.arrow {
+  box-sizing: border-box;
+  width: 8.5rem;
+  display: grid;
+  grid-template-rows: 1fr auto 1fr;
+  grid-template-areas: "cat" "shaft" "need";
+  justify-items: center;
+  padding: 4px 9px;
+  text-align: center;
+  cursor: pointer;
+}
+.arrow .cat { grid-area: cat; align-self: end; font-size: var(--fs-s); font-weight: 500; line-height: 1.15; color: var(--rare); }
+.arrow .shaft { grid-area: shaft; position: relative; width: 100%; height: 9px; margin-block: 5px; }
+.arrow .shaft::before { content: ""; position: absolute; left: 0; right: 7px; top: 4px; border-top: 1px solid var(--edge-lit); }
+.arrow .shaft::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 0;
+  border-style: solid;
+  border-width: 4.5px 0 4.5px 8px;
+  border-color: transparent transparent transparent var(--edge-lit);
+}
+.arrow .lower { grid-area: need; align-self: start; display: grid; gap: 1px; font-size: var(--fs-xs); line-height: 1.2; color: var(--dim); }
+.arrow .late { color: var(--faint); }
+.gone { margin: 7px 0 0; font-size: var(--fs-s); color: var(--dim); }
+.gone b { margin-right: 6px; }
+.gone b, .gone-mark { color: var(--red); font-weight: 700; }
+.none { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: var(--fs-s); color: var(--dim); }
+.chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+  padding: 4px 8px;
+  font-size: var(--fs-m);
+  color: var(--magic);
+  background: var(--slab);
+  border: 1px solid var(--edge);
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+/* ——— Skill trees: columns by tree, rows by required level ——— */
+.trees { display: grid; grid-template-columns: 3.4rem repeat(3, minmax(0, 1fr)); gap: 8px 12px; }
+.trees > * { grid-row: var(--row); grid-column: var(--col); }
+.tree-head {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  padding: 4px 0 7px;
+  border-bottom: 1px solid var(--edge);
+  font: 700 var(--fs-b)/1.2 var(--font-label);
+  letter-spacing: 0.04em;
+  color: var(--text);
+}
+.letter { font: 700 var(--fs-xl)/1 var(--font-display); color: var(--tan); }
+.lvl { padding-top: 8px; text-align: right; font: 700 var(--fs-xs)/1.1 var(--font-label); letter-spacing: 0.08em; color: var(--faint); }
+.lvl b { display: block; font: 700 var(--fs-xl)/1 var(--font-display); letter-spacing: 0; color: var(--dim); font-variant-numeric: tabular-nums; }
+.cell { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.card {
+  box-sizing: border-box;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 9px 11px 10px;
+  background: var(--slab);
+  border: 1px solid var(--edge);
+  border-radius: 2px;
+  box-shadow: inset 0 1px 0 var(--glint), 0 1px 0 var(--shade);
+  cursor: pointer;
+}
+.card.evolved { border-color: var(--edge-unique); }
+.card.passive { border-color: var(--edge-rare); }
+.card .nm { font-weight: 700; font-size: var(--fs-l); line-height: 1.15; color: var(--magic); }
+.card.evolved .nm { color: var(--unique); }
+.card.passive .nm { color: var(--rare); }
+.desc { margin: 2px 0 0; font-size: var(--fs-m); line-height: 1.4; overflow-wrap: anywhere; }
+.syn { margin: 0; font-size: var(--fs-s); line-height: 1.35; color: var(--dim); }
+.syn .lbl { color: var(--faint); }
+.badges { margin: 4px 0 0; padding: 7px 0 0; border-top: 1px solid var(--edge); list-style: none; display: grid; gap: 4px; font-size: var(--fs-s); line-height: 1.35; color: var(--dim); }
+.badges .ar { color: var(--faint); margin-right: 3px; }
+.b-gone, .b-cav { color: var(--red); }
+.nocat { margin: 0; font-size: var(--fs-s); color: var(--faint); }
+/* Skill modifiers (HOR-2581): a skill's options under its card, each name in the game's gold, its lean in blue. */
+.mods { margin: 4px 0 0; padding: 7px 0 0; border-top: 1px solid var(--edge); font-size: var(--fs-s); line-height: 1.35; }
+.mods .lbl { color: var(--faint); }
+.mods ul { margin: 3px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.mods .mn { color: var(--unique); }
+.mods .lean { color: var(--magic); }
+.mods .md { color: var(--dim); }
+.desc .lbl { margin-right: 4px; font: 700 var(--fs-xs)/1 var(--font-label); letter-spacing: 0.06em; color: var(--faint); }
+/* Every level, opened on demand: the game's line per level, the numbers that changed from the level before marked. */
+.lv { margin: 4px 0 0; padding: 6px 0 0; border-top: 1px solid var(--edge); font-size: var(--fs-s); line-height: 1.35; }
+.lv summary { cursor: pointer; color: var(--tan); font: 700 var(--fs-xs)/1.4 var(--font-label); letter-spacing: 0.06em; }
+.lv summary:hover { color: var(--text); }
+.lv table { width: 100%; margin-top: 6px; border-collapse: collapse; table-layout: fixed; }
+.lv th { text-align: left; font: 700 var(--fs-xs)/1.2 var(--font-label); letter-spacing: 0.04em; color: var(--faint); padding: 0 4px 3px 0; }
+.lv td { vertical-align: top; padding: 3px 4px 3px 0; border-top: 1px solid var(--edge); color: var(--dim); overflow-wrap: anywhere; }
+.lv td.n { font-variant-numeric: tabular-nums; color: var(--text); }
+.lv .c-lvl { width: 2.2em; }
+.lv .c-cd { width: 5em; }
+.lv mark { padding: 0 1px; color: var(--ground); background: var(--unique); border-radius: 1px; }
+.lv .syn { margin-top: 6px; }
+.lv .syn ul { margin: 2px 0 0; padding: 0; list-style: none; display: grid; gap: 2px; color: var(--text); }
+/* What's new since the published version: a closed list per class. */
+.news { margin-top: 14px; }
+.news-note { color: var(--dim); font-size: var(--fs-m); }
+.news-group { border-top: 1px solid var(--edge); padding-block: 6px; }
+.news-group summary { cursor: pointer; font-size: var(--fs-m); color: var(--dim); }
+.news-group summary b { color: var(--text); font-family: var(--font-label); letter-spacing: 0.04em; margin-right: 6px; }
+.news-group ul { margin: 6px 0 4px; padding: 0; list-style: none; display: grid; gap: 7px; font-size: var(--fs-s); }
+.news-group li { display: grid; gap: 1px; overflow-wrap: anywhere; }
+.news-group .what { color: var(--tan); }
+.news-group .was { color: var(--faint); }
+.news-group .now { color: var(--text); }
+.news-text { margin: 4px 0 0 12px; }
+.news-text summary { font-size: var(--fs-s); color: var(--tan); }
+.news-group .lbl { margin-right: 4px; font: 700 var(--fs-xs)/1 var(--font-label); letter-spacing: 0.06em; color: var(--faint); }
+
+/* ——— Passives ——— */
+.pgrid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); }
+
+/* ——— Oddities ——— */
+.odd-groups { display: grid; gap: 16px 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); }
+.odd-group h4 { margin: 0 0 6px; font: 700 var(--fs-m)/1.3 var(--font-label); letter-spacing: 0.04em; color: var(--text); }
+.odd-group ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+.odd-group li { position: relative; padding: 4px 8px 4px 21px; font-size: var(--fs-m); color: var(--dim); border-radius: 2px; cursor: pointer; }
+.odd-group li::before { content: ""; position: absolute; left: 8px; top: 0.85em; width: 5px; height: 5px; background: var(--red); transform: rotate(45deg); }
+.odd-group li:hover, .odd-group li.pinned { color: var(--text); background: var(--slab); }
+
+/* ——— Lighting a path, and search ——— */
+.view [data-ref] { transition: opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease; }
+.view.searching [data-ref]:not(.match) { opacity: 0.28; }
+.view.searching .match { border-color: var(--tan); }
+.view.lighting [data-ref]:not(.lit) { opacity: 0.24; }
+.view.lighting [data-ref].lit { opacity: 1; }
+.view.lighting .lit:is(.card, .node, .chip) { background: var(--slab-lit); border-color: var(--edge-lit); }
+.view.lighting .d2slot.lit { box-shadow: 0 0 0 2px var(--focus); }
+.view.searching .d2slot.match { box-shadow: 0 0 0 2px var(--tan); }
+.view .pinned { outline: 1px solid var(--focus); outline-offset: 1px; }
+
+/* ——— Footer ——— */
+.foot { margin-top: 46px; padding-top: 14px; border-top: 1px solid var(--edge); font-size: var(--fs-s); color: var(--faint); }
+.foot p { margin: 0 0 6px; max-width: 96ch; }
+
+/* ——— Widths ——— */
+@media (min-width: 760px) {
+  .bar { position: sticky; top: env(safe-area-inset-top, 0px); }
+}
+@media (max-width: 880px) {
+  .mast-grid { grid-template-columns: minmax(0, 1fr); }
+}
+/* Narrower than three pages side by side: one page at a time, its tabs turn it, as in the game. */
+@media (max-width: 999px) {
+  .d2pages { grid-template-columns: minmax(0, 1fr); }
+  .d2page:not(.shown) { display: none; }
+}
+@media (min-width: 700px) and (max-width: 999px) {
+  .d2wrap { grid-template-columns: minmax(0, 440px) minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .tools { flex-basis: 100%; }
+  .find { max-width: none; }
+  .trees { grid-template-columns: minmax(0, 1fr); }
+  .trees > * { grid-row: auto; grid-column: 1; order: var(--ord); }
+  .lvl, .cell.empty { display: none; }
+  .tree-head { margin-top: 12px; }
+  .cell::before { content: attr(data-lvl); font: 700 var(--fs-xs)/1.2 var(--font-label); letter-spacing: 0.1em; color: var(--faint); }
+}
+@media (max-width: 600px) {
+  .path, .step { flex-direction: column; }
+  .node { width: 100%; }
+  .arrow {
+    width: 100%;
+    grid-template-rows: auto auto;
+    grid-template-columns: 22px minmax(0, 1fr);
+    grid-template-areas: "shaft cat" "shaft need";
+    justify-items: start;
+    column-gap: 8px;
+    padding: 5px 0 5px 12px;
+    text-align: left;
+  }
+  .arrow .cat { align-self: end; }
+  .arrow .shaft { width: 9px; height: auto; min-height: 34px; margin: 0; justify-self: center; }
+  .arrow .shaft::before { left: 4px; right: auto; top: 0; bottom: 7px; border-top: 0; border-left: 1px solid var(--edge-lit); }
+  .arrow .shaft::after { left: 0; right: auto; top: auto; bottom: 0; border-width: 8px 4.5px 0 4.5px; border-color: var(--edge-lit) transparent transparent transparent; }
+  .class-name .alt { display: block; margin: 6px 0 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}
+</style>
+
+<div class="page">
+  <header class="mast">
+    <p class="eyebrow">D2 Survivors · build {{BUILD}}</p>
+    <h1>Skill Evolutions</h1>
+    <p class="lede">Every skill and passive of the seven classes, how each skill evolves (the path, the catalyst passive and the levels each step needs), what it does at every level and its modifier options. Generated from the game’s code, so every name, level and link is the game’s own.</p>
+    <div class="mast-grid">
+      <section class="box" aria-labelledby="rule-h">
+        <h2 id="rule-h">How a skill evolves</h2>
+        <p class="rule">A skill evolves once it is at its max level, you hold its catalyst passive (one level is enough), and your character has reached the evolution’s required level or the catalyst’s, whichever is higher. The next chest you open then turns it into the evolution, in the same slot and with a single level. After that the base skill can be learned again as a new skill that never evolves, except on paths marked <b class="gone-mark">Base gone</b>.</p>
+        <ul class="fine">
+          <li>Only learned levels count toward max, from level-ups and chests; +skills from gear or from “+1 to a tree” cards don’t.</li>
+          <li>A chest evolves one ready skill at a time, and a chest that evolves one gives no level-ups.</li>
+          <li>Evolutions never show up on level-up cards. An evolution can evolve again; each step needs its own catalyst.</li>
+          <li>Level-ups offer the catalysts and skill levels you need for an evolution more often, and your last free passive slots are kept for those catalysts until each has been open for 3 levels.</li>
+          <li>With every skill slot full, a level-up can offer a late skill (level 18 or more) in place of an early one of its tree; it never replaces an evolution or a skill whose catalyst you hold.</li>
+          <li>Slots: 6 skills and 6 passives on Normal, 8 of each on Nightmare, 10 in Hell.</li>
+        </ul>
+        <h2 id="mod-h">Skill modifiers</h2>
+        <p class="rule">Every skill has three modifier options (a few have two), and so do the Paladin’s auras. Turning one on takes a modifier point; another option of the same skill takes the same point, and you can take a point back at any time. {{MOD_POINTS}} Points are kept through Akara’s start over. Spend them in the skill tree (T): click a skill to see its options.</p>
+      </section>
+      <section class="box" aria-labelledby="key-h">
+        <h2 id="key-h">Reading the page</h2>
+        <ul class="key">
+          <li>Names wear Diablo II’s item colours, as the game shows them: <span class="m">blue</span> for skills, <span class="u">gold</span> for evolutions, <span class="r">yellow</span> for passives.</li>
+          <li><b>req</b> is the required character level, <b>max</b> the skill’s max level. An arrow names the catalyst and the level the step opens at.</li>
+          <li>Each skill has a code to cite it: class, tree letter, then its place in that tree by required level and name. <code>SOR-F3</code> is the Sorceress’s third Fire skill. <code>P</code> marks a passive (<code>SOR-P2</code>); <code>ALL-P1</code> to <code>ALL-P5</code> are the five every class shares. Codes are for build {{BUILD}}.</li>
+          <li>Hover, focus or tap a skill to light its whole path and catalysts; tap again to clear.</li>
+          <li>Each card gives the level-1 line and the max-level line. <b>Every level</b> opens a table of each level’s line and recharge, the numbers that changed from the level before marked, and the skill’s synergies.</li>
+          <li>Under each skill, its <span class="u">modifiers</span>: what each does, and <span class="m">better against packs</span> or <span class="m">bosses</span> where it leans one way.</li>
+          <li>Search finds skills, passives and modifiers by name, code or description, in English and 한국어. <b>EN</b> and <b lang="ko">한국어</b> switch the names, descriptions and modifiers.</li>
+        </ul>
+        <p class="totals">{{TOTALS}}</p>
+      </section>
+    </div>
+    {{WHATS_NEW}}
+  </header>
+
+  <nav class="bar" aria-label="Classes and search">
+    <div class="bar-in">
+      <div class="tabs" id="tabs" role="tablist" aria-label="Class">{{TABS}}</div>
+      <div class="tools">
+        <label class="find"><span class="sr">Find a skill, passive, modifier, code or text</span><input id="q" type="search" placeholder="Find a skill, modifier, code or text" autocomplete="off" spellcheck="false"></label>
+        <div class="lang" role="group" aria-label="Language">
+          <button type="button" id="lang-en" aria-pressed="true">EN</button>
+          <button type="button" id="lang-ko" aria-pressed="false" lang="ko">한국어</button>
+        </div>
+      </div>
+    </div>
+    <p class="hits" id="hits" aria-live="polite"></p>
+  </nav>
+
+  <main class="view" id="view" role="tabpanel" tabindex="-1"></main>
+
+  <footer class="foot">
+    <p>Generated from the game’s code on <code>main</code> at commit <code>{{COMMIT_SHORT}}</code> (build {{BUILD}}, {{DATE}}): the class kits, the shared passives, the required levels, the skill trees and the Korean names in <code>ko.json</code>. Descriptions are the game’s own line for each level, recharges its seconds between casts before Faster Cast Rate, synergies the per-level bonus the game applies, and the 한국어 text is <code>ko.json</code>’s, English where it has none. The skill tree’s art and icons are Diablo II’s, © Blizzard Entertainment, from the game’s files.</p>
+    <p>{{CHECKS}}</p>
+  </footer>
+</div>
+
+<script type="application/json" id="evo-data">{{DATA}}</script>
+<script>
+(() => {
+  'use strict';
+  const DATA = JSON.parse(document.getElementById('evo-data').textContent);
+  const CLASSES = DATA.classes;
+  const view = document.getElementById('view');
+  const tabs = document.getElementById('tabs');
+  const search = document.getElementById('q');
+  const hits = document.getElementById('hits');
+  const langEn = document.getElementById('lang-en');
+  const langKo = document.getElementById('lang-ko');
+  const LANG_KEY = 'd2s-evolutions-lang';
+  const ELEMENTS = { fire: 'Fire', cold: 'Cold', lightning: 'Lightning', poison: 'Poison', magic: 'Magic', physical: 'Physical' };
+  const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  let lang = 'en';
+  try {
+    if (localStorage.getItem(LANG_KEY) === 'ko') lang = 'ko';
+  } catch (e) {
+    // No storage: English.
+  }
+  let current = null;
+  let pinned = null;
+
+  const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+  const norm = (s) => String(s || '').toLowerCase().replace(/\s+/g, '');
+  const place = (code) => Number((/(\d+)$/.exec(code) || [0, 0])[1]);
+  const byCode = (a, b) => place(a.code) - place(b.code);
+
+  for (const c of CLASSES) {
+    c.S = new Map(c.skills.map((s) => [s.id, s]));
+    c.P = new Map(c.passives.map((p) => [p.id, p]));
+    // Each path's members: its skills, its steps ("from~into") and its catalysts.
+    c.pathSets = c.chains.map((ch) => {
+      const set = new Set();
+      ch.steps.forEach((st, i) => {
+        set.add(st.id);
+        if (i > 0) {
+          set.add(ch.steps[i - 1].id + '~' + st.id);
+          set.add(st.via.p);
+        }
+      });
+      return set;
+    });
+  }
+  const thing = (c, id) => c.S.get(id) || c.P.get(id) || null;
+  const nameHtml = (x) => (lang === 'ko' && x.ko ? `<span lang="ko">${esc(x.ko)}</span>` : esc(x.name));
+  /** A line in the language shown: its Korean where ko.json has it, else the English. */
+  const lineHtml = (en, ko) => (lang === 'ko' && ko ? `<span lang="ko">${esc(ko)}</span>` : esc(en));
+  const otherName = (x) => (lang === 'ko' ? x.name : x.ko || '');
+  const tone = (s) => (s.evolved ? 'u' : 'm');
+  const elHtml = (el) => `<span class="el el-${esc(el)}">${esc(ELEMENTS[el] || el)}</span>`;
+  const titleAttr = (x) => (otherName(x) ? ` title="${esc(otherName(x))}"` : '');
+
+  // ——— Rendering ———
+  function tabsHtml() {
+    return CLASSES.map((c) => {
+      const on = c === current;
+      return `<button type="button" class="tab" role="tab" id="tab-${c.id}" data-cls="${c.id}" aria-controls="view" aria-selected="${on}" tabindex="${on ? 0 : -1}">${nameHtml(c)}</button>`;
+    }).join('');
+  }
+
+  function headHtml(c) {
+    const n = c.counts;
+    const other = otherName(c);
+    const odd = c.odd.length ? `<li><button type="button" class="jump" data-jump="odd-sec">${c.odd.length} kinds of oddity in the data</button></li>` : '';
+    return `<header class="class-head">
+      <h2 class="class-name">${nameHtml(c)}${other ? `<span class="alt"${lang === 'ko' ? '' : ' lang="ko"'}>${esc(other)}</span>` : ''}</h2>
+      <ul class="counts">
+        <li><b>${n.base}</b> base skills</li>
+        <li><b>${n.evolutions}</b> evolutions on <b>${n.chains}</b> paths</li>
+        <li><b>${n.noEvolution}</b> skills that don’t evolve</li>
+        <li><b>${n.ownPassives}</b> class passives, <b>${n.ownCatalysts}</b> of them catalysts</li>
+        <li><b>${n.sharedCatalysts}</b> of 5 shared passives are catalysts here</li>
+        ${odd}
+      </ul>
+    </header>`;
+  }
+
+  // ——— The game's skill tree panel (T) ———
+  const GEO = DATA.geo;
+  const pct = (v, of) => `${((v / of) * 100).toFixed(4)}%`;
+  /** The page a narrow screen shows; wide ones show all three. */
+  let treePage = 1;
+
+  function labelHtml(c, page) {
+    const ko = c.panel.labelsKo[page - 1];
+    return lang === 'ko' && ko ? `<span lang="ko">${esc(ko)}</span>` : esc(c.panel.labels[page - 1]);
+  }
+
+  function slotHtml(c, s) {
+    const x = thing(c, s.id);
+    const n = c.panel.sprite.count;
+    const left = GEO.tree.left + (s.column - 1) * GEO.tree.stepX;
+    const top = GEO.tree.tops[s.row - 1];
+    const evo = c.S.has(s.id) && !!x.evolved;
+    const label = `${lang === 'ko' && x.ko ? x.ko : x.name}, required level ${x.req}, ${x.code}${evo ? ', evolution' : ''}`;
+    const style = [
+      `left:${pct(left, GEO.w)}`,
+      `top:${pct(top, GEO.h)}`,
+      `background-image:url('${c.panel.sprite.file}')`,
+      `background-size:${n * 100}% 100%`,
+      `background-position:${n > 1 ? ((s.i / (n - 1)) * 100).toFixed(4) : 0}% 0`,
+    ].join(';');
+    return `<div class="d2slot${evo ? ' evo' : ''}" data-ref="${s.id}" data-id="${s.id}" data-tip="${s.id}" tabindex="0" role="button" aria-label="${esc(label)}" style="${style}"><span class="d2lvl" aria-hidden="true">${x.req}</span><span class="d2code" aria-hidden="true">${esc(x.code)}</span></div>`;
+  }
+
+  function panelHtml(c) {
+    const pages = [1, 2, 3].map((page) => {
+      const tabs = GEO.tabs
+        .map((t) => `<button type="button" class="d2tab${t.page === page ? ' open' : ''}" data-tab="${t.page}" aria-pressed="${t.page === page}" style="top:${pct(t.top, GEO.h)}">${labelHtml(c, t.page)}</button>`)
+        .join('');
+      const slots = c.panel.slots.filter((s) => s.page === page).map((s) => slotHtml(c, s)).join('');
+      // The page's art over the tab strip, as the game stacks them (d2hud.ts renderTree: tabs, then the page).
+      const art = `background-image:url('${c.panel.pages[page - 1]}'),url('${c.panel.tabs}')`;
+      return `<div class="d2page${page === treePage ? ' shown' : ''}" data-page="${page}" role="group" aria-label="${esc(c.trees[page - 1].name)}" style="${art}">${tabs}${slots}</div>`;
+    });
+    const notes = c.panel.notes.map((n) => `<li${n.refs.length ? ` tabindex="0" data-refs="${esc(n.refs.join(' '))}"` : ''}>${esc(n.text)}</li>`).join('');
+    return `<section class="sec" aria-labelledby="h-panel">
+      <h3 id="h-panel">Skill tree</h3>
+      <p class="sec-note">The game’s skill tree panel (T) with Diablo II’s art, every skill and passive on the slot the game gives it. The number by an icon is its required level, gold marks an evolution, and the code under it is the one on its card. Hover, focus or tap an icon for its details; on a narrow screen the tabs turn the page.</p>
+      <div class="d2wrap">
+        <div class="d2pages">${pages.join('')}</div>
+        ${notes ? `<ul class="d2notes">${notes}</ul>` : ''}
+        <div class="d2box" role="tooltip" hidden></div>
+      </div>
+    </section>`;
+  }
+
+  /** The hover box's lines, in the game's words for a tree slot (d2hud.ts unlearnedLines, evolvesFrom, synergyLines). */
+  function tipHtml(c, id) {
+    const x = thing(c, id);
+    if (!x) return '';
+    const skill = c.S.has(id);
+    const L = [`<b class="${skill ? tone(x) : 'r'}">${nameHtml(x)}</b>`, `<span class="w">Required Level: ${x.req}</span>`];
+    if (skill && x.first) L.push(`<span class="g">Opens at level 1 as the class’s first card; D2’s required level is ${x.reqD2}</span>`);
+    if (skill) {
+      for (const f of x.from || []) {
+        const base = c.S.get(f);
+        L.push(`<span class="g">Evolves from ${nameHtml(base)} with ${nameHtml(c.P.get(base.evo.p))}</span>`);
+      }
+      L.push(`<span class="w">${lineHtml(x.lv[0].t, x.lv[0].k)}</span>`);
+      if (x.caveat) L.push(`<span class="red">${esc(x.caveat)}</span>`);
+      if (x.evo) {
+        const needs = [x.max > 1 ? `max ${x.max}` : '', nameHtml(c.P.get(x.evo.p)), `from level ${x.evo.opens}`].filter(Boolean).join(', ');
+        L.push(`<span><span class="u">Evolves into ${nameHtml(c.S.get(x.evo.into))}:</span> <span class="w">${needs}</span></span>`);
+        if (x.evo.keeps && !x.evolved) L.push('<span class="red">Can’t be learned again once it evolves</span>');
+      }
+      if (x.synHover) L.push(`<span class="grn">${nameHtml(x)} Receives Bonuses From:</span>`, ...x.synHover.map((t, i) => `<span class="w">${lineHtml(t, x.synHoverKo[i])}</span>`));
+      if (x.mods) L.push(`<span class="u">Modifiers: ${x.mods.map(nameHtml).join(', ')}</span>`);
+    } else {
+      L.push(`<span class="w">${lineHtml(x.desc, x.dk)}</span>`);
+      if (x.mods) L.push(`<span class="u">Modifiers: ${x.mods.map(nameHtml).join(', ')}</span>`);
+      for (const k of x.cat || []) L.push(`<span class="u">Evolves ${nameHtml(c.S.get(k.from))} into ${nameHtml(c.S.get(k.into))}</span>`);
+      if (!(x.cat || []).length) L.push('<span class="g">No evolution needs it</span>');
+    }
+    const slot = c.panel.slots.find((s) => s.id === id);
+    if (slot && !slot.d2) L.push('<span class="g">Not on D2’s grid: the game gives it a free slot</span>');
+    L.push(`<span class="code">${esc(x.code)}</span>`);
+    return L.join('');
+  }
+
+  /** Shows the hover box over (or under) a tree icon, inside the panel's width. */
+  function showTip(el) {
+    const wrap = el && el.closest ? el.closest('.d2wrap') : null;
+    const box = wrap && wrap.querySelector('.d2box');
+    if (!box) return;
+    box.innerHTML = tipHtml(current, el.getAttribute('data-tip'));
+    box.hidden = false;
+    const w = wrap.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    const bar = document.querySelector ? document.querySelector('.bar') : null;
+    const ceiling = bar ? Math.max(0, bar.getBoundingClientRect().bottom) : 0;
+    const bw = box.offsetWidth;
+    const bh = box.offsetHeight;
+    const left = Math.max(0, Math.min(r.left - w.left + r.width / 2 - bw / 2, w.width - bw));
+    const above = r.top - bh - 8 >= ceiling;
+    box.style.left = `${Math.round(left)}px`;
+    box.style.top = `${Math.round(above ? r.top - w.top - bh - 8 : r.bottom - w.top + 8)}px`;
+  }
+  function hideTip() {
+    view.querySelectorAll('.d2box').forEach((b) => {
+      b.hidden = true;
+    });
+  }
+  const tipOf = (node) => (node && node.closest ? node.closest('[data-tip]') : null);
+  function tipFor(node) {
+    const tip = tipOf(node);
+    if (tip) showTip(tip);
+    else hideTip();
+  }
+  /** A narrow screen's page: the tab's, as the game turns it. */
+  function showPage(page) {
+    treePage = page;
+    view.querySelectorAll('.d2page').forEach((p) => p.classList.toggle('shown', Number(p.getAttribute('data-page')) === page));
+    pin(null);
+    hideTip();
+  }
+
+  function nodeHtml(c, s) {
+    const first = s.first ? ` title="Opens at level 1 as the class’s first card; D2’s required level is ${s.reqD2}"` : titleAttr(s);
+    return `<div class="node ${s.evolved ? 'evo' : 'base'}" data-ref="${s.id}" data-id="${s.id}" tabindex="0"${first}>
+      <span class="nm">${nameHtml(s)}</span>
+      <span class="meta"><span class="code">${esc(s.code)}</span><span>req ${s.req}</span>${s.evolved ? '' : `<span>max ${s.max}</span>`}${elHtml(s.el)}</span>
+    </div>`;
+  }
+
+  function arrowHtml(c, from, st) {
+    const base = c.S.get(from);
+    const into = c.S.get(st.id);
+    const p = c.P.get(st.via.p);
+    // The game's own line (upgrades.ts evolutionLine): "Evolves into Fire Ball: max 8/8, Warmth, from level 12".
+    const needs = [base.max > 1 ? `max ${base.max}` : '', p.name, `from level ${st.via.opens}`].filter(Boolean).join(', ');
+    const late = base.max > 1 && st.via.maxed > st.via.opens ? `<span class="late">${nameHtml(base)} maxes at ${st.via.maxed}</span>` : '';
+    return `<div class="arrow" data-ref="${from}~${st.id}" data-id="${p.id}" title="${esc(`${base.name} evolves into ${into.name}: ${needs}`)}">
+      <span class="cat">${nameHtml(p)}</span>
+      <span class="shaft" aria-hidden="true"></span>
+      <span class="lower"><span>from level ${st.via.opens}</span>${late}</span>
+    </div>`;
+  }
+
+  function pathsHtml(c) {
+    const rows = c.chains.map((ch) => {
+      const parts = ch.steps.map((st, i) => (i === 0 ? nodeHtml(c, c.S.get(st.id)) : `<div class="step">${arrowHtml(c, ch.steps[i - 1].id, st)}${nodeHtml(c, c.S.get(st.id))}</div>`));
+      const root = c.S.get(ch.root);
+      const gone = ch.returns ? '' : `<p class="gone"><b>Base gone</b>${nameHtml(root)} can’t be learned again once it evolves.</p>`;
+      return `<div class="chain"><div class="path">${parts.join('')}</div>${gone}</div>`;
+    });
+    const none = c.none.map((id) => c.S.get(id)).map((s) => `<span class="chip" data-ref="${s.id}" data-id="${s.id}" tabindex="0"${titleAttr(s)}>${nameHtml(s)}<span class="code">${esc(s.code)}</span></span>`);
+    return `<section class="sec" aria-labelledby="h-paths">
+      <h3 id="h-paths">Evolution paths</h3>
+      <p class="sec-note">One row per path. Each arrow names the catalyst passive and the character level the step opens at; the skill before it must be at its max level.</p>
+      <div class="paths">${rows.join('')}</div>
+      ${none.length ? `<div class="none"><span>Don’t evolve:</span>${none.join('')}</div>` : ''}
+    </section>`;
+  }
+
+  /** A level's line with the numbers that differ from the level before's marked, number by number in order. */
+  const NUM = /(\d+(?:\.\d+)?)/;
+  function marked(text, prev) {
+    const parts = String(text).split(NUM);
+    const before = prev == null ? null : String(prev).split(NUM).filter((_, i) => i % 2);
+    let n = 0;
+    return parts.map((part, i) => (i % 2 === 0 ? esc(part) : before && before[n++] !== part ? `<mark>${part}</mark>` : part)).join('');
+  }
+  const seconds = (cd) => (typeof cd === 'number' ? `${Number(cd.toFixed(2))} s` : '—');
+  /**
+   * Every level of a skill or passive, closed until opened: the game's line at each level, a skill's recharge
+   * (cooldown(level), before Faster Cast Rate) and its synergies (synergyLines), each source's bonus per level.
+   */
+  function levelsHtml(x, skill) {
+    const ko = lang === 'ko';
+    const rows = x.lv.map((l, i) => {
+      const prev = x.lv[i - 1];
+      const useKo = ko && l.k && (!prev || prev.k);
+      const text = marked(useKo ? l.k : l.t, prev ? (useKo ? prev.k : prev.t) : null);
+      const cd = seconds(l.cd);
+      const cdCell = skill ? `<td class="n">${prev && seconds(prev.cd) !== cd ? `<mark>${cd}</mark>` : cd}</td>` : '';
+      return `<tr class="r"><td class="n">${i + 1}</td>${cdCell}<td${useKo ? ' lang="ko"' : ''}>${text}</td></tr>`;
+    });
+    const syn = skill && x.synHover ? `<div class="syn"><span class="lbl">Receives bonuses from</span><ul>${x.synHover.map((t, i) => `<li>${lineHtml(t, x.synHoverKo[i])}</li>`).join('')}</ul></div>` : '';
+    const head = `<tr><th class="c-lvl">Lvl</th>${skill ? '<th class="c-cd">Recharge</th>' : ''}<th>${skill ? 'What it does' : 'What it gives'}</th></tr>`;
+    const what = [x.lv.length > 1 ? `Every level, 1 to ${x.lv.length}` : 'Its level', skill ? 'recharge' : '', syn ? 'synergies' : ''].filter(Boolean).join(', ');
+    return `<details class="lv"><summary>${what}</summary><table data-rows="${x.id}"><thead>${head}</thead><tbody>${rows.join('')}</tbody></table>${syn}</details>`;
+  }
+  /** The level-1 line, and the max level's where it has more than one. */
+  function descHtml(first, last, max) {
+    const one = `<p class="desc">${max > 1 ? '<span class="lbl">Level 1</span>' : ''}${lineHtml(first.t, first.k)}</p>`;
+    return max > 1 ? `${one}<p class="desc max" data-max="${max}"><span class="lbl">Level ${max}</span>${lineHtml(last.t, last.k)}</p>` : one;
+  }
+
+  /** The game's lean lines (d2hud.ts LEAN_LINES): an even option says none. */
+  const LEAN = { horde: 'Better against packs', boss: 'Better against bosses' };
+  /** A skill's or aura's modifier options (HOR-2581), as the skill tree's chooser lists them. */
+  function modsHtml(x) {
+    if (!x.mods) return '';
+    const items = x.mods.map((m) => `<li><span class="mn">${nameHtml(m)}</span>${LEAN[m.lean] ? ` <span class="lean">· ${LEAN[m.lean]}</span>` : ''}<br><span class="md">${lineHtml(m.d, m.dk)}</span></li>`);
+    return `<div class="mods"><span class="lbl">Modifiers</span><ul>${items.join('')}</ul></div>`;
+  }
+
+  function cardHtml(c, s) {
+    const b = [];
+    for (const f of s.from || []) {
+      const base = c.S.get(f);
+      b.push(`<li><span class="ar">←</span>Evolved from <span class="${tone(base)}">${nameHtml(base)}</span></li>`);
+    }
+    if (s.evo) {
+      const into = c.S.get(s.evo.into);
+      const p = c.P.get(s.evo.p);
+      b.push(`<li><span class="ar">→</span>Evolves into <span class="u">${nameHtml(into)}</span> (catalyst <span class="r">${nameHtml(p)}</span>, from level ${s.evo.opens})</li>`);
+      if (s.evo.keeps && !s.evolved) b.push('<li class="b-gone">Can’t be learned again once it evolves</li>');
+    }
+    if (s.first) b.push(`<li>Opens at level 1 as the class’s first card (D2’s required level is ${s.reqD2})</li>`);
+    if (s.caveat) b.push(`<li class="b-cav">${esc(s.caveat)}</li>`);
+    return `<div class="card ${s.evolved ? 'evolved' : 'skill'}" data-ref="${s.id}" data-id="${s.id}" tabindex="0"${titleAttr(s)}>
+      <span class="nm">${nameHtml(s)}</span>
+      <span class="meta"><span class="code">${esc(s.code)}</span><span>req ${s.req}</span><span>max ${s.max}</span>${elHtml(s.el)}</span>
+      ${descHtml(s.lv[0], s.lv[s.lv.length - 1], s.max)}
+      ${b.length ? `<ul class="badges">${b.join('')}</ul>` : ''}
+      ${modsHtml(s)}
+      ${levelsHtml(s, true)}
+    </div>`;
+  }
+
+  function treesHtml(c) {
+    const cells = [];
+    c.trees.forEach((t, i) => {
+      cells.push(`<div class="tree-head" style="--row:1;--col:${i + 2};--ord:${(i + 1) * 100}"><span class="letter" aria-hidden="true">${esc(t.letter)}</span><span>${nameHtml(t)}</span></div>`);
+    });
+    c.tiers.forEach((lv, r) => {
+      cells.push(`<div class="lvl" style="--row:${r + 2};--col:1;--ord:0" aria-hidden="true">Level<b>${lv}</b></div>`);
+      c.trees.forEach((t, i) => {
+        const here = c.skills.filter((s) => s.tree === t.page && s.req === lv).sort(byCode);
+        cells.push(
+          `<div class="cell${here.length ? '' : ' empty'}" data-lvl="Level ${lv}" style="--row:${r + 2};--col:${i + 2};--ord:${(i + 1) * 100 + r + 1}">${here.map((s) => cardHtml(c, s)).join('')}</div>`,
+        );
+      });
+    });
+    return `<section class="sec" aria-labelledby="h-trees">
+      <h3 id="h-trees">Skills by tree</h3>
+      <p class="sec-note">Every skill as a card, in the class’s three D2 trees, on the row of its required level. Gear’s +skills to a tree raise its skills, evolutions too.</p>
+      <div class="trees">${cells.join('')}</div>
+    </section>`;
+  }
+
+  function passiveHtml(c, p) {
+    const tree = p.tree ? c.trees[p.tree - 1] : null;
+    const cat = (p.cat || []).map((x) => {
+      const from = c.S.get(x.from);
+      const into = c.S.get(x.into);
+      // The game's words on a catalyst's card (upgrades.ts catalystLine): "Evolves Charged Bolt Sentry into Lightning Sentry".
+      return `<li><span class="ar">→</span>Evolves <span class="${tone(from)}">${nameHtml(from)}</span> into <span class="u">${nameHtml(into)}</span></li>`;
+    });
+    return `<div class="card passive" data-ref="${p.id}" data-id="${p.id}" tabindex="0"${titleAttr(p)}>
+      <span class="nm">${nameHtml(p)}</span>
+      <span class="meta"><span class="code">${esc(p.code)}</span><span>req ${p.req}</span><span>max ${p.max}</span>${tree ? `<span>${nameHtml(tree)}</span>` : ''}</span>
+      ${descHtml({ t: p.desc, k: p.dk }, p.lv[p.lv.length - 1], p.max)}
+      ${cat.length ? `<ul class="badges">${cat.join('')}</ul>` : '<p class="nocat">No evolution needs it</p>'}
+      ${modsHtml(p)}
+      ${levelsHtml(p, false)}
+    </div>`;
+  }
+
+  function passivesHtml(c) {
+    const own = c.passives.filter((p) => !p.shared).sort(byCode);
+    const shared = c.passives.filter((p) => p.shared).sort(byCode);
+    return `<section class="sec" aria-labelledby="h-passives">
+      <h3 id="h-passives">Passives</h3>
+      <p class="sec-note">Passives take their own slots, and a catalyst counts from its first level. A passive shown with a tree is on that D2 tree, so gear’s +skills raise it; the others get no +skills.</p>
+      <h4>${nameHtml(c)} passives</h4>
+      <div class="pgrid">${own.map((p) => passiveHtml(c, p)).join('')}</div>
+      <h4>Shared by every class</h4>
+      <div class="pgrid">${shared.map((p) => passiveHtml(c, p)).join('')}</div>
+    </section>`;
+  }
+
+  function oddHtml(c) {
+    if (!c.odd.length) return '';
+    return `<section class="sec" id="odd-sec" aria-labelledby="h-odd">
+      <h3 id="h-odd">Oddities in the data</h3>
+      <p class="sec-note">Facts read from the ${esc(c.name)}’s data, listed for discussion. Hover, focus or tap one to light its skills.</p>
+      <div class="odd-groups">${c.odd
+        .map((g) => `<div class="odd-group"><h4>${esc(g.title)}</h4><ul>${g.items.map((it) => `<li tabindex="0" data-refs="${esc(it.refs.join(' '))}">${esc(it.text)}</li>`).join('')}</ul></div>`)
+        .join('')}</div>
+    </section>`;
+  }
+
+  function render() {
+    tabs.innerHTML = tabsHtml();
+    view.setAttribute('aria-labelledby', 'tab-' + current.id);
+    view.innerHTML = headHtml(current) + panelHtml(current) + pathsHtml(current) + treesHtml(current) + passivesHtml(current) + oddHtml(current);
+    langEn.setAttribute('aria-pressed', String(lang === 'en'));
+    langKo.setAttribute('aria-pressed', String(lang === 'ko'));
+    pinned = null;
+    runSearch();
+  }
+
+  // ——— Lighting a path ———
+  function relatedTo(c, key) {
+    // A skill, a step or a catalyst: every path it's on, whole.
+    const out = new Set([key]);
+    for (const set of c.pathSets) if (set.has(key)) set.forEach((k) => out.add(k));
+    return out;
+  }
+  function explicitSet(c, refs) {
+    const out = new Set(refs);
+    for (const s of c.skills) if (s.evo && out.has(s.id) && out.has(s.evo.into)) out.add(s.id + '~' + s.evo.into);
+    return out;
+  }
+  const lightable = (node) => (node && node.closest ? node.closest('[data-ref], [data-refs]') : null);
+  const keyOf = (el) => (el ? el.getAttribute('data-ref') || el.getAttribute('data-refs') : null);
+  function setFor(el) {
+    if (!el || !current) return null;
+    const refs = el.getAttribute('data-refs');
+    return refs ? explicitSet(current, refs.split(' ')) : relatedTo(current, el.getAttribute('data-ref'));
+  }
+  function light(set) {
+    view.classList.toggle('lighting', !!set);
+    view.querySelectorAll('[data-ref]').forEach((el) => el.classList.toggle('lit', !!set && set.has(el.getAttribute('data-ref'))));
+  }
+  function pin(el) {
+    view.querySelectorAll('.pinned').forEach((p) => p.classList.remove('pinned'));
+    pinned = el ? keyOf(el) : null;
+    if (el) el.classList.add('pinned');
+    light(el ? setFor(el) : null);
+  }
+
+  view.addEventListener('pointerover', (e) => {
+    if (pinned) return;
+    light(setFor(lightable(e.target)));
+    tipFor(e.target);
+  });
+  view.addEventListener('pointerleave', () => {
+    if (pinned) return;
+    light(null);
+    hideTip();
+  });
+  view.addEventListener('focusin', (e) => {
+    if (pinned) return;
+    light(setFor(lightable(e.target)));
+    tipFor(e.target);
+  });
+  view.addEventListener('focusout', (e) => {
+    if (pinned || view.contains(e.relatedTarget)) return;
+    light(null);
+    hideTip();
+  });
+  /** A tap or Enter on something that lights: pins it, or lets go of it, and its hover box with it. */
+  function toggle(el) {
+    if (!el || keyOf(el) === pinned) {
+      pin(null);
+      hideTip();
+    } else {
+      pin(el);
+      tipFor(el);
+    }
+  }
+  view.addEventListener('click', (e) => {
+    // A levels table opens and closes on its own, without lighting its card's path.
+    if (e.target.closest && e.target.closest('details')) return;
+    const tab = e.target.closest && e.target.closest('[data-tab]');
+    if (tab) {
+      showPage(Number(tab.getAttribute('data-tab')));
+      return;
+    }
+    const jump = e.target.closest && e.target.closest('[data-jump]');
+    if (jump) {
+      const to = document.getElementById(jump.getAttribute('data-jump'));
+      if (to) to.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+      return;
+    }
+    toggle(lightable(e.target));
+  });
+  view.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      pin(null);
+      hideTip();
+      return;
+    }
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const el = lightable(e.target);
+    if (!el || el !== e.target) return;
+    e.preventDefault();
+    toggle(el);
+  });
+  window.addEventListener('resize', hideTip);
+
+  // ——— Search ———
+  const CODES = new Set(CLASSES.flatMap((c) => [...c.skills, ...c.passives].map((x) => norm(x.code))));
+  /** What a search looks in: names, code, the level-1 and max lines, and the modifiers' names and lines, in both languages. */
+  function haystack(x) {
+    if (x.hay === undefined) {
+      const last = x.lv[x.lv.length - 1];
+      const words = [x.name, x.ko, x.code, x.lv[0].t, x.lv[0].k, last.t, last.k, x.desc, x.dk];
+      for (const m of x.mods || []) words.push(m.name, m.ko, m.d, m.dk);
+      x.hay = words.filter(Boolean).map(norm).join('|');
+    }
+    return x.hay;
+  }
+  function matcher(q) {
+    // A whole code finds that one alone (ASN-M1, not ASN-M10 too); anything else matches within the haystack.
+    if (CODES.has(q)) return (x) => norm(x.code) === q;
+    return (x) => !!q && haystack(x).includes(q);
+  }
+  function runSearch() {
+    const q = norm(search.value);
+    const hit = matcher(q);
+    view.classList.toggle('searching', !!q);
+    view.querySelectorAll('[data-id]').forEach((el) => {
+      const x = thing(current, el.getAttribute('data-id'));
+      el.classList.toggle('match', !!x && hit(x));
+    });
+    if (!q) {
+      hits.innerHTML = '';
+      return;
+    }
+    const count = (c) => c.skills.filter(hit).length + c.passives.filter(hit).length;
+    const here = count(current);
+    const elsewhere = CLASSES.filter((c) => c !== current && count(c) > 0);
+    const others = elsewhere.map((c) => `<button type="button" data-cls="${c.id}">${nameHtml(c)} ${count(c)}</button>`).join('');
+    hits.innerHTML = `<span>${here ? `${here} found in ${nameHtml(current)}` : `Nothing in ${nameHtml(current)}`}${elsewhere.length ? '; also in' : ''}</span>${others}`;
+  }
+  search.addEventListener('input', runSearch);
+  search.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      const first = view.querySelector('.match');
+      if (first) first.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
+    } else if (e.key === 'Escape') {
+      search.value = '';
+      runSearch();
+    }
+  });
+  hits.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('[data-cls]');
+    if (b) select(b.getAttribute('data-cls'), true);
+  });
+
+  // ——— Classes, deep links and language ———
+  function select(id, write) {
+    current = CLASSES.find((c) => c.id === id) || CLASSES[0];
+    render();
+    if (write && location.hash !== '#' + current.id) location.hash = current.id;
+  }
+  tabs.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('[data-cls]');
+    if (b) select(b.getAttribute('data-cls'), true);
+  });
+  tabs.addEventListener('keydown', (e) => {
+    const moves = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1, Home: -Infinity, End: Infinity };
+    if (!(e.key in moves)) return;
+    e.preventDefault();
+    const i = CLASSES.indexOf(current);
+    const step = moves[e.key];
+    const next = step === -Infinity ? 0 : step === Infinity ? CLASSES.length - 1 : (i + step + CLASSES.length) % CLASSES.length;
+    select(CLASSES[next].id, true);
+    const tab = document.getElementById('tab-' + CLASSES[next].id);
+    if (tab) tab.focus();
+  });
+  window.addEventListener('hashchange', () => {
+    const id = location.hash.slice(1).toLowerCase();
+    if (id !== current.id && CLASSES.some((c) => c.id === id)) select(id, false);
+  });
+  function setLang(next) {
+    if (next === lang) return;
+    lang = next;
+    try {
+      localStorage.setItem(LANG_KEY, lang);
+    } catch (e) {
+      // No storage: this visit only.
+    }
+    render();
+  }
+  langEn.addEventListener('click', () => setLang('en'));
+  langKo.addEventListener('click', () => setLang('ko'));
+
+  const start = location.hash.slice(1).toLowerCase();
+  select(CLASSES.some((c) => c.id === start) ? start : CLASSES[0].id, false);
+})();
+</script>

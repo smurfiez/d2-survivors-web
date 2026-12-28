@@ -1,0 +1,20 @@
+{
+  // The online server's own check (npx tsc -p online): the Worker against Cloudflare's runtime types, with no DOM and
+  // no Node. Wrangler's esbuild bundles it; this only type-checks. Its tests and the smoke script: test/tsconfig.json.
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2023"],
+    "types": ["@cloudflare/workers-types"],
+    "strict": true,
+    "noEmit": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "allowImportingTsExtensions": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "skipLibCheck": true
+  },
+  "include": ["src"]
+}

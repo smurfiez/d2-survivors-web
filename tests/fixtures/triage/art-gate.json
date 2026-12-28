@@ -1,0 +1,103 @@
+{
+ "name": "art-gate",
+ "made": "check.ts clean --replay-art withheld on a scratch tree with HOR-7987's art gate put back (timings.ts timedAnim: a mode with no art isn't played, in lockstep too)",
+ "expect": "HOR-7987",
+ "evidence": {
+  "run": "rExampleRun000109",
+  "cls": "sorceress",
+  "kind": "run",
+  "mode": "softcore",
+  "platform": "blink/desktop",
+  "guard": null,
+  "refusal": {
+   "kind": "checksum",
+   "act": 1,
+   "batch": 1,
+   "parts": [
+    "floor"
+   ],
+   "subs": [],
+   "numbers": [],
+   "detail": null,
+   "text": "act 1: the world's checksum differs from batch 1's (floor)"
+  },
+  "replay": {
+   "parted": null,
+   "agreed": [
+    1
+   ],
+   "error": null,
+   "unplayable": null,
+   "lastBosses": [],
+   "end": null
+  },
+  "art": [
+   {
+    "probe": "withheld",
+    "outcome": {
+     "parted": {
+      "act": 1,
+      "tick": 894,
+      "why": {
+       "kind": "checksum",
+       "act": null,
+       "batch": 1,
+       "parts": [
+        "floor"
+       ],
+       "subs": [],
+       "numbers": [],
+       "detail": null,
+       "text": "the world's checksum differs from batch 1's (floor)"
+      }
+     },
+     "agreed": [],
+     "error": null,
+     "unplayable": null,
+     "lastBosses": [],
+     "end": null
+    },
+    "split": {
+     "act": 1,
+     "tick": 315,
+     "field": "monster 10: #113924017 zombie1 hit t=0 f=-1 life=17 -350.04739795203835,-243.49849485414742  /  #4258466921 zombie1 walk t=0 f=-1 life=17 -350.04739795203835,-243.49849485414742"
+    }
+   },
+   {
+    "probe": "late",
+    "outcome": {
+     "parted": null,
+     "agreed": [
+      1
+     ],
+     "error": null,
+     "unplayable": null,
+     "lastBosses": [],
+     "end": null
+    },
+    "split": null
+   }
+  ],
+  "batch": {
+   "n": 1,
+   "act": 1,
+   "from": 0,
+   "count": 894,
+   "sameSumAsBefore": false,
+   "atActEnd": false,
+   "lastAct": true,
+   "ordinal": 1
+  },
+  "commandsBefore": [
+   "game.stop(load)",
+   "levelUp.pick",
+   "levelUp.pick",
+   "levelUp.pick"
+  ],
+  "tail": [],
+  "actions": [
+   "equip"
+  ],
+  "hireling": false
+ }
+}

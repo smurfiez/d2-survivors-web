@@ -1,0 +1,282 @@
+/* The setup screen's ember look (ember.ts): our own art only. Everything sits on a 4:3 stage laid out in an 800×600
+   frame like D2's, scaled with the window: --u is one of its pixels. The D2 look draws over all of it on the game's
+   front-end canvas (src/game/frontend/frontend.css). */
+@import '@fontsource/cinzel/latin-400.css';
+
+:root {
+  /* Cinzel (SIL Open Font License), the game's stand-in for D2's Exocet in HTML. */
+  --title-font: 'Cinzel', 'Palatino Linotype', Palatino, Georgia, serif;
+  --text-font: 'Palatino Linotype', Palatino, Georgia, serif;
+  --gold: #d9b867;
+  --text: #d8d0c0;
+  --dim: #8f8473;
+  --path: #c7b377;
+  --warning: #ffa800;
+  --problem: #ff5a4a;
+  color-scheme: dark;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #050302;
+  color: var(--text);
+  font-family: var(--text-font);
+  user-select: none;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+#embers {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.stage {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(100vw, calc(100vh * 4 / 3));
+  height: min(100vh, calc(100vw * 3 / 4));
+  container-type: size;
+}
+
+main {
+  --u: calc(100cqh / 600);
+  box-sizing: border-box;
+  height: 100%;
+  padding: calc(52 * var(--u)) calc(70 * var(--u)) calc(16 * var(--u));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  font-size: calc(15 * var(--u));
+  line-height: 1.45;
+}
+
+header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(14 * var(--u));
+}
+
+.icon {
+  width: calc(104 * var(--u));
+  height: calc(104 * var(--u));
+  border-radius: 22%;
+  filter: drop-shadow(0 0 calc(18 * var(--u)) rgb(255 110 30 / 0.35)) drop-shadow(0 calc(6 * var(--u)) calc(14 * var(--u)) rgb(0 0 0 / 0.8));
+  animation: smoulder 5s ease-in-out infinite;
+}
+
+/* SURVIVORS as the game draws it under the logo (src/game/frontend/subtitle.ts): DIABLO's near-black iron letters,
+   wide-tracked capitals with a burning rim, and a fire glow around them that breathes. */
+.wordmark {
+  margin: 0;
+  font: 400 calc(46 * var(--u)) / 1.1 var(--title-font);
+  letter-spacing: 0.2em;
+  /* The tracking's last gap would push it off centre. */
+  margin-right: -0.2em;
+  text-transform: uppercase;
+  background: linear-gradient(#1e1813 18%, #0c0908 55%, #030202 92%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: calc(0.8 * var(--u)) #ffc860;
+  filter: drop-shadow(0 0 calc(2 * var(--u)) #ff5a00) drop-shadow(0 0 calc(10 * var(--u)) rgb(255 106 16 / 0.45));
+  animation: breathe 4s ease-in-out infinite;
+}
+
+@keyframes breathe {
+  50% {
+    filter: drop-shadow(0 0 calc(3 * var(--u)) #ff5a00) drop-shadow(0 0 calc(16 * var(--u)) rgb(255 106 16 / 0.65));
+  }
+}
+
+@keyframes smoulder {
+  50% {
+    filter: drop-shadow(0 0 calc(26 * var(--u)) rgb(255 110 30 / 0.5)) drop-shadow(0 calc(6 * var(--u)) calc(14 * var(--u)) rgb(0 0 0 / 0.8));
+  }
+}
+
+.page {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: calc(30 * var(--u));
+}
+
+h2 {
+  margin: 0 0 calc(12 * var(--u));
+  font: 400 calc(25 * var(--u)) / 1.2 var(--title-font);
+  letter-spacing: 0.06em;
+  color: var(--gold);
+  text-shadow: 0 0 calc(10 * var(--u)) rgb(0 0 0);
+}
+
+#lines {
+  display: flex;
+  flex-direction: column;
+  gap: calc(8 * var(--u));
+  max-width: calc(560 * var(--u));
+}
+
+.line {
+  margin: 0;
+  overflow-wrap: anywhere;
+  text-shadow: 0 1px 2px rgb(0 0 0);
+}
+
+.line.dim {
+  color: var(--dim);
+  font-size: 0.93em;
+}
+
+.line.path {
+  color: var(--path);
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 0.85em;
+}
+
+.line.warning {
+  color: var(--warning);
+}
+
+.line.problem {
+  color: var(--problem);
+}
+
+/* A groove cut into dark stone, filling with fire. */
+#progress {
+  margin-top: calc(18 * var(--u));
+  width: calc(340 * var(--u));
+}
+
+.track {
+  position: relative;
+  height: calc(14 * var(--u));
+  overflow: hidden;
+  border-radius: calc(2 * var(--u));
+  background: #0b0806;
+  box-shadow:
+    inset 0 calc(2 * var(--u)) calc(4 * var(--u)) rgb(0 0 0 / 0.9),
+    0 0 0 calc(1 * var(--u)) #2a2219,
+    0 0 0 calc(2.5 * var(--u)) #6a5838,
+    0 0 0 calc(3.5 * var(--u)) #17120c;
+}
+
+#fill {
+  height: 100%;
+  width: 0;
+  background: linear-gradient(#f6b04a, #c8461a 40%, #4a0804);
+  box-shadow: calc(2 * var(--u)) 0 calc(8 * var(--u)) rgb(255 122 32 / 0.7);
+  transition: width 0.6s linear;
+}
+
+/* Busy: a glow running back and forth along the groove. */
+#progress.busy #fill {
+  position: absolute;
+  width: 28%;
+  transition: none;
+  animation: sweep 1.6s ease-in-out infinite alternate;
+}
+
+@keyframes sweep {
+  from {
+    left: 0;
+  }
+  to {
+    left: 72%;
+  }
+}
+
+#caption {
+  margin: calc(10 * var(--u)) 0 0;
+  color: var(--dim);
+  font-size: 0.93em;
+  font-variant-numeric: tabular-nums;
+}
+
+#actions {
+  margin-top: calc(34 * var(--u));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: calc(12 * var(--u)) calc(16 * var(--u));
+  padding-bottom: calc(18 * var(--u));
+}
+
+/* Our own stone button: a slab of grey rock with a chiselled edge, an iron rim and the label cut into it; the label
+   catches fire under the pointer. Not D2's art, which isn't on the machine yet. */
+.stone {
+  min-width: calc(200 * var(--u));
+  padding: calc(9 * var(--u)) calc(26 * var(--u));
+  font: 400 calc(14 * var(--u)) / 1.2 var(--title-font);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #24201b;
+  text-shadow: 0 1px 0 rgb(255 255 255 / 0.22);
+  cursor: pointer;
+  border: none;
+  border-radius: calc(2 * var(--u));
+  background:
+    radial-gradient(circle at 30% 40%, rgb(255 255 255 / 0.08) 0 1px, transparent 1.5px) 0 0 / 7px 9px,
+    radial-gradient(circle at 60% 70%, rgb(0 0 0 / 0.16) 0 1px, transparent 1.5px) 0 0 / 5px 6px,
+    radial-gradient(ellipse at 30% 0%, rgb(255 255 255 / 0.14), transparent 60%),
+    linear-gradient(#8d887e, #6e695f 48%, #57534b);
+  box-shadow:
+    inset 0 calc(2 * var(--u)) 0 rgb(255 255 255 / 0.28),
+    inset calc(2 * var(--u)) 0 0 rgb(255 255 255 / 0.1),
+    inset calc(-2 * var(--u)) 0 0 rgb(0 0 0 / 0.25),
+    inset 0 calc(-3 * var(--u)) 0 rgb(0 0 0 / 0.38),
+    0 0 0 calc(2 * var(--u)) #191612,
+    0 0 0 calc(3 * var(--u)) #5d5038,
+    0 calc(6 * var(--u)) calc(16 * var(--u)) rgb(0 0 0 / 0.7);
+  transition: color 0.15s, text-shadow 0.15s;
+}
+
+.stone.primary {
+  min-width: calc(272 * var(--u));
+  padding-block: calc(12 * var(--u));
+  font-size: calc(16 * var(--u));
+}
+
+.stone:hover:not(:disabled),
+.stone:focus-visible {
+  outline: none;
+  color: #ffd27a;
+  text-shadow:
+    0 0 calc(6 * var(--u)) #ff6a10,
+    0 1px 0 rgb(0 0 0 / 0.6);
+}
+
+.stone:active:not(:disabled) {
+  transform: translateY(calc(1 * var(--u)));
+  background:
+    radial-gradient(circle at 30% 40%, rgb(255 255 255 / 0.06) 0 1px, transparent 1.5px) 0 0 / 7px 9px,
+    linear-gradient(#615d55, #6c675e 50%, #7a756b);
+  box-shadow:
+    inset 0 calc(3 * var(--u)) calc(4 * var(--u)) rgb(0 0 0 / 0.45),
+    0 0 0 calc(2 * var(--u)) #191612,
+    0 0 0 calc(3 * var(--u)) #5d5038;
+}
+
+.stone:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.legal {
+  margin: auto 0 0;
+  max-width: calc(600 * var(--u));
+  color: #5f574b;
+  font-size: calc(10.5 * var(--u));
+}

@@ -1,0 +1,175 @@
+{
+ "name": "god",
+ "made": "check.ts god: no damage taken",
+ "expect": "unknown",
+ "evidence": {
+  "run": "rExampleRun000112",
+  "cls": "paladin",
+  "kind": "run",
+  "mode": "softcore",
+  "platform": "blink/desktop",
+  "guard": null,
+  "refusal": {
+   "kind": "checksum",
+   "act": 1,
+   "batch": 2,
+   "parts": [
+    "heroes"
+   ],
+   "subs": [
+    "h.life"
+   ],
+   "numbers": [
+    {
+     "key": "life",
+     "sent": 122,
+     "replayed": 99.5
+    },
+    {
+     "key": "h.fields",
+     "sent": 1537.07,
+     "replayed": 1514.57
+    }
+   ],
+   "detail": null,
+   "text": "act 1: the world's checksum differs from batch 2's (heroes; fields h.life, life 122 sent, 99.5 replayed, h.fields 1537.07 sent, 1514.57 replayed)"
+  },
+  "replay": {
+   "parted": {
+    "act": 1,
+    "tick": 1778,
+    "why": {
+     "kind": "checksum",
+     "act": null,
+     "batch": 2,
+     "parts": [
+      "heroes"
+     ],
+     "subs": [
+      "h.life"
+     ],
+     "numbers": [
+      {
+       "key": "life",
+       "sent": 122,
+       "replayed": 99.5
+      },
+      {
+       "key": "h.fields",
+       "sent": 1537.07,
+       "replayed": 1514.57
+      }
+     ],
+     "detail": null,
+     "text": "the world's checksum differs from batch 2's (heroes; fields h.life, life 122 sent, 99.5 replayed, h.fields 1537.07 sent, 1514.57 replayed)"
+    }
+   },
+   "agreed": [],
+   "error": null,
+   "unplayable": null,
+   "lastBosses": [],
+   "end": null
+  },
+  "art": [
+   {
+    "probe": "withheld",
+    "outcome": {
+     "parted": {
+      "act": 1,
+      "tick": 1778,
+      "why": {
+       "kind": "checksum",
+       "act": null,
+       "batch": 2,
+       "parts": [
+        "heroes"
+       ],
+       "subs": [
+        "h.life"
+       ],
+       "numbers": [
+        {
+         "key": "life",
+         "sent": 122,
+         "replayed": 99.5
+        },
+        {
+         "key": "h.fields",
+         "sent": 1537.07,
+         "replayed": 1514.57
+        }
+       ],
+       "detail": null,
+       "text": "the world's checksum differs from batch 2's (heroes; fields h.life, life 122 sent, 99.5 replayed, h.fields 1537.07 sent, 1514.57 replayed)"
+      }
+     },
+     "agreed": [],
+     "error": null,
+     "unplayable": null,
+     "lastBosses": [],
+     "end": null
+    },
+    "split": null
+   },
+   {
+    "probe": "late",
+    "outcome": {
+     "parted": {
+      "act": 1,
+      "tick": 1778,
+      "why": {
+       "kind": "checksum",
+       "act": null,
+       "batch": 2,
+       "parts": [
+        "heroes"
+       ],
+       "subs": [
+        "h.life"
+       ],
+       "numbers": [
+        {
+         "key": "life",
+         "sent": 122,
+         "replayed": 99.5
+        },
+        {
+         "key": "h.fields",
+         "sent": 1537.07,
+         "replayed": 1514.57
+        }
+       ],
+       "detail": null,
+       "text": "the world's checksum differs from batch 2's (heroes; fields h.life, life 122 sent, 99.5 replayed, h.fields 1537.07 sent, 1514.57 replayed)"
+      }
+     },
+     "agreed": [],
+     "error": null,
+     "unplayable": null,
+     "lastBosses": [],
+     "end": null
+    },
+    "split": null
+   }
+  ],
+  "batch": {
+   "n": 2,
+   "act": 1,
+   "from": 848,
+   "count": 930,
+   "sameSumAsBefore": false,
+   "atActEnd": false,
+   "lastAct": true,
+   "ordinal": 2
+  },
+  "commandsBefore": [
+   "game.stop(pick)",
+   "levelUp.pick"
+  ],
+  "tail": [
+   "game.stop(pause)"
+  ],
+  "actions": [],
+  "hireling": false
+ }
+}

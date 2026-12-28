@@ -1,0 +1,101 @@
+Third-party notices for tools/warlock/render
+
+This folder's Granny .gr2 reader, BitKnit2 decompressor and animation-curve
+decoder are typed TypeScript ports of CarbonEngineJS runtime code, commit
+399644b27d521d5e19d80ffd7529fe6eee8ab6af
+(https://github.com/carbonenginejs/runtime, src/resource/formats/gr2/core/):
+
+  gr2.ts       from reader.js    (MIT, CarbonEngineJS; read lazily here, Oodle1 left out)
+  bitknit2.ts  from bitknit2.js  (MIT, CarbonEngineJS; upstream's clean-room
+                                  decoder, written from a facts-only format
+                                  specification; BitKnit2 is RAD Game Tools'
+                                  format, this is not RAD code)
+  curves.ts    from curves.js    (MIT, CarbonEngineJS, by cppctamber, written
+                                  while reading Norbyte's LSLib; LSLib's notice
+                                  below applies too)
+
+No RAD/Granny SDK code is included and granny2.dll is not used. Upstream's
+Oodle1 decompressor (Boost Software License 1.0) is not vendored: D2R's files
+use only BitKnit2 or no compression.
+
+math.ts holds the few matrix and quaternion operations the prototype took
+from gl-matrix 3.4.4 (MIT), written to the same arithmetic so poses round
+alike; gl-matrix's notice is below.
+
+The other files here (bc3.ts, model.ts, raster.ts, resample.ts, index.ts,
+cli.ts) are this project's own.
+
+--------------------------------------------------------------------------------
+CarbonEngineJS runtime (gr2.ts, bitknit2.ts, curves.ts)
+
+MIT License
+
+Copyright (c) 2026 CarbonEngineJS contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+--------------------------------------------------------------------------------
+LSLib (curves.ts: the curve-format decoders, the D4n scale and offset tables
+and the knot-scale reconstruction follow LSLib/Granny/Model/CurveData,
+https://github.com/Norbyte/lslib)
+
+The MIT License (MIT)
+
+Copyright (c) 2015 Norbyte
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+--------------------------------------------------------------------------------
+gl-matrix 3.4.4 (math.ts, https://github.com/toji/gl-matrix)
+
+Copyright (c) 2015-2025, Brandon Jones, Colin MacKenzie IV.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.

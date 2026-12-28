@@ -1,0 +1,4 @@
+# The PC's key and settings, and cloudflared's credentials: never in the repo.
+.env
+*.json
+cloudflared.yml

@@ -1,0 +1,102 @@
+/* The website's setup (setup.ts) over the desktop app's ember look (desktop/setup/setup.css). Before the player's
+   folder is read none of D2's fonts may be used: they aren't ours to host, and Exocet is a commercial font. So the page
+   is set in Metamorphous (Sorkin Type, SIL Open Font License 1.1, the user's pick), self-hosted from fonts/ with its
+   OFL.txt: the title, the stones and the text. The small print (How it works, the notice) is EB Garamond (OFL,
+   fonts/OFL-EBGaramond.txt): Metamorphous's uncial d reads as a delta in the MPQs' names at that size. Hangul falls
+   to D2R's Korean fonts (lang/index.ts loads them for a Korean page). Once the front end is read, the D2 look draws
+   in D2's own fonts. */
+@font-face {
+  font-family: 'Metamorphous';
+  font-weight: 400;
+  font-display: swap;
+  src: url('./fonts/metamorphous-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'EB Garamond';
+  font-weight: 400;
+  font-display: swap;
+  src: url('./fonts/eb-garamond-latin-400-normal.woff2') format('woff2');
+}
+
+:root {
+  --title-font: 'Metamorphous', 'D2R Kodia', 'D2 Hangul', 'D2R Hanzi Title', 'Microsoft YaHei', 'PingFang SC', Georgia, serif;
+  --text-font: 'Metamorphous', 'D2R Iris', 'D2 Hangul', 'D2R Hanzi', 'Microsoft YaHei', 'PingFang SC', Georgia, serif;
+  /* The small print. */
+  --small-font: 'EB Garamond', 'D2R Iris', 'D2 Hangul', 'D2R Hanzi', 'Microsoft YaHei', 'PingFang SC', Georgia, serif;
+}
+
+main {
+  font-size: calc(17 * var(--u));
+}
+
+h2 {
+  letter-spacing: 0.04em;
+}
+
+.stone {
+  letter-spacing: 0.08em;
+}
+
+/* The first screen's one line, a little larger and on one line: the whole of what it says. */
+#lines:has(.line.plain:only-child) {
+  max-width: calc(680 * var(--u));
+}
+.line.plain:only-child {
+  font-size: 1.06em;
+}
+
+.legal {
+  font-family: var(--small-font);
+  font-size: calc(11.5 * var(--u));
+}
+
+/* "How it works": a quiet link under the stones, lit like them when chosen. */
+.link {
+  margin-top: calc(4 * var(--u));
+  padding: calc(4 * var(--u)) calc(10 * var(--u));
+  border: none;
+  background: none;
+  color: var(--dim);
+  font: 400 calc(15 * var(--u)) / 1.2 var(--text-font);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.link:hover,
+.link:focus-visible {
+  outline: none;
+  color: #ffd27a;
+  text-shadow: 0 0 calc(6 * var(--u)) #ff6a10;
+}
+
+/* How it works, as a panel of dark stone with an iron and gold rim over the embers. */
+.page.panel {
+  flex: none;
+  box-sizing: border-box;
+  width: calc(620 * var(--u));
+  margin-top: calc(20 * var(--u));
+  padding: calc(18 * var(--u)) calc(26 * var(--u)) 0;
+  background: linear-gradient(rgb(20 15 11 / 0.94), rgb(9 7 5 / 0.94));
+  box-shadow:
+    0 0 0 calc(1 * var(--u)) #191612,
+    0 0 0 calc(2.5 * var(--u)) #6a5838,
+    0 0 0 calc(3.5 * var(--u)) #17120c,
+    0 calc(10 * var(--u)) calc(30 * var(--u)) rgb(0 0 0 / 0.8);
+}
+
+.page.panel #lines {
+  text-align: left;
+  gap: calc(6 * var(--u));
+  font-family: var(--small-font);
+  font-size: 1em;
+}
+
+.page.panel #actions {
+  margin-top: calc(16 * var(--u));
+}
+
+/* The panel takes the header's room. */
+main:has(.page.panel) header {
+  display: none;
+}

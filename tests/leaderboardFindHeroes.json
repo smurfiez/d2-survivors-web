@@ -1,0 +1,2511 @@
+{
+ "edited": {
+  "class": "sorceress",
+  "level": 99,
+  "magicFind": 5000,
+  "goldFind": "+999900%",
+  "gear": [
+   {
+    "slot": "weapon",
+    "item": {
+     "i": "item0001xxxxxxxx",
+     "b": "Swirling Crystal",
+     "t": "weapon",
+     "r": "u",
+     "n": "The Oculus",
+     "l": 233,
+     "s": [
+      [
+       "item_addclassskills",
+       3,
+       1
+      ],
+      [
+       "item_skillongethit",
+       25,
+       54,
+       1
+      ],
+      [
+       "fireresist",
+       20
+      ],
+      [
+       "lightresist",
+       20
+      ],
+      [
+       "coldresist",
+       20
+      ],
+      [
+       "poisonresist",
+       20
+      ],
+      [
+       "item_fastercastrate",
+       30
+      ],
+      [
+       "item_armor_percent",
+       20
+      ],
+      [
+       "vitality",
+       20
+      ],
+      [
+       "energy",
+       20
+      ],
+      [
+       "item_manaafterkill",
+       5
+      ],
+      [
+       "item_magicbonus",
+       50
+      ]
+     ]
+    }
+   },
+   {
+    "slot": "shield",
+    "item": {
+     "i": "item0002xxxxxxxx",
+     "b": "Ward",
+     "t": "shield",
+     "r": "u",
+     "n": "Spirit Ward",
+     "l": 497,
+     "s": [
+      [
+       "item_armor_percent",
+       142
+      ],
+      [
+       "item_absorbcold",
+       7
+      ],
+      [
+       "fireresist",
+       32
+      ],
+      [
+       "lightresist",
+       32
+      ],
+      [
+       "coldresist",
+       32
+      ],
+      [
+       "poisonresist",
+       32
+      ],
+      [
+       "toblock",
+       27
+      ],
+      [
+       "item_fasterblockrate",
+       25
+      ],
+      [
+       "item_skillongethit",
+       5,
+       267,
+       8
+      ]
+     ],
+     "d": 171
+    }
+   },
+   {
+    "slot": "head",
+    "item": {
+     "i": "item0003xxxxxxxx",
+     "b": "Demonhead",
+     "t": "head",
+     "r": "u",
+     "n": "Andariel's Visage",
+     "l": 209,
+     "s": [
+      [
+       "item_armor_percent",
+       137
+      ],
+      [
+       "poisonresist",
+       70
+      ],
+      [
+       "item_allskills",
+       2
+      ],
+      [
+       "maxpoisonresist",
+       10
+      ],
+      [
+       "item_fasterattackrate",
+       20
+      ],
+      [
+       "strength",
+       26
+      ],
+      [
+       "item_skillongethit",
+       15,
+       92,
+       15
+      ],
+      [
+       "item_charged_skill",
+       20,
+       278,
+       3
+      ],
+      [
+       "lifedrainmindam",
+       10
+      ],
+      [
+       "fireresist",
+       -30
+      ]
+     ],
+     "d": 155
+    }
+   },
+   {
+    "slot": "body",
+    "item": {
+     "i": "item0004xxxxxxxx",
+     "b": "Balrog Skin",
+     "t": "body",
+     "r": "w",
+     "n": "Lionheart",
+     "l": 681,
+     "s": [
+      [
+       "strength",
+       15
+      ],
+      [
+       "vitality",
+       20
+      ],
+      [
+       "dexterity",
+       15
+      ],
+      [
+       "item_maxdamage_percent",
+       20
+      ],
+      [
+       "item_mindamage_percent",
+       20
+      ],
+      [
+       "maxhp",
+       50
+      ],
+      [
+       "fireresist",
+       30
+      ],
+      [
+       "lightresist",
+       30
+      ],
+      [
+       "coldresist",
+       30
+      ],
+      [
+       "poisonresist",
+       30
+      ],
+      [
+       "item_req_percent",
+       -15
+      ],
+      [
+       "energy",
+       10
+      ],
+      [
+       "strength",
+       10
+      ]
+     ],
+     "d": 490
+    }
+   },
+   {
+    "slot": "gloves",
+    "item": {
+     "i": "item0005xxxxxxxx",
+     "b": "Vambraces",
+     "t": "gloves",
+     "r": "u",
+     "n": "Soul Drainer",
+     "l": 729,
+     "s": [
+      [
+       "item_armor_percent",
+       117
+      ],
+      [
+       "manadrainmindam",
+       6
+      ],
+      [
+       "lifedrainmindam",
+       6
+      ],
+      [
+       "item_skillonhit",
+       8,
+       72,
+       3
+      ],
+      [
+       "item_damagetargetac",
+       -50
+      ]
+     ],
+     "d": 68
+    }
+   },
+   {
+    "slot": "belt",
+    "item": {
+     "i": "item0006xxxxxxxx",
+     "b": "Spiderweb Sash",
+     "t": "belt",
+     "r": "u",
+     "n": "Arachnid Mesh",
+     "l": 569,
+     "s": [
+      [
+       "item_armor_percent",
+       120
+      ],
+      [
+       "item_fastercastrate",
+       20
+      ],
+      [
+       "item_charged_skill",
+       11,
+       278,
+       3
+      ],
+      [
+       "item_allskills",
+       1
+      ],
+      [
+       "item_slow",
+       10
+      ],
+      [
+       "item_maxmana_percent",
+       5
+      ]
+     ],
+     "d": 63
+    }
+   },
+   {
+    "slot": "boots",
+    "item": {
+     "i": "item0007xxxxxxxx",
+     "b": "Battle Boots",
+     "t": "boots",
+     "r": "u",
+     "n": "War Traveler",
+     "l": 497,
+     "s": [
+      [
+       "vitality",
+       10
+      ],
+      [
+       "strength",
+       10
+      ],
+      [
+       "item_magicbonus",
+       39
+      ],
+      [
+       "maxdurability",
+       30
+      ],
+      [
+       "item_fastermovevelocity",
+       25
+      ],
+      [
+       "item_armor_percent",
+       187
+      ],
+      [
+       "mindamage",
+       15
+      ],
+      [
+       "maxdamage",
+       25
+      ],
+      [
+       "item_attackertakesdamage",
+       5
+      ],
+      [
+       "item_staminadrainpct",
+       40
+      ]
+     ],
+     "d": 48
+    }
+   },
+   {
+    "slot": "amulet",
+    "item": {
+     "i": "item0008xxxxxxxx",
+     "b": "Amulet",
+     "t": "amulet",
+     "r": "u",
+     "n": "Mara's Kaleidoscope",
+     "l": 657,
+     "s": [
+      [
+       "item_allskills",
+       2
+      ],
+      [
+       "fireresist",
+       30
+      ],
+      [
+       "lightresist",
+       30
+      ],
+      [
+       "coldresist",
+       30
+      ],
+      [
+       "poisonresist",
+       30
+      ],
+      [
+       "strength",
+       5
+      ],
+      [
+       "dexterity",
+       5
+      ],
+      [
+       "vitality",
+       5
+      ],
+      [
+       "energy",
+       5
+      ]
+     ]
+    }
+   },
+   {
+    "slot": "ring1",
+    "item": {
+     "i": "item0009xxxxxxxx",
+     "b": "Ring",
+     "t": "ring",
+     "r": "u",
+     "n": "The Stone of Jordan",
+     "l": 729,
+     "s": [
+      [
+       "maxmana",
+       20
+      ],
+      [
+       "item_maxmana_percent",
+       25
+      ],
+      [
+       "lightmindam",
+       1
+      ],
+      [
+       "item_allskills",
+       1
+      ],
+      [
+       "lightmaxdam",
+       12
+      ]
+     ]
+    }
+   },
+   {
+    "slot": "ring2",
+    "item": {
+     "i": "item0010xxxxxxxx",
+     "b": "Ring",
+     "t": "ring",
+     "r": "u",
+     "n": "Bul-Kathos' Wedding Band",
+     "l": 161,
+     "s": [
+      [
+       "item_hp_perlevel",
+       4
+      ],
+      [
+       "item_allskills",
+       1
+      ],
+      [
+       "lifedrainmindam",
+       5
+      ],
+      [
+       "maxstamina",
+       50
+      ]
+     ]
+    }
+   }
+  ],
+  "charms": []
+ },
+ "magicFind": {
+  "class": "barbarian",
+  "level": 99,
+  "magicFind": 705.5,
+  "goldFind": "+1125%",
+  "gear": [
+   {
+    "slot": "weapon",
+    "item": {
+     "i": "item0011xxxxxxxx",
+     "b": "Tulwar",
+     "t": "weapon",
+     "r": "u",
+     "n": "Blade of Ali Baba",
+     "l": 51,
+     "s": [
+      [
+       "item_numsockets",
+       0
+      ],
+      [
+       "item_find_gold_perlevel",
+       20
+      ],
+      [
+       "item_find_magic_perlevel",
+       8
+      ],
+      [
+       "maxmana",
+       15
+      ],
+      [
+       "item_maxdamage_percent",
+       115
+      ],
+      [
+       "item_mindamage_percent",
+       115
+      ],
+      [
+       "dexterity",
+       7
+      ]
+     ]
+    }
+   },
+   {
+    "slot": "shield",
+    "item": {
+     "i": "item0012xxxxxxxx",
+     "b": "Tulwar",
+     "t": "weapon",
+     "r": "u",
+     "n": "Blade of Ali Baba",
+     "l": 128,
+     "s": [
+      [
+       "item_numsockets",
+       0
+      ],
+      [
+       "item_find_gold_perlevel",
+       20
+      ],
+      [
+       "item_find_magic_perlevel",
+       8
+      ],
+      [
+       "maxmana",
+       15
+      ],
+      [
+       "item_maxdamage_percent",
+       115
+      ],
+      [
+       "item_mindamage_percent",
+       115
+      ],
+      [
+       "dexterity",
+       12
+      ]
+     ]
+    }
+   },
+   {
+    "slot": "head",
+    "item": {
+     "i": "item0013xxxxxxxx",
+     "b": "Shako",
+     "t": "head",
+     "r": "u",
+     "n": "Harlequin Crest",
+     "l": 95,
+     "s": [
+      [
+       "item_allskills",
+       2
+      ],
+      [
+       "item_hp_perlevel",
+       12
+      ],
+      [
+       "item_mana_perlevel",
+       12
+      ],
+      [
+       "item_magicbonus",
+       50
+      ],
+      [
+       "damageresist",
+       10
+      ],
+      [
+       "strength",
+       2
+      ],
+      [
+       "dexterity",
+       2
+      ],
+      [
+       "vitality",
+       2
+      ],
+      [
+       "energy",
+       2
+      ]
+     ],
+     "d": 108
+    }
+   },
+   {
+    "slot": "body",
+    "item": {
+     "i": "item0014xxxxxxxx",
+     "b": "Lacquered Plate",
+     "t": "body",
+     "r": "s",
+     "n": "Tal Rasha's Guardianship",
+     "l": 193,
+     "s": [
+      [
+       "item_req_percent",
+       -60
+      ],
+      [
+       "magic_damage_reduction",
+       15
+      ],
+      [
+       "item_magicbonus",
+       88
+      ],
+      [
+       "coldresist",
+       40
+      ],
+      [
+       "fireresist",
+       40
+      ],
+      [
+       "lightresist",
+       40
+      ],
+      [
+       "armorclass",
+       400
+      ]
+     ],
+     "g": [
+      [
+       [
+        "item_fastercastrate",
+        10
+       ]
+      ]
+     ],
+     "d": 508
+    }
+   },
+   {
+    "slot": "gloves",
+    "item": {
+     "i": "item0015xxxxxxxx",
+     "b": "Chain Gloves",
+     "t": "gloves",
+     "r": "u",
+     "n": "Chance Guards",
+     "l": 143,
+     "s": [
+      [
+       "item_goldbonus",
+       200
+      ],
+      [
+       "item_magicbonus",
+       31
+      ],
+      [
+       "tohit",
+       25
+      ],
+      [
+       "armorclass",
+       15
+      ],
+      [
+       "item_lightradius",
+       2
+      ],
+      [
+       "item_armor_percent",
+       22
+      ]
+     ],
+     "d": 10
+    }
+   },
+   {
+    "slot": "belt",
+    "item": {
+     "i": "item0016xxxxxxxx",
+     "b": "Heavy Belt",
+     "t": "belt",
+     "r": "u",
+     "n": "Goldwrap",
+     "l": 865,
+     "s": [
+      [
+       "item_magicbonus",
+       30
+      ],
+      [
+       "item_lightradius",
+       2
+      ],
+      [
+       "armorclass",
+       25
+      ],
+      [
+       "item_fasterattackrate",
+       10
+      ],
+      [
+       "item_armor_percent",
+       49
+      ],
+      [
+       "item_goldbonus",
+       75
+      ]
+     ],
+     "d": 7
+    }
+   },
+   {
+    "slot": "boots",
+    "item": {
+     "i": "item0017xxxxxxxx",
+     "b": "Heavy Boots",
+     "t": "boots",
+     "r": "s",
+     "n": "Cow King's Hooves",
+     "l": 833,
+     "s": [
+      [
+       "armorclass",
+       26
+      ],
+      [
+       "item_fastermovevelocity",
+       30
+      ],
+      [
+       "item_magicbonus",
+       25
+      ],
+      [
+       "dexterity",
+       20
+      ],
+      [
+       "firemindam",
+       25
+      ],
+      [
+       "firemaxdam",
+       35
+      ]
+     ],
+     "d": 5
+    }
+   },
+   {
+    "slot": "amulet",
+    "item": {
+     "i": "item0018xxxxxxxx",
+     "b": "Amulet",
+     "t": "amulet",
+     "r": "u",
+     "n": "Highlord's Wrath",
+     "l": 88,
+     "s": [
+      [
+       "lightresist",
+       35
+      ],
+      [
+       "lightmindam",
+       1
+      ],
+      [
+       "lightmaxdam",
+       30
+      ],
+      [
+       "item_fasterattackrate",
+       20
+      ],
+      [
+       "item_allskills",
+       1
+      ],
+      [
+       "item_deadlystrike_perlevel",
+       3
+      ],
+      [
+       "item_attackertakeslightdamage",
+       15
+      ]
+     ]
+    }
+   },
+   {
+    "slot": "ring1",
+    "item": {
+     "i": "item0019xxxxxxxx",
+     "b": "Ring",
+     "t": "ring",
+     "r": "u",
+     "n": "Wisp Projector",
+     "l": 193,
+     "s": [
+      [
+       "item_absorblight_percent",
+       19
+      ],
+      [
+       "item_skillonhit",
+       10,
+       49,
+       16
+      ],
+      [
+       "item_magicbonus",
+       20
+      ],
+      [
+       "item_charged_skill",
+       15,
+       226,
+       2
+      ],
+      [
+       "item_charged_skill",
+       13,
+       236,
+       5
+      ],
+      [
+       "item_charged_skill",
+       11,
+       246,
+       7
+      ]
+     ]
+    }
+   },
+   {
+    "slot": "ring2",
+    "item": {
+     "i": "item0020xxxxxxxx",
+     "b": "Ring",
+     "t": "ring",
+     "r": "u",
+     "n": "Bul-Kathos' Wedding Band",
+     "l": 58,
+     "s": [
+      [
+       "item_hp_perlevel",
+       4
+      ],
+      [
+       "item_allskills",
+       1
+      ],
+      [
+       "lifedrainmindam",
+       5
+      ],
+      [
+       "maxstamina",
+       50
+      ]
+     ]
+    }
+   }
+  ],
+  "charms": [
+   {
+    "at": [
+     0,
+     2
+    ],
+    "item": {
+     "i": "item0021xxxxxxxx",
+     "b": "Large Charm",
+     "t": "charm",
+     "r": "m",
+     "n": "Coral Large Charm",
+     "l": 58,
+     "m": [
+      [
+       "lightningResist",
+       11
+      ]
+     ]
+    }
+   },
+   {
+    "at": [
+     4,
+     3
+    ],
+    "item": {
+     "i": "item0022xxxxxxxx",
+     "b": "Small Charm",
+     "t": "charm",
+     "r": "m",
+     "n": "Small Charm of Greed",
+     "l": 108,
+     "m": [
+      [
+       "goldFind",
+       7
+      ]
+     ]
+    }
+   },
+   {
+    "at": [
+     3,
+     0
+    ],
+    "item": {
+     "i": "item0023xxxxxxxx",
+     "b": "Grand Charm",
+     "t": "charm",
+     "r": "m",
+     "n": "Grand Charm of Sustenance",
+     "l": 129,
+     "m": [
+      [
+       "life",
+       34
+      ]
+     ]
+    }
+   },
+   {
+    "at": [
+     1,
+     0
+    ],
+    "item": {
+     "i": "item0024xxxxxxxx",
+     "b": "Large Charm",
+     "t": "charm",
+     "r": "m",
+     "n": "Large Charm of Vita",
+     "l": 100,
+     "m": [
+      [
+       "life",
+       26
+      ]
+     ]
+    }
+   },
+   {
+    "at": [
+     1,
+     2
+    ],
+    "item": {
+     "i": "item0025xxxxxxxx",
+     "b": "Large Charm",
+     "t": "charm",
+     "r": "m",
+     "n": "Large Charm of Vita",
+     "l": 233,
+     "m": [
+      [
+       "life",
+       31
+      ]
+     ]
+    }
+   },
+   {
+    "at": [
+     4,
+     0
+    ],
+    "item": {
+     "i": "item0026xxxxxxxx",
+     "b": "Grand Charm",
+     "t": "charm",
+     "r": "u",
+     "n": "Gheed's Fortune",
+     "l": 737,
+     "s": [
+      [
+       "item_magicbonus",
+       40
+      ],
+      [
+       "item_goldbonus",
+       124
+      ],
+      [
+       "item_reducedprices",
+       10
+      ]
+     ]
+    }
+   },
+   {
+    "at": [
+     2,
+     3
+    ],
+    "item": {
+     "i": "item0027xxxxxxxx",
+     "b": "Small Charm",
+     "t": "charm",
+     "r": "m",
+     "n": "Emerald Small Charm",
+     "l": 137,
+     "m": [
+      [
+       "poisonResist",
+       11
+      ]
+     ]
+    }
+   },
+   {
+    "at": [
+     0,
+     0
+    ],
+    "item": {
+     "i": "item0028xxxxxxxx",
+     "b": "Large Charm",
+     "t": "charm",
+     "r": "m",
+     "n": "Large Charm of Vita",
+     "l": 281,
+     "m": [
+      [
+       "life",
+       29
+      ]
+     ]
+    }
+   },
+   {
+    "at": [
+     2,
+     0
+    ],
+    "item": {
+     "i": "item0029xxxxxxxx",
+     "b": "Grand Charm",
+     "t": "charm",
+     "r": "m",
+     "n": "Coral Grand Charm of Craftsmanship",
+     "l": 409,
+     "m": [
+      [
+       "lightningResist",
+       23
+      ],
+      [
+       "maxDamage",
+       1
+      ]
+     ]
+    }
+   },
+   {
+    "at": [
+     3,
+     3
+    ],
+    "item": {
+     "i": "item0030xxxxxxxx",
+     "b": "Small Charm",
+     "t": "charm",
+     "r": "m",
+     "n": "Emerald Small Charm",
+     "l": 505,
+     "m": [
+      [
+       "poisonResist",
+       11
+      ]
+     ]
+    }
+   }
+  ]
+ },
+ "goldFind": {
+  "class": "barbarian",
+  "level": 99,
+  "magicFind": 411.9,
+  "goldFind": "+1621%",
+  "gear": [
+   {
+    "slot": "weapon",
+    "item": {
+     "i": "item0031xxxxxxxx",
+     "b": "Phase Blade",
+     "t": "weapon",
+     "r": "u",
+     "n": "Azurewrath",
+     "l": 201,
+     "s": [
+      [
+       "magicmindam",
+       250
+      ],
+      [
+       "magicmaxdam",
+       500
+      ],
+      [
+       "item_maxdamage_percent",
+       269
+      ],
+      [
+       "item_mindamage_percent",
+       269
+      ],
+      [
+       "item_aura",
+       12,
+       119
+      ],
+      [
+       "coldmindam",
+       250
+      ],
+      [
+       "coldmaxdam",
+       500
+      ],
+      [
+       "coldlength",
+       250
+      ],
+      [
+       "item_fasterattackrate",
+       30
+      ],
+      [
+       "strength",
+       5
+      ],
+      [
+       "energy",
+       5
+      ],
+      [
+       "dexterity",
+       5
+      ],
+      [
+       "vitality",
+       5
+      ],
+      [
+       "item_lightradius",
+       3
+      ],
+      [
+       "item_allskills",
+       1
+      ]
+     ]
+    }
+   },
+   {
+    "slot": "shield",
+    "item": {
+     "i": "item0032xxxxxxxx",
+     "b": "Tulwar",
+     "t": "weapon",
+     "r": "u",
+     "n": "Blade of Ali Baba",
+     "l": 201,
+     "s": [
+      [
+       "item_numsockets",
+       0
+      ],
+      [
+       "item_find_gold_perlevel",
+       20
+      ],
+      [
+       "item_find_magic_perlevel",
+       8
+      ],
+      [
+       "maxmana",
+       15
+      ],
+      [
+       "item_maxdamage_percent",
+       77
+      ],
+      [
+       "item_mindamage_percent",
+       77
+      ],
+      [
+       "dexterity",
+       6
+      ]
+     ]
+    }
+   },
+   {
+    "slot": "head",
+    "item": {
+     "i": "item0033xxxxxxxx",
+     "b": "Grand Crown",
+     "t": "head",
+     "r": "u",
+     "n": "Crown of Thieves",
+     "l": 100,
+     "s": [
+      [
+       "dexterity",
+       25
+      ],
+      [
+       "lifedrainmindam",
+       12
+      ],
+      [
+       "maxhp",
+       50
+      ],
+      [
+       "maxmana",
+       35
+      ],
+      [
+       "fireresist",
+       33
+      ],
+      [
+       "item_armor_percent",
+       188
+      ],
+      [
+       "item_goldbonus",
+       95
+      ]
+     ],
+     "d": 114
+    }
+   },
+   {
+    "slot": "body",
+    "item": {
+     "i": "item0034xxxxxxxx",
+     "b": "Dusk Shroud",
+     "t": "body",
+     "r": "w",
+     "n": "Wealth",
+     "l": 91,
+     "s": [
+      [
+       "item_goldbonus",
+       250
+      ],
+      [
+       "item_magicbonus",
+       100
+      ],
+      [
+       "item_goldbonus",
+       50
+      ],
+      [
+       "dexterity",
+       10
+      ],
+      [
+       "item_manaafterkill",
+       2
+      ]
+     ],
+     "d": 437
+    }
+   },
+   {
+    "slot": "gloves",
+    "item": {
+     "i": "item0035xxxxxxxx",
+     "b": "Chain Gloves",
+     "t": "gloves",
+     "r": "u",
+     "n": "Chance Guards",
+     "l": 20,
+     "s": [
+      [
+       "item_goldbonus",
+       200
+      ],
+      [
+       "item_magicbonus",
+       36
+      ],
+      [
+       "tohit",
+       25
+      ],
+      [
+       "armorclass",
+       15
+      ],
+      [
+       "item_lightradius",
+       2
+      ],
+      [
+       "item_armor_percent",
+       23
+      ]
+     ],
+     "d": 10
+    }
+   },
+   {
+    "slot": "belt",
+    "item": {
+     "i": "item0036xxxxxxxx",
+     "b": "Heavy Belt",
+     "t": "belt",
+     "r": "u",
+     "n": "Goldwrap",
+     "l": 64,
+     "s": [
+      [
+       "item_magicbonus",
+       30
+      ],
+      [
+       "item_lightradius",
+       2
+      ],
+      [
+       "armorclass",
+       25
+      ],
+      [
+       "item_fasterattackrate",
+       10
+      ],
+      [
+       "item_armor_percent",
+       51
+      ],
+      [
+       "item_goldbonus",
+       76
+      ]
+     ],
+     "d": 7
+    }
+   },
+   {
+    "slot": "boots",
+    "item": {
+     "i": "item0037xxxxxxxx",
+     "b": "Greaves",
+     "t": "boots",
+     "r": "r",
+     "n": "Plague Nails",
+     "l": 154,
+     "m": [
+      [
+       "damageReduction",
+       2,
+       1
+      ],
+      [
+       "enhancedDefense",
+       94
+      ],
+      [
+       "goldFind",
+       80
+      ],
+      [
+       "poisonResist",
+       34
+      ],
+      [
+       "replenishLife",
+       5
+      ],
+      [
+       "mana",
+       17
+      ]
+     ]
+    }
+   },
+   {
+    "slot": "amulet",
+    "item": {
+     "i": "item0038xxxxxxxx",
+     "b": "Amulet",
+     "t": "amulet",
+     "r": "r",
+     "n": "Rune Emblem",
+     "l": 108,
+     "m": [
+      [
+       "coldResist",
+       10
+      ],
+      [
+       "lifeLeech",
+       6
+      ],
+      [
+       "classskills4",
+       2
+      ],
+      [
+       "goldFind",
+       59
+      ],
+      [
+       "pickup",
+       27
+      ]
+     ]
+    }
+   },
+   {
+    "slot": "ring1",
+    "item": {
+     "i": "item0039xxxxxxxx",
+     "b": "Ring",
+     "t": "ring",
+     "r": "u",
+     "n": "Dwarf Star",
+     "l": 217,
+     "s": [
+      [
+       "item_goldbonus",
+       100
+      ],
+      [
+       "maxstamina",
+       40
+      ],
+      [
+       "staminarecoverybonus",
+       15
+      ],
+      [
+       "maxhp",
+       40
+      ],
+      [
+       "magic_damage_reduction",
+       15
+      ],
+      [
+       "item_absorbfire_percent",
+       15
+      ]
+     ]
+    }
+   },
+   {
+    "slot": "ring2",
+    "item": {
+     "i": "item0040xxxxxxxx",
+     "b": "Ring",
+     "t": "ring",
+     "r": "u",
+     "n": "Dwarf Star",
+     "l": 61,
+     "s": [
+      [
+       "item_goldbonus",
+       100
+      ],
+      [
+       "maxstamina",
+       40
+      ],
+      [
+       "staminarecoverybonus",
+       15
+      ],
+      [
+       "maxhp",
+       40
+      ],
+      [
+       "magic_damage_reduction",
+       15
+      ],
+      [
+       "item_absorbfire_percent",
+       15
+      ]
+     ]
+    }
+   }
+  ],
+  "charms": [
+   {
+    "at": [
+     0,
+     0
+    ],
+    "item": {
+     "i": "item0041xxxxxxxx",
+     "b": "Grand Charm",
+     "t": "charm",
+     "r": "u",
+     "n": "Gheed's Fortune",
+     "l": 433,
+     "s": [
+      [
+       "item_magicbonus",
+       30
+      ],
+      [
+       "item_goldbonus",
+       150
+      ],
+      [
+       "item_reducedprices",
+       11
+      ]
+     ]
+    }
+   },
+   {
+    "at": [
+     3,
+     0
+    ],
+    "item": {
+     "i": "item0042xxxxxxxx",
+     "b": "Grand Charm",
+     "t": "charm",
+     "r": "m",
+     "n": "Expert's Grand Charm of Dexterity",
+     "l": 88,
+     "m": [
+      [
+       "skilltab12",
+       1
+      ],
+      [
+       "dexterity",
+       5
+      ]
+     ]
+    }
+   },
+   {
+    "at": [
+     2,
+     0
+    ],
+    "item": {
+     "i": "item0043xxxxxxxx",
+     "b": "Grand Charm",
+     "t": "charm",
+     "r": "m",
+     "n": "Fanatic Grand Charm of Sustenance",
+     "l": 537,
+     "m": [
+      [
+       "skilltab13",
+       1
+      ],
+      [
+       "life",
+       30
+      ]
+     ]
+    }
+   },
+   {
+    "at": [
+     1,
+     0
+    ],
+    "item": {
+     "i": "item0044xxxxxxxx",
+     "b": "Grand Charm",
+     "t": "charm",
+     "r": "m",
+     "n": "Fanatic Grand Charm of Greed",
+     "l": 108,
+     "m": [
+      [
+       "skilltab13",
+       1
+      ],
+      [
+       "goldFind",
+       32
+      ]
+     ]
+    }
+   },
+   {
+    "at": [
+     0,
+     3
+    ],
+    "item": {
+     "i": "item0045xxxxxxxx",
+     "b": "Small Charm",
+     "t": "charm",
+     "r": "m",
+     "n": "Small Charm of Greed",
+     "l": 249,
+     "m": [
+      [
+       "goldFind",
+       8
+      ]
+     ]
+    }
+   },
+   {
+    "at": [
+     4,
+     0
+    ],
+    "item": {
+     "i": "item0046xxxxxxxx",
+     "b": "Large Charm",
+     "t": "charm",
+     "r": "m",
+     "n": "Lizard's Large Charm of Greed",
+     "l": 98,
+     "m": [
+      [
+       "mana",
+       7
+      ],
+      [
+       "goldFind",
+       20
+      ]
+     ]
+    }
+   },
+   {
+    "at": [
+     4,
+     2
+    ],
+    "item": {
+     "i": "item0047xxxxxxxx",
+     "b": "Large Charm",
+     "t": "charm",
+     "r": "m",
+     "n": "Large Charm of Greed",
+     "l": 107,
+     "m": [
+      [
+       "goldFind",
+       5
+      ]
+     ]
+    }
+   },
+   {
+    "at": [
+     1,
+     3
+    ],
+    "item": {
+     "i": "item0048xxxxxxxx",
+     "b": "Small Charm",
+     "t": "charm",
+     "r": "m",
+     "n": "Ruby Small Charm of Greed",
+     "l": 102,
+     "m": [
+      [
+       "fireResist",
+       11
+      ],
+      [
+       "goldFind",
+       9
+      ]
+     ]
+    }
+   },
+   {
+    "at": [
+     2,
+     3
+    ],
+    "item": {
+     "i": "item0049xxxxxxxx",
+     "b": "Small Charm",
+     "t": "charm",
+     "r": "m",
+     "n": "Garnet Small Charm of Greed",
+     "l": 99,
+     "m": [
+      [
+       "fireResist",
+       9
+      ],
+      [
+       "goldFind",
+       5
+      ]
+     ]
+    }
+   },
+   {
+    "at": [
+     3,
+     3
+    ],
+    "item": {
+     "i": "item0050xxxxxxxx",
+     "b": "Small Charm",
+     "t": "charm",
+     "r": "m",
+     "n": "Small Charm of Greed",
+     "l": 96,
+     "m": [
+      [
+       "goldFind",
+       5
+      ]
+     ]
+    }
+   }
+  ]
+ },
+ "talRasha": {
+  "class": "barbarian",
+  "level": 99,
+  "magicFind": 553,
+  "goldFind": "+701%",
+  "gear": [
+   {
+    "slot": "weapon",
+    "item": {
+     "i": "item0051xxxxxxxx",
+     "b": "Flying Axe",
+     "t": "weapon",
+     "r": "u",
+     "n": "Gimmershred",
+     "l": 103,
+     "s": [
+      [
+       "item_maxdamage_percent",
+       191
+      ],
+      [
+       "item_mindamage_percent",
+       191
+      ],
+      [
+       "firemindam",
+       218
+      ],
+      [
+       "firemaxdam",
+       483
+      ],
+      [
+       "coldmindam",
+       176
+      ],
+      [
+       "coldmaxdam",
+       397
+      ],
+      [
+       "coldlength",
+       100
+      ],
+      [
+       "lightmindam",
+       29
+      ],
+      [
+       "lightmaxdam",
+       501
+      ],
+      [
+       "item_extra_stack",
+       60
+      ],
+      [
+       "item_fasterattackrate",
+       30
+      ]
+     ]
+    }
+   },
+   {
+    "slot": "shield",
+    "item": {
+     "i": "item0052xxxxxxxx",
+     "b": "Tulwar",
+     "t": "weapon",
+     "r": "u",
+     "n": "Blade of Ali Baba",
+     "l": 329,
+     "s": [
+      [
+       "item_numsockets",
+       0
+      ],
+      [
+       "item_find_gold_perlevel",
+       20
+      ],
+      [
+       "item_find_magic_perlevel",
+       8
+      ],
+      [
+       "maxmana",
+       15
+      ],
+      [
+       "item_maxdamage_percent",
+       114
+      ],
+      [
+       "item_mindamage_percent",
+       114
+      ],
+      [
+       "dexterity",
+       14
+      ]
+     ]
+    }
+   },
+   {
+    "slot": "head",
+    "item": {
+     "i": "item0053xxxxxxxx",
+     "b": "Shako",
+     "t": "head",
+     "r": "u",
+     "n": "Harlequin Crest",
+     "l": 74,
+     "s": [
+      [
+       "item_allskills",
+       2
+      ],
+      [
+       "item_hp_perlevel",
+       12
+      ],
+      [
+       "item_mana_perlevel",
+       12
+      ],
+      [
+       "item_magicbonus",
+       50
+      ],
+      [
+       "damageresist",
+       10
+      ],
+      [
+       "strength",
+       2
+      ],
+      [
+       "dexterity",
+       2
+      ],
+      [
+       "vitality",
+       2
+      ],
+      [
+       "energy",
+       2
+      ]
+     ],
+     "d": 133
+    }
+   },
+   {
+    "slot": "body",
+    "item": {
+     "i": "item0054xxxxxxxx",
+     "b": "Lacquered Plate",
+     "t": "body",
+     "r": "s",
+     "n": "Tal Rasha's Guardianship",
+     "l": 113,
+     "s": [
+      [
+       "item_req_percent",
+       -60
+      ],
+      [
+       "magic_damage_reduction",
+       15
+      ],
+      [
+       "item_magicbonus",
+       88
+      ],
+      [
+       "coldresist",
+       40
+      ],
+      [
+       "fireresist",
+       40
+      ],
+      [
+       "lightresist",
+       40
+      ],
+      [
+       "armorclass",
+       400
+      ]
+     ],
+     "g": [
+      [
+       [
+        "item_fastercastrate",
+        10
+       ]
+      ]
+     ],
+     "d": 527
+    }
+   },
+   {
+    "slot": "gloves",
+    "item": {
+     "i": "item0055xxxxxxxx",
+     "b": "Chain Gloves",
+     "t": "gloves",
+     "r": "u",
+     "n": "Chance Guards",
+     "l": 18,
+     "s": [
+      [
+       "item_goldbonus",
+       200
+      ],
+      [
+       "item_magicbonus",
+       39
+      ],
+      [
+       "tohit",
+       25
+      ],
+      [
+       "armorclass",
+       15
+      ],
+      [
+       "item_lightradius",
+       2
+      ],
+      [
+       "item_armor_percent",
+       30
+      ]
+     ],
+     "d": 10
+    }
+   },
+   {
+    "slot": "belt",
+    "item": {
+     "i": "item0056xxxxxxxx",
+     "b": "Mesh Belt",
+     "t": "belt",
+     "r": "s",
+     "n": "Tal Rasha's Fine-Spun Cloth",
+     "l": 145,
+     "s": [
+      [
+       "item_req_percent",
+       -20
+      ],
+      [
+       "maxmana",
+       30
+      ],
+      [
+       "dexterity",
+       20
+      ],
+      [
+       "item_damagetomana",
+       37
+      ],
+      [
+       "item_magicbonus",
+       15
+      ]
+     ],
+     "g": [
+      [
+       [
+        "armorclass",
+        60
+       ]
+      ],
+      [
+       [
+        "item_fastercastrate",
+        10
+       ]
+      ]
+     ],
+     "d": 39
+    }
+   },
+   {
+    "slot": "boots",
+    "item": {
+     "i": "item0057xxxxxxxx",
+     "b": "Battle Boots",
+     "t": "boots",
+     "r": "u",
+     "n": "War Traveler",
+     "l": 201,
+     "s": [
+      [
+       "vitality",
+       10
+      ],
+      [
+       "strength",
+       10
+      ],
+      [
+       "item_magicbonus",
+       33
+      ],
+      [
+       "maxdurability",
+       30
+      ],
+      [
+       "item_fastermovevelocity",
+       25
+      ],
+      [
+       "item_armor_percent",
+       161
+      ],
+      [
+       "mindamage",
+       15
+      ],
+      [
+       "maxdamage",
+       25
+      ],
+      [
+       "item_attackertakesdamage",
+       6
+      ],
+      [
+       "item_staminadrainpct",
+       40
+      ]
+     ],
+     "d": 48
+    }
+   },
+   {
+    "slot": "amulet",
+    "item": {
+     "i": "item0058xxxxxxxx",
+     "b": "Amulet",
+     "t": "amulet",
+     "r": "s",
+     "n": "Tal Rasha's Adjudication",
+     "l": 36,
+     "s": [
+      [
+       "lightresist",
+       33
+      ],
+      [
+       "item_addclassskills",
+       2,
+       1
+      ],
+      [
+       "maxhp",
+       50
+      ],
+      [
+       "lightmindam",
+       3
+      ],
+      [
+       "lightmaxdam",
+       32
+      ],
+      [
+       "maxmana",
+       42
+      ]
+     ],
+     "g": [
+      [],
+      [],
+      [
+       [
+        "item_fastercastrate",
+        10
+       ]
+      ]
+     ]
+    }
+   },
+   {
+    "slot": "ring1",
+    "item": {
+     "i": "item0059xxxxxxxx",
+     "b": "Ring",
+     "t": "ring",
+     "r": "u",
+     "n": "Carrion Wind",
+     "l": 90,
+     "s": [
+      [
+       "armorclass_vs_missile",
+       117
+      ],
+      [
+       "lifedrainmindam",
+       7
+      ],
+      [
+       "poisonresist",
+       55
+      ],
+      [
+       "item_skillongethit",
+       10,
+       92,
+       10
+      ],
+      [
+       "item_charged_skill",
+       15,
+       222,
+       21
+      ],
+      [
+       "item_skillonhit",
+       8,
+       240,
+       13
+      ],
+      [
+       "item_damagetomana",
+       10
+      ]
+     ]
+    }
+   },
+   {
+    "slot": "ring2",
+    "item": {
+     "i": "item0060xxxxxxxx",
+     "b": "Ring",
+     "t": "ring",
+     "r": "u",
+     "n": "Wisp Projector",
+     "l": 161,
+     "s": [
+      [
+       "item_absorblight_percent",
+       19
+      ],
+      [
+       "item_skillonhit",
+       10,
+       49,
+       16
+      ],
+      [
+       "item_magicbonus",
+       14
+      ],
+      [
+       "item_charged_skill",
+       15,
+       226,
+       2
+      ],
+      [
+       "item_charged_skill",
+       13,
+       236,
+       5
+      ],
+      [
+       "item_charged_skill",
+       11,
+       246,
+       7
+      ]
+     ]
+    }
+   }
+  ],
+  "charms": [
+   {
+    "at": [
+     4,
+     0
+    ],
+    "item": {
+     "i": "item0061xxxxxxxx",
+     "b": "Grand Charm",
+     "t": "charm",
+     "r": "u",
+     "n": "Gheed's Fortune",
+     "l": 94,
+     "s": [
+      [
+       "item_magicbonus",
+       40
+      ],
+      [
+       "item_goldbonus",
+       138
+      ],
+      [
+       "item_reducedprices",
+       10
+      ]
+     ]
+    }
+   },
+   {
+    "at": [
+     3,
+     0
+    ],
+    "item": {
+     "i": "item0062xxxxxxxx",
+     "b": "Grand Charm",
+     "t": "charm",
+     "r": "m",
+     "n": "Crimson Grand Charm of Balance",
+     "l": 193,
+     "m": [
+      [
+       "fireResist",
+       15
+      ],
+      [
+       "fhr",
+       12
+      ]
+     ]
+    }
+   },
+   {
+    "at": [
+     2,
+     0
+    ],
+    "item": {
+     "i": "item0063xxxxxxxx",
+     "b": "Grand Charm",
+     "t": "charm",
+     "r": "m",
+     "n": "Grand Charm of Vita",
+     "l": 104,
+     "m": [
+      [
+       "life",
+       40
+      ]
+     ]
+    }
+   },
+   {
+    "at": [
+     1,
+     0
+    ],
+    "item": {
+     "i": "item0064xxxxxxxx",
+     "b": "Large Charm",
+     "t": "charm",
+     "r": "m",
+     "n": "Hibernal Large Charm of Incineration",
+     "l": 217,
+     "m": [
+      [
+       "coldMinDamage",
+       14
+      ],
+      [
+       "coldMaxDamage",
+       25
+      ],
+      [
+       "fireMinDamage",
+       7
+      ],
+      [
+       "fireMaxDamage",
+       12
+      ]
+     ]
+    }
+   },
+   {
+    "at": [
+     0,
+     0
+    ],
+    "item": {
+     "i": "item0065xxxxxxxx",
+     "b": "Large Charm",
+     "t": "charm",
+     "r": "m",
+     "n": "Rugged Large Charm of Balance",
+     "l": 49,
+     "m": [
+      [
+       "stamina",
+       14
+      ],
+      [
+       "fhr",
+       8
+      ]
+     ]
+    }
+   },
+   {
+    "at": [
+     0,
+     2
+    ],
+    "item": {
+     "i": "item0066xxxxxxxx",
+     "b": "Large Charm",
+     "t": "charm",
+     "r": "m",
+     "n": "Garnet Large Charm",
+     "l": 66,
+     "m": [
+      [
+       "fireResist",
+       11
+      ]
+     ]
+    }
+   },
+   {
+    "at": [
+     1,
+     2
+    ],
+    "item": {
+     "i": "item0067xxxxxxxx",
+     "b": "Large Charm",
+     "t": "charm",
+     "r": "m",
+     "n": "Large Charm of Anthrax",
+     "l": 49,
+     "m": [
+      [
+       "poisonMinDamage",
+       86,
+       0,
+       150
+      ],
+      [
+       "poisonMaxDamage",
+       86
+      ]
+     ]
+    }
+   },
+   {
+    "at": [
+     2,
+     3
+    ],
+    "item": {
+     "i": "item0068xxxxxxxx",
+     "b": "Small Charm",
+     "t": "charm",
+     "r": "m",
+     "n": "Small Charm of Venom",
+     "l": 87,
+     "m": [
+      [
+       "poisonMinDamage",
+       39,
+       0,
+       100
+      ],
+      [
+       "poisonMaxDamage",
+       39
+      ]
+     ]
+    }
+   },
+   {
+    "at": [
+     3,
+     3
+    ],
+    "item": {
+     "i": "item0069xxxxxxxx",
+     "b": "Small Charm",
+     "t": "charm",
+     "r": "m",
+     "n": "Small Charm of Burning",
+     "l": 169,
+     "m": [
+      [
+       "fireMinDamage",
+       3
+      ],
+      [
+       "fireMaxDamage",
+       7
+      ]
+     ]
+    }
+   },
+   {
+    "at": [
+     4,
+     3
+    ],
+    "item": {
+     "i": "item0070xxxxxxxx",
+     "b": "Small Charm",
+     "t": "charm",
+     "r": "m",
+     "n": "Sapphire Small Charm",
+     "l": 63,
+     "m": [
+      [
+       "coldResist",
+       11
+      ]
+     ]
+    }
+   }
+  ]
+ }
+}

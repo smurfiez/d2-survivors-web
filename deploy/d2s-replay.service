@@ -1,0 +1,38 @@
+# The replay service on the VPS (HOR-7092; the owner's decision 3, 8 Nov): online runs proven by replay here first,
+# Cloudflare Containers taking what it can't (online/src/replayer.ts, REPLAY_PLACE "url,containers"). The image is
+# tools/replay/Dockerfile, built on the VPS as d2s-replay:current; it answers on 127.0.0.1:8791 behind Caddy's
+# `handle_path /api/replay/*` (deploy/Caddyfile.d2survivors). Its key is in /etc/d2s-replay.env (REPLAY_KEY=..., root,
+# 0600), the same as the Worker's secret REPLAY_KEY. Installing it: deploy/online.md, "Replays on the VPS".
+#   scp deploy/d2s-replay.service <host>:/etc/systemd/system/ && systemctl daemon-reload && systemctl enable --now d2s-replay
+[Unit]
+Description=D2 Survivors replay service (/api/replay)
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/d2s-replay.env
+# A container left by a crash of its own name goes first.
+ExecStartPre=-/usr/bin/docker rm -f d2s-replay
+# Two replays at once and two waiting (REPLAY_WORKERS, REPLAY_QUEUE): past them the Worker is told `full` at once and
+# plays the job on Containers. A replay's process peaks at 0.75 GB at its first job and grows to 1.1 GB by its sixth,
+# so each ends after 4 (REPLAY_JOBS_A_PROCESS, about 1 GB) and 2.5 GB holds both and the service, swap none; one idle
+# 5 minutes ends too, its memory given back. Two cores at most, and a quarter of the usual weight, so the site and the
+# VPS's other apps go first when the cores are busy. The key from the unit's environment (--env REPLAY_KEY), never on the command line. /data, a volume,
+# keeps the sim packs and builds it's handed (a few MB to 30 MB each).
+ExecStart=/usr/bin/docker run --rm --name d2s-replay --init \
+  --publish 127.0.0.1:8791:8080 \
+  --env REPLAY_KEY --env REPLAY_WORKERS=2 --env REPLAY_QUEUE=2 --env REPLAY_JOBS_A_PROCESS=4 \
+  --volume d2s-replay:/data \
+  --memory 2560m --memory-swap 2560m --cpus 2 --cpu-shares 256 --pids-limit 256 \
+  --security-opt no-new-privileges --cap-drop ALL \
+  --log-driver journald \
+  d2s-replay:current
+# A replay under way when it stops is lost to its job's error verdict, which the account object tries again later.
+ExecStop=/usr/bin/docker stop --time 20 d2s-replay
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

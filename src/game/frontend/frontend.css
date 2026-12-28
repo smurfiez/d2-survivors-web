@@ -1,0 +1,256 @@
+/* The front end (frontend/surface.ts): D2's 800×600 screens on one canvas, scaled to fit over black. */
+#frontend {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  background: #000;
+  touch-action: none;
+}
+
+#frontend.hidden {
+  display: none;
+}
+
+#frontend canvas {
+  width: min(100vw, calc(100vh * 4 / 3));
+  height: min(100vh, calc(100vw * 3 / 4));
+  /* The height that's showing, between iOS Safari's bars, where dvh is known. */
+  width: min(100vw, calc(100dvh * 4 / 3));
+  height: min(100dvh, calc(100vw * 3 / 4));
+  image-rendering: pixelated;
+}
+
+/* Portrait (HOR-92): the canvas fills the screen at its own size (surface.ts crops D2's frame into it). */
+html.portrait #frontend canvas {
+  image-rendering: auto;
+}
+
+/* Reads the safe-area insets for surface.ts; never shows. */
+#frontend .frontend-safe {
+  position: fixed;
+  inset: 0;
+  padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* An in-game menu over the paused run (HOR-97): the game shows through, dimmed. */
+#frontend.over-run {
+  background: rgb(0 0 0 / 0.45);
+}
+
+/* A death's or victory's screen (HOR-3126): darker, about 80%, so its lines read over a busy field, across the whole
+   window rather than the canvas's 4:3. */
+#frontend.over-run.ending {
+  background: rgb(0 0 0 / 0.78);
+}
+
+/* Nothing of a run shows through the front end, or under Charsi's screen before the first run. */
+.frontend-open:not(.frontend-over-run) #hud,
+.frontend-open:not(.frontend-over-run) #ctrlpnl,
+.no-run #hud,
+.no-run #ctrlpnl {
+  visibility: hidden;
+}
+
+/* The act title card (frontend/actCard.ts), in D2's 800×600 frame like the HUD. */
+#act-card {
+  position: fixed;
+  left: 50%;
+  bottom: 0;
+  width: 800px;
+  height: 600px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 132px;
+  gap: 6px;
+  transform: translateX(-50%) scale(var(--ui-scale, 1));
+  transform-origin: 50% 100%;
+  pointer-events: none;
+  background: radial-gradient(ellipse 300px 90px at 50% 200px, rgb(0 0 0 / 0.55), transparent);
+  animation: act-card 5s ease-in-out forwards;
+}
+
+/* Over the hero's head in a window taller than 4:3 too (HOR-2520, style.css --ui-tall): she stands in its middle. */
+html:not(.portrait) #act-card {
+  translate: 0 calc(-0.5 * var(--ui-tall, 0px) * var(--ui-scale, 1));
+}
+
+#act-card.hidden {
+  display: none;
+}
+
+/* Paused in its first seconds, the run's Esc menu goes over the card, not behind it. */
+.frontend-open #act-card {
+  visibility: hidden;
+}
+
+/* Portrait (HOR-92, actCard.ts): just the lines, centred across the screen in its upper third, over the hero's head. */
+html.portrait #act-card {
+  top: calc(env(safe-area-inset-top, 0px) + 16%);
+  bottom: auto;
+  width: max-content;
+  height: auto;
+  padding: 28px 40px;
+  transform: translateX(-50%) scale(var(--act-scale, 1));
+  transform-origin: 50% 0;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.55), transparent);
+}
+
+#act-card canvas {
+  display: block;
+  image-rendering: pixelated;
+}
+
+#act-card .act-zone {
+  margin-top: 4px;
+}
+
+/* A Terror tier's (HOR-558), over the act's numeral. */
+#act-card .act-tier {
+  margin-bottom: 4px;
+}
+
+/* Its affixes (HOR-548), one a line under the zone. */
+#act-card .act-zone + .act-affix,
+#act-card .act-name + .act-affix {
+  margin-top: 10px;
+}
+
+@keyframes act-card {
+  0% {
+    opacity: 0;
+  }
+  20%,
+  72% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Charsi's from the main menu (frontend/screens.ts menuBackdrop): the menu's scene under her window, which takes the
+   input, in place of the black the shop has between runs. */
+.frontend-backdrop #frontend {
+  z-index: 0;
+  pointer-events: none;
+}
+
+.frontend-backdrop.d2ui.no-run #character {
+  background: transparent;
+}
+
+/* Her window and its hover boxes come before the front end in the page, so they're lifted over it. */
+.frontend-backdrop :is(#character, #tooltip, #hoverbox) {
+  z-index: 1;
+}
+
+/* The desktop app's update line (frontend/updateStatus.ts, HOR-396): small, in the bottom-left corner, over the front
+   end and the HUD; placed and sized by updateStatus.ts in D2's frame. Only "Update ready" takes a click. */
+#update-status {
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+  line-height: 0;
+}
+
+/* Upright on a phone (HOR-2443): a dark band behind it, as it may stand over a screen's own words. */
+#update-status.banded {
+  padding: 4px 8px;
+  background: rgb(0 0 0 / 0.8);
+}
+
+#update-status.hidden {
+  display: none;
+}
+
+#update-status.restart {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+#update-status canvas {
+  display: block;
+  image-rendering: pixelated;
+}
+
+/* An online update's countdown line (online/updateCountdown.ts, HOR-9147): one line at the top centre over every
+   screen, the front end, the HUD's panels and PLAY ONLINE's fields (61, 62) included; placed and sized by
+   updateCountdown.ts in D2's frame. It takes no click. */
+#update-countdown {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 65;
+  pointer-events: none;
+  line-height: 0;
+  white-space: nowrap;
+}
+
+#update-countdown.hidden {
+  display: none;
+}
+
+#update-countdown canvas {
+  display: block;
+  image-rendering: pixelated;
+}
+
+/* No D2 font: the words in the warning's yellow, red in the last 2 minutes and while shut. */
+#update-countdown .d2-text-fallback {
+  line-height: normal;
+  color: #ffff64;
+  text-shadow: 1px 1px 0 #000;
+}
+
+#update-countdown.red .d2-text-fallback {
+  color: #ff4d4d;
+}
+
+/* PLAY ONLINE's field (HOR-7088, onlineScreen.ts): over D2's popup panel, placed on its pixels as the canvas shows
+   them, dark with a bronze edge as the leaderboard's name field, in D2's Exocet where the install gave it. */
+.online-field {
+  position: fixed;
+  /* Over the front end and anything it lays over itself (the update line's 60). */
+  z-index: 61;
+  box-sizing: border-box;
+  padding: 0 0.4em;
+  border: 1px solid #5a4a2a;
+  background: #0b0b0b;
+  color: #c7b377;
+  font-family: var(--title-font, serif);
+  text-align: center;
+  outline: none;
+}
+
+/* APPEAL's free text (HOR-9453): a few lines, left to right as written, in the system's font, which reads every
+   language a player may write in. */
+.online-field.online-appeal {
+  padding: 0.4em;
+  font-family: system-ui, sans-serif;
+  text-align: left;
+  resize: none;
+  line-height: 1.3;
+}
+
+.online-field::placeholder {
+  color: #6b5d3a;
+}
+
+.online-field:focus {
+  border-color: #ac9c64;
+}
+
+/* Turnstile's box, shown only when Cloudflare wants the player to tick it: PLAY ONLINE places it under its panel, above
+   the stones (HOR-7092); at the foot of the page until it does. */
+.online-turnstile {
+  position: fixed;
+  z-index: 62;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+}

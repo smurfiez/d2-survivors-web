@@ -1,0 +1,33 @@
+# The beta's online server on the box (HOR-8709, deploy/beta-app.md "The beta server on the box"; the owner's word of
+# 27 Nov: "Yes, CCX33") as /etc/systemd/system/d2s-online-beta.service: the same server as live's
+# (deploy/selfhost/d2s-online.service) from the beta's own image, d2s-online-beta:current, built from batch/next by
+# tools/selfhost/box-beta.sh. Never live's anything: its own container name, state folder (/var/lib/d2s-online-beta),
+# env file (/etc/d2s-online-beta.env: ENVIRONMENT=staging, staging's keys and buckets, BETA_COPY=on), port
+# (127.0.0.1:8810, behind Caddy's api-staging.d2survivors.example, deploy/selfhost/Caddyfile.beta) and image.
+# Live always wins the CPU: the lowest weight Docker gives (--cpu-shares 2, live's server 8192 and the replays' default
+# 1024), on any vCPU, so it runs on what live leaves idle and gives way within the scheduler's tick. 3 GB at most, one
+# process (--shards 1). Its replays go to its own replay container at the same weight (deploy/d2s-replay-beta.service).
+[Unit]
+Description=D2 Survivors online server, the beta's (staging, at the lowest CPU weight beside live)
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStartPre=-/usr/bin/docker rm -f d2s-online-beta
+ExecStart=/usr/bin/docker run --rm --name d2s-online-beta --init \
+  --network host \
+  --volume /var/lib/d2s-online-beta:/data \
+  --volume /etc/d2s-online-beta.env:/run/d2s-online.env:ro \
+  --cpu-shares 2 --memory 3g --memory-swap 3g --pids-limit 256 \
+  --security-opt no-new-privileges --cap-drop ALL \
+  --log-driver journald \
+  --entrypoint node \
+  d2s-online-beta:current online/selfhost/serve.mjs --host 127.0.0.1 --port 8810 --state /data --env-file /run/d2s-online.env --shards 1
+ExecStop=/usr/bin/docker stop --time 20 d2s-online-beta
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

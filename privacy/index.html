@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Privacy · D2 Survivors</title>
+    <meta name="description" content="What D2 Survivors keeps about you: very little. No trackers or ads. Offline play needs no account and sends no runs; online play keeps an account, never your email address in clear." />
+    <!-- The privacy page (HOR-730), in English and Korean (data-in; site.css shows the page's language). Online accounts
+         (HOR-7092): what the online server keeps, as docs/reference/online.md and online/src say; change both together.
+         The owner's answers of 9 Nov (HOR-7092) are its words on age, legal bases, transfers, Korea's PIPA and how long
+         things are kept. "Last updated" says 21 November 2026 until opening day's commit dates it (tools/opening-date.ts). -->
+    <!--site:head-->
+    <!--site:seo-->
+    <link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="48x48" href="../favicon-48.png" />
+    <link rel="apple-touch-icon" href="../apple-touch-icon.png" />
+    <meta name="theme-color" content="#060403" />
+    <script type="module" src="/src/landing/doc.ts"></script>
+  </head>
+  <body class="site doc-page" data-title-en="Privacy · D2 Survivors" data-title-ko="개인정보 처리방침 · D2 Survivors">
+    <!--site:bar-->
+    <main class="doc">
+      <div class="doc-head">
+        <h1 class="doc-title"><span data-in="en">Privacy</span><span data-in="ko" lang="ko">개인정보 처리방침</span></h1>
+        <p class="doc-sub"><span data-in="en">Last updated: 21 November 2026</span><span data-in="ko" lang="ko">최종 업데이트: 2026년 11월 21일</span></p>
+      </div>
+      <article class="doc-body">
+        <div data-in="en" lang="en">
+          <section>
+            <h2>The short version</h2>
+            <p>Nothing here tracks you: no trackers and no ads. Offline play needs no account: your saves, settings and game files stay on your device, and it sends no runs. Online play needs an account, made with Google, Discord or a code sent to your email. For it the server keeps your account, your online heroes and their runs, and shows proven runs on public boards. It never stores your email address in clear. Its two cookies are only for signing in. The game's page counts visits in aggregate, without cookies. Beyond that we see only what any web server sees and what you choose to send with REPORT.</p>
+          </section>
+          <section>
+            <h2>Who we are</h2>
+            <p>D2 Survivors is run by OPERATOR NAME, in OPERATOR COUNTRY, who is responsible for your data (the controller). Write to <a href="mailto:hello@d2survivors.example">hello@d2survivors.example</a> about anything here.</p>
+          </section>
+          <section>
+            <h2>Offline play</h2>
+            <p>PLAY OFFLINE needs no account. Your browser's storage (localStorage, and OPFS for the Diablo II files you import) holds your saves, your settings and your own game files. None of it leaves your device, except a save you export yourself and what the first online sign-in reads (Tyrael's wings and the golden glow, below).</p>
+            <p>Offline play sends no runs anywhere. The old leaderboard is retired (below).</p>
+          </section>
+          <section>
+            <h2>Online play: your account</h2>
+            <p>PLAY ONLINE needs an account. You make it by signing in with Google, with Discord, or with a 6-digit code sent to your email address. There is no password. Online accounts are for players 16 and over; offline play is open to all. For each account the server keeps:</p>
+            <ul>
+              <li>an account id, made at random;</li>
+              <li>your email address only as a keyed hash (HMAC), so the same address finds the same account. The address itself is never stored, and the server can't read it back from the hash;</li>
+              <li>with Google or Discord, their id for your user (the subject id), and nothing else of theirs: no name, picture or token;</li>
+              <li>the display name you pick, which the boards show;</li>
+              <li>when the account was made, its state (active, hidden or banned), and when its wings and glow were carried over.</li>
+            </ul>
+            <ul>
+              <li><strong>Signing in by email code:</strong> the address you type goes to the server, which emails the code from sign-in@d2survivors.example through Cloudflare's email service. The code is kept only as a keyed hash and works for 10 minutes. Turnstile checks the request first (Cookies, below). The game holds your address only while you sign in.</li>
+              <li><strong>Signing in with Google or Discord:</strong> you sign in on their site, and they send us their id for your user and your email address. Google is asked for nothing more (openid and email). Discord is asked for identify and email, and also sends your username and avatar, which we don't keep. We use the address only where they say it's verified, and only as the same keyed hash: if it matches an account made by email code, you sign in to that account.</li>
+              <li><strong>Sessions:</strong> a sign-in lasts 30 days, or until you sign out. The server keeps it only as a hash of its token.</li>
+              <li><strong>Network addresses:</strong> to limit sign-in attempts and reads of the boards, the server counts requests per network address, only as a keyed hash. The sign-in's counts are kept two days at most; the boards' are Cloudflare's rate limiter's, counted a minute at a time.</li>
+              <li><strong>Tyrael's wings and the golden glow:</strong> the first time you sign in, the game reads the offline saves on that device and sends what they earned: when each save was made, its heroes' random ids, the wings, the classes with the golden glow and whether the game marked the save edited. The server gives them to your online heroes. Of each save it keeps only a hash of its identity (its mode, when it was made and its heroes' ids), so one save gives them to one account.</li>
+            </ul>
+            <p>Legal basis: providing the online play you sign up for (a contract).</p>
+          </section>
+          <section>
+            <h2>Online play: your heroes and runs</h2>
+            <p>The server holds your online heroes: one save for Softcore and one for Hardcore, with everything an offline save holds (heroes, gear, stash and progress). Every change to them goes through the server, which picks the seed of every roll.</p>
+            <ul>
+              <li><strong>What a run sends:</strong> each online run starts from a ticket the server gives, and the game sends the run as you play, every 30 seconds (10 in Hardcore) and at once for a death or a boss's fall. It sends your inputs (the game's input log: each click, key and command, by game tick), a checksum of the game world, the time the run stood paused or loading, its events (a death, a boss, a win, a level) and the save's changes. A Terror tier's win also sends the run's record for the boards (below).</li>
+              <li><strong>What the server keeps of each run:</strong> its class, kind, difficulty, tier and build; when it started and ended, and how it ended; the gold, experience and items it gained; whether it ranks; and figures the checks take from it. These stay with your account until you delete it.</li>
+              <li><strong>The input logs:</strong> while a run plays they're kept in your account's storage on the server. When it ends they move to a private storage bucket, with the save the run started from and the rolls made during it. They're kept until every act of the run is proven by a replay, then deleted. A run that isn't proven keeps its logs 90 days after it ended, then they're deleted, unless your hero of that class is on a board then: while it is, its runs may still be replayed, and their logs are kept. Deleting your account deletes them at once.</li>
+              <li><strong>Proof by replay:</strong> a replay plays a run's inputs again on our servers, with no screen, and checks they make the same game. Replays run on our own server at Hetzner (Finland) first, and on Cloudflare when it's busy. A replay is given the run's logs and starting save, and keeps nothing of the run once it has answered.</li>
+              <li><strong>Hardcore:</strong> when a Hardcore run is cut off, the game keeps its last seconds of inputs on your device until it can send them. The hero stays locked until the server has replayed them.</li>
+            </ul>
+            <p>Legal basis: providing the online play you sign up for (a contract).</p>
+          </section>
+          <section>
+            <h2>Checks and moderation</h2>
+            <p>The server checks every online run as it's played, and replays runs to prove them. How the checks work and where their limits lie aren't published. A run a check refuses is hidden from the boards, and its account can be hidden or banned. A moderator can hide a run or an account, or ban an account, too. A banned account can't play online, and its runs leave every board. All of it can be undone. A moderator can also reset a display name that breaks the <a href="../legal/">terms</a> to a generic one, and you can then pick another.</p>
+            <p>If a banned account is deleted, or one whose ban is waiting, the server keeps a keyed hash of its email address and of its Google and Discord ids, for good, so none of them can make a new account. It keeps nothing else of the account, and never the address or the ids themselves.</p>
+            <p>Every hide, ban, name reset and undoing is logged with its reason: who did it, what, the account and run, and when, and for a name reset the old name. The log is kept 2 years, also after an account is deleted, under the account's id. It holds no email address. If you think a decision was wrong, write to <a href="mailto:hello@d2survivors.example">hello@d2survivors.example</a>.</p>
+            <p>Legal basis: legitimate interest, fair boards and a service kept safe from abuse.</p>
+          </section>
+          <section>
+            <h2>The online boards</h2>
+            <p>The boards show online runs that clear a Terror tier, once a replay has proven them, Softcore's and Hardcore's apart. Every such run goes on them: no setting keeps an online run off. Anyone can see:</p>
+            <ul>
+              <li>each run's display name, class, level, time and date, and its top skills;</li>
+              <li>a run's page: the hero's gear, skills, stats and mercenary, the run's kills and damage, and the game's build, platform (web or desktop) and language;</li>
+              <li>a player page, found by display name, that lists the account's runs under a public id (a hash of the account id, never the id);</li>
+              <li>in Hardcore, each online hero's class, level, experience and deepest tier, and where and when the hero died;</li>
+              <li>statistics counted over all runs.</li>
+            </ul>
+            <p>A run shows as being checked until its replay agrees. Nobody else ever sees your email address or its hash, your account id, how you sign in, your network address, the rest of your save, your inputs or the moderation log.</p>
+            <p>A run stays on its board while your account exists. To leave the boards, delete your account.</p>
+            <p>Legal basis: providing the online play you sign up for (a contract), of which the boards are part.</p>
+          </section>
+          <section>
+            <h2>Cookies and your browser's storage</h2>
+            <p>Offline play sets no cookies. Online play sets two, both on api.d2survivors.example alone, both HttpOnly and Secure. They're only for signing in, and neither tracks you:</p>
+            <ul>
+              <li><strong>__Host-d2s-session:</strong> your sign-in, for 30 days or until you sign out.</li>
+              <li><strong>__Host-d2s-signin:</strong> marks the browser that started a Google or Discord sign-in, so only that browser can finish it. It lasts 10 minutes.</li>
+              <li><strong>Turnstile:</strong> Cloudflare's check that a person, not a script, is asking. It runs when you ask for an email code. It reads signals from your browser and may keep data of its own there for that check, under Cloudflare's privacy policy.</li>
+            </ul>
+            <p>Online play also keeps, in sessionStorage, which mode the tab plays and, during a Google or Discord sign-in, a one-time check value; and in localStorage, a mark for the run under way and a cut-off Hardcore run's last inputs until they're sent. The desktop app keeps its sign-in encrypted by your system's keychain, and signs in with Google or Discord in your system browser.</p>
+          </section>
+          <section>
+            <h2>Hosting and server logs</h2>
+            <p>The website runs on a virtual server from YOUR HOST, with Cloudflare in front of it for delivery and security. Cloudflare sees each visitor's IP address.</p>
+            <p>Our web server (Caddy) logs each request: the IP address, the time, the page asked for and the browser (its user agent). The logs are kept 30 days, to keep the site secure and to count visits. Legal basis: legitimate interest.</p>
+            <p>Online play's server runs on Cloudflare: its program, databases and storage bucket. Cloudflare keeps its request and error logs for up to 7 days, to find faults. Legal basis: legitimate interest.</p>
+          </section>
+          <section>
+            <h2>Who processes your data</h2>
+            <ul>
+              <li><strong>Cloudflare</strong> (Cloudflare, Inc., USA): delivers the website; runs online play's server, databases and storage; Turnstile; and sends the sign-in emails when Resend can't. Its data centres may be outside the EU.</li>
+              <li><strong>YOUR HOST</strong> (HOST COUNTRY): the website's server.</li>
+              <li><strong>Hetzner</strong> (Hetzner Online GmbH, Germany; the server is in Finland): replays of online runs.</li>
+              <li><strong>Resend</strong> (Resend, Inc., USA; it sends from the EU): sends the sign-in emails with your code.</li>
+              <li><strong>Google</strong> and <strong>Discord</strong> (Discord Inc., USA): only when you choose one of them to sign in.</li>
+              <li><strong>Linear</strong> (Linear Orbit, Inc., USA): reports sent with REPORT (below).</li>
+            </ul>
+            <p>Data that goes outside the EU, to these companies in the USA or Cloudflare's data centres elsewhere, is protected by the EU's standard contractual clauses and the EU-US Data Privacy Framework, as in Cloudflare's <a href="https://www.cloudflare.com/cloudflare-customer-dpa/" rel="noopener">data processing addendum</a>.</p>
+            <p>Players in Korea: the Korean version of this page lists these transfers as Korea's Personal Information Protection Act asks, with the privacy contact.</p>
+          </section>
+          <section>
+            <h2>How long online data is kept</h2>
+            <ul>
+              <li>Your account, display name, Google and Discord ids, online saves, runs and their places on the boards: until you delete your account.</li>
+              <li>Daily backups of your online saves: the save as it stood each of the last 7 days it changed, kept in the same private bucket as your runs, so a fault of ours can be undone; deleted with your account.</li>
+              <li>A run's input logs: until the run is proven; otherwise 90 days after it ended (longer while your hero of that class is on a board), or until you delete your account.</li>
+              <li>A deleted banned account's hashed email address and Google and Discord ids: kept for good.</li>
+              <li>An email code: 10 minutes. A session: 30 days, or until you sign out. A Google or Discord sign-in under way: 10 minutes. The server deletes each within the hour after it ends.</li>
+              <li>Hashed network addresses: two days at most.</li>
+              <li>The moderation log: 2 years, also after an account is deleted.</li>
+              <li>An account no one uses: kept. Nothing is deleted for not playing; it goes when you delete it.</li>
+            </ul>
+          </section>
+          <section>
+            <h2>Delete my account</h2>
+            <p>In the game: PLAY ONLINE, signed in, DELETE ACCOUNT. It deletes at once and for good: your account, both online saves (heroes, gear and stash), your runs and their logs, your runs on the boards and your Hardcore heroes there, every session (the website's and the desktop app's), your Google and Discord links, any code waiting, and the record of the offline saves your wings and glow came from, so they can be claimed again.</p>
+            <p>What stays: the moderation log's lines about the account, under its id; Cloudflare's recovery copies of the databases, which can restore them to an earlier moment for up to 30 days and then expire; and the server's logs, for up to 7 days. Signing in again later makes a new, empty account. Not for an account that was banned, or whose ban was waiting: its email address, Google and Discord can't make a new one (Checks and moderation, above). A banned account that's signed out can't sign in to delete itself: write to <a href="mailto:hello@d2survivors.example">hello@d2survivors.example</a> with its display name.</p>
+          </section>
+          <section>
+            <h2>Visit counts (Umami)</h2>
+            <p>The game's page counts visits with Umami, a cookieless analytics tool run by the developer: pages viewed, referrer, browser, device type and country, counted in aggregate, with no cookies and no profile of you. Legal basis: legitimate interest.</p>
+          </section>
+          <section>
+            <h2>REPORT</h2>
+            <p>REPORT, in the game, is optional: nothing is sent unless you send it.</p>
+            <ul>
+              <li><strong>What it sends:</strong> what you type; a handle, if you give one (@name or u/name); a screenshot, which you can untick; and the game's context with diagnostics: the build, platform, language, browser user agent, GPU and memory facts, and recent errors.</li>
+              <li><strong>What happens to it:</strong> our server doesn't log it. It counts reports per address only as a salted hash held in memory; the address itself is never stored. The report is filed in Linear (Linear Orbit, Inc., USA), where bugs and ideas are sorted.</li>
+              <li><strong>How long:</strong> kept while it's useful, and deleted when you ask by email. Legal basis: your consent, given by sending it.</li>
+            </ul>
+          </section>
+          <section>
+            <h2>The old leaderboard</h2>
+            <p>Until online play opened, the game sent cleared runs to a leaderboard on our server, with no account. It held an anonymous player id as a hash, the leaderboard name you set, each run's hero, time and date, Hardcore heroes' progress, and a short history of each save's gold.</p>
+            <ul>
+              <li><strong>Since online play opened:</strong> the game sends it nothing, and older versions of the game are told it's gone and drop what they had waiting.</li>
+              <li><strong>How long:</strong> the old service and everything it holds are deleted a week after online play opens. Its last backup is kept 30 days more, then deleted.</li>
+              <li><strong>Removal:</strong> until then, to have a run, or all your runs, removed, write to <a href="mailto:hello@d2survivors.example">hello@d2survivors.example</a> with a link to one of them or your leaderboard name.</li>
+            </ul>
+          </section>
+          <section>
+            <h2>The desktop app</h2>
+            <p>The app sends no telemetry. It checks d2survivors.example/download/ for updates, which shows in the access log like any visit. Online play in the app sends what it sends on the website (above).</p>
+          </section>
+          <section>
+            <h2>Links and tips</h2>
+            <p>Links out (Discord, X, Ko-fi, Blizzard's shop) lead to services with their own privacy policies. Ko-fi tips are handled by Ko-fi: we never see your payment details.</p>
+          </section>
+          <section>
+            <h2>Your rights</h2>
+            <p>Under the GDPR you can ask to access, correct or erase your data, to restrict or object to its use, and to take it with you (portability). DELETE ACCOUNT erases your online account yourself. For anything else, write to <a href="mailto:hello@d2survivors.example">hello@d2survivors.example</a>, with your account's display name for online play. You can also complain to the data protection authority of OPERATOR COUNTRY.</p>
+          </section>
+        </div>
+        <div data-in="ko" lang="ko">
+          <section>
+            <h2>요약</h2>
+            <p>이 사이트에는 사용자를 추적하는 것이 없습니다. 추적기도 광고도 없습니다. 오프라인 플레이는 계정이 필요 없습니다. 저장 데이터, 설정, 게임 파일은 사용자의 기기에 남고, 기록을 하나도 보내지 않습니다. 온라인 플레이는 Google, 디스코드 또는 이메일로 받은 코드로 만드는 계정이 필요합니다. 이를 위해 서버는 계정, 온라인 영웅과 그 판들을 보관하며, 증명된 기록을 공개 순위표에 보여 줍니다. 이메일 주소를 그대로 저장하는 일은 없습니다. 온라인 플레이의 쿠키 두 개는 로그인에만 쓰입니다. 게임 페이지는 쿠키 없이 방문 수를 집계 형태로만 셉니다. 그 밖에 저희가 보는 것은 여느 웹 서버가 보는 정보와 사용자가 제보로 직접 보내는 내용뿐입니다.</p>
+          </section>
+          <section>
+            <h2>운영자</h2>
+            <p>D2 Survivors는 OPERATOR COUNTRY의 OPERATOR NAME가 운영하며, 개인정보의 책임자(컨트롤러)입니다. 관련 문의는 <a href="mailto:hello@d2survivors.example">hello@d2survivors.example</a> 로 보내 주세요.</p>
+          </section>
+          <section>
+            <h2>오프라인 플레이</h2>
+            <p>오프라인 플레이는 계정이 필요 없습니다. 브라우저 저장소(localStorage, 그리고 가져온 디아블로 II 파일을 위한 OPFS)에 저장 데이터, 설정, 직접 가져온 게임 파일이 보관됩니다. 사용자가 직접 내보내는 저장 데이터와 첫 온라인 로그인 때 읽는 내용(아래의 티리엘의 날개와 황금빛)을 빼면 어떤 것도 기기 밖으로 나가지 않습니다.</p>
+            <p>오프라인 플레이는 어디에도 기록을 보내지 않습니다. 예전 순위표는 운영을 마쳤습니다(아래 참고).</p>
+          </section>
+          <section>
+            <h2>온라인 플레이: 계정</h2>
+            <p>온라인 플레이에는 계정이 필요합니다. Google, 디스코드, 또는 이메일 주소로 받은 6자리 코드로 로그인하면 계정이 만들어집니다. 비밀번호는 없습니다. 온라인 계정은 16세 이상만 만들 수 있으며, 오프라인 플레이는 누구나 할 수 있습니다. 서버는 계정마다 다음을 보관합니다.</p>
+            <ul>
+              <li>무작위로 만들어지는 계정 ID</li>
+              <li>같은 주소로 같은 계정을 찾기 위한, 키를 쓴 해시(HMAC) 형태의 이메일 주소. 주소 자체는 저장되지 않으며, 서버는 해시에서 주소를 되읽을 수 없습니다.</li>
+              <li>Google 또는 디스코드로 로그인한 경우, 그 서비스가 사용자에게 붙인 ID(서브젝트 ID). 그 밖의 정보(이름, 사진, 토큰)는 보관하지 않습니다.</li>
+              <li>사용자가 정한 표시 이름. 순위표에 보입니다.</li>
+              <li>계정이 만들어진 날짜, 계정 상태(활성, 숨김, 차단), 그리고 날개와 황금빛을 가져온 날짜</li>
+            </ul>
+            <ul>
+              <li><strong>이메일 코드로 로그인:</strong> 입력한 주소는 서버로 가고, 서버는 Cloudflare의 이메일 서비스로 sign-in@d2survivors.example 에서 코드를 보냅니다. 코드는 키를 쓴 해시로만 보관되며 10분 동안 유효합니다. 요청은 먼저 Turnstile의 확인을 거칩니다(아래 쿠키 참고). 게임은 로그인하는 동안에만 주소를 가지고 있습니다.</li>
+              <li><strong>Google 또는 디스코드로 로그인:</strong> 그 서비스의 사이트에서 로그인하면, 그 서비스가 사용자 ID와 이메일 주소를 저희에게 보냅니다. Google에는 그 이상을 요청하지 않습니다(openid와 email). 디스코드에는 identify와 email을 요청하며, 디스코드는 사용자 이름과 아바타도 보내지만 저희는 보관하지 않습니다. 이메일 주소는 그 서비스가 인증된 주소라고 할 때만, 같은 키를 쓴 해시로만 씁니다. 이메일 코드로 만든 계정과 주소가 같으면 그 계정으로 로그인됩니다.</li>
+              <li><strong>세션:</strong> 로그인은 30일 동안, 또는 로그아웃할 때까지 유지됩니다. 서버는 세션 토큰의 해시만 보관합니다.</li>
+              <li><strong>네트워크 주소:</strong> 로그인 시도와 순위표 조회 횟수를 제한하기 위해, 서버는 네트워크 주소별 요청 수를 키를 쓴 해시로만 셉니다. 로그인 횟수는 길어야 이틀 동안 보관하고, 순위표 조회 횟수는 Cloudflare의 요청 제한 기능이 1분 단위로 셉니다.</li>
+              <li><strong>티리엘의 날개와 황금빛:</strong> 처음 로그인할 때, 게임은 그 기기의 오프라인 저장 데이터를 읽고 그 저장 데이터가 얻은 것을 보냅니다: 각 저장 데이터가 만들어진 시각, 영웅들의 무작위 ID, 날개, 황금빛을 얻은 직업, 그리고 게임이 그 저장 데이터를 수정된 것으로 표시했는지 여부. 서버는 이를 온라인 영웅에게 줍니다. 저장 데이터마다 그 식별 정보(모드, 만들어진 시각, 영웅 ID)의 해시만 보관하므로, 저장 데이터 하나는 계정 하나에만 줄 수 있습니다.</li>
+            </ul>
+            <p>법적 근거: 사용자가 가입한 온라인 플레이의 제공(계약).</p>
+          </section>
+          <section>
+            <h2>온라인 플레이: 영웅과 판</h2>
+            <p>서버는 온라인 영웅을 보관합니다. 소프트코어와 하드코어에 저장 데이터가 하나씩 있으며, 오프라인 저장 데이터가 담는 모든 것(영웅, 장비, 보관함, 진행 상황)을 담습니다. 온라인 영웅의 모든 변경은 서버를 거치며, 모든 무작위 결과의 시드는 서버가 고릅니다.</p>
+            <ul>
+              <li><strong>판이 보내는 내용:</strong> 온라인 판은 서버가 주는 티켓으로 시작하며, 게임은 플레이하는 동안 30초마다(하드코어는 10초마다), 그리고 사망이나 우두머리 처치 때는 바로 판을 보냅니다. 보내는 것은 사용자의 입력(게임의 입력 기록: 게임 틱별 클릭, 키, 명령), 게임 세계의 체크섬, 판이 일시 정지되거나 로딩 중이던 시간, 판의 사건(사망, 우두머리, 승리, 레벨 상승), 그리고 저장 데이터의 변경입니다. 공포 영역 단계에서 승리하면 순위표에 올릴 판의 기록도 보냅니다(아래 참고).</li>
+              <li><strong>서버가 판마다 보관하는 것:</strong> 직업, 판의 종류, 난이도, 단계, 빌드, 시작과 끝 시각과 끝난 방식, 얻은 골드, 경험치, 아이템, 순위에 오르는지 여부, 그리고 확인 과정이 판에서 뽑는 수치. 이는 계정을 삭제할 때까지 계정과 함께 남습니다.</li>
+              <li><strong>입력 기록:</strong> 판이 진행되는 동안에는 서버의 계정 저장소에 보관됩니다. 판이 끝나면 판이 시작된 저장 데이터, 판 중의 무작위 결과와 함께 비공개 저장소 버킷으로 옮겨집니다. 판의 모든 막이 재현으로 증명될 때까지 보관되고, 그 뒤 삭제됩니다. 증명되지 않은 판의 기록은 판이 끝나고 90일 동안 보관된 뒤 삭제됩니다. 단, 그때 그 직업의 영웅이 순위표에 올라 있으면, 그 판들이 아직 재현될 수 있으므로 기록을 보관합니다. 계정을 삭제하면 바로 삭제됩니다.</li>
+              <li><strong>재현으로 증명:</strong> 재현은 저희 서버에서 화면 없이 판의 입력을 다시 플레이해, 같은 게임이 나오는지 확인합니다. 재현은 먼저 Hetzner(핀란드)에 있는 저희 서버에서, 그곳이 바쁠 때는 Cloudflare에서 돌아갑니다. 재현은 판의 기록과 시작 저장 데이터를 받으며, 결과를 답한 뒤에는 판의 어떤 것도 남기지 않습니다.</li>
+              <li><strong>하드코어:</strong> 하드코어 판이 끊기면, 게임은 마지막 몇 초의 입력을 보낼 수 있을 때까지 기기에 보관합니다. 서버가 그 입력을 재현할 때까지 영웅은 잠깁니다.</li>
+            </ul>
+            <p>법적 근거: 사용자가 가입한 온라인 플레이의 제공(계약).</p>
+          </section>
+          <section>
+            <h2>확인과 관리</h2>
+            <p>서버는 모든 온라인 판을 플레이되는 동안 확인하고, 판을 재현해 증명합니다. 확인 방식과 그 기준은 공개하지 않습니다. 확인에서 거부된 판은 순위표에서 숨겨지며, 그 계정은 숨겨지거나 차단될 수 있습니다. 관리자가 판이나 계정을 숨기거나 계정을 차단할 수도 있습니다. 차단된 계정은 온라인으로 플레이할 수 없고, 그 기록은 모든 순위표에서 빠집니다. 이 모든 조치는 되돌릴 수 있습니다. 관리자는 <a href="../legal/">약관</a>에 어긋나는 표시 이름을 일반적인 이름으로 초기화할 수도 있으며, 그 뒤 다른 이름을 정할 수 있습니다.</p>
+            <p>차단된 계정이나 차단이 예정된 계정이 삭제되면, 서버는 그 이메일 주소와 Google, 디스코드 ID의 키를 쓴 해시를 영구히 보관해, 그것으로 새 계정을 만들 수 없게 합니다. 계정의 그 밖의 정보는 남기지 않으며, 주소나 ID 자체도 남기지 않습니다.</p>
+            <p>숨김, 차단, 이름 초기화, 그리고 그 해제는 모두 이유와 함께 기록됩니다: 누가, 무엇을, 어느 계정과 판에, 언제. 이름 초기화는 예전 이름도 함께 기록됩니다. 이 기록은 2년간 보관되며, 계정이 삭제된 뒤에도 계정 ID 아래 남습니다. 이메일 주소는 담지 않습니다. 조치가 잘못되었다고 생각하면 <a href="mailto:hello@d2survivors.example">hello@d2survivors.example</a> 로 알려 주세요.</p>
+            <p>법적 근거: 정당한 이익, 공정한 순위표와 남용으로부터 안전한 서비스.</p>
+          </section>
+          <section>
+            <h2>온라인 순위표</h2>
+            <p>순위표는 공포 영역 단계를 클리어한 온라인 판을 재현으로 증명된 뒤에 보여 주며, 소프트코어와 하드코어가 따로 있습니다. 그런 판은 모두 순위표에 오릅니다. 온라인 판을 순위표에서 빼는 설정은 없습니다. 누구나 볼 수 있는 것:</p>
+            <ul>
+              <li>각 판의 표시 이름, 직업, 레벨, 시간, 날짜, 그리고 주요 기술</li>
+              <li>판의 페이지: 영웅의 장비, 기술, 능력치, 용병, 판의 처치 수와 피해, 그리고 게임의 빌드, 플랫폼(웹 또는 데스크톱), 언어</li>
+              <li>표시 이름으로 찾을 수 있고, 계정의 기록을 공개 ID(계정 ID의 해시이며, ID 자체는 아님)로 묶어 보여 주는 플레이어 페이지</li>
+              <li>하드코어에서는 각 온라인 영웅의 직업, 레벨, 경험치, 가장 깊이 클리어한 단계, 그리고 영웅이 사망한 곳과 시각</li>
+              <li>모든 기록을 합산한 통계</li>
+            </ul>
+            <p>재현이 맞다고 확인할 때까지 판은 '확인 중'으로 보입니다. 이메일 주소와 그 해시, 계정 ID, 로그인 방식, 네트워크 주소, 저장 데이터의 나머지, 입력, 관리 기록은 다른 누구에게도 보이지 않습니다.</p>
+            <p>판은 계정이 있는 동안 순위표에 남습니다. 순위표에서 빠지려면 계정을 삭제하세요.</p>
+            <p>법적 근거: 사용자가 가입한 온라인 플레이의 제공(계약). 순위표는 그 일부입니다.</p>
+          </section>
+          <section>
+            <h2>쿠키와 브라우저 저장소</h2>
+            <p>오프라인 플레이는 쿠키를 쓰지 않습니다. 온라인 플레이는 쿠키 두 개를 쓰며, 둘 다 api.d2survivors.example 에만, HttpOnly와 Secure로 설정됩니다. 로그인에만 쓰이며, 어느 쪽도 사용자를 추적하지 않습니다.</p>
+            <ul>
+              <li><strong>__Host-d2s-session:</strong> 로그인 상태. 30일 동안, 또는 로그아웃할 때까지.</li>
+              <li><strong>__Host-d2s-signin:</strong> Google 또는 디스코드 로그인을 시작한 브라우저를 표시해, 그 브라우저만 로그인을 마칠 수 있게 합니다. 10분 동안 유지됩니다.</li>
+              <li><strong>Turnstile:</strong> 요청하는 쪽이 스크립트가 아닌 사람인지 확인하는 Cloudflare의 기능입니다. 이메일 코드를 요청할 때 실행됩니다. 브라우저의 신호를 읽으며, 그 확인을 위해 자체 데이터를 브라우저에 남길 수 있고, Cloudflare의 개인정보 처리방침을 따릅니다.</li>
+            </ul>
+            <p>온라인 플레이는 또 sessionStorage에 탭이 플레이하는 모드와, Google 또는 디스코드 로그인 중에는 일회용 확인 값을 보관하고, localStorage에 진행 중인 판의 표시와 끊긴 하드코어 판의 마지막 입력을 보낼 때까지 보관합니다. 데스크톱 앱은 로그인 정보를 시스템 키체인으로 암호화해 보관하며, Google 또는 디스코드 로그인은 시스템 브라우저에서 합니다.</p>
+          </section>
+          <section>
+            <h2>호스팅과 서버 로그</h2>
+            <p>웹사이트는 YOUR HOST의 가상 서버에서 운영되며, 전송과 보안을 위해 앞단에 Cloudflare를 둡니다. Cloudflare는 방문자의 IP 주소를 봅니다.</p>
+            <p>웹 서버(Caddy)는 요청마다 IP 주소, 시각, 요청한 페이지, 브라우저(사용자 에이전트)를 기록합니다. 로그는 사이트 보안과 방문자 수 집계를 위해 30일간 보관됩니다. 법적 근거: 정당한 이익.</p>
+            <p>온라인 플레이의 서버(프로그램, 데이터베이스, 저장소 버킷)는 Cloudflare에서 운영됩니다. Cloudflare는 오류를 찾기 위해 그 요청 로그와 오류 로그를 최대 7일간 보관합니다. 법적 근거: 정당한 이익.</p>
+          </section>
+          <section>
+            <h2>개인정보를 처리하는 곳</h2>
+            <ul>
+              <li><strong>Cloudflare</strong>(Cloudflare, Inc., 미국): 웹사이트 전송, 온라인 플레이의 서버, 데이터베이스, 저장소 운영, Turnstile, Resend가 보내지 못할 때의 로그인 이메일 발송. 데이터 센터가 EU 밖에 있을 수 있습니다.</li>
+              <li><strong>YOUR HOST</strong>(HOST COUNTRY): 웹사이트의 서버.</li>
+              <li><strong>Hetzner</strong>(Hetzner Online GmbH, 독일; 서버는 핀란드): 온라인 판의 재현.</li>
+              <li><strong>Resend</strong>(Resend, Inc., 미국; EU에서 발송): 로그인 코드가 담긴 이메일 발송.</li>
+              <li><strong>Google</strong>과 <strong>디스코드</strong>(Discord Inc., 미국): 그중 하나로 로그인하기로 했을 때만.</li>
+              <li><strong>Linear</strong>(Linear Orbit, Inc., 미국): 제보로 보낸 내용(아래 참고).</li>
+            </ul>
+            <p>EU 밖으로, 곧 미국의 이 업체들이나 다른 곳에 있는 Cloudflare의 데이터 센터로 가는 데이터는 EU 표준계약조항과 EU-미국 데이터 프라이버시 프레임워크로 보호되며, Cloudflare의 경우 그 <a href="https://www.cloudflare.com/cloudflare-customer-dpa/" rel="noopener">데이터 처리 부록</a>에 따릅니다.</p>
+          </section>
+          <section>
+            <h2>개인정보의 국외 이전 (한국 이용자)</h2>
+            <p>「개인정보 보호법」에 따라 한국 이용자의 개인정보가 국외로 이전되는 내용을 알려 드립니다. D2 Survivors의 운영자와 웹사이트 서버(YOUR HOST)는 OPERATOR COUNTRY에 있습니다. 그 밖에 아래 업체로 이전되며, 이전은 서비스를 이용할 때마다 네트워크를 통해 이루어집니다.</p>
+            <div class="doc-scroll">
+              <table class="doc-table">
+                <thead>
+                  <tr><th>받는 곳</th><th>국가</th><th>이전 항목</th><th>목적</th><th>보유 기간</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td>Cloudflare, Inc.</td><td>미국(데이터 센터는 전 세계)</td><td>접속 IP 주소, 이메일 코드로 로그인할 때의 이메일 주소, 계정(해시된 이메일 주소, Google과 디스코드 ID, 표시 이름), 온라인 저장 데이터, 판과 그 입력 기록, 관리 기록</td><td>웹사이트 전송, 온라인 플레이의 서버, 데이터베이스, 저장소 운영, Turnstile, Resend가 보내지 못할 때의 로그인 이메일 발송</td><td>계정을 삭제할 때까지. 입력 기록, 로그 등은 더 짧게(위의 보관 기간)</td></tr>
+                  <tr><td>Resend, Inc.</td><td>미국(EU에서 발송)</td><td>이메일 코드로 로그인할 때의 이메일 주소와 그 코드</td><td>로그인 이메일 발송</td><td>저희는 보관하지 않음. Resend의 발송 기록 보관은 Resend의 방침에 따름</td></tr>
+                  <tr><td>Hetzner Online GmbH</td><td>핀란드(서버), 독일(회사)</td><td>판의 입력 기록, 판이 시작된 저장 데이터, 판 중의 무작위 결과</td><td>온라인 판의 재현(증명)</td><td>재현이 결과를 답하면 남기지 않음</td></tr>
+                  <tr><td>Google LLC</td><td>미국</td><td>Google로 로그인할 때만: Google의 사용자 ID와 인증된 이메일 주소</td><td>Google 계정으로 로그인</td><td>저희는 사용자 ID를 계정을 삭제할 때까지, 이메일 주소는 해시로만 보관. Google의 보관은 Google의 방침에 따름</td></tr>
+                  <tr><td>Discord Inc.</td><td>미국</td><td>디스코드로 로그인할 때만: 디스코드의 사용자 ID와 인증된 이메일 주소(사용자 이름과 아바타도 오지만 보관하지 않음)</td><td>디스코드 계정으로 로그인</td><td>저희는 사용자 ID를 계정을 삭제할 때까지, 이메일 주소는 해시로만 보관. 디스코드의 보관은 디스코드의 방침에 따름</td></tr>
+                  <tr><td>Linear Orbit, Inc.</td><td>미국</td><td>제보를 보낼 때만: 입력한 글, 남긴 아이디, 스크린샷, 진단 정보</td><td>버그와 아이디어 분류</td><td>쓸모가 있는 동안. 요청하면 삭제</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p>이전을 원하지 않으면 오프라인 플레이만 하면 됩니다. 오프라인 플레이는 아무것도 보내지 않습니다. Google이나 디스코드 대신 이메일 코드로 로그인할 수 있고, 제보는 보내지 않으면 됩니다. 온라인 플레이는 Cloudflare 없이는 쓸 수 없습니다.</p>
+            <p><strong>개인정보 보호책임자:</strong> D2 Survivors 운영자, <a href="mailto:hello@d2survivors.example">hello@d2survivors.example</a>. 개인정보에 관한 문의, 열람, 정정, 삭제 요청과 불만은 이 주소로 보내 주세요. 개인정보침해 신고센터(<a href="https://privacy.kisa.or.kr" rel="noopener">privacy.kisa.or.kr</a>, 국번 없이 118)나 개인정보 분쟁조정위원회(<a href="https://www.kopico.go.kr" rel="noopener">kopico.go.kr</a>)에 도움을 청할 수도 있습니다.</p>
+          </section>
+          <section>
+            <h2>온라인 데이터의 보관 기간</h2>
+            <ul>
+              <li>계정, 표시 이름, Google과 디스코드 ID, 온라인 저장 데이터, 판, 순위표의 기록: 계정을 삭제할 때까지.</li>
+              <li>온라인 저장 데이터의 일일 백업: 저장 데이터가 바뀐 마지막 7일 동안 하루 하나씩, 판과 같은 비공개 버킷에 보관해 저희 쪽 오류를 되돌릴 수 있게 합니다. 계정을 삭제하면 함께 삭제.</li>
+              <li>판의 입력 기록: 판이 증명될 때까지. 그렇지 않으면 판이 끝나고 90일(그 직업의 영웅이 순위표에 올라 있는 동안은 더 오래), 또는 계정을 삭제할 때까지.</li>
+              <li>삭제된 차단 계정의 해시된 이메일 주소와 Google, 디스코드 ID: 영구히.</li>
+              <li>이메일 코드: 10분. 세션: 30일, 또는 로그아웃할 때까지. 진행 중인 Google 또는 디스코드 로그인: 10분. 서버는 각각이 끝난 뒤 한 시간 안에 삭제합니다.</li>
+              <li>해시된 네트워크 주소: 길어야 이틀.</li>
+              <li>관리 기록: 2년. 계정이 삭제된 뒤에도 보관.</li>
+              <li>쓰지 않는 계정: 보관. 플레이하지 않는다고 삭제되지 않으며, 계정을 삭제할 때 사라집니다.</li>
+            </ul>
+          </section>
+          <section>
+            <h2>계정 삭제</h2>
+            <p>게임에서: 로그인한 상태로 온라인 플레이, 계정 삭제. 다음이 바로, 영구히 삭제됩니다: 계정, 두 온라인 저장 데이터(영웅, 장비, 보관함), 판과 그 기록, 순위표의 기록과 하드코어 영웅, 모든 세션(웹사이트와 데스크톱 앱), Google과 디스코드 연결, 대기 중인 코드, 그리고 날개와 황금빛을 가져온 오프라인 저장 데이터의 기록(그 저장 데이터로 다시 받을 수 있도록).</p>
+            <p>남는 것: 그 계정에 대한 관리 기록의 줄(계정 ID 아래), 최대 30일 동안 데이터베이스를 이전 시점으로 되돌릴 수 있는 Cloudflare의 복구용 사본(그 뒤 만료됩니다), 그리고 최대 7일간의 서버 로그. 나중에 다시 로그인하면 비어 있는 새 계정이 만들어집니다. 단, 차단되었거나 차단이 예정된 계정이었다면, 그 이메일 주소, Google, 디스코드로는 새 계정을 만들 수 없습니다(위의 확인과 관리 참고). 차단된 계정은 로그아웃한 상태라면 로그인해 직접 삭제할 수 없으니, 표시 이름을 적어 <a href="mailto:hello@d2survivors.example">hello@d2survivors.example</a> 로 보내 주세요.</p>
+          </section>
+          <section>
+            <h2>방문 수 집계 (Umami)</h2>
+            <p>게임 페이지는 개발자가 직접 운영하는 쿠키 없는 분석 도구 Umami로 방문 수를 셉니다. 본 페이지, 유입 경로, 브라우저, 기기 종류, 국가를 집계 형태로만 세며, 쿠키도 사용자 프로필도 만들지 않습니다. 법적 근거: 정당한 이익.</p>
+          </section>
+          <section>
+            <h2>제보</h2>
+            <p>게임의 제보 기능은 선택 사항입니다. 직접 보내지 않으면 아무것도 전송되지 않습니다.</p>
+            <ul>
+              <li><strong>보내는 내용:</strong> 입력한 글, 원할 때 남기는 아이디(@name 또는 u/name), 체크를 해제할 수 있는 스크린샷, 그리고 게임 상황과 진단 정보(빌드, 플랫폼, 언어, 브라우저 사용자 에이전트, GPU와 메모리 정보, 최근 오류).</li>
+              <li><strong>처리 방식:</strong> 저희 서버는 제보를 로그로 남기지 않습니다. 주소별 제보 횟수는 메모리에만 두는 솔트 해시로만 세며, 주소 자체는 저장되지 않습니다. 제보는 버그와 아이디어를 분류하기 위해 Linear(Linear Orbit, Inc., 미국)에 등록됩니다.</li>
+              <li><strong>보관 기간:</strong> 쓸모가 있는 동안 보관되며, 이메일로 요청하면 삭제합니다. 법적 근거: 제보를 보내는 것으로 표시한 동의.</li>
+            </ul>
+          </section>
+          <section>
+            <h2>예전 순위표</h2>
+            <p>온라인 플레이가 열리기 전까지, 게임은 클리어한 판을 계정 없이 저희 서버의 순위표로 보냈습니다. 그 순위표는 익명 플레이어 ID의 해시, 정해 둔 순위표 이름, 각 기록의 영웅, 시간, 날짜, 하드코어 영웅의 진행 상황, 그리고 저장 데이터별 골드의 짧은 이력을 보관했습니다.</p>
+            <ul>
+              <li><strong>온라인 플레이가 열린 뒤:</strong> 게임은 그곳에 아무것도 보내지 않으며, 이전 버전의 게임은 순위표가 없어졌다는 답을 받고 보내려고 기다리던 것을 버립니다.</li>
+              <li><strong>보관 기간:</strong> 예전 서비스와 그 안의 모든 것은 온라인 플레이가 열리고 일주일 뒤 삭제됩니다. 마지막 백업은 30일 더 보관된 뒤 삭제됩니다.</li>
+              <li><strong>삭제 요청:</strong> 그때까지 기록 하나나 내 기록 전부를 지우려면, 그중 한 기록의 링크나 순위표 이름을 적어 <a href="mailto:hello@d2survivors.example">hello@d2survivors.example</a> 로 보내 주세요.</li>
+            </ul>
+          </section>
+          <section>
+            <h2>데스크톱 앱</h2>
+            <p>앱은 원격 측정 데이터를 보내지 않습니다. 업데이트를 확인하려고 d2survivors.example/download/ 에 접속하며, 이는 일반 방문처럼 접속 로그에 남습니다. 앱의 온라인 플레이는 웹사이트에서와 같은 것을 보냅니다(위 참고).</p>
+          </section>
+          <section>
+            <h2>외부 링크와 후원</h2>
+            <p>외부 링크(디스코드, X, Ko-fi, Blizzard 상점)는 각 서비스의 개인정보 처리방침을 따릅니다. Ko-fi 후원은 Ko-fi가 처리하며, 저희는 결제 정보를 볼 수 없습니다.</p>
+          </section>
+          <section>
+            <h2>사용자의 권리</h2>
+            <p>GDPR에 따라 자신의 데이터에 대한 열람, 정정, 삭제, 처리 제한, 처리 반대, 이동을 요청할 수 있습니다. 온라인 계정은 계정 삭제로 직접 지울 수 있습니다. 그 밖의 요청은 <a href="mailto:hello@d2survivors.example">hello@d2survivors.example</a> 로 보내 주시고, 온라인 플레이에 관한 것이면 계정의 표시 이름을 적어 주세요. OPERATOR COUNTRY의 개인정보 보호 당국에 민원을 제기할 수도 있습니다.</p>
+          </section>
+        </div>
+      </article>
+    </main>
+    <!--site:footer-->
+  </body>
+</html>

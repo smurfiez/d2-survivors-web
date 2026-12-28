@@ -1,0 +1,109 @@
+{
+ "name": "damage",
+ "made": "check.ts damage: the hero's damage x1.5 from a third of the way in",
+ "expect": "unknown",
+ "evidence": {
+  "run": "rExampleRun000110",
+  "cls": "barbarian",
+  "kind": "run",
+  "mode": "softcore",
+  "platform": "blink/desktop",
+  "guard": null,
+  "refusal": {
+   "kind": "stands",
+   "act": 1,
+   "batch": null,
+   "parts": [],
+   "subs": [],
+   "numbers": [],
+   "detail": "levelUp",
+   "text": "act 1: the run steps a tick where the replay stands in 'levelUp'"
+  },
+  "replay": {
+   "parted": {
+    "act": 1,
+    "tick": 1888,
+    "why": {
+     "kind": "stands",
+     "act": null,
+     "batch": null,
+     "parts": [],
+     "subs": [],
+     "numbers": [],
+     "detail": "levelUp",
+     "text": "the run steps a tick where the replay stands in 'levelUp'"
+    }
+   },
+   "agreed": [],
+   "error": null,
+   "unplayable": null,
+   "lastBosses": [],
+   "end": null
+  },
+  "art": [
+   {
+    "probe": "withheld",
+    "outcome": {
+     "parted": {
+      "act": 1,
+      "tick": 1888,
+      "why": {
+       "kind": "stands",
+       "act": null,
+       "batch": null,
+       "parts": [],
+       "subs": [],
+       "numbers": [],
+       "detail": "levelUp",
+       "text": "the run steps a tick where the replay stands in 'levelUp'"
+      }
+     },
+     "agreed": [],
+     "error": null,
+     "unplayable": null,
+     "lastBosses": [],
+     "end": null
+    },
+    "split": null
+   },
+   {
+    "probe": "late",
+    "outcome": {
+     "parted": {
+      "act": 1,
+      "tick": 1888,
+      "why": {
+       "kind": "stands",
+       "act": null,
+       "batch": null,
+       "parts": [],
+       "subs": [],
+       "numbers": [],
+       "detail": "levelUp",
+       "text": "the run steps a tick where the replay stands in 'levelUp'"
+      }
+     },
+     "agreed": [],
+     "error": null,
+     "unplayable": null,
+     "lastBosses": [],
+     "end": null
+    },
+    "split": null
+   }
+  ],
+  "batch": null,
+  "commandsBefore": [
+   "game.stop(pick)",
+   "levelUp.banish",
+   "levelUp.pick"
+  ],
+  "tail": [],
+  "actions": [
+   "equip",
+   "equip",
+   "pickUp"
+  ],
+  "hireling": false
+ }
+}

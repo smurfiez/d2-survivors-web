@@ -1,0 +1,136 @@
+<!doctype html>
+<!-- The desktop app's download page as plain HTML (HOR-718): what the setup and the plain page (ownFiles/plain.ts) link, readable with none of
+     Diablo II's files on the site. The game's own download page (GET THE DESKTOP APP) says the same in D2's art. The
+     installers sit beside it under fixed names (deploy/deploy.sh). English or Korean, as the game was last played. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="canonical" href="https://d2survivors.example/download/" />
+    <title>D2 Survivors: the desktop app</title>
+    <link rel="icon" href="/favicon-32.png" />
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      body {
+        margin: 0;
+        padding: 24px 16px;
+        background: #000;
+        color: #d8d0c0;
+        font: 16px/1.5 Georgia, 'Palatino Linotype', serif;
+      }
+      main {
+        max-width: 620px;
+        margin: 0 auto;
+        padding: 24px;
+        background: #141414;
+        border: 2px solid #ac9c64;
+      }
+      h1 {
+        margin: 0 0 4px;
+        font-weight: normal;
+        letter-spacing: 0.06em;
+        color: #c7b377;
+        text-align: center;
+      }
+      h2 {
+        margin: 20px 0 4px;
+        font-size: 17px;
+        font-weight: normal;
+        color: #c7b377;
+      }
+      p {
+        margin: 0 0 8px;
+      }
+      .tagline {
+        text-align: center;
+        color: #a89d80;
+      }
+      .builds {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        justify-content: center;
+        margin: 20px 0;
+      }
+      .builds a,
+      .back {
+        display: inline-block;
+        min-height: 24px;
+        padding: 8px 16px;
+        color: inherit;
+        text-decoration: none;
+        background: #0d0b08;
+        border: 2px solid #5a4a2a;
+      }
+      .builds a:hover,
+      .back:hover {
+        border-color: #c7b377;
+      }
+      .note,
+      footer {
+        font-size: 13px;
+        color: #8a8478;
+      }
+      footer {
+        margin-top: 20px;
+        text-align: center;
+      }
+      [lang='ko'] .en,
+      [lang='en'] .ko {
+        display: none;
+      }
+    </style>
+    <script>
+      // The game's language (src/game/lang/index.ts): the one picked there, else the browser's.
+      try {
+        const kept = localStorage.getItem('d2s:lang');
+        const ko = kept ? kept === 'ko' : (navigator.languages || [navigator.language]).some((l) => /^ko\b/i.test(l));
+        if (ko) document.documentElement.lang = 'ko';
+      } catch {
+        // No storage: English.
+      }
+    </script>
+  </head>
+  <body>
+    <main>
+      <h1>D2 SURVIVORS</h1>
+      <p class="tagline"><span class="en">The desktop app: in its own window, offline</span><span class="ko">데스크톱 앱: 전용 창에서, 오프라인으로</span></p>
+      <p class="en">D2 Survivors runs only on your own Diablo II files, out of respect for Blizzard's work. The desktop app plays from your own install: nothing is downloaded from Blizzard, and the app holds no Blizzard file. On first launch it finds your Diablo II and Lord of Destruction and extracts their art and sound once, in about a minute and a half. From then on it plays offline.</p>
+      <p class="ko">D2 Survivors는 블리자드의 작품을 존중하여 플레이어가 가진 디아블로 II 파일로만 실행됩니다. 데스크톱 앱은 설치된 게임 파일로 플레이합니다. 블리자드에서 아무것도 내려받지 않으며, 앱에는 블리자드 파일이 들어 있지 않습니다. 처음 실행할 때 디아블로 II와 파괴의 군주를 찾아 그래픽과 사운드를 한 번 추출하며, 약 1분 30초가 걸립니다. 그 뒤로는 오프라인으로 플레이합니다.</p>
+      <div class="builds">
+        <a href="/download/D2-Survivors-mac-arm64.dmg" download>Mac (Apple silicon)</a>
+        <a href="/download/D2-Survivors-mac-x64.dmg" download>Mac (Intel)</a>
+        <a href="/download/D2-Survivors-Setup-win-x64.exe" download>Windows (<span class="en">beta</span><span class="ko">베타</span>)</a>
+        <a href="/download/D2-Survivors-linux-x64.AppImage" download>Linux (<span class="en">beta</span><span class="ko">베타</span>)</a>
+      </div>
+      <h2><span class="en">Requirements</span><span class="ko">요구 사항</span></h2>
+      <p class="en">Diablo II and Lord of Destruction, patched to 1.14, or Diablo II: Resurrected, installed. macOS 13 or later, on Apple silicon or Intel, Windows 10 or 11 (x64), or 64-bit Linux (x64), the Steam Deck included. About 1.5 GB of free disk space.</p>
+      <p class="ko">1.14 패치가 적용된 디아블로 II와 파괴의 군주, 또는 디아블로 II: 레저렉션 설치. macOS 13 이상(Apple 실리콘 또는 Intel), Windows 10/11 (x64), 또는 스팀 덱을 포함한 64비트 Linux (x64). 약 1.5 GB의 여유 디스크 공간.</p>
+      <h2><span class="en">On a Mac</span><span class="ko">Mac에서</span></h2>
+      <p class="en">Take the .dmg for your Mac's chip (Apple menu, About This Mac: an M1 or later is Apple silicon). Open it and drag D2 Survivors into Applications. It keeps itself up to date.</p>
+      <p class="ko">Mac의 칩에 맞는 .dmg를 받으십시오(Apple 메뉴, 이 Mac에 관하여: M1 이상은 Apple 실리콘입니다). .dmg를 열고 D2 Survivors를 응용 프로그램 폴더로 끌어다 놓으십시오. 앱은 스스로 최신 상태를 유지합니다.</p>
+      <h2><span class="en">First launch on Windows (beta)</span><span class="ko">Windows에서 처음 실행 (베타)</span></h2>
+      <p class="en">Run the installer. It isn't signed, so SmartScreen warns about it: click More info, then Run anyway.</p>
+      <p class="ko">설치 프로그램을 실행하십시오. 서명되지 않아 SmartScreen이 경고합니다: 추가 정보를 누른 뒤 실행을 누르십시오.</p>
+      <h2><span class="en">On Linux and the Steam Deck (beta)</span><span class="ko">Linux와 스팀 덱에서 (베타)</span></h2>
+      <p class="en">The AppImage is the app itself: allow it to run as a program (its Properties, or chmod +x) and open it. It keeps itself up to date. On a Steam Deck, in desktop mode, add it to Steam as a non-Steam game to start it from game mode too. Diablo II runs there in Wine or Proton: if the app can't find it, point it at its prefix (a non-Steam game's is under ~/.local/share/Steam/steamapps/compatdata). Ctrl+H shows hidden folders.</p>
+      <p class="ko">AppImage가 곧 앱입니다. 프로그램으로 실행할 수 있게 허용한 뒤(파일 속성, 또는 chmod +x) 여십시오. 앱은 스스로 최신 상태를 유지합니다. 스팀 덱에서는 데스크톱 모드에서 비 Steam 게임으로 Steam에 추가하면 게임 모드에서도 실행할 수 있습니다. 디아블로 II는 Wine이나 Proton에서 실행되므로, 앱이 찾지 못하면 그 프리픽스를 지정하십시오(비 Steam 게임은 ~/.local/share/Steam/steamapps/compatdata 아래에 있습니다). Ctrl+H를 누르면 숨긴 폴더가 보입니다.</p>
+      <h2><span class="en">Your saves</span><span class="ko">저장 데이터</span></h2>
+      <p class="en">On the website, SAVES saves your progress as a file or a code, with or without game files. In the app, SAVES imports it.</p>
+      <p class="ko">웹사이트의 저장 데이터에서 게임 파일이 없어도 진행 상황을 파일이나 코드로 내보낼 수 있습니다. 앱의 저장 데이터에서 가져올 수 있습니다.</p>
+      <p class="note"><span class="en">If it can't find Diablo II, point it at the folder that holds d2data.mpq.</span><span class="ko">디아블로 II를 찾지 못하면 d2data.mpq가 있는 폴더를 지정하십시오.</span></p>
+      <p style="text-align: center; margin-top: 20px"><a class="back" href="/"><span class="en">Back to the game</span><span class="ko">게임으로 돌아가기</span></a></p>
+      <!-- The site footer's notices (src/landing/siteText.ts legal1-3, HOR-1315), as this page names Blizzard's games. -->
+      <footer>
+        <p class="en">D2 Survivors is an unofficial, free fan project. It is not affiliated with, endorsed, sponsored or approved by Blizzard Entertainment, Inc.</p>
+        <p class="ko">D2 Survivors는 비공식 무료 팬 프로젝트입니다. Blizzard Entertainment, Inc.와 제휴 관계가 없으며, 그 보증, 후원 또는 승인을 받지 않았습니다.</p>
+        <p class="en">Free to play, with no ads. Diablo®, Diablo II®, Lord of Destruction® and Blizzard Entertainment® are trademarks or registered trademarks of Blizzard Entertainment, Inc. in the U.S. and/or other countries.</p>
+        <p class="ko">무료로 플레이할 수 있으며 광고가 없습니다. Diablo®, Diablo II®, Lord of Destruction® 및 Blizzard Entertainment®는 미국 및/또는 기타 국가에서 Blizzard Entertainment, Inc.의 상표 또는 등록 상표입니다.</p>
+        <p class="en">Diablo II ©2000, Diablo II: Lord of Destruction ©2001 and Diablo II: Resurrected ©2021 Blizzard Entertainment, Inc. All rights reserved.</p>
+        <p class="ko">디아블로 II ©2000, 디아블로 II: 파괴의 군주 ©2001, 디아블로 II: 레저렉션 ©2021 Blizzard Entertainment, Inc. 모든 권리 보유.</p>
+      </footer>
+    </main>
+  </body>
+</html>

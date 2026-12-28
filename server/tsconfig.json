@@ -1,0 +1,22 @@
+{
+  // The report and leaderboard services' own check (npx tsc -p server): Node, so Node's types. They're plain enough to
+  // be checked by the root tsconfig too, through the tests that import them. The leaderboard's shared module
+  // (src/leaderboard/, HOR-2716) is the game's too.
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2023", "DOM"],
+    "types": ["node"],
+    "strict": true,
+    "noEmit": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "erasableSyntaxOnly": true,
+    "allowImportingTsExtensions": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "skipLibCheck": true
+  },
+  "include": ["*.ts", "../src/leaderboard/*.ts"]
+}

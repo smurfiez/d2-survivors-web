@@ -1,0 +1,42 @@
+/* The developer's note (HOR-514, betaNote.ts) as plain DOM, over the class select without D2's front end: D2's popup
+   in CSS, its dark face inside a thin gold frame, as the Transfer Save dialog over the same screen. */
+#beta-note {
+  z-index: 60;
+  background: rgb(0 0 0 / 0.7);
+}
+
+#beta-note .beta-note-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: min(520px, 100%);
+  padding: 20px 24px;
+  background: #141414;
+  border: 2px solid #ac9c64;
+  box-shadow: inset 0 0 0 1px #040404;
+}
+
+#beta-note h2 {
+  font-size: 26px;
+}
+
+#beta-note p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+  color: #d8d0c0;
+}
+
+#beta-note .actions {
+  margin-top: 4px;
+}
+
+/* Portrait (HOR-92): finger-sized buttons, as the front end's are. */
+html.portrait #beta-note button {
+  min-height: 44px;
+}
+
+html.portrait #beta-note .beta-note-panel {
+  padding: 16px;
+}

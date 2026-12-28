@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Ladder · D2 Survivors</title>
+    <meta name="description" content="The D2 Survivors ladder, its leaderboards of the fastest clears on Normal, Nightmare, Hell and every Terror tier, each hero's gear, skills and stats, and the statistics: each class's progress, the builds and the uniques that clear." />
+    <!-- The leaderboards (HOR-2716): the boards the game's runs are sent to, a run's hero opened, a player's runs and the
+         statistics, from /api/leaderboard (docs/design/2026-10-24-leaderboards.md). src/landing/leaderboards.ts draws
+         them; the bar and the footer are the site's (src/landing/chrome.ts). -->
+    <!--site:head-->
+    <!--site:seo-->
+    <link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="48x48" href="../favicon-48.png" />
+    <link rel="apple-touch-icon" href="../apple-touch-icon.png" />
+    <meta name="theme-color" content="#060403" />
+    <script type="module" src="/src/landing/leaderboards.ts"></script>
+  </head>
+  <body class="site doc-page lb-site">
+    <!--site:bar-->
+    <main class="lb">
+      <div class="doc-head">
+        <h1 class="doc-title lb-title" data-t="title">Ladder</h1>
+        <p class="doc-sub" data-t="sub">The fastest clears of every difficulty and Terror tier, sent from the game as each boss falls.</p>
+      </div>
+
+      <!-- A player found by name (HOR-4132): her page opens from the list under the box. -->
+      <form class="lb-find" id="find" role="search" autocomplete="off">
+        <input type="search" id="find-name" maxlength="15" spellcheck="false" enterkeyhint="search" data-t-label="findLabel" aria-label="Find a player by name" aria-controls="found" />
+        <ul class="lb-found" id="found" aria-live="polite" hidden></ul>
+      </form>
+
+      <section class="lb-panel" id="boards" aria-labelledby="boards-title">
+        <h2 class="visually-hidden" id="boards-title" data-t="title">Ladder</h2>
+        <!-- Softcore or Hardcore (HOR-3541): each mode's boards, ladder and statistics apart. -->
+        <div class="lb-seg lb-modes" role="group" id="modes"></div>
+        <p class="lb-quiet lb-mode-sub" id="mode-sub" data-t="hardcoreSub" hidden>Hardcore's own boards: one life a hero, and only the heroes the leaderboard saw play every run are ranked.</p>
+        <div class="lb-tabs" role="tablist" id="tabs"></div>
+        <div class="lb-tiers" id="tiers" hidden></div>
+        <div class="lb-filters" role="group" aria-labelledby="class-label">
+          <span class="visually-hidden" id="class-label" data-t="class">Class</span>
+          <div id="class"></div>
+          <label class="lb-check" id="living-box" hidden><input type="checkbox" id="living" /> <span data-t="livingOnly">Living only</span></label>
+        </div>
+        <p class="lb-count" id="count" aria-live="polite"></p>
+        <div class="lb-board" id="board"></div>
+      </section>
+
+      <section class="lb-panel" id="player" hidden></section>
+
+      <section class="lb-stats" id="stats" aria-labelledby="stats-title">
+        <h2 class="rule" id="stats-title" data-t="statsTitle">Statistics</h2>
+        <p class="lb-lead" id="stats-lead" aria-live="polite"></p>
+        <div id="stats-body"></div>
+      </section>
+    </main>
+
+    <dialog class="lb-run" id="run" aria-labelledby="run-title"></dialog>
+    <div class="lb-tip" id="tip" role="tooltip" hidden></div>
+    <!--site:footer-->
+  </body>
+</html>

@@ -1,0 +1,10 @@
+# Every night at 04:40 UTC, the quietest hour (deploy/selfhost.md, "Backups"); one missed while the box was off runs at boot.
+[Unit]
+Description=D2 Survivors online server backup, nightly
+
+[Timer]
+OnCalendar=*-*-* 04:40:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

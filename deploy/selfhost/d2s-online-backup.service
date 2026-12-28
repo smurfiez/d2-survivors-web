@@ -1,0 +1,16 @@
+# The online server's nightly backup (deploy/selfhost/backup.sh, HOR-8536), started by d2s-online-backup.timer. Low
+# priority: the replays and the players' calls go first. RCLONE_DEST (an rclone remote of the owner's R2 bucket for
+# backups) in /etc/d2s-online-backup.env sends each archive off the box.
+[Unit]
+Description=D2 Survivors online server backup
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/etc/d2s-online-backup.env
+Nice=15
+IOSchedulingClass=idle
+# On the replays' vCPUs 6-7, never the server's 0-5: the copy and its zstd never slow the players' calls.
+CPUAffinity=6-7
+# A night's backup takes minutes; one still going after 2 h is stuck: stopped, so it never holds a core all day.
+TimeoutStartSec=2h
+ExecStart=/root/d2s-online/backup.sh /var/lib/d2s-online /var/backups/d2s-online

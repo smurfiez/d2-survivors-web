@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>D2 Survivors — download your save</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #0b0a09; color: #d8cfbf; font: 16px/1.5 Georgia, "Times New Roman", serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { color: #c7a76b; font-size: 26px; font-weight: normal; margin: 0 0 8px; }
+  h2 { color: #c7a76b; font-size: 18px; font-weight: normal; margin: 28px 0 8px; }
+  p { margin: 8px 0; }
+  .ko { color: #a59c8c; font-size: 15px; }
+  .card { border: 1px solid #3a3329; background: #14120f; padding: 14px 16px; margin: 12px 0; }
+  .card b { color: #e8dcc4; }
+  button { font: inherit; background: #2a2218; color: #e8dcc4; border: 1px solid #6b5a3e; padding: 8px 14px; margin: 8px 8px 0 0; cursor: pointer; }
+  button:hover { background: #3a2f20; }
+  .muted { color: #8a8273; font-size: 14px; }
+  .bad { color: #c96a5a; }
+  .ok { color: #8fbf7a; }
+  ol { padding-left: 22px; }
+  code { color: #e8dcc4; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Download your D2 Survivors save</h1>
+  <p>The browser version of D2 Survivors is gone. Your save is still in this browser: download it here and import it into the desktop app, so you keep your heroes and items.</p>
+  <p class="ko">브라우저 버전의 D2 Survivors는 종료되었습니다. 저장 파일은 아직 이 브라우저에 남아 있습니다. 여기서 내려받아 데스크톱 앱으로 가져오면 영웅과 아이템을 그대로 이어서 플레이할 수 있습니다.</p>
+
+  <div id="found"><p class="muted">Looking for saves in this browser… / 이 브라우저에서 저장 파일을 찾는 중…</p></div>
+
+  <h2>How to import it / 가져오는 방법</h2>
+  <ol>
+    <li>Open the D2 Survivors desktop app. / D2 Survivors 데스크톱 앱을 엽니다.</li>
+    <li>From the main menu, open <b>SAVES</b>, then <b>Open a save file</b>, and pick the <code>.txt</code> file you downloaded. / 메인 메뉴에서 <b>SAVES</b>를 열고 <b>Open a save file</b>을 눌러 내려받은 <code>.txt</code> 파일을 선택합니다.</li>
+  </ol>
+  <p class="muted">Use the same browser (and the same browser profile) you played in. Saves are kept per browser, so another browser or a private window won't find them. / 플레이하던 같은 브라우저(같은 프로필)에서 열어 주세요. 다른 브라우저나 시크릿 창에서는 저장 파일을 찾을 수 없습니다.</p>
+  <p class="muted">Hardcore saves can't be moved between games, as in the game itself. / 하드코어 저장 파일은 게임에서와 마찬가지로 옮길 수 없습니다.</p>
+</main>
+<script>
+// The browser game's saves (src/game/saveMode.ts, src/game/previewStorage.ts, src/game/webCopy.ts): the game's
+// Softcore save in localStorage (never the preview's at /next/, the owner's call), and the newest backup copy in IndexedDB when
+// localStorage lost it. Exported exactly as the game's own "Save as a file" (src/game/saveTransfer.ts, meta.ts): "D2S1:" +
+// URL-safe base64 (no padding) of the zlib-deflated sealed JSON, unchanged so its seal still holds. Nothing is sent.
+const SOURCES = [
+  { name: 'Your save', ko: '내 저장 파일', key: 'd2-survivors/save/v1', db: 'd2-survivors/save-copies', file: 'D2-Survivors-save' },
+];
+const HC = [
+  { name: 'Hardcore save', key: 'd2-survivors/hc/v1' },
+];
+
+function read(key) { try { return localStorage.getItem(key); } catch { return null; } }
+
+function newestCopy(dbName) {
+  return new Promise((resolve) => {
+    let req;
+    try { req = indexedDB.open(dbName); } catch { return resolve(null); }
+    req.onupgradeneeded = () => { try { req.transaction.abort(); } catch {} resolve(null); };
+    req.onerror = () => resolve(null);
+    req.onsuccess = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains('copies')) { db.close(); return resolve(null); }
+      const all = db.transaction('copies', 'readonly').objectStore('copies').getAll();
+      all.onerror = () => { db.close(); resolve(null); };
+      all.onsuccess = () => {
+        db.close();
+        const rows = (all.result || []).filter((r) => r && typeof r.text === 'string').sort((a, b) => b.at - a.at);
+        resolve(rows[0] ? rows[0].text : null);
+      };
+    };
+  });
+}
+
+function summary(text) {
+  try {
+    const s = JSON.parse(text);
+    if (s && s.mode === 'hc') return null;
+    const heroes = Array.isArray(s.heroes) ? s.heroes : s.heroes && typeof s.heroes === 'object' ? Object.values(s.heroes) : [];
+    const names = heroes.map((h) => (h && (h.name || h.cls || h.class)) || '').filter(Boolean).slice(0, 8);
+    return { heroes: heroes.length, names };
+  } catch { return { heroes: 0, names: [] }; }
+}
+
+async function toCode(text) {
+  const z = new Blob([text]).stream().pipeThrough(new CompressionStream('deflate'));
+  const bytes = new Uint8Array(await new Response(z).arrayBuffer());
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return 'D2S1:' + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function stamp() {
+  const d = new Date(), p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`;
+}
+
+function el(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) if (k === 'class') e.className = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v);
+  for (const k of kids) e.append(k);
+  return e;
+}
+
+async function main() {
+  const box = document.getElementById('found');
+  box.textContent = '';
+  let any = false;
+  for (const src of SOURCES) {
+    let text = read(src.key), from = '';
+    if (!text) { text = await newestCopy(src.db); from = text ? ' (from the game\'s backup copy / 백업 사본에서)' : ''; }
+    if (!text) continue;
+    const info = summary(text);
+    if (!info) continue;
+    any = true;
+    const code = await toCode(text);
+    const status = el('p', { class: 'muted' });
+    const card = el('div', { class: 'card' },
+      el('p', {}, el('b', {}, `${src.name} / ${src.ko}`), from),
+      el('p', { class: 'muted' }, info.heroes ? `${info.heroes} hero${info.heroes === 1 ? '' : 'es'}${info.names.length ? ': ' + info.names.join(', ') : ''}` : 'Save found / 저장 파일 있음'),
+      el('button', { onclick: () => {
+        const url = URL.createObjectURL(new Blob([code + '\n'], { type: 'text/plain' }));
+        const a = el('a', { href: url, download: `${src.file}-${stamp()}.txt` });
+        document.body.append(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+        status.className = 'ok'; status.textContent = 'Downloaded. Now import it in the desktop app. / 내려받았습니다. 이제 데스크톱 앱에서 가져오세요.';
+      } }, 'Download my save / 저장 파일 내려받기'),
+      el('button', { onclick: async () => {
+        try { await navigator.clipboard.writeText(code); status.className = 'ok'; status.textContent = 'Code copied. Paste it in SAVES in the desktop app. / 코드를 복사했습니다. 데스크톱 앱의 SAVES에 붙여넣으세요.'; }
+        catch { status.className = 'bad'; status.textContent = 'Copying failed: use the download button. / 복사하지 못했습니다. 내려받기 버튼을 사용하세요.'; }
+      } }, 'Copy the code / 코드 복사'),
+      status);
+    box.append(card);
+  }
+  const hc = HC.filter((h) => read(h.key));
+  if (hc.length) box.append(el('p', { class: 'muted' }, `Also found: ${hc.map((h) => h.name).join(', ')}. Hardcore saves can't be imported into another game. / 하드코어 저장 파일도 있지만 다른 게임으로 가져올 수 없습니다.`));
+  if (!any) box.append(el('div', { class: 'card' },
+    el('p', { class: 'bad' }, 'No save found in this browser. / 이 브라우저에서 저장 파일을 찾지 못했습니다.'),
+    el('p', { class: 'muted' }, 'Open this page in the same browser and profile you played in, not in a private window. / 플레이하던 같은 브라우저와 프로필에서 열어 주세요. 시크릿 창에서는 안 됩니다.')));
+}
+main().catch((e) => {
+  document.getElementById('found').replaceChildren(el('p', { class: 'bad' }, 'Something went wrong reading your save: ' + (e && e.message ? e.message : e)));
+});
+</script>
+</body>
+</html>

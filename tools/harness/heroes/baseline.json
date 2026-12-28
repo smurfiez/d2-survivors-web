@@ -1,0 +1,1444 @@
+{
+ "commit": "b9cdbd537",
+ "made": "2026-12-24T09:29:41.451Z",
+ "heroes": "944a61fcc1b0",
+ "classes": {
+  "sorceress": {
+   "start": {
+    "runs": 2,
+    "errors": 0,
+    "level": 31.5,
+    "kpm": 298.5,
+    "clearMinutes": null,
+    "cleared": null,
+    "deaths": 0,
+    "alive": null,
+    "deadBy90": null
+   },
+   "hell": {
+    "runs": 2,
+    "errors": 0,
+    "level": null,
+    "kpm": 748.1,
+    "clearMinutes": null,
+    "cleared": null,
+    "deaths": 0,
+    "alive": null,
+    "deadBy90": null
+   },
+   "tier1": {
+    "runs": 2,
+    "errors": 0,
+    "level": null,
+    "kpm": 1001.2,
+    "clearMinutes": 3.56,
+    "cleared": 2,
+    "deaths": 0,
+    "alive": null,
+    "deadBy90": null
+   },
+   "tier25": {
+    "runs": 3,
+    "errors": 0,
+    "level": null,
+    "kpm": 490.9,
+    "clearMinutes": 9.64,
+    "cleared": 2,
+    "deaths": 1,
+    "alive": null,
+    "deadBy90": null
+   },
+   "still-hell": {
+    "runs": 4,
+    "errors": 0,
+    "level": null,
+    "kpm": null,
+    "clearMinutes": null,
+    "cleared": null,
+    "deaths": 2,
+    "alive": 180,
+    "deadBy90": 0
+   },
+   "still-tier1": {
+    "runs": 4,
+    "errors": 0,
+    "level": null,
+    "kpm": null,
+    "clearMinutes": null,
+    "cleared": null,
+    "deaths": 0,
+    "alive": 180,
+    "deadBy90": 0
+   }
+  },
+  "necromancer": {
+   "start": {
+    "runs": 2,
+    "errors": 0,
+    "level": 32,
+    "kpm": 336.1,
+    "clearMinutes": null,
+    "cleared": null,
+    "deaths": 0,
+    "alive": null,
+    "deadBy90": null
+   },
+   "hell": {
+    "runs": 2,
+    "errors": 0,
+    "level": null,
+    "kpm": 1201.5,
+    "clearMinutes": null,
+    "cleared": null,
+    "deaths": 0,
+    "alive": null,
+    "deadBy90": null
+   },
+   "tier1": {
+    "runs": 2,
+    "errors": 0,
+    "level": null,
+    "kpm": 1315.7,
+    "clearMinutes": 2.55,
+    "cleared": 2,
+    "deaths": 0,
+    "alive": null,
+    "deadBy90": null
+   },
+   "tier25": {
+    "runs": 3,
+    "errors": 0,
+    "level": null,
+    "kpm": 995.2,
+    "clearMinutes": 4.23,
+    "cleared": 3,
+    "deaths": 0,
+    "alive": null,
+    "deadBy90": null
+   },
+   "still-hell": {
+    "runs": 4,
+    "errors": 0,
+    "level": null,
+    "kpm": null,
+    "clearMinutes": null,
+    "cleared": null,
+    "deaths": 0,
+    "alive": 180,
+    "deadBy90": 0
+   },
+   "still-tier1": {
+    "runs": 4,
+    "errors": 0,
+    "level": null,
+    "kpm": null,
+    "clearMinutes": null,
+    "cleared": null,
+    "deaths": 0,
+    "alive": 180,
+    "deadBy90": 0
+   }
+  },
+  "paladin": {
+   "start": {
+    "runs": 2,
+    "errors": 0,
+    "level": 29.5,
+    "kpm": 265.3,
+    "clearMinutes": null,
+    "cleared": null,
+    "deaths": 0,
+    "alive": null,
+    "deadBy90": null
+   },
+   "hell": {
+    "runs": 2,
+    "errors": 0,
+    "level": null,
+    "kpm": 588.2,
+    "clearMinutes": null,
+    "cleared": null,
+    "deaths": 1,
+    "alive": null,
+    "deadBy90": null
+   },
+   "tier1": {
+    "runs": 2,
+    "errors": 0,
+    "level": null,
+    "kpm": 911.5,
+    "clearMinutes": 3.99,
+    "cleared": 2,
+    "deaths": 0,
+    "alive": null,
+    "deadBy90": null
+   },
+   "tier25": {
+    "runs": 3,
+    "errors": 0,
+    "level": null,
+    "kpm": 633.1,
+    "clearMinutes": 6.72,
+    "cleared": 3,
+    "deaths": 0,
+    "alive": null,
+    "deadBy90": null
+   },
+   "still-hell": {
+    "runs": 4,
+    "errors": 0,
+    "level": null,
+    "kpm": null,
+    "clearMinutes": null,
+    "cleared": null,
+    "deaths": 3,
+    "alive": 172,
+    "deadBy90": 0
+   },
+   "still-tier1": {
+    "runs": 4,
+    "errors": 0,
+    "level": null,
+    "kpm": null,
+    "clearMinutes": null,
+    "cleared": null,
+    "deaths": 4,
+    "alive": 173,
+    "deadBy90": 0
+   }
+  },
+  "barbarian": {
+   "start": {
+    "runs": 2,
+    "errors": 0,
+    "level": 25.5,
+    "kpm": 92.3,
+    "clearMinutes": null,
+    "cleared": null,
+    "deaths": 0,
+    "alive": null,
+    "deadBy90": null
+   },
+   "hell": {
+    "runs": 2,
+    "errors": 0,
+    "level": null,
+    "kpm": 346.5,
+    "clearMinutes": null,
+    "cleared": null,
+    "deaths": 0,
+    "alive": null,
+    "deadBy90": null
+   },
+   "tier1": {
+    "runs": 2,
+    "errors": 0,
+    "level": null,
+    "kpm": 479.9,
+    "clearMinutes": 7.64,
+    "cleared": 2,
+    "deaths": 0,
+    "alive": null,
+    "deadBy90": null
+   },
+   "tier25": {
+    "runs": 3,
+    "errors": 0,
+    "level": null,
+    "kpm": 171.9,
+    "clearMinutes": null,
+    "cleared": 0,
+    "deaths": 3,
+    "alive": null,
+    "deadBy90": null
+   },
+   "still-hell": {
+    "runs": 4,
+    "errors": 0,
+    "level": null,
+    "kpm": null,
+    "clearMinutes": null,
+    "cleared": null,
+    "deaths": 8,
+    "alive": 94,
+    "deadBy90": 2
+   },
+   "still-tier1": {
+    "runs": 4,
+    "errors": 0,
+    "level": null,
+    "kpm": null,
+    "clearMinutes": null,
+    "cleared": null,
+    "deaths": 0,
+    "alive": 180,
+    "deadBy90": 0
+   }
+  },
+  "amazon": {
+   "start": {
+    "runs": 2,
+    "errors": 0,
+    "level": 26,
+    "kpm": 210.6,
+    "clearMinutes": null,
+    "cleared": null,
+    "deaths": 1,
+    "alive": null,
+    "deadBy90": null
+   },
+   "hell": {
+    "runs": 2,
+    "errors": 0,
+    "level": null,
+    "kpm": 600.9,
+    "clearMinutes": null,
+    "cleared": null,
+    "deaths": 0,
+    "alive": null,
+    "deadBy90": null
+   },
+   "tier1": {
+    "runs": 2,
+    "errors": 0,
+    "level": null,
+    "kpm": 1267.8,
+    "clearMinutes": 2.73,
+    "cleared": 2,
+    "deaths": 0,
+    "alive": null,
+    "deadBy90": null
+   },
+   "tier25": {
+    "runs": 3,
+    "errors": 0,
+    "level": null,
+    "kpm": 572.5,
+    "clearMinutes": 7.9,
+    "cleared": 2,
+    "deaths": 1,
+    "alive": null,
+    "deadBy90": null
+   },
+   "still-hell": {
+    "runs": 4,
+    "errors": 0,
+    "level": null,
+    "kpm": null,
+    "clearMinutes": null,
+    "cleared": null,
+    "deaths": 0,
+    "alive": 180,
+    "deadBy90": 0
+   },
+   "still-tier1": {
+    "runs": 4,
+    "errors": 0,
+    "level": null,
+    "kpm": null,
+    "clearMinutes": null,
+    "cleared": null,
+    "deaths": 0,
+    "alive": 180,
+    "deadBy90": 0
+   }
+  },
+  "assassin": {
+   "start": {
+    "runs": 2,
+    "errors": 0,
+    "level": 32,
+    "kpm": 314.8,
+    "clearMinutes": null,
+    "cleared": null,
+    "deaths": 0,
+    "alive": null,
+    "deadBy90": null
+   },
+   "hell": {
+    "runs": 2,
+    "errors": 0,
+    "level": null,
+    "kpm": 585.1,
+    "clearMinutes": null,
+    "cleared": null,
+    "deaths": 0,
+    "alive": null,
+    "deadBy90": null
+   },
+   "tier1": {
+    "runs": 2,
+    "errors": 0,
+    "level": null,
+    "kpm": 976.8,
+    "clearMinutes": 3.6,
+    "cleared": 2,
+    "deaths": 0,
+    "alive": null,
+    "deadBy90": null
+   },
+   "tier25": {
+    "runs": 3,
+    "errors": 0,
+    "level": null,
+    "kpm": 595.1,
+    "clearMinutes": 7.22,
+    "cleared": 3,
+    "deaths": 0,
+    "alive": null,
+    "deadBy90": null
+   },
+   "still-hell": {
+    "runs": 4,
+    "errors": 0,
+    "level": null,
+    "kpm": null,
+    "clearMinutes": null,
+    "cleared": null,
+    "deaths": 0,
+    "alive": 180,
+    "deadBy90": 0
+   },
+   "still-tier1": {
+    "runs": 4,
+    "errors": 0,
+    "level": null,
+    "kpm": null,
+    "clearMinutes": null,
+    "cleared": null,
+    "deaths": 0,
+    "alive": 180,
+    "deadBy90": 0
+   }
+  },
+  "druid": {
+   "start": {
+    "runs": 2,
+    "errors": 0,
+    "level": 30,
+    "kpm": 239.9,
+    "clearMinutes": null,
+    "cleared": null,
+    "deaths": 0,
+    "alive": null,
+    "deadBy90": null
+   },
+   "hell": {
+    "runs": 2,
+    "errors": 0,
+    "level": null,
+    "kpm": 559.7,
+    "clearMinutes": null,
+    "cleared": null,
+    "deaths": 0,
+    "alive": null,
+    "deadBy90": null
+   },
+   "tier1": {
+    "runs": 2,
+    "errors": 0,
+    "level": null,
+    "kpm": 620.1,
+    "clearMinutes": 6.23,
+    "cleared": 2,
+    "deaths": 0,
+    "alive": null,
+    "deadBy90": null
+   },
+   "tier25": {
+    "runs": 3,
+    "errors": 0,
+    "level": null,
+    "kpm": 291.3,
+    "clearMinutes": null,
+    "cleared": 0,
+    "deaths": 3,
+    "alive": null,
+    "deadBy90": null
+   },
+   "still-hell": {
+    "runs": 4,
+    "errors": 0,
+    "level": null,
+    "kpm": null,
+    "clearMinutes": null,
+    "cleared": null,
+    "deaths": 0,
+    "alive": 180,
+    "deadBy90": 0
+   },
+   "still-tier1": {
+    "runs": 4,
+    "errors": 0,
+    "level": null,
+    "kpm": null,
+    "clearMinutes": null,
+    "cleared": null,
+    "deaths": 0,
+    "alive": 180,
+    "deadBy90": 0
+   }
+  },
+  "warlock": {
+   "start": {
+    "runs": 2,
+    "errors": 0,
+    "level": 32.5,
+    "kpm": 440.2,
+    "clearMinutes": null,
+    "cleared": null,
+    "deaths": 0,
+    "alive": null,
+    "deadBy90": null
+   }
+  }
+ },
+ "arena": [
+  {
+   "archetype": "javazon",
+   "cls": "amazon",
+   "stage": "hell",
+   "kills": 23.580000000000002,
+   "boss": 473991.7729024861
+  },
+  {
+   "archetype": "bowazon",
+   "cls": "amazon",
+   "stage": "hell",
+   "kills": 21.369999999999997,
+   "boss": 349394.3043893829
+  },
+  {
+   "archetype": "blizzard",
+   "cls": "sorceress",
+   "stage": "hell",
+   "kills": 73.96000000000001,
+   "boss": 2414546.864865428
+  },
+  {
+   "archetype": "lightning",
+   "cls": "sorceress",
+   "stage": "hell",
+   "kills": 70.3,
+   "boss": 2101595.3901006975
+  },
+  {
+   "archetype": "meteor",
+   "cls": "sorceress",
+   "stage": "hell",
+   "kills": 74.3,
+   "boss": 2238256.7551644235
+  },
+  {
+   "archetype": "hammerdin",
+   "cls": "paladin",
+   "stage": "hell",
+   "kills": 80.56,
+   "boss": 3784691.879450935
+  },
+  {
+   "archetype": "zealot",
+   "cls": "paladin",
+   "stage": "hell",
+   "kills": 33.18,
+   "boss": 1756670.5034158132
+  },
+  {
+   "archetype": "smiter",
+   "cls": "paladin",
+   "stage": "hell",
+   "kills": 33.05,
+   "boss": 1943586.5566413626
+  },
+  {
+   "archetype": "avenger",
+   "cls": "paladin",
+   "stage": "hell",
+   "kills": 13.459999999999999,
+   "boss": 622749.801504762
+  },
+  {
+   "archetype": "auradin",
+   "cls": "paladin",
+   "stage": "hell",
+   "kills": 31.35,
+   "boss": 4983855.163911293
+  },
+  {
+   "archetype": "trapsin",
+   "cls": "assassin",
+   "stage": "hell",
+   "kills": 56.410000000000004,
+   "boss": 2241763.497875616
+  },
+  {
+   "archetype": "martial",
+   "cls": "assassin",
+   "stage": "hell",
+   "kills": 36.620000000000005,
+   "boss": 2738470.7242028313
+  },
+  {
+   "archetype": "bladefury",
+   "cls": "assassin",
+   "stage": "hell",
+   "kills": 45.989999999999995,
+   "boss": 1775642.311931997
+  },
+  {
+   "archetype": "whirlwind",
+   "cls": "barbarian",
+   "stage": "hell",
+   "kills": 22.03,
+   "boss": 682628.5608230729
+  },
+  {
+   "archetype": "frenzy",
+   "cls": "barbarian",
+   "stage": "hell",
+   "kills": 23.110000000000003,
+   "boss": 923947.0506533205
+  },
+  {
+   "archetype": "throw",
+   "cls": "barbarian",
+   "stage": "hell",
+   "kills": 21.3,
+   "boss": 1134057.1262964262
+  },
+  {
+   "archetype": "wind",
+   "cls": "druid",
+   "stage": "hell",
+   "kills": 29.380000000000003,
+   "boss": 810831.8427848066
+  },
+  {
+   "archetype": "fire",
+   "cls": "druid",
+   "stage": "hell",
+   "kills": 29.45,
+   "boss": 810831.8427848066
+  },
+  {
+   "archetype": "fury",
+   "cls": "druid",
+   "stage": "hell",
+   "kills": 21.130000000000003,
+   "boss": 781956.9839383011
+  },
+  {
+   "archetype": "druidSummoner",
+   "cls": "druid",
+   "stage": "hell",
+   "kills": 21.28,
+   "boss": 541337.792007314
+  },
+  {
+   "archetype": "bone",
+   "cls": "necromancer",
+   "stage": "hell",
+   "kills": 99.4,
+   "boss": 4924823.80581411
+  },
+  {
+   "archetype": "summon",
+   "cls": "necromancer",
+   "stage": "hell",
+   "kills": 92.2,
+   "boss": 4901758.186097641
+  },
+  {
+   "archetype": "poison",
+   "cls": "necromancer",
+   "stage": "hell",
+   "kills": 84.92999999999999,
+   "boss": 2292615.4815834053
+  },
+  {
+   "archetype": "javazon",
+   "cls": "amazon",
+   "stage": "terror4",
+   "kills": 28.820000000000004,
+   "boss": 603250.5281907035
+  },
+  {
+   "archetype": "bowazon",
+   "cls": "amazon",
+   "stage": "terror4",
+   "kills": 24.919999999999998,
+   "boss": 424491.2472598561
+  },
+  {
+   "archetype": "blizzard",
+   "cls": "sorceress",
+   "stage": "terror4",
+   "kills": 89.39000000000001,
+   "boss": 3460113.7219938813
+  },
+  {
+   "archetype": "lightning",
+   "cls": "sorceress",
+   "stage": "terror4",
+   "kills": 100.22,
+   "boss": 3798080.283147546
+  },
+  {
+   "archetype": "meteor",
+   "cls": "sorceress",
+   "stage": "terror4",
+   "kills": 98.19,
+   "boss": 3879562.9755290113
+  },
+  {
+   "archetype": "hammerdin",
+   "cls": "paladin",
+   "stage": "terror4",
+   "kills": 87.02000000000001,
+   "boss": 5018598.317897527
+  },
+  {
+   "archetype": "zealot",
+   "cls": "paladin",
+   "stage": "terror4",
+   "kills": 37.74,
+   "boss": 2040588.5712867186
+  },
+  {
+   "archetype": "smiter",
+   "cls": "paladin",
+   "stage": "terror4",
+   "kills": 35.5,
+   "boss": 2263889.34579484
+  },
+  {
+   "archetype": "avenger",
+   "cls": "paladin",
+   "stage": "terror4",
+   "kills": 14.629999999999999,
+   "boss": 694896.578510991
+  },
+  {
+   "archetype": "auradin",
+   "cls": "paladin",
+   "stage": "terror4",
+   "kills": 33.11000000000001,
+   "boss": 6151206.812033358
+  },
+  {
+   "archetype": "trapsin",
+   "cls": "assassin",
+   "stage": "terror4",
+   "kills": 61.42999999999999,
+   "boss": 2720766.5319705335
+  },
+  {
+   "archetype": "martial",
+   "cls": "assassin",
+   "stage": "terror4",
+   "kills": 40.95,
+   "boss": 3193739.963487794
+  },
+  {
+   "archetype": "bladefury",
+   "cls": "assassin",
+   "stage": "terror4",
+   "kills": 53.79,
+   "boss": 2526886.1619908735
+  },
+  {
+   "archetype": "whirlwind",
+   "cls": "barbarian",
+   "stage": "terror4",
+   "kills": 23.5,
+   "boss": 746310.9757314702
+  },
+  {
+   "archetype": "frenzy",
+   "cls": "barbarian",
+   "stage": "terror4",
+   "kills": 24.119999999999997,
+   "boss": 1067998.9752070191
+  },
+  {
+   "archetype": "throw",
+   "cls": "barbarian",
+   "stage": "terror4",
+   "kills": 22.78,
+   "boss": 1312116.7930830608
+  },
+  {
+   "archetype": "wind",
+   "cls": "druid",
+   "stage": "terror4",
+   "kills": 33.41,
+   "boss": 981253.8232702555
+  },
+  {
+   "archetype": "fire",
+   "cls": "druid",
+   "stage": "terror4",
+   "kills": 32.7,
+   "boss": 981253.8232702555
+  },
+  {
+   "archetype": "fury",
+   "cls": "druid",
+   "stage": "terror4",
+   "kills": 22.360000000000003,
+   "boss": 1024108.6942664407
+  },
+  {
+   "archetype": "druidSummoner",
+   "cls": "druid",
+   "stage": "terror4",
+   "kills": 23.16,
+   "boss": 684343.0153460423
+  },
+  {
+   "archetype": "bone",
+   "cls": "necromancer",
+   "stage": "terror4",
+   "kills": 104.33999999999999,
+   "boss": 5464590.755128979
+  },
+  {
+   "archetype": "summon",
+   "cls": "necromancer",
+   "stage": "terror4",
+   "kills": 97.4,
+   "boss": 5493305.180857944
+  },
+  {
+   "archetype": "poison",
+   "cls": "necromancer",
+   "stage": "terror4",
+   "kills": 98.82,
+   "boss": 3283945.688136936
+  }
+ ],
+ "guard": [
+  {
+   "stage": "hell",
+   "archetype": "javazon",
+   "cls": "amazon",
+   "normal": 6.060394240178946,
+   "champion": 3.866220735785953,
+   "unique": 1.9708220326243315,
+   "actBoss": 12.005861453841641
+  },
+  {
+   "stage": "hell",
+   "archetype": "bowazon",
+   "cls": "amazon",
+   "normal": 6.060394240178946,
+   "champion": 3.866220735785953,
+   "unique": 1.9708220326243315,
+   "actBoss": 12.005861453841641
+  },
+  {
+   "stage": "hell",
+   "archetype": "blizzard",
+   "cls": "sorceress",
+   "normal": 10.894729484132533,
+   "champion": 7.154227647714604,
+   "unique": 5.373604124313922,
+   "actBoss": 21.582855434783824
+  },
+  {
+   "stage": "hell",
+   "archetype": "lightning",
+   "cls": "sorceress",
+   "normal": 11.151964210820635,
+   "champion": 7.329027647714605,
+   "unique": 5.455490521290717,
+   "actBoss": 22.09244678599648
+  },
+  {
+   "stage": "hell",
+   "archetype": "meteor",
+   "cls": "sorceress",
+   "normal": 11.151964210820635,
+   "champion": 7.329027647714605,
+   "unique": 5.455490521290717,
+   "actBoss": 22.09244678599648
+  },
+  {
+   "stage": "hell",
+   "archetype": "hammerdin",
+   "cls": "paladin",
+   "normal": 6.514749056339996,
+   "champion": 4.156075808249721,
+   "unique": 3.8048581343131254,
+   "actBoss": 12.905954873103127
+  },
+  {
+   "stage": "hell",
+   "archetype": "zealot",
+   "cls": "paladin",
+   "normal": 6.619600167761777,
+   "champion": 4.222965440356744,
+   "unique": 3.8660951214533585,
+   "actBoss": 13.113668739086547
+  },
+  {
+   "stage": "hell",
+   "archetype": "smiter",
+   "cls": "paladin",
+   "normal": 6.619600167761777,
+   "champion": 4.222965440356744,
+   "unique": 3.8660951214533585,
+   "actBoss": 13.113668739086547
+  },
+  {
+   "stage": "hell",
+   "archetype": "avenger",
+   "cls": "paladin",
+   "normal": 6.619600167761777,
+   "champion": 4.222965440356744,
+   "unique": 4.589079503703694,
+   "actBoss": 13.113668739086547
+  },
+  {
+   "stage": "hell",
+   "archetype": "auradin",
+   "cls": "paladin",
+   "normal": 6.619600167761777,
+   "champion": 4.222965440356744,
+   "unique": 4.183865882508912,
+   "actBoss": 13.113668739086547
+  },
+  {
+   "stage": "hell",
+   "archetype": "trapsin",
+   "cls": "assassin",
+   "normal": 10.309921962095876,
+   "champion": 6.578109718147062,
+   "unique": 3.4059808331036994,
+   "actBoss": 20.49000354788974
+  },
+  {
+   "stage": "hell",
+   "archetype": "martial",
+   "cls": "assassin",
+   "normal": 10.309921962095876,
+   "champion": 6.578109718147062,
+   "unique": 3.5498651098223712,
+   "actBoss": 20.49000354788974
+  },
+  {
+   "stage": "hell",
+   "archetype": "bladefury",
+   "cls": "assassin",
+   "normal": 10.309921962095876,
+   "champion": 6.578109718147062,
+   "unique": 3.5498651098223712,
+   "actBoss": 20.49000354788974
+  },
+  {
+   "stage": "hell",
+   "archetype": "whirlwind",
+   "cls": "barbarian",
+   "normal": 8.30420802460506,
+   "champion": 5.297658862876254,
+   "unique": 3.4910177078917375,
+   "actBoss": 16.45093818588682
+  },
+  {
+   "stage": "hell",
+   "archetype": "frenzy",
+   "cls": "barbarian",
+   "normal": 7.185796169439394,
+   "champion": 4.584169453734671,
+   "unique": 3.020846972822143,
+   "actBoss": 14.235323615397009
+  },
+  {
+   "stage": "hell",
+   "archetype": "throw",
+   "cls": "barbarian",
+   "normal": 7.185796169439394,
+   "champion": 4.584169453734671,
+   "unique": 3.020846972822143,
+   "actBoss": 14.235323615397009
+  },
+  {
+   "stage": "hell",
+   "archetype": "wind",
+   "cls": "druid",
+   "normal": 4.7078149028379705,
+   "champion": 3.003344481605351,
+   "unique": 1.5309672883189012,
+   "actBoss": 9.326352582655531
+  },
+  {
+   "stage": "hell",
+   "archetype": "fire",
+   "cls": "druid",
+   "normal": 4.7078149028379705,
+   "champion": 3.003344481605351,
+   "unique": 1.5309672883189012,
+   "actBoss": 9.326352582655531
+  },
+  {
+   "stage": "hell",
+   "archetype": "fury",
+   "cls": "druid",
+   "normal": 4.70781490283797,
+   "champion": 3.003344481605351,
+   "unique": 1.5309672883189014,
+   "actBoss": 9.326352582655531
+  },
+  {
+   "stage": "hell",
+   "archetype": "druidSummoner",
+   "cls": "druid",
+   "normal": 4.7078149028379705,
+   "champion": 3.003344481605351,
+   "unique": 1.5309672883189012,
+   "actBoss": 9.326352582655531
+  },
+  {
+   "stage": "hell",
+   "archetype": "bone",
+   "cls": "necromancer",
+   "normal": 23.342995169082126,
+   "champion": 14.893690169230313,
+   "unique": 7.299706775175869,
+   "actBoss": 46.3920149532959
+  },
+  {
+   "stage": "hell",
+   "archetype": "summon",
+   "cls": "necromancer",
+   "normal": 25.828316610925306,
+   "champion": 16.479416733351115,
+   "unique": 6.323535011102625,
+   "actBoss": 51.33135836910784
+  },
+  {
+   "stage": "hell",
+   "archetype": "poison",
+   "cls": "necromancer",
+   "normal": 23.925678186547753,
+   "champion": 15.265463382828013,
+   "unique": 6.492779154669998,
+   "actBoss": 47.550042835471906
+  },
+  {
+   "stage": "terror1",
+   "archetype": "javazon",
+   "cls": "amazon",
+   "normal": 9.467321876142739,
+   "champion": 2.6199679872801713,
+   "unique": 2.2314963656298232,
+   "actBoss": 9.410695454216206
+  },
+  {
+   "stage": "terror1",
+   "archetype": "bowazon",
+   "cls": "amazon",
+   "normal": 9.467321876142739,
+   "champion": 2.6199679872801713,
+   "unique": 2.2314963656298232,
+   "actBoss": 9.410695454216206
+  },
+  {
+   "stage": "terror1",
+   "archetype": "blizzard",
+   "cls": "sorceress",
+   "normal": 17.045377745959872,
+   "champion": 6.29815252729835,
+   "unique": 5.909179385622663,
+   "actBoss": 16.943425074996803
+  },
+  {
+   "stage": "terror1",
+   "archetype": "lightning",
+   "cls": "sorceress",
+   "normal": 17.532388538701582,
+   "champion": 6.288321778995469,
+   "unique": 5.904156938072951,
+   "actBoss": 17.427522934282425
+  },
+  {
+   "stage": "terror1",
+   "archetype": "meteor",
+   "cls": "sorceress",
+   "normal": 17.532388538701582,
+   "champion": 6.288321778995469,
+   "unique": 5.904156938072951,
+   "actBoss": 17.427522934282425
+  },
+  {
+   "stage": "terror1",
+   "archetype": "hammerdin",
+   "cls": "paladin",
+   "normal": 10.149556822871428,
+   "champion": 5.485176039447373,
+   "unique": 5.371891320278143,
+   "actBoss": 10.088849782956842
+  },
+  {
+   "stage": "terror1",
+   "archetype": "zealot",
+   "cls": "paladin",
+   "normal": 10.36997119027608,
+   "champion": 5.604295684564638,
+   "unique": 5.488550800863294,
+   "actBoss": 10.30794579685766
+  },
+  {
+   "stage": "terror1",
+   "archetype": "smiter",
+   "cls": "paladin",
+   "normal": 10.36997119027608,
+   "champion": 5.604295684564638,
+   "unique": 5.488550800863294,
+   "actBoss": 10.30794579685766
+  },
+  {
+   "stage": "terror1",
+   "archetype": "avenger",
+   "cls": "paladin",
+   "normal": 10.36997119027608,
+   "champion": 6.338611391356626,
+   "unique": 6.813739574936865,
+   "actBoss": 10.30794579685766
+  },
+  {
+   "stage": "terror1",
+   "archetype": "auradin",
+   "cls": "paladin",
+   "normal": 10.36997119027608,
+   "champion": 6.338611391356626,
+   "unique": 6.526812848373554,
+   "actBoss": 10.30794579685766
+  },
+  {
+   "stage": "terror1",
+   "archetype": "trapsin",
+   "cls": "assassin",
+   "normal": 15.715440141474424,
+   "champion": 4.522577889245694,
+   "unique": 3.860060392483741,
+   "actBoss": 16.060920241862323
+  },
+  {
+   "stage": "terror1",
+   "archetype": "martial",
+   "cls": "assassin",
+   "normal": 15.715440141474424,
+   "champion": 7.142661598161611,
+   "unique": 5.49571515669586,
+   "actBoss": 16.060920241862323
+  },
+  {
+   "stage": "terror1",
+   "archetype": "bladefury",
+   "cls": "assassin",
+   "normal": 15.715440141474424,
+   "champion": 7.142661598161611,
+   "unique": 5.49571515669586,
+   "actBoss": 16.060920241862323
+  },
+  {
+   "stage": "terror1",
+   "archetype": "whirlwind",
+   "cls": "barbarian",
+   "normal": 12.90998437655828,
+   "champion": 4.8016355654023455,
+   "unique": 4.343102003920632,
+   "actBoss": 12.832766528476643
+  },
+  {
+   "stage": "terror1",
+   "archetype": "frenzy",
+   "cls": "barbarian",
+   "normal": 11.230636815379967,
+   "champion": 4.177032565024805,
+   "unique": 3.7781456456870535,
+   "actBoss": 11.163463565422772
+  },
+  {
+   "stage": "terror1",
+   "archetype": "throw",
+   "cls": "barbarian",
+   "normal": 11.230636815379967,
+   "champion": 4.177032565024805,
+   "unique": 3.7781456456870535,
+   "actBoss": 11.163463565422772
+  },
+  {
+   "stage": "terror1",
+   "archetype": "wind",
+   "cls": "druid",
+   "normal": 7.341897619026434,
+   "champion": 2.0317822695149443,
+   "unique": 1.7305229576031724,
+   "actBoss": 7.297983891601148
+  },
+  {
+   "stage": "terror1",
+   "archetype": "fire",
+   "cls": "druid",
+   "normal": 7.341897619026434,
+   "champion": 2.0317822695149443,
+   "unique": 1.7305229576031724,
+   "actBoss": 7.297983891601148
+  },
+  {
+   "stage": "terror1",
+   "archetype": "fury",
+   "cls": "druid",
+   "normal": 7.341897619026436,
+   "champion": 2.0317822695149443,
+   "unique": 1.7305229576031722,
+   "actBoss": 7.297983891601149
+  },
+  {
+   "stage": "terror1",
+   "archetype": "druidSummoner",
+   "cls": "druid",
+   "normal": 7.341897619026434,
+   "champion": 2.0317822695149443,
+   "unique": 1.7305229576031724,
+   "actBoss": 7.297983891601148
+  },
+  {
+   "stage": "terror1",
+   "archetype": "bone",
+   "cls": "necromancer",
+   "normal": 35.403297524917996,
+   "champion": 9.256399616892285,
+   "unique": 7.821139503279972,
+   "actBoss": 36.181585289871656
+  },
+  {
+   "stage": "terror1",
+   "archetype": "summon",
+   "cls": "necromancer",
+   "normal": 37.755386681347105,
+   "champion": 7.64568737978364,
+   "unique": 6.354152332611706,
+   "actBoss": 38.585381556669226
+  },
+  {
+   "stage": "terror1",
+   "archetype": "poison",
+   "cls": "necromancer",
+   "normal": 37.755386681347105,
+   "champion": 8.302512978833523,
+   "unique": 6.94903431342671,
+   "actBoss": 38.585381556669226
+  },
+  {
+   "stage": "terror20",
+   "archetype": "javazon",
+   "cls": "amazon",
+   "normal": 3.0253022725709275,
+   "champion": 1.7263249630008377,
+   "unique": 1.0106867698216946,
+   "actBoss": 4.566589361663387
+  },
+  {
+   "stage": "terror20",
+   "archetype": "bowazon",
+   "cls": "amazon",
+   "normal": 3.0253022725709275,
+   "champion": 1.7263249630008377,
+   "unique": 1.0106867698216946,
+   "actBoss": 4.566589361663387
+  },
+  {
+   "stage": "terror20",
+   "archetype": "blizzard",
+   "cls": "sorceress",
+   "normal": 6.683456851309725,
+   "champion": 5.398067170500829,
+   "unique": 4.723002271652746,
+   "actBoss": 8.229414385223519
+  },
+  {
+   "stage": "terror20",
+   "archetype": "lightning",
+   "cls": "sorceress",
+   "normal": 6.903856851309725,
+   "champion": 5.618467170500829,
+   "unique": 4.910314732480463,
+   "actBoss": 8.451056379346094
+  },
+  {
+   "stage": "terror20",
+   "archetype": "meteor",
+   "cls": "sorceress",
+   "normal": 6.903856851309725,
+   "champion": 5.618467170500829,
+   "unique": 4.910314732480463,
+   "actBoss": 8.451056379346094
+  },
+  {
+   "stage": "terror20",
+   "archetype": "hammerdin",
+   "cls": "paladin",
+   "normal": 4.124426638784402,
+   "champion": 2.5618057431078007,
+   "unique": 1.9567348855923974,
+   "actBoss": 4.877079224119579
+  },
+  {
+   "stage": "terror20",
+   "archetype": "zealot",
+   "cls": "paladin",
+   "normal": 4.20925813674177,
+   "champion": 2.6144971442882747,
+   "unique": 1.9969811467064424,
+   "actBoss": 4.977391333528503
+  },
+  {
+   "stage": "terror20",
+   "archetype": "smiter",
+   "cls": "paladin",
+   "normal": 4.20925813674177,
+   "champion": 2.6144971442882747,
+   "unique": 1.9969811467064424,
+   "actBoss": 4.977391333528503
+  },
+  {
+   "stage": "terror20",
+   "archetype": "avenger",
+   "cls": "paladin",
+   "normal": 4.54308690235886,
+   "champion": 2.7965509923257463,
+   "unique": 2.37262407459651,
+   "actBoss": 4.977391333528503
+  },
+  {
+   "stage": "terror20",
+   "archetype": "auradin",
+   "cls": "paladin",
+   "normal": 4.20925813674177,
+   "champion": 2.6144971442882747,
+   "unique": 2.115044868390058,
+   "actBoss": 4.977391333528503
+  },
+  {
+   "stage": "terror20",
+   "archetype": "trapsin",
+   "cls": "assassin",
+   "normal": 5.2043032210705,
+   "champion": 2.9814724662532424,
+   "unique": 1.736315079965197,
+   "actBoss": 7.793645843905514
+  },
+  {
+   "stage": "terror20",
+   "archetype": "martial",
+   "cls": "assassin",
+   "normal": 5.2043032210705,
+   "champion": 2.9814724662532424,
+   "unique": 1.8474603738860038,
+   "actBoss": 7.793645843905514
+  },
+  {
+   "stage": "terror20",
+   "archetype": "bladefury",
+   "cls": "assassin",
+   "normal": 5.2043032210705,
+   "champion": 2.9814724662532424,
+   "unique": 1.8474603738860038,
+   "actBoss": 7.793645843905514
+  },
+  {
+   "stage": "terror20",
+   "archetype": "whirlwind",
+   "cls": "barbarian",
+   "normal": 4.513756229573671,
+   "champion": 2.7273203765537803,
+   "unique": 1.7267791766873684,
+   "actBoss": 6.185913413550299
+  },
+  {
+   "stage": "terror20",
+   "archetype": "frenzy",
+   "cls": "barbarian",
+   "normal": 3.9560720622132184,
+   "champion": 2.3903541524235834,
+   "unique": 1.5134319425020566,
+   "actBoss": 5.421630675196594
+  },
+  {
+   "stage": "terror20",
+   "archetype": "throw",
+   "cls": "barbarian",
+   "normal": 3.9560720622132184,
+   "champion": 2.3903541524235834,
+   "unique": 1.5134319425020566,
+   "actBoss": 5.421630675196594
+  },
+  {
+   "stage": "terror20",
+   "archetype": "wind",
+   "cls": "druid",
+   "normal": 2.3401789022659005,
+   "champion": 1.335373755375648,
+   "unique": 0.7818021613840409,
+   "actBoss": 3.5324192813285302
+  },
+  {
+   "stage": "terror20",
+   "archetype": "fire",
+   "cls": "druid",
+   "normal": 2.3401789022659005,
+   "champion": 1.335373755375648,
+   "unique": 0.7818021613840409,
+   "actBoss": 3.5324192813285302
+  },
+  {
+   "stage": "terror20",
+   "archetype": "fury",
+   "cls": "druid",
+   "normal": 2.3401789022659005,
+   "champion": 1.335373755375648,
+   "unique": 0.7818021613840408,
+   "actBoss": 3.5324192813285302
+  },
+  {
+   "stage": "terror20",
+   "archetype": "druidSummoner",
+   "cls": "druid",
+   "normal": 2.3401789022659005,
+   "champion": 1.335373755375648,
+   "unique": 0.7818021613840409,
+   "actBoss": 3.5324192813285302
+  },
+  {
+   "stage": "terror20",
+   "archetype": "bone",
+   "cls": "necromancer",
+   "normal": 10.507006824037926,
+   "champion": 5.933207875510325,
+   "unique": 3.4651121518068106,
+   "actBoss": 16.932429307313548
+  },
+  {
+   "stage": "terror20",
+   "archetype": "summon",
+   "cls": "necromancer",
+   "normal": 9.673561068946446,
+   "champion": 5.821869968790615,
+   "unique": 3.097529548205409,
+   "actBoss": 18.10636759342484
+  },
+  {
+   "stage": "terror20",
+   "archetype": "poison",
+   "cls": "necromancer",
+   "normal": 10.21872440768662,
+   "champion": 5.829218631507383,
+   "unique": 3.320164645381529,
+   "actBoss": 18.10636759342484
+  }
+ ],
+ "build": "20261224.1"
+}

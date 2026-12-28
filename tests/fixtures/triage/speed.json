@@ -1,0 +1,539 @@
+{
+ "name": "speed",
+ "made": "check.ts speed: her speed x1.1",
+ "expect": "unknown",
+ "evidence": {
+  "run": "rExampleRun000116",
+  "cls": "sorceress",
+  "kind": "run",
+  "mode": "softcore",
+  "platform": "blink/desktop",
+  "guard": null,
+  "refusal": {
+   "kind": "checksum",
+   "act": 1,
+   "batch": 1,
+   "parts": [
+    "clock",
+    "heroes",
+    "build",
+    "monsters",
+    "missiles",
+    "floor",
+    "field"
+   ],
+   "subs": [
+    "h.speed",
+    "h.stride",
+    "h.x",
+    "h.y",
+    "b.xp",
+    "b.skills"
+   ],
+   "numbers": [
+    {
+     "key": "rng",
+     "sent": 829841278,
+     "replayed": 3101419170
+    },
+    {
+     "key": "kills",
+     "sent": 32,
+     "replayed": 35
+    },
+    {
+     "key": "xp",
+     "sent": 7,
+     "replayed": 5
+    },
+    {
+     "key": "x",
+     "sent": -436.764,
+     "replayed": -437.985
+    },
+    {
+     "key": "y",
+     "sent": -63.8495,
+     "replayed": -59.9811
+    },
+    {
+     "key": "monsters",
+     "sent": 21,
+     "replayed": 20
+    },
+    {
+     "key": "pickups",
+     "sent": 16,
+     "replayed": 21
+    },
+    {
+     "key": "missiles",
+     "sent": 4,
+     "replayed": 1
+    },
+    {
+     "key": "m.life",
+     "sent": 167,
+     "replayed": 157
+    },
+    {
+     "key": "m.x",
+     "sent": -8509.49,
+     "replayed": -3498.74
+    },
+    {
+     "key": "m.y",
+     "sent": -2666.23,
+     "replayed": -678.485
+    },
+    {
+     "key": "m.walk",
+     "sent": 21,
+     "replayed": 20
+    },
+    {
+     "key": "m.cd",
+     "sent": -29.4,
+     "replayed": -16.9667
+    },
+    {
+     "key": "m.skillCd",
+     "sent": -11.4062,
+     "replayed": 1.62503
+    },
+    {
+     "key": "m.speed",
+     "sent": 788,
+     "replayed": 698
+    },
+    {
+     "key": "m.might",
+     "sent": 21,
+     "replayed": 20
+    },
+    {
+     "key": "m.taken",
+     "sent": 21,
+     "replayed": 20
+    },
+    {
+     "key": "h.fields",
+     "sent": 1547.92,
+     "replayed": 1519.74
+    }
+   ],
+   "detail": null,
+   "text": "act 1: the world's checksum differs from batch 1's (clock, heroes, build, monsters, missiles, floor, field; fields h.speed, h.stride, h.x, h.y, b.xp, b.skills, rng 829841278 sent, 3101419170 replayed, kills 32 sent, 35 replayed, xp 7 sent, 5 replayed, x -436.764 sent, -437.985 replayed, y -63.8495 sent, -59.9811 replayed, monsters 21 sent, 20 replayed, pickups 16 sent, 21 replayed, missiles 4 sent, 1 replayed, m.life 167 sent, 157 replayed, m.x -8509.49 sent, -3498.74 replayed, m.y -2666.23 sent, -678.485 replayed, m.walk 21 sent, 20 replayed, m.cd -29.4 sent, -16.9667 replayed, m.skillCd -11.4062 sent, 1.62503 replayed, m.speed 788 sent, 698 replayed, m.might 21 sent, 20 replayed, m.taken 21 sent, 20 replayed, h.fields 1547.92 sent, 1519.74 replayed)"
+  },
+  "replay": {
+   "parted": {
+    "act": 1,
+    "tick": 864,
+    "why": {
+     "kind": "checksum",
+     "act": null,
+     "batch": 1,
+     "parts": [
+      "clock",
+      "heroes",
+      "build",
+      "monsters",
+      "missiles",
+      "floor",
+      "field"
+     ],
+     "subs": [
+      "h.speed",
+      "h.stride",
+      "h.x",
+      "h.y",
+      "b.xp",
+      "b.skills"
+     ],
+     "numbers": [
+      {
+       "key": "rng",
+       "sent": 829841278,
+       "replayed": 3101419170
+      },
+      {
+       "key": "kills",
+       "sent": 32,
+       "replayed": 35
+      },
+      {
+       "key": "xp",
+       "sent": 7,
+       "replayed": 5
+      },
+      {
+       "key": "x",
+       "sent": -436.764,
+       "replayed": -437.985
+      },
+      {
+       "key": "y",
+       "sent": -63.8495,
+       "replayed": -59.9811
+      },
+      {
+       "key": "monsters",
+       "sent": 21,
+       "replayed": 20
+      },
+      {
+       "key": "pickups",
+       "sent": 16,
+       "replayed": 21
+      },
+      {
+       "key": "missiles",
+       "sent": 4,
+       "replayed": 1
+      },
+      {
+       "key": "m.life",
+       "sent": 167,
+       "replayed": 157
+      },
+      {
+       "key": "m.x",
+       "sent": -8509.49,
+       "replayed": -3498.74
+      },
+      {
+       "key": "m.y",
+       "sent": -2666.23,
+       "replayed": -678.485
+      },
+      {
+       "key": "m.walk",
+       "sent": 21,
+       "replayed": 20
+      },
+      {
+       "key": "m.cd",
+       "sent": -29.4,
+       "replayed": -16.9667
+      },
+      {
+       "key": "m.skillCd",
+       "sent": -11.4062,
+       "replayed": 1.62503
+      },
+      {
+       "key": "m.speed",
+       "sent": 788,
+       "replayed": 698
+      },
+      {
+       "key": "m.might",
+       "sent": 21,
+       "replayed": 20
+      },
+      {
+       "key": "m.taken",
+       "sent": 21,
+       "replayed": 20
+      },
+      {
+       "key": "h.fields",
+       "sent": 1547.92,
+       "replayed": 1519.74
+      }
+     ],
+     "detail": null,
+     "text": "the world's checksum differs from batch 1's (clock, heroes, build, monsters, missiles, floor, field; fields h.speed, h.stride, h.x, h.y, b.xp, b.skills, rng 829841278 sent, 3101419170 replayed, kills 32 sent, 35 replayed, xp 7 sent, 5 replayed, x -436.764 sent, -437.985 replayed, y -63.8495 sent, -59.9811 replayed, monsters 21 sent, 20 replayed, pickups 16 sent, 21 replayed, missiles 4 sent, 1 replayed, m.life 167 sent, 157 replayed, m.x -8509.49 sent, -3498.74 replayed, m.y -2666.23 sent, -678.485 replayed, m.walk 21 sent, 20 replayed, m.cd -29.4 sent, -16.9667 replayed, m.skillCd -11.4062 sent, 1.62503 replayed, m.speed 788 sent, 698 replayed, m.might 21 sent, 20 replayed, m.taken 21 sent, 20 replayed, h.fields 1547.92 sent, 1519.74 replayed)"
+    }
+   },
+   "agreed": [],
+   "error": null,
+   "unplayable": null,
+   "lastBosses": [],
+   "end": null
+  },
+  "art": [
+   {
+    "probe": "withheld",
+    "outcome": {
+     "parted": {
+      "act": 1,
+      "tick": 864,
+      "why": {
+       "kind": "checksum",
+       "act": null,
+       "batch": 1,
+       "parts": [
+        "clock",
+        "heroes",
+        "build",
+        "monsters",
+        "missiles",
+        "floor",
+        "field"
+       ],
+       "subs": [
+        "h.speed",
+        "h.stride",
+        "h.x",
+        "h.y",
+        "b.xp",
+        "b.skills"
+       ],
+       "numbers": [
+        {
+         "key": "rng",
+         "sent": 829841278,
+         "replayed": 3101419170
+        },
+        {
+         "key": "kills",
+         "sent": 32,
+         "replayed": 35
+        },
+        {
+         "key": "xp",
+         "sent": 7,
+         "replayed": 5
+        },
+        {
+         "key": "x",
+         "sent": -436.764,
+         "replayed": -437.985
+        },
+        {
+         "key": "y",
+         "sent": -63.8495,
+         "replayed": -59.9811
+        },
+        {
+         "key": "monsters",
+         "sent": 21,
+         "replayed": 20
+        },
+        {
+         "key": "pickups",
+         "sent": 16,
+         "replayed": 21
+        },
+        {
+         "key": "missiles",
+         "sent": 4,
+         "replayed": 1
+        },
+        {
+         "key": "m.life",
+         "sent": 167,
+         "replayed": 157
+        },
+        {
+         "key": "m.x",
+         "sent": -8509.49,
+         "replayed": -3498.74
+        },
+        {
+         "key": "m.y",
+         "sent": -2666.23,
+         "replayed": -678.485
+        },
+        {
+         "key": "m.walk",
+         "sent": 21,
+         "replayed": 20
+        },
+        {
+         "key": "m.cd",
+         "sent": -29.4,
+         "replayed": -16.9667
+        },
+        {
+         "key": "m.skillCd",
+         "sent": -11.4062,
+         "replayed": 1.62503
+        },
+        {
+         "key": "m.speed",
+         "sent": 788,
+         "replayed": 698
+        },
+        {
+         "key": "m.might",
+         "sent": 21,
+         "replayed": 20
+        },
+        {
+         "key": "m.taken",
+         "sent": 21,
+         "replayed": 20
+        },
+        {
+         "key": "h.fields",
+         "sent": 1547.92,
+         "replayed": 1519.74
+        }
+       ],
+       "detail": null,
+       "text": "the world's checksum differs from batch 1's (clock, heroes, build, monsters, missiles, floor, field; fields h.speed, h.stride, h.x, h.y, b.xp, b.skills, rng 829841278 sent, 3101419170 replayed, kills 32 sent, 35 replayed, xp 7 sent, 5 replayed, x -436.764 sent, -437.985 replayed, y -63.8495 sent, -59.9811 replayed, monsters 21 sent, 20 replayed, pickups 16 sent, 21 replayed, missiles 4 sent, 1 replayed, m.life 167 sent, 157 replayed, m.x -8509.49 sent, -3498.74 replayed, m.y -2666.23 sent, -678.485 replayed, m.walk 21 sent, 20 replayed, m.cd -29.4 sent, -16.9667 replayed, m.skillCd -11.4062 sent, 1.62503 replayed, m.speed 788 sent, 698 replayed, m.might 21 sent, 20 replayed, m.taken 21 sent, 20 replayed, h.fields 1547.92 sent, 1519.74 replayed)"
+      }
+     },
+     "agreed": [],
+     "error": null,
+     "unplayable": null,
+     "lastBosses": [],
+     "end": null
+    },
+    "split": null
+   },
+   {
+    "probe": "late",
+    "outcome": {
+     "parted": {
+      "act": 1,
+      "tick": 864,
+      "why": {
+       "kind": "checksum",
+       "act": null,
+       "batch": 1,
+       "parts": [
+        "clock",
+        "heroes",
+        "build",
+        "monsters",
+        "missiles",
+        "floor",
+        "field"
+       ],
+       "subs": [
+        "h.speed",
+        "h.stride",
+        "h.x",
+        "h.y",
+        "b.xp",
+        "b.skills"
+       ],
+       "numbers": [
+        {
+         "key": "rng",
+         "sent": 829841278,
+         "replayed": 3101419170
+        },
+        {
+         "key": "kills",
+         "sent": 32,
+         "replayed": 35
+        },
+        {
+         "key": "xp",
+         "sent": 7,
+         "replayed": 5
+        },
+        {
+         "key": "x",
+         "sent": -436.764,
+         "replayed": -437.985
+        },
+        {
+         "key": "y",
+         "sent": -63.8495,
+         "replayed": -59.9811
+        },
+        {
+         "key": "monsters",
+         "sent": 21,
+         "replayed": 20
+        },
+        {
+         "key": "pickups",
+         "sent": 16,
+         "replayed": 21
+        },
+        {
+         "key": "missiles",
+         "sent": 4,
+         "replayed": 1
+        },
+        {
+         "key": "m.life",
+         "sent": 167,
+         "replayed": 157
+        },
+        {
+         "key": "m.x",
+         "sent": -8509.49,
+         "replayed": -3498.74
+        },
+        {
+         "key": "m.y",
+         "sent": -2666.23,
+         "replayed": -678.485
+        },
+        {
+         "key": "m.walk",
+         "sent": 21,
+         "replayed": 20
+        },
+        {
+         "key": "m.cd",
+         "sent": -29.4,
+         "replayed": -16.9667
+        },
+        {
+         "key": "m.skillCd",
+         "sent": -11.4062,
+         "replayed": 1.62503
+        },
+        {
+         "key": "m.speed",
+         "sent": 788,
+         "replayed": 698
+        },
+        {
+         "key": "m.might",
+         "sent": 21,
+         "replayed": 20
+        },
+        {
+         "key": "m.taken",
+         "sent": 21,
+         "replayed": 20
+        },
+        {
+         "key": "h.fields",
+         "sent": 1547.92,
+         "replayed": 1519.74
+        }
+       ],
+       "detail": null,
+       "text": "the world's checksum differs from batch 1's (clock, heroes, build, monsters, missiles, floor, field; fields h.speed, h.stride, h.x, h.y, b.xp, b.skills, rng 829841278 sent, 3101419170 replayed, kills 32 sent, 35 replayed, xp 7 sent, 5 replayed, x -436.764 sent, -437.985 replayed, y -63.8495 sent, -59.9811 replayed, monsters 21 sent, 20 replayed, pickups 16 sent, 21 replayed, missiles 4 sent, 1 replayed, m.life 167 sent, 157 replayed, m.x -8509.49 sent, -3498.74 replayed, m.y -2666.23 sent, -678.485 replayed, m.walk 21 sent, 20 replayed, m.cd -29.4 sent, -16.9667 replayed, m.skillCd -11.4062 sent, 1.62503 replayed, m.speed 788 sent, 698 replayed, m.might 21 sent, 20 replayed, m.taken 21 sent, 20 replayed, h.fields 1547.92 sent, 1519.74 replayed)"
+      }
+     },
+     "agreed": [],
+     "error": null,
+     "unplayable": null,
+     "lastBosses": [],
+     "end": null
+    },
+    "split": null
+   }
+  ],
+  "batch": {
+   "n": 1,
+   "act": 1,
+   "from": 0,
+   "count": 864,
+   "sameSumAsBefore": false,
+   "atActEnd": false,
+   "lastAct": true,
+   "ordinal": 1
+  },
+  "commandsBefore": [
+   "game.stop(load)",
+   "levelUp.pick",
+   "levelUp.pick",
+   "levelUp.pick"
+  ],
+  "tail": [],
+  "actions": [],
+  "hireling": false
+ }
+}

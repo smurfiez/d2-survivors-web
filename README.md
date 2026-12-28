@@ -1,6 +1,8 @@
 # d2-survivors-web
 
-A browser port (fork) of D2 Survivors: the game runs in the browser only - no
+> **Unofficial, non-commercial fan project. Not affiliated with, endorsed, sponsored or approved by Blizzard Entertainment, Inc.** Diablo®, Diablo II®, Lord of Destruction® and Blizzard Entertainment® are trademarks or registered trademarks of Blizzard Entertainment, Inc. in the U.S. and/or other countries. Diablo II ©2000, Diablo II: Lord of Destruction ©2001 and Diablo II: Resurrected ©2021 Blizzard Entertainment, Inc. All rights reserved. This repo contains no Blizzard files; you need your own copy of Diablo II to play. See [LEGAL.md](LEGAL.md).
+
+A browser port (fork) of D2 Survivors by framara (https://github.com/framara): the game runs in the browser only - no
 Electron, no Node runtime for game logic - with in-browser extraction of the
 player's own Diablo II / D2R files gating play, client-side replay verification,
 a private server for online play and P2P sync signaling, and touch-first support

@@ -1,0 +1,46 @@
+{
+ "classes": {
+  "amazon": {
+   "build": "smart",
+   "mode": "kite",
+   "commit": "4977ba1f",
+   "made": "2026-10-29T22:19:38.195Z"
+  },
+  "assassin": {
+   "build": "boards",
+   "mode": "kite",
+   "commit": "0a9c0c27",
+   "made": "2026-10-30T07:11:02.186Z"
+  },
+  "barbarian": {
+   "build": "boards",
+   "mode": "kite",
+   "commit": "0a9c0c27",
+   "made": "2026-10-30T07:36:20.072Z"
+  },
+  "druid": {
+   "build": "boards",
+   "mode": "kite",
+   "commit": "0a9c0c27",
+   "made": "2026-10-30T07:14:44.377Z"
+  },
+  "necromancer": {
+   "build": "smart",
+   "mode": "kite",
+   "commit": "4977ba1f",
+   "made": "2026-10-29T22:10:45.458Z"
+  },
+  "paladin": {
+   "build": "boards",
+   "mode": "kite",
+   "commit": "0a9c0c27",
+   "made": "2026-10-30T07:14:44.379Z"
+  },
+  "sorceress": {
+   "build": "smart",
+   "mode": "kite",
+   "commit": "4977ba1f",
+   "made": "2026-10-29T22:10:27.527Z"
+  }
+ }
+}

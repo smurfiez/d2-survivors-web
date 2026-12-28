@@ -1,0 +1,39 @@
+// Which Diablo II a folder holds, and its files as the extractors' `Archives` (HOR-493): a classic Diablo II + Lord
+// of Destruction install (the 1.14 MPQs, tools/mpq.ts) or a Diablo II: Resurrected one (CASC storage under `Data/`
+// beside `.build.info`, tools/casc/). Node only; the browser's worker opens D2R with tools/casc/archives.ts directly.
+import { readdirSync } from 'node:fs';
+import type { Archives } from './archives.ts';
+import { isD2RFolder } from './casc/archives.ts';
+import { nodeFileSource, openD2RFolder } from './casc/node.ts';
+import { openArchives } from './mpq.ts';
+
+export type InstallKind = 'classic' | 'd2r';
+
+export const INSTALL_NAMES: Record<InstallKind, string> = {
+  classic: 'Diablo II + Lord of Destruction (1.14 MPQs)',
+  d2r: 'Diablo II: Resurrected (CASC)',
+};
+
+/** What `dir` holds: the MPQs (d2data.mpq) first, then a D2R storage; null for neither. */
+export function installKind(dir: string): InstallKind | null {
+  let names: string[] = [];
+  try {
+    names = readdirSync(dir).map((name) => name.toLowerCase());
+  } catch {
+    return null;
+  }
+  if (names.includes('d2data.mpq')) return 'classic';
+  const source = nodeFileSource(dir);
+  try {
+    return isD2RFolder(source) ? 'd2r' : null;
+  } finally {
+    source.close();
+  }
+}
+
+/** Opens `dir` as `kind`, or as what it's found to hold. */
+export async function openInstall(dir: string, kind: InstallKind | null = installKind(dir)): Promise<Archives> {
+  if (kind === 'd2r') return openD2RFolder(dir);
+  if (kind === 'classic') return openArchives(dir);
+  throw new Error(`${dir} is neither a Diablo II install (no d2data.mpq) nor a Diablo II: Resurrected one (no .build.info and Data/data)`);
+}

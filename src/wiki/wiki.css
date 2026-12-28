@@ -1,0 +1,973 @@
+/* The wiki's pages (HOR-3881) on the site's plain-page tablet (site.css .doc-body): the side contents, its nav and
+   search, the skill icons, the lists, cards and tables, and the Terror page's wave strip and tier dial. */
+
+.wiki-main {
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr);
+  gap: clamp(24px, 3vw, 44px);
+  align-items: start;
+  max-width: 1280px;
+  padding-top: clamp(24px, 4vw, 40px);
+}
+
+/* ---- The side contents: every page by group, a class's skills folded under it (render.ts tocHtml) ------------------ */
+
+.wiki-side {
+  position: sticky;
+  /* Below the site's sticky bar, its height kept by wiki.ts. */
+  top: calc(var(--wiki-bar, 64px) + 16px);
+  max-height: calc(100vh - var(--wiki-bar, 64px) - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--edge) transparent;
+  padding-right: 6px;
+}
+
+.wiki-side-toggle {
+  display: none;
+}
+
+.wiki-toc {
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+.wiki-toc ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wiki-toc a {
+  display: block;
+  padding: 4px 8px;
+  border-left: 2px solid transparent;
+  color: var(--dim);
+  text-decoration: none;
+}
+
+.wiki-toc a:hover,
+.wiki-toc a:focus-visible {
+  color: var(--gold-hi);
+  outline: none;
+}
+
+.wiki-toc a[aria-current] {
+  border-left-color: var(--gold);
+  background: linear-gradient(90deg, rgb(227 191 110 / 0.1), transparent);
+  color: var(--gold-hi);
+}
+
+.wiki-toc .wiki-toc-home {
+  padding-left: 0;
+  border: 0;
+  background: none;
+  font: 400 15px var(--title-font);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.wiki-toc-group {
+  margin-top: 18px;
+}
+
+.wiki-toc-head {
+  margin: 0 0 4px;
+  font: 400 12px var(--title-font);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gold-lo);
+}
+
+.wiki-toc-fold summary {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  list-style: none;
+}
+
+.wiki-toc-fold summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Its arrow folds and unfolds; its name goes to the class's page. */
+.wiki-toc-fold summary::before {
+  content: '▸';
+  flex: 0 0 14px;
+  margin-left: -4px;
+  font-size: 12px;
+  color: var(--gold-lo);
+  transition: transform 0.15s;
+}
+
+.wiki-toc-fold[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+.wiki-toc-fold summary a {
+  flex: 1;
+  padding-left: 2px;
+}
+
+.wiki-toc-fold > ul,
+.wiki-toc-fold > .wiki-toc-sub {
+  margin-left: 12px;
+  border-left: 1px solid var(--edge);
+}
+
+.wiki-toc-fold > ul a {
+  padding: 3px 8px;
+  font-size: 14px;
+}
+
+.wiki-toc-sub {
+  margin: 0;
+  padding: 8px 8px 2px;
+  font-size: 12px;
+  font-style: italic;
+  color: var(--gold-lo);
+}
+
+/* A section, or a runeword's card, jumped to clears the sticky bar. */
+.wiki-body section[id],
+.wiki-body .wiki-rw {
+  scroll-margin-top: calc(var(--wiki-bar, 64px) + 16px);
+}
+
+/* The open page's sections under its link; the one being read is lit (wiki.ts). */
+.wiki-toc-here {
+  margin: 2px 0 6px 10px !important;
+  border-left: 1px solid var(--gold-lo);
+}
+
+.wiki-toc .wiki-toc-here a {
+  padding: 3px 8px;
+  border-left: 0;
+  font-size: 13.5px;
+  color: var(--dim);
+}
+
+.wiki-toc .wiki-toc-here a.on {
+  color: var(--gold);
+}
+
+/* Narrow: the contents fold under a button above the page. */
+@media (max-width: 960px) {
+  .wiki-main {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .wiki-side {
+    position: static;
+    max-height: none;
+    overflow: visible;
+    padding: 0;
+    margin-bottom: 16px;
+  }
+
+  .wiki-side-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    height: 40px;
+    padding: 0 12px;
+    border: 1px solid var(--edge);
+    border-radius: 2px;
+    background: var(--stone-lo);
+    color: var(--gold);
+    font: 400 14px var(--title-font);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+
+  .wiki-side-toggle::before {
+    content: '☰';
+    font-size: 16px;
+  }
+
+  .wiki-side-toggle[aria-expanded='true']::before {
+    content: '✕';
+  }
+
+  .wiki-side:not(.open) .wiki-toc {
+    display: none;
+  }
+
+  .wiki-side.open .wiki-toc {
+    max-height: 65vh;
+    overflow-y: auto;
+    padding: 4px 12px 12px;
+    border: 1px solid var(--edge);
+    border-top: 0;
+    background: var(--stone-lo);
+  }
+}
+
+.wiki-main .doc-head {
+  margin-bottom: clamp(20px, 3vw, 32px);
+}
+
+.wiki-main .doc-title {
+  font-size: clamp(32px, 5vw, 52px);
+}
+
+/* Each element's colour: an icon's stand-in without the art, and its edge. */
+.wiki {
+  --el-physical: #c8b89a;
+  --el-fire: #f0703c;
+  --el-cold: #7fb2ff;
+  --el-lightning: #f2d75c;
+  --el-poison: #6fd06f;
+  --el-magic: #c7a2ff;
+  --el-passive: var(--gold);
+}
+
+/* ---- The nav: where the page is, and the search -------------------------------------------------------------------- */
+
+.wiki-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin-bottom: clamp(20px, 3vw, 30px);
+}
+
+.wiki-crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 16px;
+  color: var(--dim);
+}
+
+.wiki-crumbs a {
+  color: var(--gold);
+  text-decoration: none;
+}
+
+.wiki-crumbs a:hover,
+.wiki-crumbs a:focus-visible {
+  color: var(--gold-hi);
+}
+
+.wiki-crumbs [aria-current] {
+  color: var(--text);
+}
+
+.wiki-sep {
+  color: var(--gold-lo);
+}
+
+.wiki-search {
+  position: relative;
+  flex: 0 1 320px;
+  min-width: min(100%, 240px);
+}
+
+.wiki-search-input {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--edge);
+  border-radius: 2px;
+  background: var(--stone-lo);
+  color: var(--text);
+  font: 16px var(--text-font);
+}
+
+.wiki-search-input::placeholder {
+  color: var(--dim);
+}
+
+.wiki-search-input:focus-visible {
+  outline: 1px solid var(--gold);
+  border-color: var(--gold-mid);
+}
+
+.wiki-search-results {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 60vh;
+  overflow-y: auto;
+  border: 1px solid var(--edge);
+  background: var(--stone);
+  box-shadow: 0 12px 28px rgb(0 0 0 / 0.75);
+}
+
+.wiki-search-results a {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  color: var(--text);
+  text-decoration: none;
+  font-size: 16px;
+}
+
+.wiki-search-results a:hover,
+.wiki-search-results a.on {
+  background: var(--stone-hi);
+  color: var(--gold-hi);
+}
+
+.wiki-search-meta {
+  color: var(--dim);
+  font-size: 14px;
+}
+
+.wiki-search-results p {
+  margin: 0;
+  padding: 10px 12px;
+  color: var(--dim);
+}
+
+/* ---- The tablet's parts --------------------------------------------------------------------------------------------- */
+
+.wiki-body h3 {
+  margin: 0 0 8px;
+  font: 400 19px / 1.2 var(--title-font);
+  letter-spacing: 0.03em;
+  color: var(--gold);
+}
+
+.wiki-body .wiki-list li,
+.wiki-body .wiki-cards li,
+.wiki-body .wiki-chains li,
+.wiki-body .wiki-plain li {
+  padding: 0;
+}
+
+.wiki-body .wiki-list li::before,
+.wiki-body .wiki-cards li::before,
+.wiki-body .wiki-chains li::before {
+  display: none;
+}
+
+.wiki-body .wiki-plain li {
+  padding: 3px 0 3px 20px;
+}
+
+.wiki-body b {
+  font-weight: 400;
+  color: var(--gold-hi);
+}
+
+.wiki-body .wiki-rules li + li {
+  margin-top: 4px;
+}
+
+.wiki-build {
+  margin-top: 30px !important;
+  text-align: right;
+}
+
+.wiki-note {
+  padding: 8px 12px;
+  border-left: 2px solid var(--gold-mid);
+  background: rgb(0 0 0 / 0.25);
+}
+
+.wiki-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border: 1px solid var(--edge);
+  border-radius: 2px;
+  font-size: 13px;
+  color: var(--dim);
+  vertical-align: 2px;
+}
+
+/* An icon: D2's art from its sheet (wiki.ts sets --sheet, --x and --y), else its element's colour and initial. */
+.wiki-icon {
+  --size: 32px;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: var(--size);
+  height: var(--size);
+  border: 1px solid #000;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--el, var(--el-physical)) 45%, transparent);
+  background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--el, var(--el-physical)) 35%, #120d09), #0c0907 75%);
+  color: var(--el, var(--el-physical));
+  font: 400 calc(var(--size) * 0.5) / 1 var(--title-font);
+}
+
+.wiki-icon-l {
+  --size: 48px;
+}
+
+.wiki-icon[data-el='physical'] { --el: var(--el-physical); }
+.wiki-icon[data-el='fire'] { --el: var(--el-fire); }
+.wiki-icon[data-el='cold'] { --el: var(--el-cold); }
+.wiki-icon[data-el='lightning'] { --el: var(--el-lightning); }
+.wiki-icon[data-el='poison'] { --el: var(--el-poison); }
+.wiki-icon[data-el='magic'] { --el: var(--el-magic); }
+.wiki-icon[data-el='passive'] { --el: var(--el-passive); }
+
+.wiki-icon.art {
+  background: var(--sheet) no-repeat;
+  background-position: calc(var(--x) * var(--size)) calc(var(--y) * var(--size));
+  background-size: calc(var(--size) * var(--cols, 10)) auto;
+  image-rendering: pixelated;
+}
+
+.wiki-icon.art > span {
+  display: none;
+}
+
+/* A skill's head: its icon beside its facts. */
+.wiki-hero {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  margin-bottom: 8px;
+}
+
+.wiki-hero > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.wiki-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 18px;
+  margin: 10px 0 0;
+  font-size: 18px;
+}
+
+.wiki-hero .wiki-facts {
+  margin: 0;
+}
+
+.wiki-facts > div {
+  display: contents;
+}
+
+.wiki-facts dt {
+  color: var(--dim);
+}
+
+.wiki-facts dd {
+  margin: 0;
+  color: var(--text);
+}
+
+/* A skill or passive named with its icon, as a link. */
+.wiki-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  vertical-align: middle;
+  border-bottom: 0 !important;
+}
+
+.wiki-chip .wiki-icon {
+  --size: 28px;
+}
+
+.wiki-path {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin-top: 10px;
+}
+
+.wiki-arrow {
+  color: var(--gold-mid);
+}
+
+.wiki-via .wiki-chip {
+  font-size: 15px;
+  color: var(--dim);
+}
+
+.wiki-via .wiki-icon {
+  --size: 22px;
+}
+
+.wiki-chains {
+  display: grid;
+  gap: 4px;
+}
+
+.wiki-mods li strong {
+  margin-right: 6px;
+}
+
+/* A class page's trees, side by side where they fit. */
+.wiki-trees {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+  gap: 26px;
+}
+
+.wiki-row-head {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 0 4px !important;
+  font-size: 14px !important;
+}
+
+.wiki-list {
+  display: grid;
+  gap: 2px;
+}
+
+.wiki-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 6px;
+  border-bottom: 0 !important;
+  color: var(--text) !important;
+}
+
+.wiki-row:hover,
+.wiki-row:focus-visible {
+  background: rgb(255 230 180 / 0.05);
+}
+
+.wiki-row-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.wiki-row-meta {
+  flex: none;
+  color: var(--dim);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Cards: the front pages' sections and classes. */
+.wiki-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+  gap: 10px;
+}
+
+.wiki-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  height: 100%;
+  padding: 14px 16px;
+  border: 1px solid var(--edge) !important;
+  border-radius: 2px;
+  background: rgb(0 0 0 / 0.28);
+  color: var(--text) !important;
+}
+
+.wiki-card:hover,
+.wiki-card:focus-visible {
+  border-color: var(--gold-mid) !important;
+  background: rgb(255 230 180 / 0.04);
+}
+
+.wiki-card strong {
+  font: 400 19px / 1.2 var(--title-font);
+  color: var(--gold);
+}
+
+.wiki-card > span {
+  font-size: 16px;
+  color: var(--dim);
+}
+
+/* Tables: a skill's levels, the Terror page's affixes and milestones. */
+.wiki-scroll {
+  margin-top: 10px;
+  overflow-x: auto;
+}
+
+.wiki-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 16px;
+}
+
+.wiki-table th {
+  padding: 0 10px 6px;
+  border-bottom: 1px solid var(--edge);
+  color: var(--dim);
+  font-weight: 400;
+  font-size: 14px;
+  text-align: left;
+}
+
+.wiki-table td {
+  padding: 6px 10px;
+  border-bottom: 1px solid rgb(79 61 36 / 0.45);
+  color: var(--text);
+  vertical-align: top;
+}
+
+.wiki-table td:first-child {
+  color: var(--gold);
+  white-space: nowrap;
+}
+
+/* Tools of the Trade's Every line: a unique line's uniques under "Unique line", wrapping (HOR-8848). */
+.wiki-craft-from {
+  display: block;
+  max-width: 11em;
+  white-space: normal;
+  font-size: 0.85em;
+  color: var(--text);
+}
+
+.wiki-levels td:last-child,
+.wiki-num td,
+.wiki-num th {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.wiki-num td:not(:first-child),
+.wiki-num th:not(:first-child) {
+  text-align: right;
+}
+
+/* ---- The Terror page --------------------------------------------------------------------------------------------- */
+
+/* The wave strip: the most standing at once, wave by wave, each bar with its value. */
+.wiki-strip {
+  margin: 0 0 28px;
+}
+
+.wiki-strip figcaption {
+  margin-bottom: 10px;
+  font-size: 16px;
+  color: var(--dim);
+}
+
+.wiki-strip ol {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 4px;
+  height: 140px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wiki-body .wiki-strip li {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  font-size: 14px;
+}
+
+.wiki-body .wiki-strip li::before {
+  display: none;
+}
+
+.wiki-strip-bar {
+  width: 100%;
+  max-width: 44px;
+  border-radius: 2px 2px 0 0;
+  background: linear-gradient(180deg, #b23a22, #5a1a0e);
+}
+
+.wiki-strip-v {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.wiki-strip-k {
+  color: var(--dim);
+}
+
+/* The dial: a tier's numbers as tiles. */
+.wiki-dial {
+  margin-top: 12px;
+}
+
+.wiki-dial-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+}
+
+.wiki-dial-tier {
+  min-width: 6.5em;
+  font: 400 26px / 1 var(--title-font);
+  color: var(--gold-hi);
+}
+
+.wiki-dial-range {
+  flex: 1 1 220px;
+  accent-color: var(--gold-mid);
+  height: 28px;
+}
+
+.wiki-dial-jumps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.wiki-dial-jumps button {
+  min-width: 40px;
+  min-height: 34px;
+  border: 1px solid var(--edge);
+  border-radius: 2px;
+  background: var(--stone-lo);
+  color: var(--dim);
+  font: 15px var(--text-font);
+  cursor: pointer;
+}
+
+.wiki-dial-jumps button:hover,
+.wiki-dial-jumps button[aria-pressed='true'] {
+  border-color: var(--gold-mid);
+  color: var(--gold-hi);
+}
+
+.wiki-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.wiki-tile {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 2px;
+  background: rgb(0 0 0 / 0.28);
+}
+
+.wiki-tile-k {
+  font-size: 14px;
+  color: var(--dim);
+}
+
+.wiki-tile-v {
+  font: 400 24px / 1.15 var(--title-font);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.wiki-tile.hot .wiki-tile-v {
+  color: #ff7a5a;
+}
+
+.wiki-tile-s {
+  font-size: 14px;
+  color: var(--dim);
+}
+
+@media (max-width: 640px) {
+  .wiki-facts {
+    font-size: 16px;
+    gap: 4px 12px;
+  }
+
+  .wiki-strip ol {
+    height: 110px;
+    gap: 2px;
+  }
+
+  .wiki-search {
+    flex-basis: 100%;
+  }
+}
+
+.wiki-body section h3 {
+  margin-top: 18px;
+}
+
+/* ---- The Uniques and Sets pages' list (items.ts): each item's picture and D2's item box, as the leaderboards draw them -- */
+
+.wiki-items {
+  margin-top: 18px;
+}
+
+.wiki-items [hidden] {
+  display: none !important;
+}
+
+.wiki-items-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 6px;
+}
+
+.wiki-items-filter,
+.wiki-items-category {
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--edge);
+  border-radius: 2px;
+  background: var(--stone-lo);
+  color: var(--text);
+  font: 16px var(--text-font);
+}
+
+.wiki-items-filter {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.wiki-items-category {
+  flex: 0 1 220px;
+  min-width: 0;
+}
+
+.wiki-items-filter::placeholder {
+  color: var(--dim);
+}
+
+.wiki-items-filter:focus-visible,
+.wiki-items-category:focus-visible {
+  outline: 1px solid var(--gold);
+  border-color: var(--gold-mid);
+}
+
+.wiki-items-count {
+  color: var(--dim);
+  font-size: 15px;
+}
+
+.wiki-items-none {
+  padding: 14px 16px;
+  border: 1px solid var(--edge);
+  background: rgb(0 0 0 / 0.28);
+}
+
+.wiki-items-none p {
+  margin: 0;
+}
+
+.wiki-items-none p + p {
+  margin-top: 10px;
+}
+
+.wiki-item-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 10px;
+  align-items: start;
+}
+
+.wiki-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px 8px 8px;
+  border: 1px solid var(--edge);
+  border-radius: 2px;
+  background: rgb(0 0 0 / 0.35);
+}
+
+.wiki-item-pic {
+  display: grid;
+  place-items: center;
+  min-height: 56px;
+}
+
+.wiki-item-pic img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}
+
+/* D2's item box, as the leaderboards' .lb-itembox: black, centred, each line in its colour. */
+.wiki-itembox {
+  width: 100%;
+  padding: 7px 10px 9px;
+  background: rgb(0 0 0 / 0.88);
+  border: 1px solid #262626;
+  font: 400 15px/1.3 var(--text-font);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.wiki-itembox-line + .wiki-itembox-line {
+  margin-top: 1px;
+}
+
+.wiki-itembox-line.small {
+  margin-top: 8px;
+  font-size: 13px;
+}
+
+.wiki-itembox-range {
+  color: #8a8a8a;
+}
+
+.wiki-set {
+  margin-top: 26px;
+}
+
+/* A category's or a set's name clear of the line above it: a heading's margin would fall through to above the line. */
+.wiki-items-group {
+  padding-top: 16px;
+}
+
+.wiki-body .wiki-items-group > h3 {
+  margin-top: 0;
+}
+
+.wiki-set-bonus {
+  max-width: 520px;
+  margin: 10px auto 0;
+}
+
+/* A runeword's name heads its box in D2's gold, a link to its own card. */
+.wiki-body .wiki-rw-name {
+  display: block;
+  border-bottom: 0;
+  text-decoration: none;
+}
+
+.wiki-body .wiki-rw-name:hover,
+.wiki-body .wiki-rw-name:focus-visible {
+  text-decoration: underline;
+}
+
+/* Narrow screens: the picture beside its box, so a long list is half as tall. */
+@media (max-width: 640px) {
+  .wiki-item {
+    flex-direction: row;
+    align-items: flex-start;
+    padding: 8px;
+  }
+
+  .wiki-item-pic {
+    flex: 0 0 56px;
+    min-height: 0;
+    padding-top: 4px;
+  }
+
+  .wiki-itembox {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 6px 8px 8px;
+  }
+}

@@ -1,0 +1,10 @@
+# Only Cloudflare reaches d2survivors.example (HOR-9409): every TLS session must show Cloudflare's Authenticated Origin
+# Pulls client certificate, as api.d2survivors.example asks on the AX42 (deploy/selfhost/Caddyfile.online). Imported into
+# d2survivors.example's block (deploy/Caddyfile.d2survivors) from /etc/caddy/d2survivors-aop.caddy, which only
+# deploy/site-aop.sh writes and removes: never update-site.sh. `trust_pool` is Caddy 2.8's (site-aop.sh checks it).
+tls {
+  client_auth {
+    mode require_and_verify
+    trust_pool file /etc/caddy/cloudflare-aop.pem
+  }
+}

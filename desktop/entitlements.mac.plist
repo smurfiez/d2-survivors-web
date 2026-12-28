@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  The hardened runtime's exceptions Electron needs (desktop/electron-builder.json signs the app and its helpers with
+  them): V8's JIT, in the windows and in the extractor's utility process, where StormLib runs as WASM in worker threads.
+  Nothing else: no library validation exception (the app loads only its own frameworks, signed with the same team),
+  no camera, microphone or files beyond what the player picks.
+-->
+<plist version="1.0">
+<dict>
+  <key>com.apple.security.cs.allow-jit</key>
+  <true/>
+  <key>com.apple.security.cs.allow-unsigned-executable-memory</key>
+  <true/>
+</dict>
+</plist>

@@ -1,0 +1,15 @@
+# AvQest
+
+AvQest, by Graham Meade (GemFonts 98 / Imitation Warehouse), as `AvQest.woff2` from
+https://github.com/grokify/webfonts/tree/master/avqest, where its license reads:
+
+> Freeware (Commercial Free) license
+>
+> License type: Commercial Free
+>
+> Copyright (c) 1998 GemFonts 98 / Imitation Warehouse
+>
+> Free for both personal & commercial use.
+
+D2 Survivors draws D2's menus in it only when a player's extraction has neither D2's bitmap fonts nor D2R's Exocet
+(src/game/fontStandIn.ts, HOR-2524). Taken down on any notice from its author.

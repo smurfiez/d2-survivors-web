@@ -1,0 +1,27 @@
+# The beta's API on the box (HOR-8709, deploy/beta-app.md "The beta server on the box"), added to the box's Caddy
+# beside live's site (deploy/selfhost/Caddyfile.online) as /etc/caddy/d2s-online-beta.caddy. Its own name, never live's:
+# api-staging.d2survivors.example, the name /next/ and the beta app already call (src/game/online/config.ts STAGING_API),
+# whose Google and Discord sign-ins and Turnstile widget already name it. Behind Cloudflare's proxy as live's is, on a
+# Cloudflare Origin CA certificate of its own for api-staging.d2survivors.example (/etc/caddy/origin-beta.pem and
+# origin-beta-key.pem, made in the dashboard: live's names api.d2survivors.example alone) and the same Authenticated Origin
+# Pulls, so only Cloudflare reaches it and CF-Connecting-IP can't be forged. One process, 127.0.0.1:8810
+# (deploy/selfhost/d2s-online-beta.service).
+api-staging.d2survivors.example {
+	tls /etc/caddy/origin-beta.pem /etc/caddy/origin-beta-key.pem {
+		client_auth {
+			mode require_and_verify
+			trusted_ca_cert_file /etc/caddy/cloudflare-aop.pem
+		}
+	}
+	request_body {
+		max_size 64MB
+	}
+	handle /__shard/* {
+		respond 404
+	}
+	reverse_proxy 127.0.0.1:8810 {
+		transport http {
+			response_header_timeout 95s
+		}
+	}
+}

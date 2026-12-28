@@ -1,0 +1,109 @@
+# D2 Survivors — non-commercial fan build (see LEGAL.md in the repo); taken down on request.
+# 20 Nov 2026: the website and its hosted files came down (Activision Blizzard's takedown request via Tracer, the
+# owner's decision, HOR-8360). Since HOR-8691 the address serves a plain website in their place (site/, deploy/site.md):
+# the wiki, the leaderboard, Discord, Ko-fi and the downloads; no hosted game and no Blizzard art. The desktop app's
+# downloads and update feed (/download/) and its REPORT (/api/report) stay as they were. The online server is
+# api.d2survivors.example, not this block.
+# deploy/enable-site.sh appends this block to /etc/caddy/Caddyfile; deploy/update-site.sh replaces it.
+
+www.d2survivors.example {
+  header Content-Type "text/plain; charset=utf-8"
+  respond "404 Not Found" 404
+}
+
+d2survivors.example {
+  root * /home/deploy/d2survivors.example/dist
+  encode zstd gzip
+
+  # Only Cloudflare reaches it (HOR-9409), once deploy/site-aop.sh puts /etc/caddy/d2survivors-aop.caddy there
+  # (deploy/Caddyfile.d2survivors-aop: Cloudflare's Authenticated Origin Pulls certificate asked of every TLS session).
+  # Until then this glob matches nothing, which Caddy only warns of, and the site is as before. Its own switch, never
+  # this block's: update-site.sh neither turns it on nor off (deploy/README.md "Only through Cloudflare").
+  import /etc/caddy/d2survivors-aop*.caddy
+
+  header {
+    X-Content-Type-Options nosniff
+    Referrer-Policy no-referrer
+    X-Robots-Tag "noindex, nofollow"
+    -Server
+  }
+
+  # The desktop app's update feed and the installers (desktop/updates.ts): the feed files never cached, the four
+  # stable installer names neither (HOR-1644; the Mac's two, Apple silicon's and Intel's, HOR-8713); the versioned
+  # packages the app updates from stay cacheable.
+  header /download/*.yml Cache-Control "no-cache"
+  header /download/ Cache-Control "no-cache"
+  @stableinstallers path /download/D2-Survivors-Setup-win-x64.exe /download/D2-Survivors-mac-arm64.dmg /download/D2-Survivors-mac-x64.dmg /download/D2-Survivors-linux-x64.AppImage
+  header @stableinstallers Cache-Control "no-cache"
+  # The versioned packages and their blockmaps (a version in the name, desktop/electron-builder.json artifactName), each
+  # written once and never replaced (a fix is a new version): kept 30 days by browsers and by Cloudflare where a cache
+  # rule covers /download/ (HOR-9409), so each release's updates are mostly served from Cloudflare's cache, not this
+  # box. Range and HEAD as before; the feeds (*.yml) and the stable names above stay asked again each time.
+  @versioned path_regexp ^/download/D2-Survivors-[0-9][^/]*$
+  header @versioned Cache-Control "public, max-age=2592000"
+  handle /download/* {
+    file_server
+  }
+  # The Windows beta app's installers and its own update feed (HOR-8709, deploy/beta-app.md): a folder of its own beside
+  # the releases, so no site or downloads release replaces or sweeps it. Its feed never cached, as live's.
+  header /download/beta/*.yml Cache-Control "no-cache"
+  handle_path /download/beta/* {
+    root * /home/deploy/d2survivors.example/beta-app
+    file_server
+  }
+
+  # REPORT (HOR-510): the desktop app's in-game form, to the report service on loopback (deploy/report.md); no address
+  # kept.
+  handle /api/report {
+    log_skip
+    request_body {
+      max_size 1500KB
+    }
+    reverse_proxy 127.0.0.1:8787
+  }
+
+  # The browser game's players take their save away (the owner, 20 Nov): one static page, deploy/save-export/index.html,
+  # on this origin since a browser keeps the game's save per origin. It reads the save in the player's own browser and
+  # downloads it as the code the desktop app imports; nothing is sent. Not the game: no art, no Blizzard file.
+  redir /save /save/ 308
+  handle_path /save/* {
+    root * /home/deploy/d2survivors.example/save-export
+    header Cache-Control "no-cache"
+    file_server
+  }
+
+  # A run's link (HOR-8691, deploy/site.md "Run links"): the preview service answers the page a chat app reads for it,
+  # the run in a line, and sends a person on to the run on the leaderboard.
+  handle /run/* {
+    reverse_proxy 127.0.0.1:8792
+  }
+
+  # Every other address: the plain website (HOR-8691, deploy/site.md), its own folder site/, never a release's: the front
+  # page, the wiki and the leaderboard, with no picture, font, sound or game file (tools/site/build.ts audits it). The old
+  # pages, /play/, /next/, /candidate/ and /d2/, have no file there and answer 404. Its scripts and CSS carry their hash
+  # in their names, kept a year; its pages are asked again each time.
+  handle {
+    root * /home/deploy/d2survivors.example/site
+    header /assets/* Cache-Control "public, max-age=31536000, immutable"
+    # Its scripts, CSS and fonts for its own pages alone (HOR-9409): a browser won't let another site's page use them
+    # (their bytes are still sent: deploy/site.md). Not the link preview's card, which a chat client may show from its
+    # own page.
+    @corp {
+      path /assets/*
+      not path /assets/og-card.png
+    }
+    header @corp Cross-Origin-Resource-Policy same-site
+    @pages not path /assets/*
+    header @pages Cache-Control "no-cache"
+    file_server
+  }
+
+  # With a body and a type: an empty 404 with no Content-Type made Safari save it as a file (20 Nov).
+  # Never cached (HOR-9409's review): a 404 for a versioned name asked before its upload would otherwise keep @versioned's
+  # 30 days at Cloudflare and in the app.
+  handle_errors {
+    header Cache-Control "no-store"
+    header Content-Type "text/plain; charset=utf-8"
+    respond "{err.status_code} {err.status_text}"
+  }
+}

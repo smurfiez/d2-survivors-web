@@ -1,0 +1,54 @@
+# The replay service on the owner's Windows PC (HOR-8299): the same image as the replay box's
+# (tools/replay/Dockerfile, deploy/d2s-replay-ax42.service), under Docker Desktop, reached by the Worker through a
+# Cloudflare Tunnel at https://replay-pc.d2survivors.example (cloudflared.example.yml) as the place `pc`
+# (REPLAY_PLACE 'url,pc,containers': after the box, before Containers). The PC off or asleep is ordinary: the Worker
+# passes it and the box takes the job. Setting it up, pausing it, checking it: README.md beside this file.
+#
+#   docker compose up -d --build      built from this checkout, then started; again after a `git pull` to update it
+#   docker compose stop               paused (the Worker sends its jobs to the box); `docker compose start` again
+#
+# Its settings come from .env beside this file (git-ignored; .env.example lists them): the key, and the slots, the
+# jobs that may wait, the CPUs and the memory, capped so the owner's own use of the PC stays smooth.
+name: d2s-replay-pc
+services:
+  replay:
+    build:
+      context: ../../tools/replay
+    platform: linux/amd64
+    image: d2s-replay-pc:current
+    container_name: d2s-replay-pc
+    init: true
+    # Docker Desktop starts with Windows and brings it back up; a `docker compose stop` keeps it stopped.
+    restart: unless-stopped
+    # Only cloudflared on this PC reaches it: never on the network.
+    ports:
+      - "127.0.0.1:${REPLAY_PORT:-8793}:8080"
+    environment:
+      # Its key, never on a command line: the Worker's REPLAY_KEY_PC.
+      REPLAY_KEY: ${REPLAY_KEY:?.env needs REPLAY_KEY (README.md, step 3)}
+      # Replays at once, and the jobs that may wait for a slot: past them the Worker is told `full` at once and the
+      # job goes on to Containers (or back to the box). A process a slot holds about 0.55-1.2 GB.
+      REPLAY_WORKERS: ${REPLAY_WORKERS:-4}
+      REPLAY_QUEUE: ${REPLAY_QUEUE:-2}
+      REPLAY_JOBS_A_PROCESS: ${REPLAY_JOBS_A_PROCESS:-4}
+    volumes:
+      - d2s-replay-pc:/data
+    # The caps: half the PC's logical CPUs at most (REPLAY_CPUS), a quarter of the usual CPU weight so anything else
+    # in Docker goes first, and 3 GB a slot (REPLAY_MEMORY), no swap past it.
+    cpus: ${REPLAY_CPUS:-8}
+    cpu_shares: 256
+    mem_limit: ${REPLAY_MEMORY:-12g}
+    memswap_limit: ${REPLAY_MEMORY:-12g}
+    pids_limit: 512
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging:
+      driver: json-file
+      options:
+        max-size: 20m
+        max-file: "3"
+
+volumes:
+  d2s-replay-pc:

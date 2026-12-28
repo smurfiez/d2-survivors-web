@@ -1,0 +1,75 @@
+{
+ "name": "forge",
+ "made": "check.ts forge: an item made up in her stash",
+ "expect": "unknown",
+ "evidence": {
+  "run": "rExampleRun000111",
+  "cls": "sorceress",
+  "kind": "run",
+  "mode": "softcore",
+  "platform": "blink/desktop",
+  "guard": null,
+  "refusal": {
+   "kind": "item",
+   "act": 1,
+   "batch": null,
+   "parts": [],
+   "subs": [],
+   "numbers": [],
+   "detail": "forgedmwktk9fv",
+   "text": "act 1: item forgedmwktk9fv was never made as claimed"
+  },
+  "replay": {
+   "parted": null,
+   "agreed": [
+    1
+   ],
+   "error": null,
+   "unplayable": null,
+   "lastBosses": [],
+   "end": null
+  },
+  "art": [
+   {
+    "probe": "withheld",
+    "outcome": {
+     "parted": null,
+     "agreed": [
+      1
+     ],
+     "error": null,
+     "unplayable": null,
+     "lastBosses": [],
+     "end": null
+    },
+    "split": null
+   },
+   {
+    "probe": "late",
+    "outcome": {
+     "parted": null,
+     "agreed": [
+      1
+     ],
+     "error": null,
+     "unplayable": null,
+     "lastBosses": [],
+     "end": null
+    },
+    "split": null
+   }
+  ],
+  "batch": null,
+  "commandsBefore": [],
+  "tail": [],
+  "actions": [
+   "equip"
+  ],
+  "hireling": false,
+  "claimedItem": {
+   "inStart": false,
+   "stack": false,
+   "claimedIsStart": null
+  }
+ }
+}

@@ -1,0 +1,371 @@
+/* Tools of the Trade's pick (HOR-8111, craftView.ts), laid out as the level-up's screen (HOR-8682). With D2's interface
+   (.d2) in D2's 800×600 frame scaled with the window as the level-up's is (style.css .d2ui .frame, .d2ui #level-up
+   .choose, .d2-choice): its column on the left from near the frame's top down to the control panel (its art from 496),
+   the item so far on the right where the level-up has the skill tree. Without it, the same column centred, in the
+   page's D2 font and colours. */
+.craft-pick {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgb(0 0 0 / 0.3);
+  font-family: var(--title-font);
+  color: #c7b377;
+  text-shadow: 1px 1px 0 #000;
+}
+
+.craft-frame {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(380px, calc(100vw - 16px));
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+/* As style.css .d2ui .frame: D2's frame at the window's foot, scaled with it. */
+.craft-pick.d2 .craft-frame {
+  top: auto;
+  bottom: 0;
+  width: 800px;
+  height: 600px;
+  max-height: none;
+  overflow: visible;
+  display: block;
+  transform: translateX(-50%) scale(var(--ui-scale, 1));
+  transform-origin: 50% 100%;
+}
+
+/* As .d2ui #level-up .choose. */
+.craft-choose {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.craft-pick.d2 .craft-choose {
+  position: absolute;
+  left: 16px;
+  top: 14px;
+  width: 372px;
+  max-height: calc(496px - 14px - 4px);
+}
+
+.craft-title,
+.craft-subtitle,
+.craft-hint,
+.craft-note,
+.craft-key,
+.craft-tier,
+.craft-line,
+.craft-handicap,
+.craft-cost,
+.craft-item-line,
+.craft-taken-line {
+  display: flex;
+  justify-content: center;
+  line-height: 1;
+}
+
+/* Raise's hint takes the subtitle's place while it's pressed, as Banish's takes the slots' on the level-up. */
+.craft-hint,
+.craft-pick.raising .craft-subtitle {
+  display: none;
+}
+.craft-pick.raising .craft-hint {
+  display: flex;
+}
+
+.craft-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+}
+
+/* A card, as the level-up's (style.css .d2-choice): its key, its icon's room, its lines centred. */
+.craft-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 3px 8px;
+  /* Opaque in D2's panel with its frame, as the level-up's (style.css .overlay button over .d2-choice). */
+  border: 2px solid var(--frame);
+  background: var(--panel);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.d2ui .craft-card {
+  cursor: inherit;
+}
+
+.craft-card:hover:not(:disabled) {
+  border-color: var(--unique);
+}
+
+/* Raise pressed: the cards it can take up framed in gold, the others dimmed (Banish's are framed in red). */
+.craft-pick.raising .craft-card:not(:disabled) {
+  border-color: var(--unique);
+}
+
+.craft-card:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.craft-key {
+  flex: none;
+  width: 10px;
+}
+
+/* The icon's room: a base's art fitted into it, empty for a line's card as an attribute card's is. */
+.craft-art {
+  flex: none;
+  width: 48px;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* None on any card (a line's pick): no room kept, so the lines sit in the middle. */
+.craft-cards.no-art .craft-art {
+  display: none;
+}
+
+.craft-art img {
+  max-width: 48px;
+  max-height: 96px;
+  width: auto;
+  height: auto;
+  image-rendering: pixelated;
+}
+
+.craft-lines {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+/* The red handicap set apart from the line(s) above it, so it never reads as the line's own minus (HOR-8805). */
+.craft-handicap {
+  margin-top: 4px;
+}
+
+.craft-buttons {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+}
+
+/* As the level-up's (style.css .d2ui #level-up .actions button): three 118-wide in one row. style.css's .d2ui .actions
+   button would give each 128 and wrap the third. */
+.craft-pick .craft-buttons.actions {
+  flex-wrap: nowrap;
+}
+.craft-pick .craft-buttons.actions > button {
+  flex: none;
+  width: 118px;
+  min-width: 0;
+  max-width: none;
+  padding: 0 4px;
+  font-size: 11px;
+  overflow: hidden;
+}
+
+/* As the level-up's, the HUD's build strip gives way to the column over it. */
+body:has(.craft-pick) #build {
+  visibility: hidden;
+}
+
+/* D2's panel button, as the level-up's Reroll, Skip and Banish (style.css .d2ui #level-up .actions button). */
+.craft-reroll,
+.craft-leave,
+.craft-raise {
+  /* Three in the column's width, one row, as the level-up's (Face The Smith (F) is its longest). */
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 124px;
+  height: 35px;
+  padding: 0 4px;
+  white-space: nowrap;
+  border: 2px solid var(--frame);
+  background: var(--panel);
+  font-family: var(--title-font);
+  font-size: 11px;
+  color: #fff;
+  text-shadow: 1px 1px 0 #000;
+  cursor: pointer;
+}
+
+.d2ui .craft-reroll,
+.d2ui .craft-leave,
+.d2ui .craft-raise {
+  border: none;
+  background: var(--d2-button) center / 100% 100%;
+  cursor: inherit;
+}
+
+.craft-reroll:hover:not(:disabled),
+.craft-leave:hover:not(:disabled),
+.craft-raise:hover:not(:disabled),
+.craft-pick.raising .craft-raise {
+  color: var(--unique);
+}
+
+.d2ui .craft-reroll:active:not(:disabled),
+.d2ui .craft-leave:active:not(:disabled),
+.d2ui .craft-raise:active:not(:disabled),
+.d2ui .craft-pick.raising .craft-raise {
+  background-image: var(--d2-button-down);
+}
+
+.craft-reroll:disabled,
+.craft-leave:disabled,
+.craft-raise:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* The item so far as D2's box shows a crafted one: on the right where the level-up has the skill tree. */
+.craft-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 12px;
+  background: rgb(0 0 0 / 0.78);
+}
+
+/* The handicaps taken, in red under the handicap's reminder, out of the item's box (HOR-8805). */
+.craft-taken {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+/* The side: the item so far and the notes under it (craftView.ts). */
+.craft-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+/* On the right where the level-up has the skill tree, under the run's rows at the top right (area, act, kills, gold):
+   its top is 130 here, and lower under a Terror tier's affixes and DETAILED's damage a second (craftView.ts
+   craftSideTop, HOR-9272). */
+.craft-pick.d2 .craft-side {
+  position: absolute;
+  left: 420px;
+  top: 130px;
+  width: 360px;
+}
+
+.craft-pick.d2 .craft-item {
+  /* As wide as its lines, as D2's hover box is. */
+  width: fit-content;
+  max-width: 360px;
+  border: 2px solid var(--frame);
+  background: var(--panel);
+}
+
+/* A phone held upright, as the level-up's (style.css html.portrait .d2ui #level-up .frame): not scaled, the column
+   across the screen above the control panel, its fonts at their own size, the item under the buttons. */
+html.portrait .craft-pick.d2 .craft-frame {
+  inset: 0 0 auto;
+  width: auto;
+  height: calc(100% - var(--pt-ctrl-h, 0px) - env(safe-area-inset-bottom));
+  transform: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  overflow-y: auto;
+  padding: calc(env(safe-area-inset-top) + 8px) calc(8px + env(safe-area-inset-right)) 8px calc(8px + env(safe-area-inset-left));
+}
+
+/* The touch buttons and the run's top rows give way to it, as to the level-up (style.css: an open overlay hides #touch),
+   so its title isn't drawn through them. */
+html.portrait body:has(.craft-pick) #touch,
+html.portrait body:has(.craft-pick) #run-info,
+html.portrait body:has(.craft-pick) #gold,
+html.portrait body:has(.craft-pick) #clock {
+  visibility: hidden;
+}
+
+html.portrait .craft-pick.d2 .craft-choose {
+  position: static;
+  width: 100%;
+  max-width: 440px;
+  max-height: none;
+  gap: 8px;
+}
+
+html.portrait .craft-pick.d2 .craft-card {
+  padding: 6px 8px;
+}
+
+html.portrait .craft-pick .craft-buttons.actions > button {
+  flex: 1 1 0;
+  width: auto;
+  height: 44px;
+  font-size: 12px;
+}
+
+html.portrait .craft-pick.d2 .craft-side {
+  position: static;
+  width: 100%;
+  max-width: 440px;
+}
+
+/* Without D2's interface: the lines as text, in D2's colours. */
+.craft-text.font42 {
+  font-size: 26px;
+}
+.craft-text.font16 {
+  font-size: 13px;
+}
+.tone-white {
+  color: var(--normal);
+}
+.tone-blue {
+  color: var(--magic);
+}
+.tone-yellow {
+  color: var(--rare);
+}
+.tone-gold {
+  color: var(--unique);
+}
+.tone-orange {
+  color: var(--crafted);
+}
+.tone-red {
+  color: var(--refused);
+}
+.tone-tan,
+.tone-grey {
+  color: #a0a0a0;
+}
+
+/* The pad's prompt strip (HOR-9269) goes off the pick's title in the column on the left, over the item's side, the
+   middle of the 800×600 frame's right half, as the level-up's (style.css, HOR-1079). */
+html:not(.portrait) #pad-prompts[data-layer='craft-pick'] {
+  left: calc(50% + 200px * var(--ui-scale, 1));
+  width: max-content;
+}

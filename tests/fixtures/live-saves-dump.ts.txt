@@ -1,0 +1,56 @@
+// How tests/fixtures/live-20261105.3-saves.json was made (HOR-7924), kept as text: it runs on live's checkout, never this one.
+// To make the next live build's: git worktree add <dir> build/<live build>; link node_modules and public/d2 there;
+// copy this file in as tests/zzLiveDump.test.ts, set LIVE to the build's label, and run
+//   D2S_LIVE_DUMP=<out>.json npx vitest run tests/zzLiveDump.test.ts
+// then put <out>.json here under the build's name, point tests/liveSaves.test.ts at it, and remove the worktree.
+
+import { readFileSync, writeFileSync } from 'node:fs';
+import { expect, test } from 'vitest';
+import { INVENTORY, CHARMS, STASH, stow } from '../src/game/itemGrid.ts';
+import { useItemStats } from '../src/game/itemStats.ts';
+import { rollBase, rollItem, type Item } from '../src/game/items.ts';
+import { gambleFor, loadSave, saveCode, stashTab, stockFor, writeSave, type Save } from '../src/game/meta.ts';
+import { CLS, SCENARIOS } from './saveScenarios.ts';
+import { seedRandom } from './random.ts';
+
+const LIVE = '20261105.3 ·583a02f96';
+const KEY = 'd2-survivors/save/v1';
+
+function reload(save: Save): Save {
+  localStorage.clear();
+  expect(writeSave(save)).toBe(true);
+  return loadSave(CLS);
+}
+
+/** A save that holds a bit of everything a player keeps, on the Terror scenario's hero. */
+function full(): Save {
+  useItemStats(JSON.parse(readFileSync('public/d2/itemstats.json', 'utf8')));
+  seedRandom(7924);
+  localStorage.clear();
+  const save = reload(SCENARIOS.find((s) => /Terror/.test(s.name))!.save());
+  save.gold = 1_234_567;
+  save.ranks = { ...save.ranks, magicFind: 7, goldFind: 3, vitality: 4 };
+  const roll = (n: number) => Array.from({ length: n }, (_, i) => rollItem(60 + i, 200, { difficulty: 'hell', itemLevel: 85, cls: CLS }));
+  for (const tab of ['personal', 'shared1', 'shared2', 'shared3'] as const) stow(stashTab(save, CLS, tab), roll(5), STASH);
+  stow((save.inventoryByClass[CLS] ??= []), roll(6).filter((i) => i.type !== 'charm'), INVENTORY);
+  const charms = [rollBase('Small Charm', 'magic', 40, 85, CLS), rollBase('Large Charm', 'magic', 40, 85, CLS), rollBase('Grand Charm', 'rare' as never, 40, 85, CLS)].filter(Boolean) as Item[];
+  stow((save.charmsByClass ??= {})[CLS] ??= [], charms, CHARMS);
+  const worn = (save.equippedByClass ??= {})[CLS] ??= {};
+  worn.ring1 = rollBase('Ring', 'rare', 40, 85, CLS);
+  worn.amulet = rollBase('Amulet', 'magic', 40, 85, CLS);
+  save.sold = [{ cls: CLS, item: rollBase('Ring', 'magic', 40, 85, CLS) }];
+  stockFor(save, CLS);
+  gambleFor(save, CLS);
+  return reload(save);
+}
+
+test('dump', async () => {
+  const saves: Record<string, { stored: string; code: string }> = {};
+  for (const scenario of [...SCENARIOS.map((s) => ({ name: s.name, save: () => reload(s.save()) })), { name: 'a bit of everything a player keeps', save: full }]) {
+    localStorage.clear();
+    const first = scenario.save();
+    saves[scenario.name] = { stored: localStorage.getItem(KEY)!, code: await saveCode(first, LIVE) };
+    expect(JSON.parse(saves[scenario.name].stored).version).toBe(16);
+  }
+  writeFileSync(process.env.D2S_LIVE_DUMP!, JSON.stringify({ build: LIVE, saves }));
+});

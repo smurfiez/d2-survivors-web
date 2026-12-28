@@ -1,0 +1,10 @@
+{
+  "name": "d2s-online-box",
+  "private": true,
+  "description": "The online server's runtime on the box (HOR-8536, deploy/selfhost.md): the repo's own wrangler and Miniflare, pinned.",
+  "type": "module",
+  "dependencies": {
+    "miniflare": "5.20261217.1",
+    "wrangler": "4.177.0"
+  }
+}

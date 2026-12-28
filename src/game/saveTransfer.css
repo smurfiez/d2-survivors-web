@@ -1,0 +1,150 @@
+/* SAVES (saveTransfer.ts): over the main menu, the plain class select and the plain page (ownFiles/plain.ts). */
+#save-transfer {
+  z-index: 60;
+  background: rgb(0 0 0 / 0.8);
+}
+
+#save-transfer .transfer-view {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: min(560px, 100%);
+  padding: 18px 22px;
+  background: var(--panel);
+  border: 2px solid var(--frame);
+}
+
+#save-transfer .transfer-view.hidden {
+  display: none;
+}
+
+#save-transfer h3 {
+  margin: 8px 0 0;
+  font-size: 18px;
+  font-weight: normal;
+  color: var(--unique);
+}
+
+#save-transfer .hint {
+  max-width: 460px;
+}
+
+#save-transfer .summary {
+  margin: 0;
+  font-size: 14px;
+}
+
+/* The code itself in a plain monospace: Exocet has no lowercase to tell "l" from "I". */
+#save-transfer textarea {
+  width: 100%;
+  resize: none;
+  padding: 6px 8px;
+  font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
+  color: #d8d0c0;
+  background: #000;
+  border: 1px solid var(--frame);
+  word-break: break-all;
+}
+
+#save-transfer textarea:focus {
+  outline: none;
+  border-color: var(--unique);
+}
+
+#save-transfer textarea::placeholder {
+  color: #6a6458;
+}
+
+#save-transfer .message {
+  margin: 0;
+  min-height: 1.4em;
+  font-size: 14px;
+}
+
+#save-transfer .message.error {
+  color: var(--refused);
+}
+
+#save-transfer .message.done {
+  color: var(--unique);
+}
+
+#save-transfer table {
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+#save-transfer th,
+#save-transfer td {
+  padding: 4px 10px;
+  text-align: right;
+}
+
+#save-transfer th {
+  font-weight: normal;
+  color: var(--unique);
+}
+
+#save-transfer td:first-child {
+  text-align: left;
+  color: var(--unique);
+}
+
+#save-transfer .warning {
+  margin: 0;
+  max-width: 460px;
+  font-size: 14px;
+  color: var(--refused);
+}
+
+/* The plain class select's way in, under its hint. */
+#class-select .transfer {
+  font-size: 13px;
+}
+
+/* Portrait (HOR-92): finger-sized buttons, as the front end's are. */
+html.portrait #save-transfer button {
+  min-height: 44px;
+}
+
+/* Portrait (HOR-91): tighter, with two-line code boxes, so all of it, Import and Close too, fits between Safari's bars
+   on a phone (390×664) without scrolling. */
+html.portrait #save-transfer {
+  padding-top: calc(8px + env(safe-area-inset-top));
+  padding-bottom: calc(8px + env(safe-area-inset-bottom));
+}
+
+html.portrait #save-transfer .transfer-view {
+  gap: 8px;
+  padding: 12px 14px;
+}
+
+html.portrait #save-transfer h2 {
+  font-size: 26px;
+}
+
+html.portrait #save-transfer h3 {
+  margin-top: 2px;
+}
+
+html.portrait #save-transfer textarea {
+  height: calc(2 * 1.4em + 14px);
+}
+
+/* Safari's reminder to export the save (keepSave.ts, HOR-1255), only while it's due. */
+#save-transfer .keep-save {
+  max-width: 460px;
+  margin: 0;
+}
+
+#save-transfer .keep-save.hidden {
+  display: none;
+}
+
+/* iOS Safari zooms the page into a field whose text is under 16 px as it takes focus (HOR-2445). */
+@media (pointer: coarse) {
+  #save-transfer textarea {
+    font-size: 16px;
+  }
+}

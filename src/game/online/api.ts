@@ -1,0 +1,529 @@
+// The game's calls to the online server (HOR-7088, docs/reference/online.md "The API"). Every call carries the game's
+// build (config.ts onlineBuild); one the server finds too old is answered 426, and the game asks for a reload. The
+// website calls with the session's cookie (HTTP-only, the API's own host alone; a dev build on another site with a
+// bearer token kept for the tab); the desktop app's page can't leave
+// app://, so its calls go through the main process (desktop/online.ts), which keeps the bearer token encrypted on disk
+// like the app's other secrets and never hands it to the page.
+import { onlineBuild, onlinePage } from './config.ts';
+import { ONLINE_BASE } from '../../leaderboard/api.ts';
+import type { UnrankedCause } from './unranked.ts';
+
+/** A call's answer: its status and JSON body; `status` null when no answer came (offline, the server unreachable). */
+export interface Answer<T = Record<string, unknown>> {
+  status: number | null;
+  /**
+   * `line`: on a shut server's answer (503 `closed` or `tables_missing`), the owner's line where one is set (HOR-7092);
+   * `update` and the server's time `now` where an online update holds it, or refused a start in its last 2 minutes
+   * (503 `update_soon`, HOR-7716). `why`: what a refusal's error stands for where it stands for more than one thing
+   * (426 `build_old`'s `no_simulation`: no simulation for the page's game data, HOR-7941).
+   */
+  body: T & { error?: string; message?: string; retryAfter?: number; triesLeft?: number; line?: ShutLine; update?: UpdateNotice; now?: number; why?: string };
+}
+
+/** An online update's notice (online/src/shut.ts UpdateNotice, HOR-7716): when it starts, when online is back (epoch ms). */
+export interface UpdateNotice {
+  at: number;
+  back: number | null;
+}
+
+/** Online play's notice (online/src/shut.ts Notice, HOR-7716): shut or open, an update coming, the line, the server's time. */
+export interface OnlineNotice {
+  shut: boolean;
+  update: UpdateNotice | null;
+  line: ShutLine | null;
+  now: number;
+}
+
+/** The line the owner sets for a shut server, in both languages (online/src/shut.ts, decision 3). */
+export interface ShutLine {
+  en: string;
+  ko: string;
+}
+
+export type Method = 'GET' | 'POST' | 'DELETE';
+
+/** The providers the game signs in with beside email codes (HOR-7092, online/src/oauth.ts). */
+export type SignInProvider = 'google' | 'discord';
+/** The ways in an account has (HOR-7547), as `GET /v1/me` lists them. */
+export type SignInMethod = 'email' | SignInProvider;
+
+/** How the calls reach the server. */
+export interface Transport {
+  call(method: Method, path: string, body?: unknown, keepalive?: boolean): Promise<Answer>;
+  /** The desktop app's: a sign-in with Google or Discord in the system browser, answered as a handoff (HOR-7092). */
+  signInWith?(provider: SignInProvider, lang: 'en' | 'ko'): Promise<Answer>;
+  /** Ends the sign-in waiting in the system browser. */
+  cancelSignIn?(): void;
+  /**
+   * The session token a page holds in memory alone (webTransport's `memory`: the beta's live client, HOR-8709), for the
+   * beta server to check with live; absent where the page never sees it (the desktop app's main process holds it).
+   */
+  held?(): string | null;
+  /** The build the calls carry now (liveCopy.ts liveTransport: live's, which may be raised by live's 426). */
+  build?(): string;
+  /**
+   * The beta app's (HOR-8709, preload.ts d2app.betaPack): its main process builds the sim pack of its own extraction
+   * (desktop/betaPack.ts) and sends it to the beta server as game data `data` (betaPack.ts); absent anywhere else.
+   */
+  sendPack?(data: string): Promise<Answer>;
+  /** The website's: `bytes` posted to `path` as `type` (a /next/ page's own sim pack, betaPack.ts), two minutes at most. */
+  sendBytes?(path: string, bytes: Uint8Array, type: string): Promise<Answer>;
+}
+
+/** The desktop app's way (preload.ts d2app.online): the main process makes the call with its bearer token. */
+interface DesktopOnline {
+  online?(base: string, build: string, method: Method, path: string, body?: string): Promise<{ status: number | null; body: string | null }>;
+  /** The beta app's alone (HOR-8709): its extraction's sim pack sent by its main process. */
+  betaPack?(base: string, build: string, data: string): Promise<{ status: number | null; body: string | null }>;
+  onlineSignIn?(base: string, build: string, provider: SignInProvider, lang: 'en' | 'ko'): Promise<{ status: number | null; body: string | null }>;
+  onlineSignInCancel?(): Promise<void>;
+}
+
+/**
+ * The calls a sign-in ends with, whose answer carries the session: an email code's check, a provider's handoff, and the
+ * beta's one sign-in with live's session (HOR-8709).
+ */
+const SIGN_INS = ['/v1/auth/email/verify', '/v1/auth/handoff', '/v1/auth/live'];
+/**
+ * The most a keepalive call's body may hold (HOR-7484): a browser lets a page's keepalive requests in flight hold 64 KB
+ * in all, and refuses one past it, so a bigger one (a closing page's batch carrying a stash sorted, a win's record) goes
+ * as a plain call instead, which may yet arrive.
+ */
+export const KEEPALIVE_MOST = 60_000;
+
+/**
+ * How long a call waits for its whole answer before it's given up on as lost (HOR-7932), as the desktop app's main
+ * process already gives one up (desktop/online.ts, 20 s). A run sends its next batch only once the one in flight is
+ * answered, and with no bound a request stuck on a stalled connection held every batch after it till the browser failed
+ * it, minutes on a stalled HTTP/2 connection: a player lost two runs a minute in on 14 Nov, ended by the server's silence
+ * though it answered every call it heard. Given up on, it's an answer lost (status null): the run's lost-answer path
+ * sends it again (run.ts unanswered) on a fresh connection, the server answering the same call from what it holds
+ * (HOR-7487). Well inside a run's silence (60 s in Hardcore, 120 s in Softcore), and far past a healthy batch's time on a slow line.
+ */
+export const CALL_WAIT_MS = 20_000;
+/** How long a sim pack's upload may take (HOR-8709: about 2.5 MB, sendBytes): a slow line's minute and more. */
+export const BYTES_WAIT_MS = 120_000;
+
+const parse = (text: string | null): Record<string, unknown> => {
+  try {
+    const value: unknown = text ? JSON.parse(text) : {};
+    return value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+};
+
+/** Where a page from another site (a dev build on localhost calling staging) keeps its session for the tab. */
+const TAB_TOKEN = 'd2s:online-session';
+
+/** Whether a page at `page` and the server at `server` are one site (d2survivors.example and its subdomains): the cookie goes. */
+export function sameSite(page: string, server: string): boolean {
+  const site = (host: string) => host.split('.').slice(-2).join('.');
+  return site(page) === site(server);
+}
+
+/**
+ * The website's way: fetch, with the cookie (HTTP-only, the API's own host). A page from another site, whose browser
+ * won't send that cookie (a dev build on localhost calling staging), asks for a bearer token instead and keeps it for
+ * the tab, in sessionStorage. A beta page says its commit and the commit's time beside its build (`self`, X-D2S-Page,
+ * config.ts onlinePage, HOR-8106). `memory` (the beta's client for live, HOR-8709): a bearer token held there, in this
+ * page's memory alone, never stored, and no cookie sent or taken, so live's session in the live game is never touched.
+ */
+export function webTransport(base: string, build = onlineBuild(), page = globalThis.location?.hostname ?? '', self: string | null = onlinePage(), memory: { token: string | null } | null = null): Transport {
+  const bearer = !!memory || !sameSite(page, new URL(base).hostname);
+  const token = memory
+    ? { get: () => memory.token, set: (value: string | null) => void (memory.token = value) }
+    : {
+        get: () => {
+          try {
+            return sessionStorage.getItem(TAB_TOKEN);
+          } catch {
+            return null;
+          }
+        },
+        set: (value: string | null) => {
+          try {
+            if (value) sessionStorage.setItem(TAB_TOKEN, value);
+            else sessionStorage.removeItem(TAB_TOKEN);
+          } catch {
+            // No session storage: signed in for this page alone.
+          }
+        },
+      };
+  return {
+    ...(memory && { held: () => memory.token }),
+    async sendBytes(path, bytes, type) {
+      const held = bearer ? token.get() : null;
+      const giveUp = typeof AbortController === 'function' ? new AbortController() : null;
+      const timer = giveUp ? setTimeout(() => giveUp.abort(), BYTES_WAIT_MS) : null;
+      try {
+        const response = await fetch(`${base}${path}`, {
+          ...(giveUp && { signal: giveUp.signal }),
+          method: 'POST',
+          credentials: memory ? 'omit' : 'include',
+          headers: { 'x-d2s-build': build, ...(self && { 'x-d2s-page': self }), 'content-type': type, ...(held && { authorization: `Bearer ${held}` }) },
+          body: bytes as Uint8Array<ArrayBuffer>,
+        });
+        return { status: response.status, body: parse(await response.text()) };
+      } catch {
+        return { status: null, body: {} };
+      } finally {
+        if (timer !== null) clearTimeout(timer);
+      }
+    },
+    async call(method, path, body, keepalive) {
+      const held = bearer ? token.get() : null;
+      const sent = bearer && SIGN_INS.includes(path) && body && typeof body === 'object' ? { ...body, session: 'bearer' } : body;
+      const text = sent === undefined ? undefined : JSON.stringify(sent);
+      // Given up on after CALL_WAIT_MS, its answer's reading too (a stall can come mid-answer).
+      const giveUp = typeof AbortController === 'function' ? new AbortController() : null;
+      const timer = giveUp ? setTimeout(() => giveUp.abort(), CALL_WAIT_MS) : null;
+      try {
+        const response = await fetch(`${base}${path}`, {
+          ...(giveUp && { signal: giveUp.signal }),
+          method,
+          credentials: memory ? 'omit' : 'include',
+          headers: { 'x-d2s-build': build, ...(self && { 'x-d2s-page': self }), ...(text !== undefined && { 'content-type': 'application/json' }), ...(held && { authorization: `Bearer ${held}` }) },
+          ...(text !== undefined && { body: text }),
+          ...(keepalive && (text?.length ?? 0) <= KEEPALIVE_MOST && { keepalive: true }),
+        });
+        const answer = { status: response.status, body: parse(await response.text()) };
+        if (bearer) {
+          const session = answer.body.session as { token?: string } | undefined;
+          if (SIGN_INS.includes(path) && response.ok && session?.token) {
+            token.set(session.token);
+            delete session.token;
+          }
+          // SIGN OUT drops the tab's token whatever the server answers (HOR-8677), as the desktop app does.
+          if (path === '/v1/auth/sign-out' || (response.status === 401 && !path.startsWith('/v1/auth/email/') && path !== '/v1/auth/handoff') || (response.ok && path === '/v1/me' && method === 'DELETE')) token.set(null);
+        }
+        return answer;
+      } catch {
+        if (bearer && path === '/v1/auth/sign-out') token.set(null);
+        return { status: null, body: {} };
+      } finally {
+        if (timer !== null) clearTimeout(timer);
+      }
+    },
+  };
+}
+
+/** The desktop app's way, where the page runs in it; else null. */
+export function desktopTransport(base: string, build = onlineBuild()): Transport | null {
+  const app = (globalThis as { d2app?: DesktopOnline }).d2app;
+  if (!app?.online) return null;
+  const online = app.online.bind(app);
+  return {
+    async call(method, path, body) {
+      try {
+        const answer = await online(base, build, method, path, body === undefined ? undefined : JSON.stringify(body));
+        return { status: answer.status, body: parse(answer.body) };
+      } catch {
+        return { status: null, body: {} };
+      }
+    },
+    // The beta app's own sim pack (HOR-8709), built and sent by its main process: its preload offers it alone.
+    ...(app.betaPack && {
+      async sendPack(data: string) {
+        try {
+          const answer = await app.betaPack!(base, build, data);
+          return { status: answer.status, body: parse(answer.body) };
+        } catch {
+          return { status: null, body: {} };
+        }
+      },
+    }),
+    // Where the preload has no sign-in in the browser, the screen offers the email code alone.
+    ...(app.onlineSignIn && {
+      async signInWith(provider: SignInProvider, lang: 'en' | 'ko') {
+        try {
+          const answer = await app.onlineSignIn!(base, build, provider, lang);
+          return { status: answer.status, body: parse(answer.body) };
+        } catch {
+          return { status: null, body: {} };
+        }
+      },
+      cancelSignIn: () => void app.onlineSignInCancel?.().catch(() => {}),
+    }),
+  };
+}
+
+/**
+ * The player an online win's record names (Game.ts runRecord, HOR-7091): a placeholder in the old record's shape, as
+ * the server names her by her account (online/src/player.ts).
+ */
+export const ONLINE_RECORD_PLAYER = 'online-player-0000';
+
+/** The account as the server shows it. */
+export interface OnlineAccount {
+  id: string;
+  name: string | null;
+  created: number;
+  state: 'active' | 'hidden' | 'banned';
+  claimed: boolean;
+  /** A moderator reset the name to a generic one (HOR-7092): the game asks for a name, saying why, until one is picked. */
+  nameReset?: boolean;
+  /** The server wants a beta invite code before this account plays online (HOR-7814): the game asks for it at once. */
+  inviteNeeded?: boolean;
+}
+
+/**
+ * A hidden or junk-loot account's standing, as `GET /v1/me/standing` answers it (HOR-9453, online/src/standing.ts):
+ * each since when (ms, null where the log has none) and why in one of three kinds; its last appeal and the next it may send.
+ */
+export interface OnlineStanding {
+  hidden: boolean;
+  hiddenSince: number | null;
+  hiddenWhy: 'replay' | 'script' | 'moderator' | null;
+  junk: boolean;
+  junkSince: number | null;
+  junkWhy: 'replay' | 'script' | 'moderator' | null;
+  appealed: number | null;
+  nextAppeal: number | null;
+}
+
+/** An appeal's text, at most (online/src/standing.ts APPEAL_MOST). */
+export const APPEAL_MOST = 2000;
+
+/** The server's calls, by what they do. */
+export class OnlineClient {
+  readonly transport: Transport;
+  constructor(transport: Transport) {
+    this.transport = transport;
+  }
+
+  health() {
+    return this.transport.call('GET', '/health') as Promise<Answer<{ turnstileSiteKey?: string | null }>>;
+  }
+  /** A code emailed to `address`: answered with its attempt's id (HOR-7484), which `verify` sends back. */
+  requestCode(address: string, turnstile: string, lang: 'en' | 'ko') {
+    return this.transport.call('POST', '/v1/auth/email/code', { address, turnstile, lang }) as Promise<Answer<{ sent?: boolean; expiresIn?: number; attempt?: string }>>;
+  }
+  /**
+   * The code checked, with every attempt the game was answered for this address (HOR-7484): a code from an earlier
+   * email signs in after NEW CODE too, and a stranger's guesses, which name none of them, never reach it.
+   */
+  verify(address: string, code: string, attempts: readonly string[] = []) {
+    return this.transport.call('POST', '/v1/auth/email/verify', { address, code, ...(attempts.length && { attempts: [...attempts] }) }) as Promise<Answer<{ account: OnlineAccount; created: boolean }>>;
+  }
+  /** A Google or Discord sign-in's one-time code traded for a session, with the verifier the page started it with. */
+  handoff(code: string, verifier: string) {
+    return this.transport.call('POST', '/v1/auth/handoff', { code, verifier }) as Promise<Answer<{ account: OnlineAccount; created: boolean }>>;
+  }
+  /**
+   * A place online (the cap, HOR-7092, online/src/gate.ts): in, or the place in the queue and the seconds before asking
+   * again.
+   */
+  place() {
+    return this.transport.call('POST', '/v1/place') as Promise<Answer<{ in: boolean; place?: number; retryAfter?: number }>>;
+  }
+  /** Online play's notice (HOR-7716): asked about once a minute in the camp and the menus; a run hears it in its batches. */
+  notice() {
+    return this.transport.call('GET', '/v1/notice') as Promise<Answer<Partial<OnlineNotice>>>;
+  }
+  /** The account, and how it signs in (HOR-7547: absent from a server before it). */
+  me() {
+    return this.transport.call('GET', '/v1/me') as Promise<Answer<{ account: OnlineAccount; methods?: SignInMethod[] }>>;
+  }
+  /** The account's standing (HOR-9453): absent (404) from a server before it. */
+  standing() {
+    return this.transport.call('GET', '/v1/me/standing') as Promise<Answer<{ standing: OnlineStanding }>>;
+  }
+  /** An appeal of that standing, free text, one a week: answered with the standing and its appeal. */
+  appeal(text: string, build: string) {
+    return this.transport.call('POST', '/v1/me/appeal', { text, build }) as Promise<Answer<{ standing: OnlineStanding }>>;
+  }
+  setName(name: string) {
+    return this.transport.call('POST', '/v1/me/name', { name }) as Promise<Answer<{ account: OnlineAccount }>>;
+  }
+  /** A beta invite code redeemed for the signed-in account (HOR-7814): admitted to online play, for good. */
+  redeemInvite(code: string) {
+    return this.transport.call('POST', '/v1/me/invite', { code }) as Promise<Answer<{ account: OnlineAccount }>>;
+  }
+  signOut() {
+    return this.transport.call('POST', '/v1/auth/sign-out');
+  }
+  deleteAccount() {
+    return this.transport.call('DELETE', '/v1/me');
+  }
+  /** The save, and Hardcore's heroes the tail rule locks (none in Softcore). */
+  /** `copy`: COPY TO OFFLINE's read (HOR-8637), read-only, which the server answers while online play is shut too. */
+  load(mode: 'softcore' | 'hardcore', copy = false) {
+    return this.transport.call('GET', `/v1/save/${mode}${copy ? '?copy=1' : ''}`) as Promise<Answer<{ version: number; save: Record<string, unknown>; hash: string; locked?: LockedHero[]; redrafts?: unknown }>>;
+  }
+  /**
+   * The beta's one sign-in (HOR-8709): the beta server checks live's session with live and signs in to the beta account
+   * keyed on the live one. `token`: live's, where the page holds it (the website's); null from the desktop app, whose main
+   * process puts it in. `build`: the one live is asked with. `fresh`: the beta account holds nothing yet.
+   */
+  liveSignIn(token: string | null, build: string) {
+    return this.transport.call('POST', '/v1/auth/live', { ...(token && { token }), build }) as Promise<Answer<{ account: OnlineAccount; created: boolean; fresh?: boolean }>>;
+  }
+  /**
+   * COPY MY LIVE SAVE's hand-over (HOR-8709): `save`, the player's live save as live sent it, made this beta account's
+   * save in `mode`. The beta server alone answers it (404 anywhere else); refused 409 `beta_held`, with what the beta save
+   * holds (`held`), where that holds progress and `replace` isn't set.
+   */
+  betaCopy(mode: 'softcore' | 'hardcore', save: Record<string, unknown>, replace = false) {
+    return this.transport.call('POST', `/v1/save/${mode}/beta-copy`, { save, ...(replace && { replace: true }) }) as Promise<Answer<{ version: number; copied?: boolean; held?: { gold: number; upgrades: number; gear: number }; replaced?: { gold: number; upgrades: number; gear: number } }>>;
+  }
+  /** `run`: the run this page plays, on a call made inside it (HOR-7601: the server takes no other while a run is open). */
+  act(mode: 'softcore' | 'hardcore', base: number, actions: unknown[], keepalive = false, run?: string) {
+    return this.transport.call('POST', `/v1/save/${mode}/actions`, { base, actions, ...(run && { run }) }, keepalive) as unknown as Promise<Answer<ActAnswer>>;
+  }
+  /** The run still open and the heroes Hardcore's tail rule locks (HOR-7089, run.ts). */
+  runState(mode: 'softcore' | 'hardcore') {
+    return this.transport.call('GET', `/v1/run/${mode}`) as unknown as Promise<Answer<RunState>>;
+  }
+  /** A run's ticket. */
+  runStart(mode: 'softcore' | 'hardcore', ask: RunAsk) {
+    return this.transport.call('POST', `/v1/run/${mode}/start`, ask) as unknown as Promise<Answer<RunTicket & RunTrouble>>;
+  }
+  /** A run's batch (`keepalive` as the page closes: its last). */
+  runBatch(mode: 'softcore' | 'hardcore', batch: unknown, keepalive = false) {
+    return this.transport.call('POST', `/v1/run/${mode}/batch`, batch, keepalive) as unknown as Promise<Answer<BatchAnswer & RunTrouble>>;
+  }
+  /** A Hardcore run's tail, the turns since its last batch kept on the device. */
+  runTail(mode: 'softcore' | 'hardcore', tail: unknown) {
+    return this.transport.call('POST', `/v1/run/${mode}/tail`, tail) as unknown as Promise<Answer<{ stored: boolean; locked: boolean } & RunTrouble>>;
+  }
+  /** A run found open as the page opened again: it ends. */
+  runEnd(mode: 'softcore' | 'hardcore', run: string) {
+    return this.transport.call('POST', `/v1/run/${mode}/end`, { run }) as unknown as Promise<Answer<Partial<BatchAnswer> & RunTrouble>>;
+  }
+  /** A run's proof as its player sees it: how it ended, ranked or not, and whether its replay is done. */
+  runProof(mode: 'softcore' | 'hardcore', run: string) {
+    return this.transport.call('GET', `/v1/run/${mode}/${encodeURIComponent(run)}`) as unknown as Promise<Answer<{ run: string; reason: string | null; ranked: boolean; proof: string | null; locked?: boolean }>>;
+  }
+  /**
+   * LAY TO REST (HOR-7092, the owner's decision 9): a Hardcore hero locked 24 hours or more, her tail never come, buried
+   * as a death; the answer carries the save after it. Refused 409 `too_soon` (with `lockedSince` and `restAt`) before
+   * the 24 hours, 409 `not_locked` for a hero who isn't waiting.
+   */
+  layToRest(cls: string) {
+    return this.transport.call('POST', '/v1/run/hardcore/lay-to-rest', { cls }) as unknown as Promise<Answer<{ cls: string; run: string; buried: boolean; version: number; hash: string; save: Record<string, unknown>; lockedSince?: number; restAt?: number }>>;
+  }
+  /** A GET of the online boards (HOR-7091, online/src/boards.ts): `path` as the old leaderboard's (/boards/tier-3). */
+  boards(path: string) {
+    return this.transport.call('GET', `${ONLINE_BASE}${path}`);
+  }
+  claim(saves: unknown[]) {
+    return this.transport.call('POST', '/v1/claim', { saves }) as Promise<Answer<{ granted: { mode: string; wings: boolean; glow: string[] }[]; refused: { mode: string; why: string }[] }>>;
+  }
+}
+
+/** What the server answers a batch of actions (online/src/account.ts ActAnswer). */
+export interface ActAnswer {
+  version: number;
+  applied: { seed: number; stamp: number }[];
+  refused?: { at: number; error: string };
+  hash: string;
+  save?: Record<string, unknown>;
+}
+
+/** What a run's start asks for (online/src/runs.ts start). */
+export interface RunAsk {
+  cls: string;
+  kind: 'run' | 'continue' | 'terror' | 'replay' | 'craft' | 'siege';
+  difficulty: string;
+  tier: number | null;
+  /** The game data's hash (dataHash.ts), and the copy's version and hash: the run starts from the server's save. */
+  data: string;
+  version: number;
+  hash: string;
+  /**
+   * The ask's key (HOR-7491), the same on every try of one start: an ask whose answer was lost on the way, asked again
+   * with it, is answered with the run its first try opened (online/src/runs.ts start), never that run ended as a reload.
+   */
+  key?: string;
+  /**
+   * The integrity note (diagnostics.ts integrityNote, online/src/integrity.ts): the desktop app's check of its own
+   * app.asar and the page's outside scripts by short name. A signal for a moderator; the server never refuses for it,
+   * but replays nothing of an account whose start says `foreign`, another app's copy of the game (HOR-9107).
+   */
+  integrity?: { asar: 'ok' | 'patched' | 'unknown' | 'foreign'; page: string[] };
+}
+
+/** A run's ticket (online/src/runs.ts Ticket). */
+export interface RunTicket {
+  run: string;
+  cls: string;
+  kind: RunAsk['kind'];
+  mode: 'softcore' | 'hardcore';
+  difficulty: string;
+  tier: number | null;
+  seed: number;
+  act: { n: number; seed: number };
+  now: number;
+  build: string;
+  data: string;
+  every: number;
+  silence: number;
+  /** The pauses a ranked run may take (ms; decision 8). */
+  pause?: number;
+  chain: string;
+}
+
+/** How a run ended (online/src/runs.ts end). */
+export interface RunEnded {
+  reason: 'death' | 'won' | 'quit' | 'left' | 'silence' | 'speed' | 'refused' | 'reload';
+  ranked: boolean;
+  locked?: boolean;
+  replay?: string;
+}
+
+/** A batch's answer (online/src/runs.ts batch). */
+export interface BatchAnswer {
+  n: number;
+  chain: string;
+  ticks: number;
+  version: number;
+  hash: string;
+  ranked: boolean;
+  /** The pause the run may still take and rank, as of this batch (ms; decision 8). */
+  pauseLeft?: number;
+  next?: { n: number; seed: number };
+  ended?: RunEnded;
+  save?: Record<string, unknown>;
+  /** Online play's notice, where there's one (HOR-7716): an update coming, or online shut. */
+  notice?: OnlineNotice;
+  /** The rule that took the run off the board, on every answer once it's unranked (HOR-9459). */
+  unranked?: UnrankedCause;
+}
+
+/** What a refused run call carries: where the server stands (behind, differs, run_over). */
+export interface RunTrouble {
+  ended?: RunEnded;
+  act?: { n: number; seed: number };
+  version?: number;
+  hash?: string;
+  save?: Record<string, unknown>;
+  cls?: string;
+}
+
+/** The run still open and the heroes locked (online/src/runs.ts state). */
+export interface RunState {
+  /** The run still open, and `quiet`: ms since its last batch, on Softcore's old 30 s rhythm (runLimits.ts quietOf). */
+  open: { run: string; cls: string; kind: string; started: number; batches: number; ticks: number; acts: number; chain: string; quiet: number } | null;
+  locked: LockedHero[];
+  /**
+   * Runs settled without their tail in the last week, their heroes alive (HOR-9228; online/src/runs.ts settledWithout):
+   * a tail this device still holds for one is sent all the same (run.ts recoverRuns). Absent from a server before it.
+   */
+  settled?: string[];
+}
+
+/**
+ * A Hardcore hero the tail rule locks (online/src/runs.ts locked): since when (`lockedSince`, ms: her run's end), from
+ * when her player may lay her to rest (`restAt`, 24 hours on: decision 9), and from when the server settles her run
+ * from what it holds if no tail has come (`settleAt`, 2 minutes on: HOR-9228; absent from a server before it).
+ */
+export interface LockedHero {
+  cls: string;
+  run: string;
+  reason: string | null;
+  replay: string | null;
+  lockedSince: number;
+  restAt: number;
+  settleAt?: number;
+}

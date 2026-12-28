@@ -1,0 +1,61 @@
+{
+ "name": "honest",
+ "made": "check.ts clean (batch/next, the beta d2/ ff75e8ee5), no refusal",
+ "expect": "proven",
+ "evidence": {
+  "run": "rExampleRun000113",
+  "cls": "sorceress",
+  "kind": "run",
+  "mode": "softcore",
+  "platform": "blink/desktop",
+  "guard": null,
+  "refusal": null,
+  "replay": {
+   "parted": null,
+   "agreed": [
+    1
+   ],
+   "error": null,
+   "unplayable": null,
+   "lastBosses": [],
+   "end": null
+  },
+  "art": [
+   {
+    "probe": "withheld",
+    "outcome": {
+     "parted": null,
+     "agreed": [
+      1
+     ],
+     "error": null,
+     "unplayable": null,
+     "lastBosses": [],
+     "end": null
+    },
+    "split": null
+   },
+   {
+    "probe": "late",
+    "outcome": {
+     "parted": null,
+     "agreed": [
+      1
+     ],
+     "error": null,
+     "unplayable": null,
+     "lastBosses": [],
+     "end": null
+    },
+    "split": null
+   }
+  ],
+  "batch": null,
+  "commandsBefore": [],
+  "tail": [],
+  "actions": [
+   "equip"
+  ],
+  "hireling": false
+ }
+}

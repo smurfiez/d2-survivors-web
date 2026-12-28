@@ -1,0 +1,92 @@
+// The CASC reader over Node's fs (HOR-492): the install folder read with fs.readSync, read-only, and node:zlib's
+// inflate. The browser has tools/casc/source.ts's sources instead.
+import { closeSync, fstatSync, openSync, readdirSync, readSync } from 'node:fs';
+import { join } from 'node:path';
+import { inflateSync } from 'node:zlib';
+import type { Archives } from '../archives.ts';
+import { cascArchives } from './archives.ts';
+import type { FileSource } from './source.ts';
+import { openCasc, type Casc, type Inflate } from './storage.ts';
+
+/** node:zlib's inflate, for `openCasc`'s `inflate` option. */
+export const nodeInflate: Inflate = (data) => {
+  const out = inflateSync(data);
+  return new Uint8Array(out.buffer, out.byteOffset, out.length);
+};
+
+/**
+ * An install folder on disk. Opened read-only ('r'); the folder is never written. Names are matched without regard
+ * to case, as on the Windows disks D2R lives on.
+ */
+export function nodeFileSource(root: string): FileSource {
+  const fds: number[] = [];
+  /** The real name of each lowercased path segment, by folder. */
+  const listing = new Map<string, Map<string, string>>();
+  const entries = (dir: string) => {
+    let names = listing.get(dir);
+    if (!names) {
+      names = new Map();
+      try {
+        for (const entry of readdirSync(join(root, dir), { withFileTypes: true })) names.set(entry.name.toLowerCase(), entry.name);
+      } catch {
+        // A missing folder lists nothing.
+      }
+      listing.set(dir, names);
+    }
+    return names;
+  };
+  const resolve = (path: string): string | null => {
+    let real = '';
+    for (const part of path.replace(/\\/g, '/').split('/').filter(Boolean)) {
+      const name = entries(real).get(part.toLowerCase());
+      if (!name) return null;
+      real = real ? `${real}/${name}` : name;
+    }
+    return real;
+  };
+  return {
+    open(path) {
+      const real = resolve(path);
+      if (real === null) return null;
+      let fd: number;
+      try {
+        fd = openSync(join(root, real), 'r');
+      } catch {
+        return null;
+      }
+      fds.push(fd);
+      const size = fstatSync(fd).size;
+      return {
+        size,
+        read(offset, length) {
+          const n = Math.max(0, Math.min(length, size - offset));
+          const buffer = new Uint8Array(n);
+          let got = 0;
+          while (got < n) {
+            const step = readSync(fd, buffer, got, n - got, offset + got);
+            if (step <= 0) break;
+            got += step;
+          }
+          return got === n ? buffer : buffer.subarray(0, got);
+        },
+      };
+    },
+    list(dir) {
+      const real = resolve(dir);
+      return real === null ? [] : [...entries(real).values()];
+    },
+    close() {
+      for (const fd of fds.splice(0)) closeSync(fd);
+    },
+  };
+}
+
+/** Opens a D2R install folder's CASC storage in Node. */
+export function openCascFolder(installDir: string): Casc {
+  return openCasc(nodeFileSource(installDir), { inflate: nodeInflate });
+}
+
+/** A D2R install folder as the extractors' `Archives`, serving 1.14's paths and formats (tools/casc/archives.ts). */
+export function openD2RFolder(installDir: string): Archives {
+  return cascArchives(openCascFolder(installDir));
+}

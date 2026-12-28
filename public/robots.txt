@@ -1,0 +1,20 @@
+# D2 Survivors, the official site (HOR-1121). The pages are open to every crawler; the files under them are not pages.
+# Other sites that frame or copy the game are unofficial copies: the official game is https://d2survivors.example/.
+User-agent: *
+Allow: /
+# The preview build, for the playtest: never the live game.
+Disallow: /next/
+# The release pipeline's private beta: no player's page.
+Disallow: /candidate/
+# The game's extracted files and the own-files import's workers.
+Disallow: /d2/
+Disallow: /import/
+# The desktop app's installers and update feed; the download page itself stays.
+Allow: /download/$
+Disallow: /download/
+# The in-game REPORT form's endpoint.
+Disallow: /api/
+
+Sitemap: https://d2survivors.example/sitemap.xml
+# The wiki's pages, one per class, skill, passive and rule page, written by each build (HOR-3882).
+Sitemap: https://d2survivors.example/wiki/sitemap.xml

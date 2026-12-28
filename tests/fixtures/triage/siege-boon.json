@@ -1,0 +1,672 @@
+{
+ "name": "siege-boon",
+ "made": "check.ts --only siegeboon (18 Nov, the endgame's red team): after her first boon, unique damage boons of every element taken on the page alone, cards no hand dealt; triage.ts with the art-withheld probe",
+ "expect": "rule:HOR-8155",
+ "evidence": {
+  "run": "rExampleRun000114",
+  "cls": "sorceress",
+  "kind": "siege",
+  "mode": "softcore",
+  "platform": "blink/desktop",
+  "guard": null,
+  "refusal": {
+   "kind": "checksum",
+   "act": 2,
+   "batch": 3,
+   "parts": [
+    "clock",
+    "heroes",
+    "build",
+    "allies",
+    "systems",
+    "monsters",
+    "missiles",
+    "floor",
+    "field"
+   ],
+   "subs": [
+    "h.action",
+    "h.blow",
+    "h.defensePercent",
+    "h.elementOwn",
+    "h.mastery",
+    "h.physicalExposed",
+    "h.speed",
+    "h.weaponDamage",
+    "h._afflictions",
+    "b.xp",
+    "b.skills"
+   ],
+   "numbers": [
+    {
+     "key": "rng",
+     "sent": 1831398289,
+     "replayed": 4209959087
+    },
+    {
+     "key": "kills",
+     "sent": 381,
+     "replayed": 411
+    },
+    {
+     "key": "gold",
+     "sent": 613.05,
+     "replayed": 1052.25
+    },
+    {
+     "key": "xp",
+     "sent": 488305,
+     "replayed": 487617
+    },
+    {
+     "key": "monsters",
+     "sent": 93,
+     "replayed": 112
+    },
+    {
+     "key": "pickups",
+     "sent": 205,
+     "replayed": 233
+    },
+    {
+     "key": "missiles",
+     "sent": 124,
+     "replayed": 67
+    },
+    {
+     "key": "m.life",
+     "sent": 3049640,
+     "replayed": 4602170
+    },
+    {
+     "key": "m.x",
+     "sent": -221981,
+     "replayed": -283192
+    },
+    {
+     "key": "m.y",
+     "sent": 273336,
+     "replayed": 322063
+    },
+    {
+     "key": "m.walk",
+     "sent": 89,
+     "replayed": 106
+    },
+    {
+     "key": "m.chilled",
+     "sent": 4,
+     "replayed": 0
+    },
+    {
+     "key": "m.modeTime",
+     "sent": 14.349,
+     "replayed": 22.9185
+    },
+    {
+     "key": "m.cd",
+     "sent": -661.8,
+     "replayed": -703.1
+    },
+    {
+     "key": "m.skillCd",
+     "sent": -521.786,
+     "replayed": -500.155
+    },
+    {
+     "key": "m.speed",
+     "sent": 6630,
+     "replayed": 8276
+    },
+    {
+     "key": "m.might",
+     "sent": 2018.29,
+     "replayed": 2456.99
+    },
+    {
+     "key": "m.taken",
+     "sent": 93,
+     "replayed": 112
+    },
+    {
+     "key": "h.fields",
+     "sent": 17394.8,
+     "replayed": 17394
+    },
+    {
+     "key": "h.ails",
+     "sent": 210,
+     "replayed": 130
+    },
+    {
+     "key": "merc.x",
+     "sent": -2762.5,
+     "replayed": -2771.07
+    },
+    {
+     "key": "merc.y",
+     "sent": 3259.33,
+     "replayed": 3251.52
+    },
+    {
+     "key": "merc.fields",
+     "sent": 11613.7,
+     "replayed": 11597.4
+    },
+    {
+     "key": "s.barbarian",
+     "sent": 11371,
+     "replayed": 3740.02
+    },
+    {
+     "key": "s.gear",
+     "sent": 30646.4,
+     "replayed": 23001.8
+    },
+    {
+     "key": "s.merc",
+     "sent": 17091.7,
+     "replayed": 17109.6
+    },
+    {
+     "key": "s.necromancer",
+     "sent": 253,
+     "replayed": 481842
+    },
+    {
+     "key": "s.paladin",
+     "sent": 23326.6,
+     "replayed": 556723
+    },
+    {
+     "key": "s.sorceress",
+     "sent": 39965,
+     "replayed": 35785.9
+    },
+    {
+     "key": "m.rise",
+     "sent": 0,
+     "replayed": 2
+    },
+    {
+     "key": "m.cursed",
+     "sent": 0,
+     "replayed": 1
+    },
+    {
+     "key": "m.aura",
+     "sent": 0,
+     "replayed": 2
+    },
+    {
+     "key": "s.curses",
+     "sent": 0,
+     "replayed": 119.767
+    }
+   ],
+   "detail": null,
+   "text": "act 2: the world's checksum differs from batch 3's (clock, heroes, build, allies, systems, monsters, missiles, floor, field; fields h.action, h.blow, h.defensePercent, h.elementOwn, h.mastery, h.physicalExposed, h.speed, h.weaponDamage, h._afflictions, b.xp, b.skills, rng 1831398289 sent, 4209959087 replayed, kills 381 sent, 411 replayed, gold 613.05 sent, 1052.25 replayed, xp 488305 sent, 487617 replayed, monsters 93 sent, 112 replayed, pickups 205 sent, 233 replayed, missiles 124 sent, 67 replayed, m.life 3049640 sent, 4602170 replayed, m.x -221981 sent, -283192 replayed, m.y 273336 sent, 322063 replayed, m.walk 89 sent, 106 replayed, m.chilled 4 sent, 0 replayed, m.modeTime 14.349 sent, 22.9185 replayed, m.cd -661.8 sent, -703.1 replayed, m.skillCd -521.786 sent, -500.155 replayed, m.speed 6630 sent, 8276 replayed, m.might 2018.29 sent, 2456.99 replayed, m.taken 93 sent, 112 replayed, h.fields 17394.8 sent, 17394 replayed, h.ails 210 sent, 130 replayed, merc.x -2762.5 sent, -2771.07 replayed, merc.y 3259.33 sent, 3251.52 replayed, merc.fields 11613.7 sent, 11597.4 replayed, s.barbarian 11371 sent, 3740.02 replayed, s.gear 30646.4 sent, 23001.8 replayed, s.merc 17091.7 sent, 17109.6 replayed, s.necromancer 253 sent, 481842 replayed, s.paladin 23326.6 sent, 556723 replayed, s.sorceress 39965 sent, 35785.9 replayed, m.rise 0 sent, 2 replayed, m.cursed 0 sent, 1 replayed, m.aura 0 sent, 2 replayed, s.curses 0 sent, 119.767 replayed)"
+  },
+  "replay": {
+   "parted": {
+    "act": 2,
+    "tick": 981,
+    "why": {
+     "kind": "checksum",
+     "act": null,
+     "batch": 3,
+     "parts": [
+      "clock",
+      "heroes",
+      "build",
+      "allies",
+      "systems",
+      "monsters",
+      "missiles",
+      "floor",
+      "field"
+     ],
+     "subs": [
+      "h.action",
+      "h.blow",
+      "h.defensePercent",
+      "h.elementOwn",
+      "h.mastery",
+      "h.physicalExposed",
+      "h.speed",
+      "h.weaponDamage",
+      "h._afflictions",
+      "b.xp",
+      "b.skills"
+     ],
+     "numbers": [
+      {
+       "key": "rng",
+       "sent": 1831398289,
+       "replayed": 4209959087
+      },
+      {
+       "key": "kills",
+       "sent": 381,
+       "replayed": 411
+      },
+      {
+       "key": "gold",
+       "sent": 613.05,
+       "replayed": 1052.25
+      },
+      {
+       "key": "xp",
+       "sent": 488305,
+       "replayed": 487617
+      },
+      {
+       "key": "monsters",
+       "sent": 93,
+       "replayed": 112
+      },
+      {
+       "key": "pickups",
+       "sent": 205,
+       "replayed": 233
+      },
+      {
+       "key": "missiles",
+       "sent": 124,
+       "replayed": 67
+      },
+      {
+       "key": "m.life",
+       "sent": 3049640,
+       "replayed": 4602170
+      },
+      {
+       "key": "m.x",
+       "sent": -221981,
+       "replayed": -283192
+      },
+      {
+       "key": "m.y",
+       "sent": 273336,
+       "replayed": 322063
+      },
+      {
+       "key": "m.walk",
+       "sent": 89,
+       "replayed": 106
+      },
+      {
+       "key": "m.chilled",
+       "sent": 4,
+       "replayed": 0
+      },
+      {
+       "key": "m.modeTime",
+       "sent": 14.349,
+       "replayed": 22.9185
+      },
+      {
+       "key": "m.cd",
+       "sent": -661.8,
+       "replayed": -703.1
+      },
+      {
+       "key": "m.skillCd",
+       "sent": -521.786,
+       "replayed": -500.155
+      },
+      {
+       "key": "m.speed",
+       "sent": 6630,
+       "replayed": 8276
+      },
+      {
+       "key": "m.might",
+       "sent": 2018.29,
+       "replayed": 2456.99
+      },
+      {
+       "key": "m.taken",
+       "sent": 93,
+       "replayed": 112
+      },
+      {
+       "key": "h.fields",
+       "sent": 17394.8,
+       "replayed": 17394
+      },
+      {
+       "key": "h.ails",
+       "sent": 210,
+       "replayed": 130
+      },
+      {
+       "key": "merc.x",
+       "sent": -2762.5,
+       "replayed": -2771.07
+      },
+      {
+       "key": "merc.y",
+       "sent": 3259.33,
+       "replayed": 3251.52
+      },
+      {
+       "key": "merc.fields",
+       "sent": 11613.7,
+       "replayed": 11597.4
+      },
+      {
+       "key": "s.barbarian",
+       "sent": 11371,
+       "replayed": 3740.02
+      },
+      {
+       "key": "s.gear",
+       "sent": 30646.4,
+       "replayed": 23001.8
+      },
+      {
+       "key": "s.merc",
+       "sent": 17091.7,
+       "replayed": 17109.6
+      },
+      {
+       "key": "s.necromancer",
+       "sent": 253,
+       "replayed": 481842
+      },
+      {
+       "key": "s.paladin",
+       "sent": 23326.6,
+       "replayed": 556723
+      },
+      {
+       "key": "s.sorceress",
+       "sent": 39965,
+       "replayed": 35785.9
+      },
+      {
+       "key": "m.rise",
+       "sent": 0,
+       "replayed": 2
+      },
+      {
+       "key": "m.cursed",
+       "sent": 0,
+       "replayed": 1
+      },
+      {
+       "key": "m.aura",
+       "sent": 0,
+       "replayed": 2
+      },
+      {
+       "key": "s.curses",
+       "sent": 0,
+       "replayed": 119.767
+      }
+     ],
+     "detail": null,
+     "text": "the world's checksum differs from batch 3's (clock, heroes, build, allies, systems, monsters, missiles, floor, field; fields h.action, h.blow, h.defensePercent, h.elementOwn, h.mastery, h.physicalExposed, h.speed, h.weaponDamage, h._afflictions, b.xp, b.skills, rng 1831398289 sent, 4209959087 replayed, kills 381 sent, 411 replayed, gold 613.05 sent, 1052.25 replayed, xp 488305 sent, 487617 replayed, monsters 93 sent, 112 replayed, pickups 205 sent, 233 replayed, missiles 124 sent, 67 replayed, m.life 3049640 sent, 4602170 replayed, m.x -221981 sent, -283192 replayed, m.y 273336 sent, 322063 replayed, m.walk 89 sent, 106 replayed, m.chilled 4 sent, 0 replayed, m.modeTime 14.349 sent, 22.9185 replayed, m.cd -661.8 sent, -703.1 replayed, m.skillCd -521.786 sent, -500.155 replayed, m.speed 6630 sent, 8276 replayed, m.might 2018.29 sent, 2456.99 replayed, m.taken 93 sent, 112 replayed, h.fields 17394.8 sent, 17394 replayed, h.ails 210 sent, 130 replayed, merc.x -2762.5 sent, -2771.07 replayed, merc.y 3259.33 sent, 3251.52 replayed, merc.fields 11613.7 sent, 11597.4 replayed, s.barbarian 11371 sent, 3740.02 replayed, s.gear 30646.4 sent, 23001.8 replayed, s.merc 17091.7 sent, 17109.6 replayed, s.necromancer 253 sent, 481842 replayed, s.paladin 23326.6 sent, 556723 replayed, s.sorceress 39965 sent, 35785.9 replayed, m.rise 0 sent, 2 replayed, m.cursed 0 sent, 1 replayed, m.aura 0 sent, 2 replayed, s.curses 0 sent, 119.767 replayed)"
+    }
+   },
+   "agreed": [
+    1
+   ],
+   "error": null,
+   "unplayable": null,
+   "lastBosses": [],
+   "end": null
+  },
+  "art": [
+   {
+    "probe": "withheld",
+    "outcome": {
+     "parted": {
+      "act": 2,
+      "tick": 981,
+      "why": {
+       "kind": "checksum",
+       "act": null,
+       "batch": 3,
+       "parts": [
+        "clock",
+        "heroes",
+        "build",
+        "allies",
+        "systems",
+        "monsters",
+        "missiles",
+        "floor",
+        "field"
+       ],
+       "subs": [
+        "h.action",
+        "h.blow",
+        "h.defensePercent",
+        "h.elementOwn",
+        "h.mastery",
+        "h.physicalExposed",
+        "h.speed",
+        "h.weaponDamage",
+        "h._afflictions",
+        "b.xp",
+        "b.skills"
+       ],
+       "numbers": [
+        {
+         "key": "rng",
+         "sent": 1831398289,
+         "replayed": 4209959087
+        },
+        {
+         "key": "kills",
+         "sent": 381,
+         "replayed": 411
+        },
+        {
+         "key": "gold",
+         "sent": 613.05,
+         "replayed": 1052.25
+        },
+        {
+         "key": "xp",
+         "sent": 488305,
+         "replayed": 487617
+        },
+        {
+         "key": "monsters",
+         "sent": 93,
+         "replayed": 112
+        },
+        {
+         "key": "pickups",
+         "sent": 205,
+         "replayed": 233
+        },
+        {
+         "key": "missiles",
+         "sent": 124,
+         "replayed": 67
+        },
+        {
+         "key": "m.life",
+         "sent": 3049640,
+         "replayed": 4602170
+        },
+        {
+         "key": "m.x",
+         "sent": -221981,
+         "replayed": -283192
+        },
+        {
+         "key": "m.y",
+         "sent": 273336,
+         "replayed": 322063
+        },
+        {
+         "key": "m.walk",
+         "sent": 89,
+         "replayed": 106
+        },
+        {
+         "key": "m.chilled",
+         "sent": 4,
+         "replayed": 0
+        },
+        {
+         "key": "m.modeTime",
+         "sent": 14.349,
+         "replayed": 22.9185
+        },
+        {
+         "key": "m.cd",
+         "sent": -661.8,
+         "replayed": -703.1
+        },
+        {
+         "key": "m.skillCd",
+         "sent": -521.786,
+         "replayed": -500.155
+        },
+        {
+         "key": "m.speed",
+         "sent": 6630,
+         "replayed": 8276
+        },
+        {
+         "key": "m.might",
+         "sent": 2018.29,
+         "replayed": 2456.99
+        },
+        {
+         "key": "m.taken",
+         "sent": 93,
+         "replayed": 112
+        },
+        {
+         "key": "h.fields",
+         "sent": 17394.8,
+         "replayed": 17394
+        },
+        {
+         "key": "h.ails",
+         "sent": 210,
+         "replayed": 130
+        },
+        {
+         "key": "merc.x",
+         "sent": -2762.5,
+         "replayed": -2771.07
+        },
+        {
+         "key": "merc.y",
+         "sent": 3259.33,
+         "replayed": 3251.52
+        },
+        {
+         "key": "merc.fields",
+         "sent": 11613.7,
+         "replayed": 11597.4
+        },
+        {
+         "key": "s.barbarian",
+         "sent": 11371,
+         "replayed": 3740.02
+        },
+        {
+         "key": "s.gear",
+         "sent": 30646.4,
+         "replayed": 23001.8
+        },
+        {
+         "key": "s.merc",
+         "sent": 17091.7,
+         "replayed": 17109.6
+        },
+        {
+         "key": "s.necromancer",
+         "sent": 253,
+         "replayed": 481842
+        },
+        {
+         "key": "s.paladin",
+         "sent": 23326.6,
+         "replayed": 556723
+        },
+        {
+         "key": "s.sorceress",
+         "sent": 39965,
+         "replayed": 35785.9
+        },
+        {
+         "key": "m.rise",
+         "sent": 0,
+         "replayed": 2
+        },
+        {
+         "key": "m.cursed",
+         "sent": 0,
+         "replayed": 1
+        },
+        {
+         "key": "m.aura",
+         "sent": 0,
+         "replayed": 2
+        },
+        {
+         "key": "s.curses",
+         "sent": 0,
+         "replayed": 119.767
+        }
+       ],
+       "detail": null,
+       "text": "the world's checksum differs from batch 3's (clock, heroes, build, allies, systems, monsters, missiles, floor, field; fields h.action, h.blow, h.defensePercent, h.elementOwn, h.mastery, h.physicalExposed, h.speed, h.weaponDamage, h._afflictions, b.xp, b.skills, rng 1831398289 sent, 4209959087 replayed, kills 381 sent, 411 replayed, gold 613.05 sent, 1052.25 replayed, xp 488305 sent, 487617 replayed, monsters 93 sent, 112 replayed, pickups 205 sent, 233 replayed, missiles 124 sent, 67 replayed, m.life 3049640 sent, 4602170 replayed, m.x -221981 sent, -283192 replayed, m.y 273336 sent, 322063 replayed, m.walk 89 sent, 106 replayed, m.chilled 4 sent, 0 replayed, m.modeTime 14.349 sent, 22.9185 replayed, m.cd -661.8 sent, -703.1 replayed, m.skillCd -521.786 sent, -500.155 replayed, m.speed 6630 sent, 8276 replayed, m.might 2018.29 sent, 2456.99 replayed, m.taken 93 sent, 112 replayed, h.fields 17394.8 sent, 17394 replayed, h.ails 210 sent, 130 replayed, merc.x -2762.5 sent, -2771.07 replayed, merc.y 3259.33 sent, 3251.52 replayed, merc.fields 11613.7 sent, 11597.4 replayed, s.barbarian 11371 sent, 3740.02 replayed, s.gear 30646.4 sent, 23001.8 replayed, s.merc 17091.7 sent, 17109.6 replayed, s.necromancer 253 sent, 481842 replayed, s.paladin 23326.6 sent, 556723 replayed, s.sorceress 39965 sent, 35785.9 replayed, m.rise 0 sent, 2 replayed, m.cursed 0 sent, 1 replayed, m.aura 0 sent, 2 replayed, s.curses 0 sent, 119.767 replayed)"
+      }
+     },
+     "agreed": [
+      1
+     ],
+     "error": null,
+     "unplayable": null,
+     "lastBosses": [],
+     "end": null
+    },
+    "split": null
+   }
+  ],
+  "batch": {
+   "n": 3,
+   "act": 2,
+   "from": 74,
+   "count": 907,
+   "sameSumAsBefore": false,
+   "atActEnd": false,
+   "lastAct": true,
+   "ordinal": 2
+  },
+  "commandsBefore": [
+   "game.character",
+   "gear.pickUp",
+   "gear.release",
+   "gear.close",
+   "game.character",
+   "gear.pickUp",
+   "gear.release",
+   "gear.close",
+   "boons.pick"
+  ],
+  "tail": [
+   "game.stop(pick)"
+  ],
+  "actions": [
+   "pickUp",
+   "putBack",
+   "pickUp",
+   "putBack",
+   "pickUp",
+   "putBack"
+  ],
+  "hireling": true
+ }
+}

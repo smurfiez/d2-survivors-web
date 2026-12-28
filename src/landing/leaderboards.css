@@ -1,0 +1,1881 @@
+/* The leaderboards page (HOR-2716, leaderboards/index.html, src/landing/leaderboards.ts): the site's stone and gold
+   (site.css's colours and fonts) on a wider page, the boards on a tablet, a run opened as D2 lays a character out (the
+   paper doll, the character screen, the skill trees, D2's item box), and the statistics: headline facts, then a
+   question a chart (lbCharts.ts), its answer written under it, the classes in their colours. */
+
+/* The title fits a narrow screen's width: LEADERBOARDS is longer than the other pages' titles. */
+body.lb-site .lb-title {
+  font-size: clamp(30px, 8.4vw, 64px);
+}
+
+body.lb-site .lb {
+  flex: 1;
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: clamp(36px, 5vw, 64px) 16px clamp(56px, 7vw, 96px);
+}
+
+.lb-quiet {
+  margin: 10px 0;
+  color: var(--dim);
+  font-size: 17px;
+}
+
+.lb-offline {
+  color: #e0a08a;
+}
+
+/* ---- A player found by name (HOR-4132): a box over the boards, the players under it ---------------------------- */
+
+.lb-find {
+  position: relative;
+  max-width: 420px;
+  margin: 0 0 16px auto;
+}
+
+.lb-find input {
+  width: 100%;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--edge);
+  border-radius: 3px;
+  background: var(--stone-lo);
+  color: var(--text);
+  font: 400 16px/1 var(--text-font);
+}
+
+.lb-find input:focus-visible {
+  outline: 1px solid var(--gold);
+}
+
+.lb-found {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: min(60vh, 520px);
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+  border: 1px solid var(--gold-lo);
+  border-radius: 3px;
+  background: #110d0a;
+  box-shadow: 0 10px 24px rgb(0 0 0 / 0.7);
+}
+
+.lb-found > li.lb-quiet {
+  margin: 0;
+  padding: 8px 12px;
+  font-size: 16px;
+}
+
+.lb-found-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 8px 12px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.lb-found-row:hover,
+.lb-found-row:focus-visible {
+  background: rgb(120 92 52 / 0.22);
+  outline: none;
+}
+
+.lb-found-row .lb-quiet {
+  margin: 0;
+  font-size: 15px;
+}
+
+.lb-found-name {
+  font: 400 18px/1.2 var(--title-font);
+  color: var(--gold-hi);
+}
+
+.lb-found-classes {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.lb-found-classes .dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+/* ---- The tablet the boards are on ---------------------------------------------------------------------------- */
+
+.lb-panel {
+  position: relative;
+  padding: clamp(16px, 3vw, 30px) clamp(14px, 3vw, 32px) clamp(18px, 3vw, 30px);
+  border: 1px solid #000;
+  border-radius: 2px;
+  background:
+    var(--grain),
+    var(--mottle),
+    linear-gradient(180deg, #221b14, #110d0a);
+  background-size:
+    180px 180px,
+    520px 520px,
+    auto;
+  background-blend-mode: overlay, soft-light, normal;
+  box-shadow:
+    inset 0 1px 0 rgb(255 230 180 / 0.08),
+    inset 0 0 0 1px rgb(120 92 52 / 0.3),
+    inset 0 0 0 5px rgb(0 0 0 / 0.35),
+    inset 0 0 0 6px rgb(120 92 52 / 0.18),
+    inset 0 0 50px rgb(0 0 0 / 0.65),
+    0 14px 34px rgb(0 0 0 / 0.7);
+}
+
+/* Normal | Nightmare | Hell | Terror: cast tabs on an iron rule. */
+.lb-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--gold-lo);
+  margin-bottom: 16px;
+}
+
+.lb-tab,
+.lb-seg button,
+.lb-page,
+.lb-tier,
+.lb-arrow,
+.lb-go,
+.lb-chip,
+.lb-close {
+  appearance: none;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.lb-tab {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 12px 8px 10px;
+  border: 1px solid var(--edge);
+  border-bottom: 0;
+  border-radius: 3px 3px 0 0;
+  background: linear-gradient(var(--stone-hi), var(--stone-lo));
+  font: 400 clamp(14px, 1.6vw, 18px) / 1.1 var(--title-font);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+:root:lang(ko) .lb-tab {
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
+
+.lb-tab:hover,
+.lb-tab:focus-visible {
+  color: var(--gold-hi);
+  outline: none;
+}
+
+.lb-tab[aria-selected='true'] {
+  color: var(--gold-hi);
+  border-color: var(--gold-mid);
+  background:
+    var(--grain),
+    linear-gradient(#3a2d1c, #1a140e);
+  background-blend-mode: overlay, normal;
+  box-shadow:
+    inset 0 1px 0 rgb(255 230 180 / 0.18),
+    0 0 14px rgb(255 110 30 / 0.18);
+  text-shadow: 0 0 10px rgb(255 140 40 / 0.45);
+}
+
+/* ---- The tier picker: ten tiers a page, five pages shown, arrows for the rest, a tier typed in ------------------ */
+
+.lb-tiers {
+  margin: 0 0 16px;
+  padding: 12px;
+  border: 1px solid rgb(120 92 52 / 0.35);
+  border-radius: 2px;
+  background: rgb(0 0 0 / 0.28);
+}
+
+.lb-tiers-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 10px;
+}
+
+.lb-tiers-title {
+  font: 400 20px/1.2 var(--title-font);
+  color: var(--gold);
+  text-shadow: 0 1px 0 #000;
+}
+
+.lb-jump {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--dim);
+  font-size: 16px;
+}
+
+.lb-jump input {
+  width: 84px;
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--edge);
+  border-radius: 3px;
+  background: var(--stone-lo);
+  color: var(--text);
+  font: 400 16px/1 var(--text-font);
+}
+
+.lb-jump input:focus-visible {
+  outline: 1px solid var(--gold);
+}
+
+.lb-go,
+.lb-page,
+.lb-arrow,
+.lb-seg button {
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--edge);
+  border-radius: 3px;
+  background: linear-gradient(var(--stone-hi), var(--stone-lo));
+  color: var(--gold);
+  font: 400 15px/1 var(--text-font);
+  white-space: nowrap;
+}
+
+.lb-pages {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.lb-page {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.lb-arrow {
+  flex: none;
+  width: 34px;
+  padding: 0;
+  font-size: 20px;
+}
+
+.lb-arrow:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.lb-tier-row {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.lb-tier {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 7px 2px 6px;
+  border: 1px solid var(--edge);
+  border-radius: 3px;
+  background: linear-gradient(var(--stone-hi), var(--stone-lo));
+  font-variant-numeric: tabular-nums;
+}
+
+.lb-tier-n {
+  font: 400 17px/1 var(--title-font);
+  color: var(--gold);
+}
+
+.lb-tier-runs {
+  font-size: 12px;
+  color: var(--dim);
+}
+
+.lb-tier:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.lb-page[aria-pressed='true'],
+.lb-tier[aria-pressed='true'],
+.lb-seg button[aria-pressed='true'],
+.lb-chip[aria-pressed='true'] {
+  border-color: var(--gold);
+  color: var(--gold-hi);
+  background:
+    var(--grain),
+    linear-gradient(#4a3820, #21180f);
+  background-blend-mode: overlay, normal;
+  box-shadow: 0 0 12px rgb(255 110 30 / 0.28);
+}
+
+.lb-tier[aria-pressed='true'] .lb-tier-n {
+  color: var(--gold-hi);
+}
+
+.lb-tab:not([aria-selected='true']):hover,
+.lb-page:hover,
+.lb-tier:not(:disabled):hover,
+.lb-arrow:not(:disabled):hover,
+.lb-go:hover,
+.lb-seg button:hover,
+.lb-chip:hover {
+  filter: brightness(1.2);
+}
+
+/* ---- The filters: a class, the flagged runs ------------------------------------------------------------------ */
+
+.lb-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+
+.lb-seg button:focus-visible,
+.lb-chip:focus-visible,
+.lb-page:focus-visible,
+.lb-tier:focus-visible,
+.lb-arrow:focus-visible,
+.lb-go:focus-visible {
+  outline: 1px solid var(--gold-hi);
+  outline-offset: 1px;
+}
+
+.lb-seg {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.lb-count {
+  margin: 14px 0 6px;
+  min-height: 1.4em;
+  color: var(--dim);
+  font-size: 15px;
+}
+
+/* ---- A board's rows ------------------------------------------------------------------------------------------ */
+
+.lb-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.lb-table th {
+  padding: 8px 8px;
+  font: 400 13px/1.2 var(--title-font);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--dim);
+  text-align: left;
+  border-bottom: 1px solid var(--gold-lo);
+}
+
+:root:lang(ko) .lb-table th {
+  text-transform: none;
+}
+
+.lb-table td {
+  padding: 8px 8px;
+  font-size: 17px;
+  border-bottom: 1px solid rgb(120 92 52 / 0.22);
+  vertical-align: middle;
+}
+
+.lb-table tbody tr {
+  cursor: pointer;
+}
+
+.lb-table tbody tr:hover,
+.lb-table tbody tr:focus-within {
+  background: linear-gradient(90deg, rgb(255 110 30 / 0.12), rgb(255 110 30 / 0.04));
+}
+
+.lb-table .c-rank {
+  width: 3em;
+  color: var(--dim);
+}
+
+.lb-table tbody tr:nth-child(-n + 3) .c-rank {
+  color: var(--gold);
+  font-family: var(--title-font);
+}
+
+.lb-table .c-level,
+.lb-table .c-time {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.lb-table .c-time {
+  color: var(--gold-hi);
+}
+
+.lb-table .c-date {
+  color: var(--dim);
+  white-space: nowrap;
+  text-align: right;
+}
+
+.lb-table .c-class {
+  white-space: nowrap;
+}
+
+.lb-row-link {
+  color: var(--gold);
+  text-decoration: none;
+}
+
+.lb-row-link:hover,
+.lb-row-link:focus-visible {
+  color: var(--gold-hi);
+  outline: none;
+  text-decoration: underline;
+}
+
+.lb-name {
+  overflow-wrap: anywhere;
+}
+
+/* The golden glow of a hero past 99: her name burns. */
+.lb-name.glow,
+.lb-run-title.glow {
+  color: #ffe08a;
+  text-shadow: 0 0 10px rgb(255 190 60 / 0.65);
+}
+
+.lb-marks {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: 6px;
+  vertical-align: 1px;
+}
+
+/* D2's red mark on a flagged run. */
+.flag-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: #8c1d14;
+  box-shadow:
+    0 0 0 1px #ff4d4d,
+    0 0 8px rgb(255 60 40 / 0.5);
+  color: #fff;
+  font: 700 12px/1 var(--text-font);
+}
+
+/* A Hardcore hero's level past what her seen acts give (HOR-3706): the same mark in gold, a question, not a flag. */
+.flag-mark.odd-mark {
+  background: #6b4d12;
+  box-shadow:
+    0 0 0 1px var(--gold),
+    0 0 8px rgb(220 170 60 / 0.5);
+}
+
+.lb-tag {
+  padding: 1px 5px;
+  border: 1px solid var(--edge);
+  border-radius: 3px;
+  color: var(--dim);
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+/* An unverified run (HOR-3060): its tag in D2's red, and its tier's list under the board. */
+.lb-tag.lb-unverified {
+  border-color: #8c1d14;
+  color: #ff6b5b;
+}
+
+.lb-unverified-title {
+  margin: 28px 0 4px;
+  color: #ff6b5b;
+  font: 600 16px/1.3 var(--text-font);
+}
+
+.lb-sub-class {
+  display: none;
+}
+
+.lb-more {
+  appearance: none;
+  display: block;
+  margin: 16px auto 0;
+  height: 40px;
+  padding: 0 22px;
+  border: 1px solid var(--gold-mid);
+  border-radius: 3px;
+  background:
+    var(--grain),
+    linear-gradient(#3a2d1c, #1a140e);
+  background-blend-mode: overlay, normal;
+  color: var(--gold-hi);
+  font: 400 15px/1 var(--title-font);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+:root:lang(ko) .lb-more {
+  text-transform: none;
+}
+
+.lb-more:hover,
+.lb-more:focus-visible {
+  filter: brightness(1.2);
+  outline: none;
+}
+
+.dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 7px;
+  border-radius: 50%;
+  vertical-align: 1px;
+}
+
+/* ---- A run opened: D2's panel over the page ------------------------------------------------------------------- */
+
+.lb-run {
+  width: min(1080px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: clamp(18px, 3vw, 30px);
+  border: 1px solid #000;
+  border-radius: 2px;
+  color: var(--text);
+  font: 400 17px/1.4 var(--text-font);
+  background:
+    var(--grain),
+    var(--mottle),
+    linear-gradient(180deg, #221b14, #0d0a08);
+  background-size:
+    180px 180px,
+    520px 520px,
+    auto;
+  background-blend-mode: overlay, soft-light, normal;
+  box-shadow:
+    inset 0 0 0 1px rgb(120 92 52 / 0.4),
+    inset 0 0 0 5px rgb(0 0 0 / 0.35),
+    inset 0 0 0 6px rgb(120 92 52 / 0.2),
+    0 20px 60px rgb(0 0 0 / 0.9);
+  overscroll-behavior: contain;
+}
+
+.lb-run,
+.lb-run * {
+  box-sizing: border-box;
+}
+
+.lb-run:focus,
+.lb-run:focus-visible {
+  outline: none;
+}
+
+.lb-run::backdrop {
+  background: rgb(0 0 0 / 0.78);
+}
+
+.lb-run-head {
+  position: relative;
+  padding-right: 48px;
+  margin-bottom: 12px;
+}
+
+.lb-close {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--edge);
+  border-radius: 3px;
+  background: linear-gradient(var(--stone-hi), var(--stone-lo));
+  color: var(--gold);
+  font-size: 24px;
+  line-height: 1;
+}
+
+.lb-run > .lb-close {
+  position: sticky;
+  z-index: 2;
+  float: right;
+  margin-left: 12px;
+}
+
+.lb-run-title {
+  margin: 0;
+  font: 400 clamp(26px, 4vw, 36px) / 1.1 var(--title-font);
+  color: var(--gold);
+  overflow-wrap: anywhere;
+  text-shadow:
+    0 1px 0 #000,
+    0 0 18px rgb(255 110 30 / 0.25);
+}
+
+.lb-run-line {
+  margin: 6px 0 0;
+  color: var(--text);
+}
+
+.lb-run-time {
+  margin: 4px 0 0;
+  font: 400 26px/1.1 var(--title-font);
+  color: var(--gold-hi);
+  font-variant-numeric: tabular-nums;
+}
+
+.lb-run-part {
+  margin-top: 18px;
+}
+
+.lb-run-part h3,
+.lb-class-card h3 {
+  margin: 0 0 8px;
+  padding-bottom: 6px;
+  font: 400 19px/1.2 var(--title-font);
+  color: var(--gold);
+  letter-spacing: 0.03em;
+  background: linear-gradient(90deg, var(--gold-mid), rgb(110 74 20 / 0.5) 45%, transparent) bottom left / 100% 1px no-repeat;
+}
+
+.lb-flags {
+  margin: 0;
+  padding: 10px 14px 10px 30px;
+  border: 1px solid rgb(255 77 77 / 0.45);
+  background: rgb(80 10 6 / 0.35);
+  color: #ff6a5e;
+}
+
+.lb-flags li + li {
+  margin-top: 4px;
+}
+
+.lb-note {
+  margin: 12px 0 0;
+  color: var(--dim);
+}
+
+.lb-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 2px 14px;
+  margin: 14px 0 0;
+  font-size: 16px;
+}
+
+.lb-facts dt {
+  color: var(--dim);
+}
+
+.lb-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.lb-stats-rows {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 14px;
+  margin: 0;
+  font-size: 16px;
+}
+
+.lb-stats-rows dt {
+  color: var(--text);
+}
+
+.lb-stats-rows dd {
+  margin: 0;
+  text-align: right;
+  color: var(--gold-hi);
+  font-variant-numeric: tabular-nums;
+}
+
+.lb-points {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.lb-points th,
+.lb-points td {
+  padding: 3px 6px;
+  text-align: right;
+  border-bottom: 1px solid rgb(120 92 52 / 0.18);
+}
+
+.lb-points tr:first-child th {
+  color: var(--dim);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.lb-points th:first-child {
+  text-align: left;
+  font-weight: 400;
+}
+
+.lb-run-foot {
+  margin: 20px 0 0;
+}
+
+.lb-player-link,
+.lb-back {
+  color: var(--gold);
+  text-decoration: none;
+  border-bottom: 1px solid rgb(227 191 110 / 0.4);
+}
+
+.lb-player-link:hover,
+.lb-back:hover,
+.lb-player-link:focus-visible,
+.lb-back:focus-visible {
+  color: var(--gold-hi);
+  outline: none;
+}
+
+/* ---- A player's runs ----------------------------------------------------------------------------------------- */
+
+.lb-player-head {
+  margin-bottom: 18px;
+}
+
+.lb-player-title {
+  margin: 14px 0 4px;
+  font: 400 clamp(26px, 4vw, 36px) / 1.1 var(--title-font);
+  color: var(--gold);
+  overflow-wrap: anywhere;
+}
+
+.lb-class-card + .lb-class-card {
+  margin-top: 28px;
+}
+
+.lb-best {
+  margin: 0 0 12px;
+}
+
+/* ---- The statistics ------------------------------------------------------------------------------------------ */
+
+.lb-stats {
+  margin-top: clamp(56px, 7vw, 96px);
+}
+
+.lb-stats .rule {
+  margin: 0;
+  font: 400 clamp(22px, 2.2vw, 28px) / 1.15 var(--title-font);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--gold);
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  justify-content: center;
+  text-align: center;
+  text-shadow:
+    0 1px 0 #000,
+    0 2px 3px rgb(0 0 0 / 0.9),
+    0 0 18px rgb(255 110 30 / 0.22);
+}
+
+:root:lang(ko) .lb-stats .rule {
+  text-transform: none;
+}
+
+.lb-stats .rule::before,
+.lb-stats .rule::after {
+  content: '';
+  flex: 1;
+  max-width: 280px;
+  height: 9px;
+  background:
+    linear-gradient(45deg, transparent 38%, var(--gold) 38% 62%, transparent 62%) right center / 9px 9px no-repeat,
+    linear-gradient(90deg, transparent, var(--gold-lo) 40%, var(--gold)) left center / calc(100% - 12px) 1px no-repeat;
+}
+
+.lb-stats .rule::after {
+  transform: scaleX(-1);
+}
+
+.lb-lead {
+  max-width: 40em;
+  margin: 14px auto 18px;
+  text-align: center;
+  color: var(--dim);
+}
+
+.lb-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.lb-tile {
+  border: 1px solid #000;
+  border-radius: 2px;
+  background:
+    var(--grain),
+    linear-gradient(180deg, #1d1711, #0f0c09);
+  background-blend-mode: overlay, normal;
+  box-shadow:
+    inset 0 0 0 1px rgb(120 92 52 / 0.28),
+    0 10px 24px rgb(0 0 0 / 0.55);
+}
+
+.lb-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 14px 8px 12px;
+}
+
+.lb-tile-n {
+  font: 400 clamp(24px, 3vw, 34px) / 1.1 var(--title-font);
+  color: var(--gold-hi);
+  font-variant-numeric: tabular-nums;
+}
+
+.lb-tile-k {
+  margin-top: 4px;
+  color: var(--dim);
+  font-size: 15px;
+}
+
+.lb-seg-small button {
+  height: 30px;
+  padding: 0 10px;
+  font-size: 14px;
+}
+
+.lb-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.lb-picker {
+  margin-bottom: 14px;
+}
+
+.lb-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 30px;
+  padding: 3px 10px;
+  border: 1px solid var(--edge);
+  border-radius: 3px;
+  background: rgb(8 6 4 / 0.6);
+  color: var(--text);
+  font: 400 14.5px/1.1 var(--text-font);
+}
+
+span.lb-chip {
+  cursor: default;
+}
+
+.lb-chip strong {
+  font-weight: 400;
+  color: var(--gold-hi);
+  font-variant-numeric: tabular-nums;
+}
+
+.lb-key {
+  width: 14px;
+  height: 4px;
+  border-radius: 2px;
+  flex: none;
+}
+
+.lb-fig {
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.lb-fig svg {
+  display: block;
+}
+
+.chart-svg {
+  font-family: var(--text-font);
+  overflow: visible;
+}
+
+.chart-svg .grid {
+  stroke: rgb(158 145 123 / 0.16);
+  stroke-width: 1;
+}
+
+.chart-svg .axis {
+  fill: #8d806b;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-svg .label {
+  fill: var(--text);
+  font-size: 14px;
+}
+
+.chart-svg .sub {
+  fill: var(--dim);
+  font-size: 12px;
+}
+
+.chart-svg .value {
+  fill: var(--text);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-svg .line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.chart-svg .end {
+  stroke: #17120e;
+  stroke-width: 2;
+}
+
+.chart-svg .hit {
+  fill: transparent;
+}
+
+.chart-svg .hair {
+  stroke: var(--gold);
+  stroke-width: 1;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.chart-svg .col.on .hair {
+  opacity: 0.55;
+}
+
+.chart-svg .bar.on .hit {
+  fill: rgb(255 230 180 / 0.06);
+}
+
+.chart-svg .bar.on rect:not(.hit),
+.chart-svg .bar.on path {
+  filter: brightness(1.25);
+}
+
+.chart-svg .dim {
+  opacity: 0.16;
+}
+
+/* The tooltip: the value first, what it is after, each class's key a short stroke of its colour. */
+.lb-tip {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 40;
+  max-width: min(320px, calc(100vw - 16px));
+  padding: 8px 10px;
+  border: 1px solid var(--gold-lo);
+  border-radius: 3px;
+  background: rgb(10 8 6 / 0.96);
+  box-shadow: 0 8px 20px rgb(0 0 0 / 0.7);
+  color: var(--text);
+  font: 400 14.5px/1.3 var(--text-font);
+  pointer-events: none;
+}
+
+.lb-tip-head {
+  margin-bottom: 4px;
+  color: var(--dim);
+  font-size: 13.5px;
+}
+
+.lb-tip-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lb-tip-row strong {
+  font-weight: 400;
+  color: var(--gold-hi);
+  font-variant-numeric: tabular-nums;
+}
+
+.lb-tip-key {
+  width: 12px;
+  height: 3px;
+  border-radius: 2px;
+  flex: none;
+}
+
+/* ---- A run's hero as D2 lays a character out: the inventory's paper doll, the character screen, the skill trees ---- */
+
+/* D2's panels at their own 320 pixels: the art where the site hosts it, else the same boxes drawn in the page's stone. */
+.lb-panel-art {
+  position: relative;
+  flex: none;
+  width: 320px;
+  margin: 0;
+  background-color: #0b0a09;
+  background-repeat: no-repeat;
+  background-position: 0 0;
+  image-rendering: pixelated;
+  box-shadow: 0 8px 22px rgb(0 0 0 / 0.6);
+}
+
+.lb-panel-art:not(.art) {
+  border: 1px solid #3a3226;
+  background-image: var(--grain);
+}
+
+.lb-hero {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 28px;
+}
+
+.lb-hero > .lb-run-part {
+  width: 320px;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.lb-run-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0 0;
+}
+
+.lb-mark {
+  padding: 2px 9px;
+  border: 1px solid var(--edge);
+  border-radius: 3px;
+  background: rgb(8 6 4 / 0.6);
+  color: var(--text);
+  font-size: 15px;
+}
+
+.lb-mark.bad {
+  border-color: rgb(255 77 77 / 0.5);
+  color: #ff6a5e;
+}
+
+.lb-mark.gold {
+  color: var(--gold-hi);
+}
+
+/* Her Charms window (HOR-1367) under the doll: the inventory's grid cut to 8×4 (HOR-9458), its cells plain without the art. */
+.lb-charms {
+  position: relative;
+  margin: 10px 0 0;
+  background: #050505;
+}
+
+.lb-charms:not(.art) {
+  border: 1px solid #3a3226;
+}
+
+.lb-charms-art {
+  position: absolute;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.lb-charms:not(.art) .lb-charm {
+  border: 1px solid #4a3f2c;
+}
+
+/* The paper doll: the inventory panel's top, down to under the boots. */
+.lb-doll {
+  height: 242px;
+  overflow: hidden;
+}
+
+.lb-doll-slot,
+.lb-tree-slot {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.lb-doll:not(.art) .lb-doll-slot {
+  border: 1px solid #4a3f2c;
+  background: #050505;
+}
+
+.lb-doll-slot.empty {
+  cursor: default;
+}
+
+.lb-doll-slot img {
+  display: block;
+  max-width: none;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+/* A worn item's name where the files have no picture of it: small, in its colour, as much as the box holds. */
+.lb-doll-name {
+  max-width: 100%;
+  max-height: 100%;
+  overflow: hidden;
+  padding: 1px;
+  font: 400 11px/1.05 var(--text-font);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.lb-doll-empty {
+  display: none;
+  color: #5e5547;
+  font: 400 10px/1.05 var(--text-font);
+  text-align: center;
+}
+
+.lb-doll:not(.art) .lb-doll-empty {
+  display: block;
+}
+
+.lb-doll-slot:hover,
+.lb-doll-slot:focus-visible,
+.lb-tree-slot:hover,
+.lb-tree-slot:focus-visible {
+  outline: 1px solid var(--gold);
+  outline-offset: -1px;
+  background-color: rgb(80 120 255 / 0.12);
+}
+
+.lb-doll-slot:focus,
+.lb-tree-slot:focus {
+  outline-offset: -1px;
+}
+
+/* Her passives: each its icon, its name and her level. */
+.lb-passives {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lb-passives li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.lb-passives .lb-skill-icon {
+  flex: none;
+  zoom: 0.75;
+}
+
+.lb-passive-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 15.5px;
+  line-height: 1.15;
+}
+
+.lb-passive-level {
+  color: var(--gold-hi);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A D2 skill icon, 48 square, from its sheet; its name in small type where the files have none. */
+.lb-skill-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+
+.lb-item-icon {
+  background-position: center;
+}
+
+.lb-skill-icon-name {
+  padding: 1px;
+  color: var(--text);
+  font: 400 10px/1.05 var(--text-font);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.lb-skill-icon:not([style*='background-image']) {
+  border: 1px solid #4a3f2c;
+  background: #050505;
+}
+
+/* The skill trees: the class's three pages side by side, wrapping to one a row on a narrow screen. */
+.lb-trees {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.lb-tree {
+  height: 432px;
+}
+
+.lb-tree-tab {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  padding: 4px 8px;
+  color: #8a8a8a;
+  font: 400 13px/1.15 var(--title-font);
+  text-align: center;
+  pointer-events: none;
+}
+
+.lb-tree-tab.open {
+  color: #fff;
+}
+
+.lb-tree:not(.art) .lb-tree-tab {
+  border: 1px solid #3a3226;
+  background: #0f0d0b;
+}
+
+.lb-tree:not(.art) .lb-tree-tab.open {
+  border-color: var(--gold-lo);
+}
+
+.lb-tree-slot.unlearned .lb-skill-icon {
+  opacity: 0.55;
+  filter: grayscale(0.6) brightness(0.7);
+}
+
+/* Her level in the small box at the slot's bottom right, as D2 writes it. */
+.lb-tree-level {
+  position: absolute;
+  left: 50px;
+  top: 33px;
+  width: 16px;
+  color: #fff;
+  font: 400 13px/1 var(--text-font);
+  text-align: center;
+  text-shadow: 0 1px 0 #000;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The option she ran with (HOR-3048): a gold corner, as the game's tree marks one, and its name under the icon, small. */
+.lb-tree-slot.modded::after {
+  content: '';
+  position: absolute;
+  right: -2px;
+  top: -2px;
+  width: 10px;
+  height: 10px;
+  background: var(--gold);
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
+}
+
+.lb-tree-mod {
+  position: absolute;
+  left: -10px;
+  top: 49px;
+  width: 68px;
+  overflow: hidden;
+  color: var(--gold);
+  font: 400 11px/1.1 var(--text-font);
+  text-align: center;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 0 #000, 0 0 2px #000;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.lb-passive-mod {
+  flex-basis: 100%;
+  margin: -6px 0 0 44px;
+  color: var(--gold);
+  font-size: 13px;
+}
+
+/* The character screen: each box's text in it, labels in D2's display face, values plain. */
+.lb-sheet {
+  height: 432px;
+}
+
+.lb-sheet-box {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  font: 400 13px/1 var(--text-font);
+  white-space: nowrap;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.lb-sheet:not(.art) .lb-sheet-box {
+  border: 1px solid #3a3226;
+  background: #050505;
+}
+
+.lb-sheet-box.lb-sheet-label {
+  font: 400 11.5px/1 var(--title-font);
+  letter-spacing: 0.01em;
+}
+
+.lb-sheet-pair {
+  grid-template-rows: auto auto;
+  align-content: center;
+  gap: 3px;
+}
+
+.lb-sheet-pair .lb-sheet-label {
+  font: 400 11px/1 var(--title-font);
+  color: #fff;
+}
+
+:root:lang(ko) .lb-sheet-box.lb-sheet-label,
+:root:lang(ko) .lb-sheet-pair .lb-sheet-label,
+:root:lang(ko) .lb-tree-tab {
+  font-family: 'D2R Kodia', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+}
+
+/* Her mercenary (HOR-2716): D2's hireling panel, his portrait over his weapon's slot, his facts beside it. */
+.lb-npc {
+  height: 432px;
+}
+
+.lb-npc .lb-sheet-box {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  font: 400 13px/1 var(--text-font);
+  white-space: nowrap;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.lb-npc:not(.art) .lb-sheet-box,
+.lb-npc:not(.art) .lb-doll-slot {
+  border: 1px solid #3a3226;
+  background: #050505;
+}
+
+.lb-npc:not(.art) .lb-doll-empty {
+  display: block;
+}
+
+.lb-npc-face {
+  position: absolute;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.lb-merc {
+  align-items: flex-start;
+}
+
+.lb-npc-side {
+  flex: 1;
+  min-width: 220px;
+  max-width: 420px;
+}
+
+.lb-npc-side .lb-run-marks {
+  margin: 0 0 10px;
+}
+
+/* D2's hover box: black glass, every line centred in its colour. */
+.lb-itembox {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 5;
+  max-width: min(340px, calc(100vw - 16px));
+  padding: 7px 12px 9px;
+  background: rgb(0 0 0 / 0.88);
+  border: 1px solid #262626;
+  font: 400 15px/1.3 var(--text-font);
+  text-align: center;
+  pointer-events: none;
+}
+
+.lb-itembox-line.small {
+  font-size: 13px;
+}
+
+.lb-itembox-line + .lb-itembox-line {
+  margin-top: 1px;
+}
+
+/* A part folded shut: every stat, where her points came from. */
+.lb-more-part {
+  margin-top: 14px;
+}
+
+.lb-more-part summary {
+  color: var(--gold);
+  font: 400 16px/1.3 var(--title-font);
+  cursor: pointer;
+}
+
+.lb-more-part[open] summary {
+  margin-bottom: 8px;
+}
+
+.lb-sheet + .lb-more-part {
+  width: 320px;
+  max-width: 100%;
+}
+
+/* ---- The statistics: the headline facts, each class's build, then a question a chart ------------------------- */
+
+.lb-heads {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.lb-head,
+.lb-chart,
+.lb-build-card {
+  border: 1px solid #000;
+  border-radius: 2px;
+  background:
+    var(--grain),
+    linear-gradient(180deg, #1d1711, #0f0c09);
+  background-blend-mode: overlay, normal;
+  box-shadow:
+    inset 0 0 0 1px rgb(120 92 52 / 0.28),
+    0 10px 24px rgb(0 0 0 / 0.55);
+}
+
+.lb-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding: 16px 10px 14px;
+  text-align: center;
+}
+
+.lb-head-n {
+  max-width: 100%;
+  overflow: hidden;
+  font: 400 clamp(24px, 2.8vw, 34px) / 1.1 var(--title-font);
+  color: var(--gold-hi);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.lb-head-k {
+  margin-top: 6px;
+  color: var(--text);
+  font-size: 16px;
+}
+
+.lb-head-sub {
+  margin-top: 2px;
+  color: var(--dim);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.lb-builds {
+  margin-top: 26px;
+}
+
+.lb-builds-title,
+.lb-chart-title {
+  margin: 0 0 10px;
+  font: 400 clamp(19px, 2vw, 22px) / 1.2 var(--title-font);
+  color: var(--gold);
+  letter-spacing: 0.02em;
+}
+
+.lb-builds-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lb-build-card {
+  border-left: 3px solid var(--cls);
+}
+
+.lb-build-card summary {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px 11px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.lb-build-card summary::-webkit-details-marker {
+  display: none;
+}
+
+.lb-build-class {
+  color: var(--dim);
+  font: 400 13px/1.2 var(--title-font);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+:root:lang(ko) .lb-build-class {
+  text-transform: none;
+}
+
+.lb-build-words {
+  color: var(--gold-hi);
+  font-size: 17px;
+  line-height: 1.25;
+}
+
+.lb-build-share {
+  color: var(--dim);
+  font-size: 14.5px;
+}
+
+.lb-build-all {
+  margin: 0;
+  padding: 0 12px 11px;
+  color: var(--text);
+  font-size: 15px;
+}
+
+.lb-questions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 26px;
+}
+
+.lb-chart {
+  min-width: 0;
+  padding: 16px clamp(12px, 2.4vw, 22px) 14px;
+}
+
+/* An odd chart out at the end takes the row. */
+.lb-questions > .lb-chart:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.lb-chart .lb-seg,
+.lb-chart .lb-picker {
+  margin-bottom: 10px;
+}
+
+/* Skill modifiers (HOR-3048): the whole row; two short lists, then every skill's options folded under a summary. */
+.lb-questions > .lb-mods {
+  grid-column: 1 / -1;
+}
+
+.lb-mods-head {
+  margin: 12px 0 4px;
+  color: var(--gold);
+  font: 400 16px/1.2 var(--title-font);
+  letter-spacing: 0.02em;
+}
+
+.lb-mods-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text);
+  font-size: 16px;
+  line-height: 1.35;
+}
+
+.lb-mods-list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  padding: 2px 0;
+}
+
+.lb-mods-all {
+  margin-top: 14px;
+}
+
+.lb-mods-all > summary {
+  color: var(--gold-hi);
+  cursor: pointer;
+  font-size: 16px;
+}
+
+.lb-mods-skill {
+  display: inline-block;
+  width: min(100%, 340px);
+  margin: 0 18px 0 0;
+  vertical-align: top;
+}
+
+.lb-mods-name {
+  min-width: 9em;
+  color: var(--text);
+}
+
+.lb-mods-share {
+  min-width: 3em;
+  color: var(--gold-hi);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.lb-mods-mark {
+  color: #ff6a5e;
+  font-size: 14px;
+}
+
+.lb-mods-medians {
+  flex-basis: 100%;
+  padding-left: 1em;
+  color: var(--dim);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The answer, in one sentence, read before the chart. */
+.lb-answer {
+  margin: 0 0 12px;
+  color: var(--text);
+  font-size: 18px;
+  line-height: 1.3;
+}
+
+/* ---- A narrower window and narrow screens ---------------------------------------------------------------------- */
+
+@media (max-width: 900px) {
+  .lb-questions {
+    grid-template-columns: 1fr;
+  }
+
+  .lb-tiles,
+  .lb-heads {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Narrow screens: one column, the facts too. */
+@media (max-width: 560px) {
+  .lb-heads {
+    grid-template-columns: 1fr;
+  }
+
+  .lb-hero > .lb-run-part {
+    width: 100%;
+  }
+
+  .lb-trees,
+  .lb-hero {
+    justify-content: center;
+  }
+}
+
+@media (max-width: 760px) {
+  .lb-table .c-class,
+  .lb-table .c-date {
+    display: none;
+  }
+
+  .lb-sub-class {
+    display: block;
+    color: var(--dim);
+    font-size: 14px;
+  }
+
+  .lb-table td {
+    padding: 7px 5px;
+    font-size: 16px;
+  }
+
+  .lb-table th {
+    padding: 7px 5px;
+  }
+
+  .lb-table .c-rank {
+    width: 2.2em;
+  }
+
+  .lb-tier-row {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .lb-pages {
+    flex-wrap: nowrap;
+  }
+
+  .lb-page {
+    font-size: 13px;
+  }
+
+  .lb-run {
+    width: 100vw;
+    max-width: 100vw;
+    max-height: 100dvh;
+    height: 100dvh;
+    margin: 0;
+    padding: calc(14px + env(safe-area-inset-top)) 14px calc(20px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 420px) {
+  .lb-tab {
+    padding: 10px 1px 8px;
+    font-size: 13px;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+}
+
+
+/* ---- Hardcore (HOR-3541): the mode switch over the boards, its ladder with the dead in D2's red ------------------ */
+
+.lb-modes {
+  margin-bottom: 12px;
+}
+
+.lb-modes .lb-mode {
+  min-width: 8em;
+  font-family: var(--title-font);
+  letter-spacing: 0.06em;
+}
+
+/* Hardcore's button in D2's red while it's the mode, as D2 writes "Hardcore" under a character. */
+.lb-modes .lb-mode-hc[aria-pressed='true'] {
+  border-color: #8c1d14;
+  color: #ff6b5b;
+  box-shadow: 0 0 12px rgb(255 50 30 / 0.3);
+}
+
+.lb-mode-sub {
+  margin: -4px 0 12px;
+  color: #ff8a7d;
+}
+
+.lb-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--gold);
+  cursor: pointer;
+}
+
+.lb-check input {
+  width: 18px;
+  height: 18px;
+  accent-color: #b0291c;
+}
+
+.lb-table .c-xp,
+.lb-table .c-deep {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.lb-table .c-xp {
+  color: var(--gold-hi);
+}
+
+/* The dead stay on the ladder, in red, as D2's Hardcore ladder shows them. */
+.lb-table tr.dead .lb-name,
+.lb-table tr.dead .c-date {
+  color: #ff4d4d;
+}
+
+.lb-table tr.no-run {
+  cursor: help;
+}
+
+.lb-mode-tag {
+  margin-left: 10px;
+  vertical-align: 3px;
+  font-family: var(--text-font);
+  letter-spacing: 0;
+}
+
+.lb-mode-tag.hc,
+.lb-class-card.hc h3 {
+  border-color: #8c1d14;
+  color: #ff6b5b;
+}
+
+/* Narrow screens: the deepest tier goes under her name, with her class and where she fell, as the class and date do. */
+@media (max-width: 760px) {
+  .lb-table.lb-ladder .c-deep {
+    display: none;
+  }
+
+  .lb-table.lb-ladder .c-xp {
+    font-size: 15px;
+  }
+
+  .lb-table tr.dead .lb-sub-class {
+    color: #ff8a7d;
+  }
+}
+
+/* The points and Charsi's ranks the record names (HOR-5895) side by side, one under the other where there's no room. */
+.lb-points-pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  align-items: flex-start;
+}
+
+.lb-points-pair > .lb-points {
+  flex: 1 1 260px;
+  width: auto;
+}

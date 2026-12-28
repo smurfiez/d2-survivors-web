@@ -1,0 +1,33 @@
+# The beta's replay service on the server's box, the AX42 since 2 Dec (HOR-8709, deploy/beta-app.md "The beta server on
+# the box"): a container of its own beside live's (deploy/d2s-replay-ax42.service), so the beta's runs never take a
+# slot of live's. The same image as
+# live's (d2s-replay:current, tools/replay/Dockerfile): the beta server hands it each run's build as staging handed the
+# box's. Its own name, port and key: d2s-replay-beta on 127.0.0.1:8793 (the beta server reaches it on the box, no Caddy
+# site), its key in /etc/d2s-replay-beta.env (REPLAY_KEY=..., root, 0600), the beta server's REPLAY_KEY too, both
+# written by tools/selfhost/box-beta.sh install. Its volume d2s-replay-beta.
+# Live first, always: one replay at a time and two waiting, one vCPU at most, at the lowest weight Docker gives
+# (--cpu-shares 2), 3 GB.
+[Unit]
+Description=D2 Survivors replay service, the beta's (at the lowest CPU weight beside live)
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/d2s-replay-beta.env
+ExecStartPre=-/usr/bin/docker rm -f d2s-replay-beta
+ExecStart=/usr/bin/docker run --rm --name d2s-replay-beta --init \
+  --publish 127.0.0.1:8793:8080 \
+  --env REPLAY_KEY --env REPLAY_WORKERS=1 --env REPLAY_QUEUE=2 --env REPLAY_JOBS_A_PROCESS=4 --env REPLAY_HEAP_MB=2560 \
+  --volume d2s-replay-beta:/data \
+  --memory 3g --memory-swap 3g --cpus 1 --cpu-shares 2 --pids-limit 256 \
+  --security-opt no-new-privileges --cap-drop ALL \
+  --log-driver journald \
+  d2s-replay:current
+ExecStop=/usr/bin/docker stop --time 20 d2s-replay-beta
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

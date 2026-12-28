@@ -1,0 +1,293 @@
+/* The website's setup (play/setup.html, HOR-491) as a page of the site (HOR-730): the site's header bar and footer
+   (site.css), the same carved stone and firelight, Metamorphous and EB Garamond, the gold of PLAY IN THE BROWSER on its
+   first stone and the landing's dark stone on the others. Only the look: the page, its stones and what they do are
+   src/game/ownFiles/setup.ts's, over the desktop app's ember look (desktop/setup/setup.css), which this restyles,
+   scoped to body.landing-look so it wins. The desktop app's screen is a fixed 4:3 stage; here it's a page that
+   scrolls, the bar over it and the footer under it, the stage's unit (--u) a pixel at most. The ember canvas still
+   draws its fire and embers, screened over the stone. Once the player's front end is read, the D2 look draws over all
+   of it (#frontend, above the bar), as before. */
+
+html:has(body.landing-look) {
+  height: auto;
+  overflow: auto;
+  background: #060403;
+}
+
+body.landing-look {
+  height: auto;
+  min-height: 100vh;
+  min-height: 100svh;
+  overflow: visible;
+  display: flex;
+  flex-direction: column;
+  user-select: auto;
+}
+
+/* The D2 look's canvas covers the screen: nothing scrolls under it. */
+html:has(#frontend:not(.hidden)),
+html:has(#frontend:not(.hidden)) body.landing-look {
+  overflow: hidden;
+}
+
+/* The page between the bar and the footer: the setup's own column, scaled to the window but never past a pixel. */
+body.landing-look .stage {
+  position: relative;
+  inset: auto;
+  z-index: 1;
+  flex: 1;
+  width: 100%;
+  height: auto;
+  margin: 0;
+  container-type: normal;
+}
+
+body.landing-look main {
+  --u: clamp(0.85px, calc((100vw - 32px) / 660), 1px);
+  height: auto;
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: clamp(36px, 6vh, 64px) 16px clamp(48px, 7vh, 80px);
+}
+
+body.landing-look .site-bar {
+  z-index: 20;
+}
+
+body.landing-look .site-footer {
+  z-index: 1;
+}
+
+body.landing-look {
+  --gold-hi: #fff0c2;
+  --gold: #e3bf6e;
+  --gold-mid: #b8862f;
+  --gold-lo: #6e4a14;
+  --text: #ddd2bd;
+  --dim: #9e917b;
+  --title-font: 'Metamorphous', 'D2R Kodia', 'D2 Hangul', Georgia, serif;
+  --text-font: 'EB Garamond', 'D2R Iris', 'D2 Hangul', Georgia, serif;
+  --small-font: 'EB Garamond', 'D2R Iris', 'D2 Hangul', Georgia, serif;
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .92 0 0 0 0 .8 0 0 0 .55 -.12'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --mottle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cfilter id='m'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012' numOctaves='5' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .9 0 0 0 0 .8 0 0 0 0 .65 0 0 0 .9 -.32'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23m)'/%3E%3C/svg%3E");
+  color: var(--text);
+  background:
+    radial-gradient(ellipse 70% 55% at 50% 42%, rgb(70 30 8 / 0.35), transparent 75%),
+    radial-gradient(ellipse 120% 100% at 50% 50%, transparent 50%, rgb(4 3 2 / 0.9)),
+    var(--mottle),
+    var(--grain),
+    #060403;
+  background-size:
+    auto,
+    auto,
+    840px 840px,
+    180px 180px,
+    auto;
+  background-blend-mode: normal, normal, soft-light, overlay, normal;
+}
+
+/* The ember canvas paints its own near-black: screened, only its fire and embers show over the stone. */
+body.landing-look #embers {
+  mix-blend-mode: screen;
+}
+
+body.landing-look main {
+  font-family: var(--text-font);
+  font-size: calc(18 * var(--u));
+}
+
+body.landing-look .icon {
+  width: calc(96 * var(--u));
+  height: calc(96 * var(--u));
+  border-radius: 22%;
+  filter: drop-shadow(0 0 calc(22 * var(--u)) rgb(255 110 30 / 0.45)) drop-shadow(0 calc(8 * var(--u)) calc(16 * var(--u)) rgb(0 0 0 / 0.9));
+}
+
+/* The landing's title: cast gold, carved, the fire's glow round it. */
+body.landing-look .wordmark {
+  font: 400 calc(52 * var(--u)) / 1 var(--title-font);
+  letter-spacing: 0.035em;
+  margin-right: 0;
+  background: linear-gradient(180deg, var(--gold-hi) 6%, #f1cf7f 30%, #b07a24 52%, #f6dd98 66%, #c08a33 82%, #5e3d10 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: 0;
+  filter: drop-shadow(0 calc(2 * var(--u)) 0 #1b0e02) drop-shadow(0 calc(4 * var(--u)) calc(5 * var(--u)) rgb(0 0 0 / 0.95)) drop-shadow(0 0 calc(24 * var(--u)) rgb(255 100 20 / 0.35));
+  animation: none;
+}
+
+/* Headings as the landing carves them, the iron rule with its gold stud over the page. */
+body.landing-look h2 {
+  position: relative;
+  padding-top: calc(20 * var(--u));
+  font: 400 calc(26 * var(--u)) / 1.2 var(--title-font);
+  letter-spacing: 0.03em;
+  color: var(--gold);
+  text-shadow:
+    0 1px 0 #000,
+    0 2px 3px rgb(0 0 0 / 0.9),
+    0 0 18px rgb(255 110 30 / 0.22);
+}
+
+body.landing-look h2::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: calc(300 * var(--u));
+  height: 9px;
+  transform: translateX(-50%);
+  background:
+    linear-gradient(45deg, transparent 38%, var(--gold) 38% 62%, transparent 62%) center / 9px 9px no-repeat,
+    linear-gradient(90deg, transparent, var(--gold-lo) 18%, var(--gold) 50%, var(--gold-lo) 82%, transparent) center / 100% 1px no-repeat;
+  filter: drop-shadow(0 0 4px rgb(255 140 40 / 0.6));
+}
+
+body.landing-look .page.panel h2::before {
+  display: none;
+}
+
+body.landing-look .line {
+  color: var(--text);
+  text-shadow:
+    0 1px 2px #000,
+    0 0 14px rgb(0 0 0 / 0.9);
+}
+
+body.landing-look .line.dim,
+body.landing-look #caption {
+  color: var(--dim);
+}
+
+/* The stones: the landing's carved dark stone, gold lettering. */
+body.landing-look .stone {
+  min-width: calc(220 * var(--u));
+  min-height: calc(52 * var(--u));
+  padding: calc(10 * var(--u)) calc(26 * var(--u));
+  font: 400 calc(15 * var(--u)) / 1.2 var(--title-font);
+  letter-spacing: 0.08em;
+  color: var(--gold);
+  text-shadow: 0 1px 1px #000;
+  border: 1px solid #000;
+  border-radius: 3px;
+  background:
+    var(--grain),
+    var(--mottle),
+    linear-gradient(180deg, #2f271e, #15100c);
+  background-blend-mode: overlay, soft-light, normal;
+  box-shadow:
+    inset 0 1px 0 rgb(255 230 180 / 0.14),
+    inset 0 -2px 0 rgb(0 0 0 / 0.7),
+    inset 0 0 0 1px rgb(150 112 56 / 0.35),
+    0 0 0 2px rgb(0 0 0 / 0.75),
+    0 8px 20px rgb(0 0 0 / 0.7);
+  transition:
+    filter 0.15s,
+    transform 0.15s;
+}
+
+/* The first stone, the one way on: PLAY IN THE BROWSER's beaten gold. */
+body.landing-look .stone.primary {
+  min-width: calc(320 * var(--u));
+  min-height: calc(66 * var(--u));
+  padding: calc(14 * var(--u)) calc(36 * var(--u));
+  font-size: calc(19 * var(--u));
+  letter-spacing: 0.06em;
+  color: #241303;
+  text-shadow: 0 1px 0 rgb(255 240 200 / 0.55);
+  border: 1px solid #2c1a04;
+  background:
+    var(--grain),
+    linear-gradient(180deg, #fff1bd 0%, #eec45f 30%, #b97f22 54%, #dba646 78%, #f3cf7a 100%);
+  background-blend-mode: soft-light, normal;
+  box-shadow:
+    inset 0 2px 0 rgb(255 250 225 / 0.85),
+    inset 0 -3px 0 rgb(80 44 6 / 0.7),
+    inset 0 0 18px rgb(120 70 10 / 0.35),
+    0 0 0 3px #120a03,
+    0 0 0 4px rgb(206 160 72 / 0.75),
+    0 10px 26px rgb(0 0 0 / 0.75),
+    0 0 50px rgb(255 110 25 / 0.42);
+}
+
+body.landing-look .stone:hover:not(:disabled),
+body.landing-look .stone:focus-visible {
+  outline: none;
+  filter: brightness(1.15);
+  color: var(--gold-hi);
+  text-shadow: 0 1px 1px #000;
+}
+
+body.landing-look .stone.primary:hover:not(:disabled),
+body.landing-look .stone.primary:focus-visible {
+  filter: brightness(1.08) saturate(1.06);
+  color: #241303;
+  text-shadow: 0 1px 0 rgb(255 240 200 / 0.55);
+}
+
+body.landing-look .stone:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+/* How it works: the landing's gold text link. */
+body.landing-look .link {
+  font: 400 calc(14 * var(--u)) / 1.2 var(--title-font);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-decoration: none;
+  color: var(--gold);
+  border-bottom: 1px solid rgb(227 191 110 / 0.4);
+  padding: calc(4 * var(--u)) 0;
+}
+
+body.landing-look .link:hover,
+body.landing-look .link:focus-visible {
+  color: var(--gold-hi);
+  text-shadow: none;
+}
+
+/* How it works' panel: the landing's stone tablet. */
+body.landing-look .page.panel {
+  border: 1px solid #000;
+  border-radius: 2px;
+  background:
+    var(--grain),
+    var(--mottle),
+    linear-gradient(180deg, rgb(34 27 20 / 0.97), rgb(17 13 10 / 0.97));
+  background-size:
+    180px 180px,
+    520px 520px,
+    auto;
+  background-blend-mode: overlay, soft-light, normal;
+  box-shadow:
+    inset 0 1px 0 rgb(255 230 180 / 0.08),
+    inset 0 0 0 1px rgb(120 92 52 / 0.3),
+    inset 0 0 0 5px rgb(0 0 0 / 0.35),
+    inset 0 0 0 6px rgb(120 92 52 / 0.18),
+    inset 0 0 50px rgb(0 0 0 / 0.65),
+    0 14px 34px rgb(0 0 0 / 0.7);
+}
+
+/* The progress groove: the landing's gold rim. */
+body.landing-look .track {
+  box-shadow:
+    inset 0 2px 4px rgb(0 0 0 / 0.9),
+    0 0 0 1px #000,
+    0 0 0 2px rgb(150 112 56 / 0.55),
+    0 0 0 3px #120a03;
+}
+
+/* On a narrow window the stones and the panel keep inside the page's gutters. */
+body.landing-look .stone,
+body.landing-look .stone.primary {
+  max-width: 100%;
+}
+
+body.landing-look .page.panel {
+  max-width: 100%;
+}
+
+/* How it works' lines a touch smaller, so the panel and its BACK keep inside the stage. */
+body.landing-look .page.panel #lines {
+  font-size: 0.92em;
+}

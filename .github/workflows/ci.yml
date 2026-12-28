@@ -1,0 +1,51 @@
+# Type-checks the game and the desktop app and runs the unit tests. Nothing here needs Diablo II's files: the tests
+# bring their own hand-written fixtures.
+name: CI
+
+# Main and pull requests only: a private repository has a monthly allowance of Actions minutes, and a run on every
+# branch's push would use it up. Docs alone run only docs.yml's check; a newer push cancels the run it replaces. By
+# hand: Actions → Run.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['docs/**', '**.md']
+  pull_request:
+    paths-ignore: ['docs/**', '**.md']
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  types:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx tsc
+      - run: npx tsc -p desktop
+      - run: npx tsc -p online
+      - run: npx tsc -p online/test
+
+  # The whole suite is over 15 minutes on one of GitHub's small machines, so three take a third each.
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx vitest run --shard ${{ matrix.part }}/3

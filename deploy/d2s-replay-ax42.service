@@ -1,0 +1,70 @@
+# The replay service on the AX42 (HOR-8977, docs/runbooks/set-up-a-server.md), as the AX42's /etc/systemd/system/d2s-replay.service:
+# the same image the CCX33 ran (tools/replay/Dockerfile, built on the box as d2s-replay:current), the same key file
+# (/etc/d2s-replay.env, REPLAY_KEY=..., root, 0600: live's ONLINE_LIVE_REPLAY_KEY, the Worker's REPLAY_KEY), the same
+# port for Caddy (deploy/Caddyfile.replay) and for live's server beside it since 3 Dec (127.0.0.1:8791).
+# The CCX33's own unit (d2s-replay-box.service) was retired when the CCX33 was deleted, 6 Dec (docs/runbooks/set-up-a-server.md, D).
+#
+# The CPUs: a Ryzen 7 PRO 8700GE, 8 cores of 2 threads, Linux's CPU n and n+8 one core's two threads (the box's
+# /sys/devices/system/cpu/cpu*/topology/thread_siblings_list, read 2 Dec). From 3 Dec the server kept 6 threads as on the CCX33,
+# as whole cores: 0-2 and 8-10 (deploy/selfhost/d2s-online.service's --cpuset-cpus once it moves). The replays get the
+# other 10 threads, cores 3-7 whole: 3-7 and 11-15. "6-15" would have put replays on 8-10 and 11-13, the second threads
+# of the server's own cores 0-5, so a busy replay would slow a shard's one thread (workerd runs a shard's JavaScript on
+# one thread, deploy/selfhost.md "Several cores"). Since 6 Dec it's cores 0-4 and the replays 5-7 (below).
+#
+# The slots, measured on the box on 2 Dec with the replay benchmark's kept jobs (our own bots' runs, never a player's,
+# tools/replay/benchmark.ts's ~/.d2s-bench/jobs, played at e247441ab and handed that commit's simulation and sim pack):
+# three Terror 1 runs of 4,635-7,259 ticks, 5.6-8.0 s each alone at 5.2 GHz, handed many times at once by collect, all
+# 244 verdicts read proven, every act agreed:
+#   threads    replays at once   jobs an hour   a replay's mean
+#   10 (3-7,11-15)   5              1,240          12.6 s
+#   10               8              1,389          18.3 s
+#   10              10              1,387-1,428    22.1 s
+#   16 (0-15)       16              1,900          25.6 s
+# The cores hold 4.26 GHz under load (70 C), so a replay beside nine others is 3.3 times slower than alone: the two
+# threads of a core and the one 16 MB L3 the eight cores share. 8 at once give what 10 give, each replay a fifth sooner
+# (HOR-8977: a replay slowed to a quarter of a core ran out of its time on 14% of long jobs), so REPLAY_WORKERS=8, and
+# REPLAY_QUEUE=8 more wait for a caller with somewhere else to go (the PC while it's on), as the CCX33's 8 and 8.
+# Until the server moved here (3 Dec) the replays had the whole box: the drop-in
+# /etc/systemd/system/d2s-replay.service.d/whole-box.conf set REPLAY_CPUS=0-15, REPLAY_WORKERS=16, REPLAY_QUEUE=16 and
+# REPLAY_MEMORY=52g (docs/runbooks/set-up-a-server.md, step A4), and came out before the server started here (step C3).
+# Since 6 Dec the replays keep cores 5-7 (5-7,13-15) and the server 0-4: at ~800 players its shards needed the room, and
+# players' own apps do most of the proving (the owner). Moved with no restart (docker update --cpuset-cpus), and kept on
+# the box by the drop-in /etc/systemd/system/d2s-replay.service.d/cpus.conf (Environment=REPLAY_CPUS=5-7,13-15).
+# At most 20,000 jobs wait for any caller but a locked Hardcore hero's tail (REPLAY_WAITING_MOST unset, HOR-8946: about
+# 3 GB of gzipped jobs in /data/waiting/, the box's 434 GB disk); past it a job is answered 503 `full` and stays in the
+# server's D1 queue. 4 jobs a process (REPLAY_JOBS_A_PROCESS).
+#
+# The memory: 40 GB of the box's 61 for this container. Each process's V8 heap 7 GB (REPLAY_HEAP_MB, HOR-8330: a
+# 17-act run of 180,297 ticks ran out of 3 GB and played whole at 4.9 GB under 6); an ordinary job's process holds
+# 0.55-1.2 GB (HOR-7535; 1.1-1.6 GB measured here), one at its cap 7.5 (the heap and 0.4 beside it), the service 0.2.
+# Four long runs at their cap and four ordinary at once: 4 x 7.5 + 4 x 1.6 + 0.2 = 36.6 GB, under 40; the whole box's
+# 16: 4 x 7.5 + 12 x 1.6 + 0.2 = 49.4, under 52. A process past its heap dies alone (each plays one job at a time); its
+# job is held for a moderator at its second death (replays.ts, REPLAY_DEATHS). The rest of the 61:
+# 12 for the server (d2s-online.service; 9.6 GB in use on the CCX33 on 2 Dec), 2.5 for the candidate's replays, 3 and 3
+# for the beta's server and replays, and Ubuntu, Docker, Caddy and the page cache. Caps, not reservations.
+# pids: twice the CCX33's 512 for its 8, for the whole box's 16.
+[Unit]
+Description=D2 Survivors replay service (the AX42)
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/d2s-replay.env
+Environment=REPLAY_CPUS=5-7,13-15 REPLAY_WORKERS=8 REPLAY_QUEUE=8 REPLAY_MEMORY=40g
+ExecStartPre=-/usr/bin/docker rm -f d2s-replay
+ExecStart=/usr/bin/docker run --rm --name d2s-replay --init \
+  --publish 127.0.0.1:8791:8080 \
+  --env REPLAY_KEY --env REPLAY_WORKERS --env REPLAY_QUEUE --env REPLAY_JOBS_A_PROCESS=4 --env REPLAY_HEAP_MB=7168 \
+  --volume d2s-replay:/data \
+  --cpuset-cpus ${REPLAY_CPUS} --memory ${REPLAY_MEMORY} --memory-swap ${REPLAY_MEMORY} --pids-limit 1024 \
+  --security-opt no-new-privileges --cap-drop ALL \
+  --log-driver journald \
+  d2s-replay:current
+ExecStop=/usr/bin/docker stop --time 20 d2s-replay
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

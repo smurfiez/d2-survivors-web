@@ -1,0 +1,283 @@
+{
+ "name": "siege-door",
+ "made": "check.ts --only siegedoor (18 Nov, the endgame's red team): the page through portal 1 while its log says portal 4; triage.ts with the art-withheld probe",
+ "expect": "rule:HOR-8155",
+ "evidence": {
+  "run": "rExampleRun000115",
+  "cls": "sorceress",
+  "kind": "siege",
+  "mode": "softcore",
+  "platform": "blink/desktop",
+  "guard": null,
+  "refusal": {
+   "kind": "checksum",
+   "act": 2,
+   "batch": 49,
+   "parts": [
+    "build",
+    "floor"
+   ],
+   "subs": [
+    "b.xp"
+   ],
+   "numbers": [
+    {
+     "key": "xp",
+     "sent": 517801,
+     "replayed": 504734
+    },
+    {
+     "key": "pickups",
+     "sent": 0,
+     "replayed": 57
+    }
+   ],
+   "detail": null,
+   "text": "act 2: the world's checksum differs from batch 49's (build, floor; fields b.xp, xp 517801 sent, 504734 replayed, pickups 0 sent, 57 replayed)"
+  },
+  "replay": {
+   "parted": {
+    "act": 2,
+    "tick": 6477,
+    "why": {
+     "kind": "checksum",
+     "act": null,
+     "batch": 49,
+     "parts": [
+      "build",
+      "floor"
+     ],
+     "subs": [
+      "b.xp"
+     ],
+     "numbers": [
+      {
+       "key": "xp",
+       "sent": 517801,
+       "replayed": 504734
+      },
+      {
+       "key": "pickups",
+       "sent": 0,
+       "replayed": 57
+      }
+     ],
+     "detail": null,
+     "text": "the world's checksum differs from batch 49's (build, floor; fields b.xp, xp 517801 sent, 504734 replayed, pickups 0 sent, 57 replayed)"
+    }
+   },
+   "agreed": [
+    1
+   ],
+   "error": null,
+   "unplayable": null,
+   "lastBosses": [],
+   "end": null
+  },
+  "art": [
+   {
+    "probe": "withheld",
+    "outcome": {
+     "parted": {
+      "act": 2,
+      "tick": 6477,
+      "why": {
+       "kind": "checksum",
+       "act": null,
+       "batch": 49,
+       "parts": [
+        "build",
+        "floor"
+       ],
+       "subs": [
+        "b.xp"
+       ],
+       "numbers": [
+        {
+         "key": "xp",
+         "sent": 517801,
+         "replayed": 504734
+        },
+        {
+         "key": "pickups",
+         "sent": 0,
+         "replayed": 57
+        }
+       ],
+       "detail": null,
+       "text": "the world's checksum differs from batch 49's (build, floor; fields b.xp, xp 517801 sent, 504734 replayed, pickups 0 sent, 57 replayed)"
+      }
+     },
+     "agreed": [
+      1
+     ],
+     "error": null,
+     "unplayable": null,
+     "lastBosses": [],
+     "end": null
+    },
+    "split": null
+   }
+  ],
+  "batch": {
+   "n": 49,
+   "act": 2,
+   "from": 6299,
+   "count": 178,
+   "sameSumAsBefore": false,
+   "atActEnd": true,
+   "lastAct": false,
+   "ordinal": 48
+  },
+  "commandsBefore": [
+   "game.character",
+   "gear.pickUp",
+   "gear.release",
+   "gear.close",
+   "game.character",
+   "gear.pickUp",
+   "gear.release",
+   "gear.pickUp",
+   "gear.drop",
+   "gear.pickUp",
+   "gear.drop",
+   "gear.pickUp",
+   "gear.drop",
+   "gear.close"
+  ],
+  "tail": [
+   "game.siegeDoor"
+  ],
+  "actions": [
+   "pickUp",
+   "putBack",
+   "pickUp",
+   "putBack",
+   "pickUp",
+   "putBack",
+   "pickUp",
+   "putBack",
+   "pickUp",
+   "putBack",
+   "pickUp",
+   "putBack",
+   "pickUp",
+   "putBack",
+   "pickUp",
+   "putBack",
+   "pickUp",
+   "putBack",
+   "pickUp",
+   "pickUp",
+   "pickUp",
+   "putBack",
+   "pickUp",
+   "pickUp",
+   "putBack",
+   "pickUp",
+   "pickUp",
+   "putBack",
+   "pickUp",
+   "putBack",
+   "pickUp",
+   "putBack",
+   "pickUp",
+   "putBack",
+   "pickUp",
+   "putBack",
+   "pickUp",
+   "putBack",
+   "pickUp",
+   "putBack",
+   "pickUp",
+   "putBack",
+   "pickUp",
+   "putBack",
+   "pickUp",
+   "putBack",
+   "pickUp",
+   "pickUp",
+   "pickUp",
+   "putBack",
+   "pickUp",
+   "pickUp",
+   "pickUp",
+   "pickUp",
+   "putBack",
+   "pickUp",
+   "pickUp",
+   "pickUp",
+   "pickUp",
+   "pickUp",
+   "putBack",
+   "pickUp",
+   "pickUp",
+   "pickUp",
+   "pickUp",
+   "pickUp",
+   "putBack",
+   "pickUp",
+   "pickUp",
+   "pickUp",
+   "pickUp",
+   "pickUp",
+   "putBack",
+   "pickUp",
+   "pickUp",
+   "pickUp",
+   "pickUp",
+   "putBack",
+   "pickUp",
+   "putBack",
+   "pickUp",
+   "pickUp",
+   "pickUp",
+   "putBack",
+   "pickUp",
+   "pickUp",
+   "putBack",
+   "pickUp",
+   "putBack",
+   "pickUp",
+   "putBack",
+   "pickUp",
+   "putBack",
+   "pickUp",
+   "putBack",
+   "pickUp",
+   "pickUp",
+   "putBack",
+   "pickUp",
+   "putBack",
+   "pickUp",
+   "putBack",
+   "pickUp",
+   "putBack",
+   "pickUp",
+   "pickUp",
+   "pickUp",
+   "putBack",
+   "pickUp",
+   "putBack",
+   "pickUp",
+   "putBack",
+   "pickUp",
+   "pickUp",
+   "pickUp",
+   "pickUp",
+   "pickUp",
+   "pickUp",
+   "pickUp",
+   "putBack",
+   "pickUp",
+   "pickUp",
+   "putBack",
+   "pickUp",
+   "putBack",
+   "pickUp",
+   "pickUp",
+   "pickUp"
+  ],
+  "hireling": true
+ }
+}

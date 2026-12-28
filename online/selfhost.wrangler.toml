@@ -1,0 +1,94 @@
+# The online server on our own box (HOR-8536, deploy/selfhost.md): live's Worker and bindings, run by
+# online/selfhost/serve.mjs under Miniflare (workerd), every binding's storage on the box's disk. Never deployed by
+# wrangler: its name, ids and buckets are local. The vars are live's; the box's /etc/d2s-online.env holds the secrets,
+# and a rehearsal's env file overrides any var (ENVIRONMENT=staging for the smoke and the load tool).
+# Not here, and why: Containers (the box and the owner's PC take every replay; Containers off since 21 Nov), Workers
+# Logs (the process's lines go to journald), the [env.*] sections (one environment a box).
+name = "d2s-online-selfhost"
+main = "dist/worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = false
+
+[vars]
+ENVIRONMENT = "live"
+ALLOWED_ORIGINS = "https://d2survivors.example"
+MIN_BUILD = ""
+ALLOW_DEV_BUILD = "0"
+SMOKE_ADDRESS = ""
+TURNSTILE_SITE_KEY = "1x00000000000000000000AA"
+PLAYERS_MOST = "5000"
+ALERT_TO = "log"
+# The box's own admin put into its buckets (moderation.ts selfhostPut): releases' simulations and the kits.
+SELFHOST = "1"
+# The replay service beside it on the same box (deploy/d2s-replay-ax42.service, 127.0.0.1:8791): no TLS hop, no
+# Cloudflare between them. "url,pc" adds a second computer after it (REPLAY_URL_PC, REPLAY_KEY_PC;
+# deploy/pc-replay/README.md).
+REPLAY_PLACE = "url"
+REPLAY_URL = "http://127.0.0.1:8791"
+REPLAY_URL_PC = "https://replay-pc.d2survivors.example"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "d2s-online"
+database_id = "00000000-0000-0000-0000-000000000001"
+migrations_dir = "migrations"
+
+[[durable_objects.bindings]]
+name = "ACCOUNTS"
+class_name = "AccountObject"
+
+[[durable_objects.bindings]]
+name = "GATE"
+class_name = "Gate"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["AccountObject"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Replayer"]
+
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = ["Gate"]
+
+[[r2_buckets]]
+binding = "TABLES"
+bucket_name = "d2s-online-tables"
+
+[[r2_buckets]]
+binding = "RUNS"
+bucket_name = "d2s-online-runs"
+
+[[queues.producers]]
+binding = "REPLAYS"
+queue = "d2s-replays"
+
+[[queues.consumers]]
+queue = "d2s-replays"
+# Miniflare's queue ignores max_concurrency and hands the Worker one batch at a time, the next once it's done (25 Nov,
+# live: one message a batch played one replay at a time). Batches of up to 20 instead, their messages handled at once
+# on the box (SELFHOST, replayer.ts consume): the box's 8 replays and 8 waiting, and the PC past them. A second's wait
+# gathers a pull's messages into one batch.
+max_batch_size = 20
+max_batch_timeout = 1
+max_retries = 10
+max_concurrency = 20
+
+[[send_email]]
+name = "EMAIL"
+allowed_sender_addresses = ["sign-in@d2survivors.example"]
+
+[triggers]
+crons = ["17 * * * *", "*/5 * * * *"]
+
+[[ratelimits]]
+name = "LB_LIMIT"
+namespace_id = "7469009"
+simple = { limit = 600, period = 60 }
+
+[[ratelimits]]
+name = "PLACE_LIMIT"
+namespace_id = "7484009"
+simple = { limit = 20, period = 60 }

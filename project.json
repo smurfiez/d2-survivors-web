@@ -1,0 +1,22 @@
+{
+  "domain": "d2survivors.example",
+  "operatorName": "OPERATOR NAME",
+  "operatorCountry": "OPERATOR COUNTRY",
+  "author": "your-name",
+  "githubRepository": "your-org/d2-survivors",
+  "discordInvite": "https://discord.gg/YOUR-INVITE",
+  "tipsPage": "https://tips.example/your-name",
+  "socialPage": "https://social.example/your-name",
+  "authorSite": "https://author.example",
+  "analyticsScript": "https://analytics.example/script.js",
+  "analyticsSiteId": "00000000-0000-4000-8000-000000000007",
+  "desktopAppId": "example.d2survivors.desktop",
+  "macSigningIdentity": "YOUR NAME (TEAMID1234)",
+  "macTeamId": "TEAMID1234",
+  "linearTeamId": "00000000-0000-4000-8000-000000000001",
+  "linearProjectId": "00000000-0000-4000-8000-000000000002",
+  "linearStateId": "00000000-0000-4000-8000-000000000003",
+  "linearReportLabelId": "00000000-0000-4000-8000-000000000004",
+  "linearBetaLabelId": "00000000-0000-4000-8000-000000000005",
+  "linearAppealLabelId": "00000000-0000-4000-8000-000000000006"
+}

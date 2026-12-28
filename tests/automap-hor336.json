@@ -1,0 +1,1807 @@
+[
+ [
+  {
+   "at": [
+    640,
+    400,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "stroke",
+     0,
+     0.405,
+     3,
+     "moveTo -106.667 60, lineTo -120 53.333, moveTo -120 53.333, lineTo -106.667 46.667, moveTo -93.333 66.667, lineTo -106.667 73.333, moveTo -106.667 73.333, lineTo -120 66.667, moveTo -120 66.667, lineTo -106.667 60, moveTo -66.667 66.667, lineTo -80 73.333, moveTo -80 73.333, lineTo -93.333 66.667, moveTo -40 66.667, lineTo -53.333 73.333, moveTo -53.333 73.333, lineTo -66.667 66.667, moveTo -13.333 66.667, lineTo -26.667 73.333, moveTo -26.667 73.333, lineTo -40 66.667, moveTo 13.333 66.667, lineTo 0 73.333, moveTo 0 73.333, lineTo -13.333 66.667, moveTo 40 66.667, lineTo 26.667 73.333, moveTo 26.667 73.333, lineTo 13.333 66.667, moveTo 66.667 66.667, lineTo 53.333 73.333, moveTo 53.333 73.333, lineTo 40 66.667, moveTo 106.667 46.667, lineTo 120 53.333, moveTo 120 53.333, lineTo 106.667 60, moveTo 93.333 66.667, lineTo 80 73.333, moveTo 80 73.333, lineTo 66.667 66.667, moveTo 106.667 60, lineTo 120 66.667, moveTo 120 66.667, lineTo 106.667 73.333, moveTo 106.667 73.333, lineTo 93.333 66.667"
+    ],
+    [
+     "stroke",
+     14210244,
+     0.9,
+     1,
+     "moveTo -106.667 60, lineTo -120 53.333, moveTo -120 53.333, lineTo -106.667 46.667, moveTo -93.333 66.667, lineTo -106.667 73.333, moveTo -106.667 73.333, lineTo -120 66.667, moveTo -120 66.667, lineTo -106.667 60, moveTo -66.667 66.667, lineTo -80 73.333, moveTo -80 73.333, lineTo -93.333 66.667, moveTo -40 66.667, lineTo -53.333 73.333, moveTo -53.333 73.333, lineTo -66.667 66.667, moveTo -13.333 66.667, lineTo -26.667 73.333, moveTo -26.667 73.333, lineTo -40 66.667, moveTo 13.333 66.667, lineTo 0 73.333, moveTo 0 73.333, lineTo -13.333 66.667, moveTo 40 66.667, lineTo 26.667 73.333, moveTo 26.667 73.333, lineTo 13.333 66.667, moveTo 66.667 66.667, lineTo 53.333 73.333, moveTo 53.333 73.333, lineTo 40 66.667, moveTo 106.667 46.667, lineTo 120 53.333, moveTo 120 53.333, lineTo 106.667 60, moveTo 93.333 66.667, lineTo 80 73.333, moveTo 80 73.333, lineTo 66.667 66.667, moveTo 106.667 60, lineTo 120 66.667, moveTo 120 66.667, lineTo 106.667 73.333, moveTo 106.667 73.333, lineTo 93.333 66.667"
+    ],
+    [
+     "stroke",
+     14210244,
+     0.45,
+     1,
+     "moveTo 93.333 66.667, poly -70,39,-68,40,-70,41,-72,40  [pixi.js:Matrix a=1 b=0 c=0 d=1 tx=0 ty=0]"
+    ]
+   ]
+  },
+  {
+   "at": [
+    640,
+    400,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "stroke",
+     0,
+     0.405,
+     3,
+     "moveTo 106.667 -60, lineTo 120 -53.333, moveTo 120 -53.333, lineTo 106.667 -46.667, moveTo 106.667 -46.667, lineTo 120 -40, moveTo 120 -40, lineTo 106.667 -33.333, moveTo 106.667 -33.333, lineTo 120 -26.667, moveTo 120 -26.667, lineTo 106.667 -20, moveTo 106.667 -20, lineTo 120 -13.333, moveTo 120 -13.333, lineTo 106.667 -6.667, moveTo 106.667 -6.667, lineTo 120 0, moveTo 120 0, lineTo 106.667 6.667, moveTo 106.667 6.667, lineTo 120 13.333, moveTo 120 13.333, lineTo 106.667 20, moveTo 106.667 20, lineTo 120 26.667, moveTo 120 26.667, lineTo 106.667 33.333, moveTo 106.667 33.333, lineTo 120 40, moveTo 120 40, lineTo 106.667 46.667"
+    ],
+    [
+     "stroke",
+     14210244,
+     0.9,
+     1,
+     "moveTo 106.667 -60, lineTo 120 -53.333, moveTo 120 -53.333, lineTo 106.667 -46.667, moveTo 106.667 -46.667, lineTo 120 -40, moveTo 120 -40, lineTo 106.667 -33.333, moveTo 106.667 -33.333, lineTo 120 -26.667, moveTo 120 -26.667, lineTo 106.667 -20, moveTo 106.667 -20, lineTo 120 -13.333, moveTo 120 -13.333, lineTo 106.667 -6.667, moveTo 106.667 -6.667, lineTo 120 0, moveTo 120 0, lineTo 106.667 6.667, moveTo 106.667 6.667, lineTo 120 13.333, moveTo 120 13.333, lineTo 106.667 20, moveTo 106.667 20, lineTo 120 26.667, moveTo 120 26.667, lineTo 106.667 33.333, moveTo 106.667 33.333, lineTo 120 40, moveTo 120 40, lineTo 106.667 46.667"
+    ],
+    [
+     "stroke",
+     14210244,
+     0.45,
+     1,
+     "moveTo 106.667 46.667, poly 83.33333333333333,14.166666666666664,88.33333333333333,16.666666666666664,83.33333333333333,19.166666666666664,78.33333333333333,16.666666666666664  [pixi.js:Matrix a=1 b=0 c=0 d=1 tx=0 ty=0]"
+    ]
+   ]
+  },
+  {
+   "at": [
+    640,
+    400,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "stroke",
+     0,
+     0.405,
+     3,
+     "moveTo -106.667 -46.667, lineTo -120 -53.333, moveTo -120 -53.333, lineTo -106.667 -60, moveTo -106.667 -33.333, lineTo -120 -40, moveTo -120 -40, lineTo -106.667 -46.667, moveTo -106.667 -20, lineTo -120 -26.667, moveTo -120 -26.667, lineTo -106.667 -33.333, moveTo -106.667 -6.667, lineTo -120 -13.333, moveTo -120 -13.333, lineTo -106.667 -20, moveTo -106.667 6.667, lineTo -120 0, moveTo -120 0, lineTo -106.667 -6.667, moveTo -106.667 20, lineTo -120 13.333, moveTo -120 13.333, lineTo -106.667 6.667, moveTo -106.667 33.333, lineTo -120 26.667, moveTo -120 26.667, lineTo -106.667 20, moveTo -106.667 46.667, lineTo -120 40, moveTo -120 40, lineTo -106.667 33.333"
+    ],
+    [
+     "stroke",
+     14210244,
+     0.9,
+     1,
+     "moveTo -106.667 -46.667, lineTo -120 -53.333, moveTo -120 -53.333, lineTo -106.667 -60, moveTo -106.667 -33.333, lineTo -120 -40, moveTo -120 -40, lineTo -106.667 -46.667, moveTo -106.667 -20, lineTo -120 -26.667, moveTo -120 -26.667, lineTo -106.667 -33.333, moveTo -106.667 -6.667, lineTo -120 -13.333, moveTo -120 -13.333, lineTo -106.667 -20, moveTo -106.667 6.667, lineTo -120 0, moveTo -120 0, lineTo -106.667 -6.667, moveTo -106.667 20, lineTo -120 13.333, moveTo -120 13.333, lineTo -106.667 6.667, moveTo -106.667 33.333, lineTo -120 26.667, moveTo -120 26.667, lineTo -106.667 20, moveTo -106.667 46.667, lineTo -120 40, moveTo -120 40, lineTo -106.667 33.333"
+    ]
+   ]
+  },
+  {
+   "at": [
+    640,
+    400,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "stroke",
+     0,
+     0.405,
+     3,
+     "moveTo -106.667 -73.333, lineTo -93.333 -66.667, moveTo -106.667 -60, lineTo -120 -66.667, moveTo -120 -66.667, lineTo -106.667 -73.333, moveTo -80 -73.333, lineTo -66.667 -66.667, moveTo -93.333 -66.667, lineTo -80 -73.333, moveTo -53.333 -73.333, lineTo -40 -66.667, moveTo -66.667 -66.667, lineTo -53.333 -73.333, moveTo -26.667 -73.333, lineTo -13.333 -66.667, moveTo -40 -66.667, lineTo -26.667 -73.333, moveTo 0 -73.333, lineTo 13.333 -66.667, moveTo -13.333 -66.667, lineTo 0 -73.333, moveTo 26.667 -73.333, lineTo 40 -66.667, moveTo 13.333 -66.667, lineTo 26.667 -73.333, moveTo 53.333 -73.333, lineTo 66.667 -66.667, moveTo 40 -66.667, lineTo 53.333 -73.333, moveTo 80 -73.333, lineTo 93.333 -66.667, moveTo 66.667 -66.667, lineTo 80 -73.333, moveTo 106.667 -73.333, lineTo 120 -66.667, moveTo 120 -66.667, lineTo 106.667 -60, moveTo 93.333 -66.667, lineTo 106.667 -73.333"
+    ],
+    [
+     "stroke",
+     14210244,
+     0.9,
+     1,
+     "moveTo -106.667 -73.333, lineTo -93.333 -66.667, moveTo -106.667 -60, lineTo -120 -66.667, moveTo -120 -66.667, lineTo -106.667 -73.333, moveTo -80 -73.333, lineTo -66.667 -66.667, moveTo -93.333 -66.667, lineTo -80 -73.333, moveTo -53.333 -73.333, lineTo -40 -66.667, moveTo -66.667 -66.667, lineTo -53.333 -73.333, moveTo -26.667 -73.333, lineTo -13.333 -66.667, moveTo -40 -66.667, lineTo -26.667 -73.333, moveTo 0 -73.333, lineTo 13.333 -66.667, moveTo -13.333 -66.667, lineTo 0 -73.333, moveTo 26.667 -73.333, lineTo 40 -66.667, moveTo 13.333 -66.667, lineTo 26.667 -73.333, moveTo 53.333 -73.333, lineTo 66.667 -66.667, moveTo 40 -66.667, lineTo 53.333 -73.333, moveTo 80 -73.333, lineTo 93.333 -66.667, moveTo 66.667 -66.667, lineTo 80 -73.333, moveTo 106.667 -73.333, lineTo 120 -66.667, moveTo 120 -66.667, lineTo 106.667 -60, moveTo 93.333 -66.667, lineTo 106.667 -73.333"
+    ]
+   ]
+  },
+  {
+   "at": [
+    640,
+    400,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "texture",
+     null,
+     null,
+     null,
+     ""
+    ],
+    [
+     "texture",
+     null,
+     null,
+     null,
+     ""
+    ],
+    [
+     "texture",
+     null,
+     null,
+     null,
+     ""
+    ],
+    [
+     "texture",
+     null,
+     null,
+     null,
+     ""
+    ],
+    [
+     "texture",
+     null,
+     null,
+     null,
+     ""
+    ],
+    [
+     "texture",
+     null,
+     null,
+     null,
+     ""
+    ]
+   ]
+  },
+  {
+   "at": [
+    640,
+    400,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "texture",
+     null,
+     null,
+     null,
+     ""
+    ],
+    [
+     "texture",
+     null,
+     null,
+     null,
+     ""
+    ]
+   ]
+  },
+  {
+   "at": [
+    640,
+    400,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "stroke",
+     0,
+     0.45,
+     3,
+     "moveTo -4 0, lineTo 4 0, moveTo 0 -4, lineTo 0 4"
+    ],
+    [
+     "stroke",
+     16777215,
+     1,
+     1,
+     "moveTo -4 0, lineTo 4 0, moveTo 0 -4, lineTo 0 4"
+    ]
+   ]
+  }
+ ],
+ [
+  {
+   "at": [
+    453,
+    331,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "stroke",
+     0,
+     0.405,
+     3,
+     "moveTo 213.333 100, lineTo 226.667 106.667, moveTo 226.667 106.667, lineTo 213.333 113.333, moveTo 213.333 113.333, lineTo 200 106.667"
+    ],
+    [
+     "stroke",
+     14210244,
+     0.9,
+     1,
+     "moveTo 213.333 100, lineTo 226.667 106.667, moveTo 226.667 106.667, lineTo 213.333 113.333, moveTo 213.333 113.333, lineTo 200 106.667"
+    ]
+   ]
+  },
+  {
+   "at": [
+    453,
+    331,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "stroke",
+     0,
+     0.405,
+     3,
+     "moveTo -106.667 60, lineTo -120 53.333, moveTo -120 53.333, lineTo -106.667 46.667, moveTo -93.333 66.667, lineTo -106.667 73.333, moveTo -106.667 73.333, lineTo -120 66.667, moveTo -120 66.667, lineTo -106.667 60, moveTo -66.667 66.667, lineTo -80 73.333, moveTo -80 73.333, lineTo -93.333 66.667, moveTo -40 66.667, lineTo -53.333 73.333, moveTo -53.333 73.333, lineTo -66.667 66.667, moveTo -13.333 66.667, lineTo -26.667 73.333, moveTo -26.667 73.333, lineTo -40 66.667, moveTo 0 73.333, lineTo -13.333 66.667, moveTo 13.333 80, lineTo 0 73.333, moveTo 13.333 93.333, lineTo 0 86.667, moveTo 0 86.667, lineTo 13.333 80, moveTo 13.333 106.667, lineTo 0 100, moveTo 0 100, lineTo 13.333 93.333, moveTo 40 106.667, lineTo 26.667 113.333, moveTo 26.667 113.333, lineTo 13.333 106.667, moveTo 66.667 106.667, lineTo 53.333 113.333, moveTo 53.333 113.333, lineTo 40 106.667, moveTo 93.333 106.667, lineTo 80 113.333, moveTo 80 113.333, lineTo 66.667 106.667, moveTo 120 106.667, lineTo 106.667 113.333, moveTo 106.667 113.333, lineTo 93.333 106.667, moveTo 146.667 106.667, lineTo 133.333 113.333, moveTo 133.333 113.333, lineTo 120 106.667, moveTo 173.333 106.667, lineTo 160 113.333, moveTo 160 113.333, lineTo 146.667 106.667, moveTo 200 106.667, lineTo 186.667 113.333, moveTo 186.667 113.333, lineTo 173.333 106.667"
+    ],
+    [
+     "stroke",
+     14210244,
+     0.9,
+     1,
+     "moveTo -106.667 60, lineTo -120 53.333, moveTo -120 53.333, lineTo -106.667 46.667, moveTo -93.333 66.667, lineTo -106.667 73.333, moveTo -106.667 73.333, lineTo -120 66.667, moveTo -120 66.667, lineTo -106.667 60, moveTo -66.667 66.667, lineTo -80 73.333, moveTo -80 73.333, lineTo -93.333 66.667, moveTo -40 66.667, lineTo -53.333 73.333, moveTo -53.333 73.333, lineTo -66.667 66.667, moveTo -13.333 66.667, lineTo -26.667 73.333, moveTo -26.667 73.333, lineTo -40 66.667, moveTo 0 73.333, lineTo -13.333 66.667, moveTo 13.333 80, lineTo 0 73.333, moveTo 13.333 93.333, lineTo 0 86.667, moveTo 0 86.667, lineTo 13.333 80, moveTo 13.333 106.667, lineTo 0 100, moveTo 0 100, lineTo 13.333 93.333, moveTo 40 106.667, lineTo 26.667 113.333, moveTo 26.667 113.333, lineTo 13.333 106.667, moveTo 66.667 106.667, lineTo 53.333 113.333, moveTo 53.333 113.333, lineTo 40 106.667, moveTo 93.333 106.667, lineTo 80 113.333, moveTo 80 113.333, lineTo 66.667 106.667, moveTo 120 106.667, lineTo 106.667 113.333, moveTo 106.667 113.333, lineTo 93.333 106.667, moveTo 146.667 106.667, lineTo 133.333 113.333, moveTo 133.333 113.333, lineTo 120 106.667, moveTo 173.333 106.667, lineTo 160 113.333, moveTo 160 113.333, lineTo 146.667 106.667, moveTo 200 106.667, lineTo 186.667 113.333, moveTo 186.667 113.333, lineTo 173.333 106.667"
+    ],
+    [
+     "stroke",
+     14210244,
+     0.45,
+     1,
+     "moveTo 173.333 106.667, poly -70,39,-68,40,-70,41,-72,40  [pixi.js:Matrix a=1 b=0 c=0 d=1 tx=0 ty=0]"
+    ]
+   ]
+  },
+  {
+   "at": [
+    453,
+    331,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "stroke",
+     0,
+     0.405,
+     3,
+     "moveTo 106.667 -60, lineTo 120 -53.333, moveTo 120 -53.333, lineTo 106.667 -46.667, moveTo 106.667 -46.667, lineTo 120 -40, moveTo 120 -40, lineTo 106.667 -33.333, moveTo 106.667 -33.333, lineTo 120 -26.667, moveTo 120 -26.667, lineTo 133.333 -20, moveTo 146.667 -26.667, lineTo 160 -20, moveTo 133.333 -20, lineTo 146.667 -26.667, moveTo 173.333 -26.667, lineTo 186.667 -20, moveTo 160 -20, lineTo 173.333 -26.667, moveTo 200 -26.667, lineTo 213.333 -20, moveTo 186.667 -20, lineTo 200 -26.667, moveTo 213.333 -20, lineTo 226.667 -13.333, moveTo 226.667 -13.333, lineTo 213.333 -6.667, moveTo 213.333 -6.667, lineTo 226.667 0, moveTo 226.667 0, lineTo 213.333 6.667, moveTo 213.333 6.667, lineTo 226.667 13.333, moveTo 226.667 13.333, lineTo 213.333 20, moveTo 213.333 20, lineTo 226.667 26.667, moveTo 226.667 26.667, lineTo 213.333 33.333, moveTo 213.333 33.333, lineTo 226.667 40, moveTo 226.667 40, lineTo 213.333 46.667, moveTo 213.333 46.667, lineTo 226.667 53.333, moveTo 226.667 53.333, lineTo 213.333 60, moveTo 213.333 60, lineTo 226.667 66.667, moveTo 226.667 66.667, lineTo 213.333 73.333, moveTo 213.333 73.333, lineTo 226.667 80, moveTo 226.667 80, lineTo 213.333 86.667, moveTo 213.333 86.667, lineTo 226.667 93.333, moveTo 226.667 93.333, lineTo 213.333 100"
+    ],
+    [
+     "stroke",
+     14210244,
+     0.9,
+     1,
+     "moveTo 106.667 -60, lineTo 120 -53.333, moveTo 120 -53.333, lineTo 106.667 -46.667, moveTo 106.667 -46.667, lineTo 120 -40, moveTo 120 -40, lineTo 106.667 -33.333, moveTo 106.667 -33.333, lineTo 120 -26.667, moveTo 120 -26.667, lineTo 133.333 -20, moveTo 146.667 -26.667, lineTo 160 -20, moveTo 133.333 -20, lineTo 146.667 -26.667, moveTo 173.333 -26.667, lineTo 186.667 -20, moveTo 160 -20, lineTo 173.333 -26.667, moveTo 200 -26.667, lineTo 213.333 -20, moveTo 186.667 -20, lineTo 200 -26.667, moveTo 213.333 -20, lineTo 226.667 -13.333, moveTo 226.667 -13.333, lineTo 213.333 -6.667, moveTo 213.333 -6.667, lineTo 226.667 0, moveTo 226.667 0, lineTo 213.333 6.667, moveTo 213.333 6.667, lineTo 226.667 13.333, moveTo 226.667 13.333, lineTo 213.333 20, moveTo 213.333 20, lineTo 226.667 26.667, moveTo 226.667 26.667, lineTo 213.333 33.333, moveTo 213.333 33.333, lineTo 226.667 40, moveTo 226.667 40, lineTo 213.333 46.667, moveTo 213.333 46.667, lineTo 226.667 53.333, moveTo 226.667 53.333, lineTo 213.333 60, moveTo 213.333 60, lineTo 226.667 66.667, moveTo 226.667 66.667, lineTo 213.333 73.333, moveTo 213.333 73.333, lineTo 226.667 80, moveTo 226.667 80, lineTo 213.333 86.667, moveTo 213.333 86.667, lineTo 226.667 93.333, moveTo 226.667 93.333, lineTo 213.333 100"
+    ],
+    [
+     "stroke",
+     0,
+     0.45,
+     3,
+     "moveTo 160 6.667, lineTo 173.333 13.333, moveTo 160 20, lineTo 146.667 13.333, moveTo 146.667 13.333, lineTo 160 6.667, moveTo 186.667 6.667, lineTo 200 13.333, moveTo 200 13.333, lineTo 186.667 20, moveTo 173.333 13.333, lineTo 186.667 6.667, moveTo 186.667 20, lineTo 173.333 26.667, moveTo 173.333 26.667, lineTo 160 20"
+    ],
+    [
+     "stroke",
+     14210244,
+     1,
+     1,
+     "moveTo 160 6.667, lineTo 173.333 13.333, moveTo 160 20, lineTo 146.667 13.333, moveTo 146.667 13.333, lineTo 160 6.667, moveTo 186.667 6.667, lineTo 200 13.333, moveTo 200 13.333, lineTo 186.667 20, moveTo 173.333 13.333, lineTo 186.667 6.667, moveTo 186.667 20, lineTo 173.333 26.667, moveTo 173.333 26.667, lineTo 160 20"
+    ],
+    [
+     "stroke",
+     14210244,
+     0.45,
+     1,
+     "moveTo 160 20, poly 83.33333333333333,14.166666666666664,88.33333333333333,16.666666666666664,83.33333333333333,19.166666666666664,78.33333333333333,16.666666666666664  [pixi.js:Matrix a=1 b=0 c=0 d=1 tx=0 ty=0]"
+    ]
+   ]
+  },
+  {
+   "at": [
+    453,
+    331,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "stroke",
+     0,
+     0.405,
+     3,
+     "moveTo -106.667 -46.667, lineTo -120 -53.333, moveTo -120 -53.333, lineTo -106.667 -60, moveTo -106.667 -33.333, lineTo -120 -40, moveTo -120 -40, lineTo -106.667 -46.667, moveTo -106.667 -20, lineTo -120 -26.667, moveTo -120 -26.667, lineTo -106.667 -33.333, moveTo -106.667 -6.667, lineTo -120 -13.333, moveTo -120 -13.333, lineTo -106.667 -20, moveTo -106.667 6.667, lineTo -120 0, moveTo -120 0, lineTo -106.667 -6.667, moveTo -106.667 20, lineTo -120 13.333, moveTo -120 13.333, lineTo -106.667 6.667, moveTo -106.667 33.333, lineTo -120 26.667, moveTo -120 26.667, lineTo -106.667 20, moveTo -106.667 46.667, lineTo -120 40, moveTo -120 40, lineTo -106.667 33.333"
+    ],
+    [
+     "stroke",
+     14210244,
+     0.9,
+     1,
+     "moveTo -106.667 -46.667, lineTo -120 -53.333, moveTo -120 -53.333, lineTo -106.667 -60, moveTo -106.667 -33.333, lineTo -120 -40, moveTo -120 -40, lineTo -106.667 -46.667, moveTo -106.667 -20, lineTo -120 -26.667, moveTo -120 -26.667, lineTo -106.667 -33.333, moveTo -106.667 -6.667, lineTo -120 -13.333, moveTo -120 -13.333, lineTo -106.667 -20, moveTo -106.667 6.667, lineTo -120 0, moveTo -120 0, lineTo -106.667 -6.667, moveTo -106.667 20, lineTo -120 13.333, moveTo -120 13.333, lineTo -106.667 6.667, moveTo -106.667 33.333, lineTo -120 26.667, moveTo -120 26.667, lineTo -106.667 20, moveTo -106.667 46.667, lineTo -120 40, moveTo -120 40, lineTo -106.667 33.333"
+    ]
+   ]
+  },
+  {
+   "at": [
+    453,
+    331,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "stroke",
+     0,
+     0.405,
+     3,
+     "moveTo -106.667 -73.333, lineTo -93.333 -66.667, moveTo -106.667 -60, lineTo -120 -66.667, moveTo -120 -66.667, lineTo -106.667 -73.333, moveTo -80 -73.333, lineTo -66.667 -66.667, moveTo -93.333 -66.667, lineTo -80 -73.333, moveTo -53.333 -73.333, lineTo -40 -66.667, moveTo -66.667 -66.667, lineTo -53.333 -73.333, moveTo -26.667 -73.333, lineTo -13.333 -66.667, moveTo -40 -66.667, lineTo -26.667 -73.333, moveTo 0 -73.333, lineTo 13.333 -66.667, moveTo -13.333 -66.667, lineTo 0 -73.333, moveTo 26.667 -73.333, lineTo 40 -66.667, moveTo 13.333 -66.667, lineTo 26.667 -73.333, moveTo 53.333 -73.333, lineTo 66.667 -66.667, moveTo 40 -66.667, lineTo 53.333 -73.333, moveTo 80 -73.333, lineTo 93.333 -66.667, moveTo 66.667 -66.667, lineTo 80 -73.333, moveTo 106.667 -73.333, lineTo 120 -66.667, moveTo 120 -66.667, lineTo 106.667 -60, moveTo 93.333 -66.667, lineTo 106.667 -73.333"
+    ],
+    [
+     "stroke",
+     14210244,
+     0.9,
+     1,
+     "moveTo -106.667 -73.333, lineTo -93.333 -66.667, moveTo -106.667 -60, lineTo -120 -66.667, moveTo -120 -66.667, lineTo -106.667 -73.333, moveTo -80 -73.333, lineTo -66.667 -66.667, moveTo -93.333 -66.667, lineTo -80 -73.333, moveTo -53.333 -73.333, lineTo -40 -66.667, moveTo -66.667 -66.667, lineTo -53.333 -73.333, moveTo -26.667 -73.333, lineTo -13.333 -66.667, moveTo -40 -66.667, lineTo -26.667 -73.333, moveTo 0 -73.333, lineTo 13.333 -66.667, moveTo -13.333 -66.667, lineTo 0 -73.333, moveTo 26.667 -73.333, lineTo 40 -66.667, moveTo 13.333 -66.667, lineTo 26.667 -73.333, moveTo 53.333 -73.333, lineTo 66.667 -66.667, moveTo 40 -66.667, lineTo 53.333 -73.333, moveTo 80 -73.333, lineTo 93.333 -66.667, moveTo 66.667 -66.667, lineTo 80 -73.333, moveTo 106.667 -73.333, lineTo 120 -66.667, moveTo 120 -66.667, lineTo 106.667 -60, moveTo 93.333 -66.667, lineTo 106.667 -73.333"
+    ]
+   ]
+  },
+  {
+   "at": [
+    453,
+    331,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "texture",
+     null,
+     null,
+     null,
+     ""
+    ],
+    [
+     "texture",
+     null,
+     null,
+     null,
+     ""
+    ],
+    [
+     "texture",
+     null,
+     null,
+     null,
+     ""
+    ],
+    [
+     "texture",
+     null,
+     null,
+     null,
+     ""
+    ],
+    [
+     "texture",
+     null,
+     null,
+     null,
+     ""
+    ],
+    [
+     "texture",
+     null,
+     null,
+     null,
+     ""
+    ]
+   ]
+  },
+  {
+   "at": [
+    453,
+    331,
+    1.6,
+    1.6
+   ],
+   "alpha": 0.689,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "texture",
+     null,
+     null,
+     null,
+     ""
+    ],
+    [
+     "texture",
+     null,
+     null,
+     null,
+     ""
+    ]
+   ]
+  },
+  {
+   "at": [
+    640,
+    400,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "stroke",
+     0,
+     0.45,
+     3,
+     "moveTo -4 0, lineTo 4 0, moveTo 0 -4, lineTo 0 4"
+    ],
+    [
+     "stroke",
+     16777215,
+     1,
+     1,
+     "moveTo -4 0, lineTo 4 0, moveTo 0 -4, lineTo 0 4"
+    ]
+   ]
+  }
+ ],
+ [
+  {
+   "at": [
+    267,
+    261,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "stroke",
+     0,
+     0.405,
+     3,
+     "moveTo 333.333 40, lineTo 346.667 46.667, moveTo 346.667 46.667, lineTo 333.333 53.333, moveTo 333.333 53.333, lineTo 346.667 60, moveTo 346.667 60, lineTo 333.333 66.667, moveTo 333.333 66.667, lineTo 346.667 73.333, moveTo 346.667 73.333, lineTo 333.333 80, moveTo 333.333 80, lineTo 346.667 86.667, moveTo 346.667 86.667, lineTo 333.333 93.333, moveTo 333.333 93.333, lineTo 346.667 100, moveTo 346.667 100, lineTo 333.333 106.667, moveTo 333.333 106.667, lineTo 346.667 113.333, moveTo 346.667 113.333, lineTo 333.333 120, moveTo 333.333 120, lineTo 346.667 126.667, moveTo 346.667 126.667, lineTo 333.333 133.333, moveTo 333.333 133.333, lineTo 346.667 140, moveTo 346.667 140, lineTo 333.333 146.667, moveTo 333.333 146.667, lineTo 346.667 153.333, moveTo 346.667 153.333, lineTo 333.333 160, moveTo 333.333 160, lineTo 320 153.333"
+    ],
+    [
+     "stroke",
+     14210244,
+     0.9,
+     1,
+     "moveTo 333.333 40, lineTo 346.667 46.667, moveTo 346.667 46.667, lineTo 333.333 53.333, moveTo 333.333 53.333, lineTo 346.667 60, moveTo 346.667 60, lineTo 333.333 66.667, moveTo 333.333 66.667, lineTo 346.667 73.333, moveTo 346.667 73.333, lineTo 333.333 80, moveTo 333.333 80, lineTo 346.667 86.667, moveTo 346.667 86.667, lineTo 333.333 93.333, moveTo 333.333 93.333, lineTo 346.667 100, moveTo 346.667 100, lineTo 333.333 106.667, moveTo 333.333 106.667, lineTo 346.667 113.333, moveTo 346.667 113.333, lineTo 333.333 120, moveTo 333.333 120, lineTo 346.667 126.667, moveTo 346.667 126.667, lineTo 333.333 133.333, moveTo 333.333 133.333, lineTo 346.667 140, moveTo 346.667 140, lineTo 333.333 146.667, moveTo 333.333 146.667, lineTo 346.667 153.333, moveTo 346.667 153.333, lineTo 333.333 160, moveTo 333.333 160, lineTo 320 153.333"
+    ]
+   ]
+  },
+  {
+   "at": [
+    267,
+    261,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "stroke",
+     0,
+     0.405,
+     3,
+     "moveTo 133.333 153.333, lineTo 120 146.667, moveTo 120 146.667, lineTo 133.333 140, moveTo 160 153.333, lineTo 146.667 160, moveTo 146.667 160, lineTo 133.333 153.333, moveTo 186.667 153.333, lineTo 173.333 160, moveTo 173.333 160, lineTo 160 153.333, moveTo 213.333 153.333, lineTo 200 160, moveTo 200 160, lineTo 186.667 153.333, moveTo 240 153.333, lineTo 226.667 160, moveTo 226.667 160, lineTo 213.333 153.333, moveTo 266.667 153.333, lineTo 253.333 160, moveTo 253.333 160, lineTo 240 153.333, moveTo 293.333 153.333, lineTo 280 160, moveTo 280 160, lineTo 266.667 153.333, moveTo 320 153.333, lineTo 306.667 160, moveTo 306.667 160, lineTo 293.333 153.333"
+    ],
+    [
+     "stroke",
+     14210244,
+     0.9,
+     1,
+     "moveTo 133.333 153.333, lineTo 120 146.667, moveTo 120 146.667, lineTo 133.333 140, moveTo 160 153.333, lineTo 146.667 160, moveTo 146.667 160, lineTo 133.333 153.333, moveTo 186.667 153.333, lineTo 173.333 160, moveTo 173.333 160, lineTo 160 153.333, moveTo 213.333 153.333, lineTo 200 160, moveTo 200 160, lineTo 186.667 153.333, moveTo 240 153.333, lineTo 226.667 160, moveTo 226.667 160, lineTo 213.333 153.333, moveTo 266.667 153.333, lineTo 253.333 160, moveTo 253.333 160, lineTo 240 153.333, moveTo 293.333 153.333, lineTo 280 160, moveTo 280 160, lineTo 266.667 153.333, moveTo 320 153.333, lineTo 306.667 160, moveTo 306.667 160, lineTo 293.333 153.333"
+    ]
+   ]
+  },
+  {
+   "at": [
+    267,
+    261,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "stroke",
+     0,
+     0.405,
+     3,
+     "moveTo -106.667 60, lineTo -120 53.333, moveTo -120 53.333, lineTo -106.667 46.667, moveTo -93.333 66.667, lineTo -106.667 73.333, moveTo -106.667 73.333, lineTo -120 66.667, moveTo -120 66.667, lineTo -106.667 60, moveTo -66.667 66.667, lineTo -80 73.333, moveTo -80 73.333, lineTo -93.333 66.667, moveTo -40 66.667, lineTo -53.333 73.333, moveTo -53.333 73.333, lineTo -66.667 66.667, moveTo -13.333 66.667, lineTo -26.667 73.333, moveTo -26.667 73.333, lineTo -40 66.667, moveTo 0 73.333, lineTo -13.333 66.667, moveTo 13.333 80, lineTo 0 73.333, moveTo 13.333 93.333, lineTo 0 86.667, moveTo 0 86.667, lineTo 13.333 80, moveTo 13.333 106.667, lineTo 0 100, moveTo 0 100, lineTo 13.333 93.333, moveTo 40 106.667, lineTo 26.667 113.333, moveTo 26.667 113.333, lineTo 13.333 106.667, moveTo 66.667 106.667, lineTo 53.333 113.333, moveTo 53.333 113.333, lineTo 40 106.667, moveTo 93.333 106.667, lineTo 80 113.333, moveTo 80 113.333, lineTo 66.667 106.667, moveTo 120 106.667, lineTo 106.667 113.333, moveTo 106.667 113.333, lineTo 93.333 106.667, moveTo 133.333 113.333, lineTo 120 106.667, moveTo 133.333 126.667, lineTo 120 120, moveTo 120 120, lineTo 133.333 113.333, moveTo 133.333 140, lineTo 120 133.333, moveTo 120 133.333, lineTo 133.333 126.667"
+    ],
+    [
+     "stroke",
+     14210244,
+     0.9,
+     1,
+     "moveTo -106.667 60, lineTo -120 53.333, moveTo -120 53.333, lineTo -106.667 46.667, moveTo -93.333 66.667, lineTo -106.667 73.333, moveTo -106.667 73.333, lineTo -120 66.667, moveTo -120 66.667, lineTo -106.667 60, moveTo -66.667 66.667, lineTo -80 73.333, moveTo -80 73.333, lineTo -93.333 66.667, moveTo -40 66.667, lineTo -53.333 73.333, moveTo -53.333 73.333, lineTo -66.667 66.667, moveTo -13.333 66.667, lineTo -26.667 73.333, moveTo -26.667 73.333, lineTo -40 66.667, moveTo 0 73.333, lineTo -13.333 66.667, moveTo 13.333 80, lineTo 0 73.333, moveTo 13.333 93.333, lineTo 0 86.667, moveTo 0 86.667, lineTo 13.333 80, moveTo 13.333 106.667, lineTo 0 100, moveTo 0 100, lineTo 13.333 93.333, moveTo 40 106.667, lineTo 26.667 113.333, moveTo 26.667 113.333, lineTo 13.333 106.667, moveTo 66.667 106.667, lineTo 53.333 113.333, moveTo 53.333 113.333, lineTo 40 106.667, moveTo 93.333 106.667, lineTo 80 113.333, moveTo 80 113.333, lineTo 66.667 106.667, moveTo 120 106.667, lineTo 106.667 113.333, moveTo 106.667 113.333, lineTo 93.333 106.667, moveTo 133.333 113.333, lineTo 120 106.667, moveTo 133.333 126.667, lineTo 120 120, moveTo 120 120, lineTo 133.333 113.333, moveTo 133.333 140, lineTo 120 133.333, moveTo 120 133.333, lineTo 133.333 126.667"
+    ],
+    [
+     "stroke",
+     14210244,
+     0.45,
+     1,
+     "moveTo 133.333 126.667, poly -70,39,-68,40,-70,41,-72,40  [pixi.js:Matrix a=1 b=0 c=0 d=1 tx=0 ty=0]"
+    ]
+   ]
+  },
+  {
+   "at": [
+    267,
+    261,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "stroke",
+     0,
+     0.405,
+     3,
+     "moveTo 106.667 -60, lineTo 120 -53.333, moveTo 120 -53.333, lineTo 106.667 -46.667, moveTo 106.667 -46.667, lineTo 120 -40, moveTo 120 -40, lineTo 106.667 -33.333, moveTo 106.667 -33.333, lineTo 120 -26.667, moveTo 120 -26.667, lineTo 133.333 -20, moveTo 146.667 -26.667, lineTo 160 -20, moveTo 133.333 -20, lineTo 146.667 -26.667, moveTo 173.333 -26.667, lineTo 186.667 -20, moveTo 160 -20, lineTo 173.333 -26.667, moveTo 200 -26.667, lineTo 213.333 -20, moveTo 186.667 -20, lineTo 200 -26.667, moveTo 213.333 -20, lineTo 226.667 -13.333, moveTo 226.667 -13.333, lineTo 213.333 -6.667, moveTo 213.333 -6.667, lineTo 226.667 0, moveTo 226.667 0, lineTo 213.333 6.667, moveTo 213.333 6.667, lineTo 226.667 13.333, moveTo 226.667 13.333, lineTo 240 20, moveTo 253.333 13.333, lineTo 266.667 20, moveTo 240 20, lineTo 253.333 13.333, moveTo 280 13.333, lineTo 293.333 20, moveTo 266.667 20, lineTo 280 13.333, moveTo 306.667 13.333, lineTo 320 20, moveTo 293.333 20, lineTo 306.667 13.333, moveTo 333.333 13.333, lineTo 346.667 20, moveTo 346.667 20, lineTo 333.333 26.667, moveTo 320 20, lineTo 333.333 13.333, moveTo 333.333 26.667, lineTo 346.667 33.333, moveTo 346.667 33.333, lineTo 333.333 40"
+    ],
+    [
+     "stroke",
+     14210244,
+     0.9,
+     1,
+     "moveTo 106.667 -60, lineTo 120 -53.333, moveTo 120 -53.333, lineTo 106.667 -46.667, moveTo 106.667 -46.667, lineTo 120 -40, moveTo 120 -40, lineTo 106.667 -33.333, moveTo 106.667 -33.333, lineTo 120 -26.667, moveTo 120 -26.667, lineTo 133.333 -20, moveTo 146.667 -26.667, lineTo 160 -20, moveTo 133.333 -20, lineTo 146.667 -26.667, moveTo 173.333 -26.667, lineTo 186.667 -20, moveTo 160 -20, lineTo 173.333 -26.667, moveTo 200 -26.667, lineTo 213.333 -20, moveTo 186.667 -20, lineTo 200 -26.667, moveTo 213.333 -20, lineTo 226.667 -13.333, moveTo 226.667 -13.333, lineTo 213.333 -6.667, moveTo 213.333 -6.667, lineTo 226.667 0, moveTo 226.667 0, lineTo 213.333 6.667, moveTo 213.333 6.667, lineTo 226.667 13.333, moveTo 226.667 13.333, lineTo 240 20, moveTo 253.333 13.333, lineTo 266.667 20, moveTo 240 20, lineTo 253.333 13.333, moveTo 280 13.333, lineTo 293.333 20, moveTo 266.667 20, lineTo 280 13.333, moveTo 306.667 13.333, lineTo 320 20, moveTo 293.333 20, lineTo 306.667 13.333, moveTo 333.333 13.333, lineTo 346.667 20, moveTo 346.667 20, lineTo 333.333 26.667, moveTo 320 20, lineTo 333.333 13.333, moveTo 333.333 26.667, lineTo 346.667 33.333, moveTo 346.667 33.333, lineTo 333.333 40"
+    ],
+    [
+     "stroke",
+     0,
+     0.45,
+     3,
+     "moveTo 160 6.667, lineTo 173.333 13.333, moveTo 160 20, lineTo 146.667 13.333, moveTo 146.667 13.333, lineTo 160 6.667, moveTo 186.667 6.667, lineTo 200 13.333, moveTo 200 13.333, lineTo 186.667 20, moveTo 173.333 13.333, lineTo 186.667 6.667, moveTo 186.667 20, lineTo 173.333 26.667, moveTo 173.333 26.667, lineTo 160 20"
+    ],
+    [
+     "stroke",
+     14210244,
+     1,
+     1,
+     "moveTo 160 6.667, lineTo 173.333 13.333, moveTo 160 20, lineTo 146.667 13.333, moveTo 146.667 13.333, lineTo 160 6.667, moveTo 186.667 6.667, lineTo 200 13.333, moveTo 200 13.333, lineTo 186.667 20, moveTo 173.333 13.333, lineTo 186.667 6.667, moveTo 186.667 20, lineTo 173.333 26.667, moveTo 173.333 26.667, lineTo 160 20"
+    ],
+    [
+     "stroke",
+     14210244,
+     0.45,
+     1,
+     "moveTo 160 20, poly 83.33333333333333,14.166666666666664,88.33333333333333,16.666666666666664,83.33333333333333,19.166666666666664,78.33333333333333,16.666666666666664  [pixi.js:Matrix a=1 b=0 c=0 d=1 tx=0 ty=0]"
+    ]
+   ]
+  },
+  {
+   "at": [
+    267,
+    261,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "stroke",
+     0,
+     0.405,
+     3,
+     "moveTo -106.667 -46.667, lineTo -120 -53.333, moveTo -120 -53.333, lineTo -106.667 -60, moveTo -106.667 -33.333, lineTo -120 -40, moveTo -120 -40, lineTo -106.667 -46.667, moveTo -106.667 -20, lineTo -120 -26.667, moveTo -120 -26.667, lineTo -106.667 -33.333, moveTo -106.667 -6.667, lineTo -120 -13.333, moveTo -120 -13.333, lineTo -106.667 -20, moveTo -106.667 6.667, lineTo -120 0, moveTo -120 0, lineTo -106.667 -6.667, moveTo -106.667 20, lineTo -120 13.333, moveTo -120 13.333, lineTo -106.667 6.667, moveTo -106.667 33.333, lineTo -120 26.667, moveTo -120 26.667, lineTo -106.667 20, moveTo -106.667 46.667, lineTo -120 40, moveTo -120 40, lineTo -106.667 33.333"
+    ],
+    [
+     "stroke",
+     14210244,
+     0.9,
+     1,
+     "moveTo -106.667 -46.667, lineTo -120 -53.333, moveTo -120 -53.333, lineTo -106.667 -60, moveTo -106.667 -33.333, lineTo -120 -40, moveTo -120 -40, lineTo -106.667 -46.667, moveTo -106.667 -20, lineTo -120 -26.667, moveTo -120 -26.667, lineTo -106.667 -33.333, moveTo -106.667 -6.667, lineTo -120 -13.333, moveTo -120 -13.333, lineTo -106.667 -20, moveTo -106.667 6.667, lineTo -120 0, moveTo -120 0, lineTo -106.667 -6.667, moveTo -106.667 20, lineTo -120 13.333, moveTo -120 13.333, lineTo -106.667 6.667, moveTo -106.667 33.333, lineTo -120 26.667, moveTo -120 26.667, lineTo -106.667 20, moveTo -106.667 46.667, lineTo -120 40, moveTo -120 40, lineTo -106.667 33.333"
+    ]
+   ]
+  },
+  {
+   "at": [
+    267,
+    261,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "stroke",
+     0,
+     0.405,
+     3,
+     "moveTo -106.667 -73.333, lineTo -93.333 -66.667, moveTo -106.667 -60, lineTo -120 -66.667, moveTo -120 -66.667, lineTo -106.667 -73.333, moveTo -80 -73.333, lineTo -66.667 -66.667, moveTo -93.333 -66.667, lineTo -80 -73.333, moveTo -53.333 -73.333, lineTo -40 -66.667, moveTo -66.667 -66.667, lineTo -53.333 -73.333, moveTo -26.667 -73.333, lineTo -13.333 -66.667, moveTo -40 -66.667, lineTo -26.667 -73.333, moveTo 0 -73.333, lineTo 13.333 -66.667, moveTo -13.333 -66.667, lineTo 0 -73.333, moveTo 26.667 -73.333, lineTo 40 -66.667, moveTo 13.333 -66.667, lineTo 26.667 -73.333, moveTo 53.333 -73.333, lineTo 66.667 -66.667, moveTo 40 -66.667, lineTo 53.333 -73.333, moveTo 80 -73.333, lineTo 93.333 -66.667, moveTo 66.667 -66.667, lineTo 80 -73.333, moveTo 106.667 -73.333, lineTo 120 -66.667, moveTo 120 -66.667, lineTo 106.667 -60, moveTo 93.333 -66.667, lineTo 106.667 -73.333"
+    ],
+    [
+     "stroke",
+     14210244,
+     0.9,
+     1,
+     "moveTo -106.667 -73.333, lineTo -93.333 -66.667, moveTo -106.667 -60, lineTo -120 -66.667, moveTo -120 -66.667, lineTo -106.667 -73.333, moveTo -80 -73.333, lineTo -66.667 -66.667, moveTo -93.333 -66.667, lineTo -80 -73.333, moveTo -53.333 -73.333, lineTo -40 -66.667, moveTo -66.667 -66.667, lineTo -53.333 -73.333, moveTo -26.667 -73.333, lineTo -13.333 -66.667, moveTo -40 -66.667, lineTo -26.667 -73.333, moveTo 0 -73.333, lineTo 13.333 -66.667, moveTo -13.333 -66.667, lineTo 0 -73.333, moveTo 26.667 -73.333, lineTo 40 -66.667, moveTo 13.333 -66.667, lineTo 26.667 -73.333, moveTo 53.333 -73.333, lineTo 66.667 -66.667, moveTo 40 -66.667, lineTo 53.333 -73.333, moveTo 80 -73.333, lineTo 93.333 -66.667, moveTo 66.667 -66.667, lineTo 80 -73.333, moveTo 106.667 -73.333, lineTo 120 -66.667, moveTo 120 -66.667, lineTo 106.667 -60, moveTo 93.333 -66.667, lineTo 106.667 -73.333"
+    ]
+   ]
+  },
+  {
+   "at": [
+    267,
+    261,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "texture",
+     null,
+     null,
+     null,
+     ""
+    ],
+    [
+     "texture",
+     null,
+     null,
+     null,
+     ""
+    ],
+    [
+     "texture",
+     null,
+     null,
+     null,
+     ""
+    ],
+    [
+     "texture",
+     null,
+     null,
+     null,
+     ""
+    ],
+    [
+     "texture",
+     null,
+     null,
+     null,
+     ""
+    ],
+    [
+     "texture",
+     null,
+     null,
+     null,
+     ""
+    ]
+   ]
+  },
+  {
+   "at": [
+    267,
+    261,
+    1.6,
+    1.6
+   ],
+   "alpha": 0.616,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "texture",
+     null,
+     null,
+     null,
+     ""
+    ],
+    [
+     "texture",
+     null,
+     null,
+     null,
+     ""
+    ]
+   ]
+  },
+  {
+   "at": [
+    640,
+    400,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "stroke",
+     0,
+     0.45,
+     3,
+     "moveTo -4 0, lineTo 4 0, moveTo 0 -4, lineTo 0 4"
+    ],
+    [
+     "stroke",
+     16777215,
+     1,
+     1,
+     "moveTo -4 0, lineTo 4 0, moveTo 0 -4, lineTo 0 4"
+    ]
+   ]
+  }
+ ],
+ [
+  {
+   "at": [
+    80,
+    192,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "stroke",
+     0,
+     0.405,
+     3,
+     "moveTo 333.333 40, lineTo 346.667 46.667, moveTo 346.667 46.667, lineTo 333.333 53.333, moveTo 333.333 53.333, lineTo 346.667 60, moveTo 346.667 60, lineTo 360 66.667, moveTo 373.333 60, lineTo 386.667 66.667, moveTo 360 66.667, lineTo 373.333 60, moveTo 400 60, lineTo 413.333 66.667, moveTo 386.667 66.667, lineTo 400 60, moveTo 426.667 60, lineTo 440 66.667, moveTo 413.333 66.667, lineTo 426.667 60, moveTo 453.333 60, lineTo 466.667 66.667, moveTo 466.667 66.667, lineTo 453.333 73.333, moveTo 440 66.667, lineTo 453.333 60, moveTo 453.333 73.333, lineTo 466.667 80, moveTo 466.667 80, lineTo 453.333 86.667, moveTo 453.333 86.667, lineTo 466.667 93.333, moveTo 466.667 93.333, lineTo 453.333 100, moveTo 453.333 100, lineTo 466.667 106.667, moveTo 466.667 106.667, lineTo 453.333 113.333, moveTo 453.333 113.333, lineTo 466.667 120, moveTo 466.667 120, lineTo 453.333 126.667, moveTo 453.333 126.667, lineTo 466.667 133.333, moveTo 466.667 133.333, lineTo 453.333 140, moveTo 453.333 140, lineTo 466.667 146.667, moveTo 466.667 146.667, lineTo 453.333 153.333, moveTo 453.333 153.333, lineTo 466.667 160, moveTo 466.667 160, lineTo 453.333 166.667, moveTo 453.333 166.667, lineTo 466.667 173.333, moveTo 466.667 173.333, lineTo 453.333 180, moveTo 426.667 193.333, lineTo 413.333 200, moveTo 413.333 200, lineTo 400 193.333, moveTo 453.333 180, lineTo 466.667 186.667, moveTo 466.667 186.667, lineTo 453.333 193.333, moveTo 453.333 193.333, lineTo 440 200, moveTo 440 200, lineTo 426.667 193.333"
+    ],
+    [
+     "stroke",
+     14210244,
+     0.9,
+     1,
+     "moveTo 333.333 40, lineTo 346.667 46.667, moveTo 346.667 46.667, lineTo 333.333 53.333, moveTo 333.333 53.333, lineTo 346.667 60, moveTo 346.667 60, lineTo 360 66.667, moveTo 373.333 60, lineTo 386.667 66.667, moveTo 360 66.667, lineTo 373.333 60, moveTo 400 60, lineTo 413.333 66.667, moveTo 386.667 66.667, lineTo 400 60, moveTo 426.667 60, lineTo 440 66.667, moveTo 413.333 66.667, lineTo 426.667 60, moveTo 453.333 60, lineTo 466.667 66.667, moveTo 466.667 66.667, lineTo 453.333 73.333, moveTo 440 66.667, lineTo 453.333 60, moveTo 453.333 73.333, lineTo 466.667 80, moveTo 466.667 80, lineTo 453.333 86.667, moveTo 453.333 86.667, lineTo 466.667 93.333, moveTo 466.667 93.333, lineTo 453.333 100, moveTo 453.333 100, lineTo 466.667 106.667, moveTo 466.667 106.667, lineTo 453.333 113.333, moveTo 453.333 113.333, lineTo 466.667 120, moveTo 466.667 120, lineTo 453.333 126.667, moveTo 453.333 126.667, lineTo 466.667 133.333, moveTo 466.667 133.333, lineTo 453.333 140, moveTo 453.333 140, lineTo 466.667 146.667, moveTo 466.667 146.667, lineTo 453.333 153.333, moveTo 453.333 153.333, lineTo 466.667 160, moveTo 466.667 160, lineTo 453.333 166.667, moveTo 453.333 166.667, lineTo 466.667 173.333, moveTo 466.667 173.333, lineTo 453.333 180, moveTo 426.667 193.333, lineTo 413.333 200, moveTo 413.333 200, lineTo 400 193.333, moveTo 453.333 180, lineTo 466.667 186.667, moveTo 466.667 186.667, lineTo 453.333 193.333, moveTo 453.333 193.333, lineTo 440 200, moveTo 440 200, lineTo 426.667 193.333"
+    ]
+   ]
+  },
+  {
+   "at": [
+    80,
+    192,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "stroke",
+     0,
+     0.405,
+     3,
+     "moveTo 133.333 153.333, lineTo 120 146.667, moveTo 120 146.667, lineTo 133.333 140, moveTo 160 153.333, lineTo 146.667 160, moveTo 146.667 160, lineTo 133.333 153.333, moveTo 186.667 153.333, lineTo 173.333 160, moveTo 173.333 160, lineTo 160 153.333, moveTo 213.333 153.333, lineTo 200 160, moveTo 200 160, lineTo 186.667 153.333, moveTo 240 153.333, lineTo 226.667 160, moveTo 226.667 160, lineTo 213.333 153.333, moveTo 253.333 160, lineTo 240 153.333, moveTo 253.333 173.333, lineTo 240 166.667, moveTo 240 166.667, lineTo 253.333 160, moveTo 253.333 186.667, lineTo 240 180, moveTo 240 180, lineTo 253.333 173.333, moveTo 266.667 193.333, lineTo 253.333 200, moveTo 253.333 200, lineTo 240 193.333, moveTo 240 193.333, lineTo 253.333 186.667, moveTo 293.333 193.333, lineTo 280 200, moveTo 280 200, lineTo 266.667 193.333, moveTo 320 193.333, lineTo 306.667 200, moveTo 306.667 200, lineTo 293.333 193.333, moveTo 346.667 193.333, lineTo 333.333 200, moveTo 333.333 200, lineTo 320 193.333, moveTo 373.333 193.333, lineTo 360 200, moveTo 360 200, lineTo 346.667 193.333, moveTo 400 193.333, lineTo 386.667 200, moveTo 386.667 200, lineTo 373.333 193.333"
+    ],
+    [
+     "stroke",
+     14210244,
+     0.9,
+     1,
+     "moveTo 133.333 153.333, lineTo 120 146.667, moveTo 120 146.667, lineTo 133.333 140, moveTo 160 153.333, lineTo 146.667 160, moveTo 146.667 160, lineTo 133.333 153.333, moveTo 186.667 153.333, lineTo 173.333 160, moveTo 173.333 160, lineTo 160 153.333, moveTo 213.333 153.333, lineTo 200 160, moveTo 200 160, lineTo 186.667 153.333, moveTo 240 153.333, lineTo 226.667 160, moveTo 226.667 160, lineTo 213.333 153.333, moveTo 253.333 160, lineTo 240 153.333, moveTo 253.333 173.333, lineTo 240 166.667, moveTo 240 166.667, lineTo 253.333 160, moveTo 253.333 186.667, lineTo 240 180, moveTo 240 180, lineTo 253.333 173.333, moveTo 266.667 193.333, lineTo 253.333 200, moveTo 253.333 200, lineTo 240 193.333, moveTo 240 193.333, lineTo 253.333 186.667, moveTo 293.333 193.333, lineTo 280 200, moveTo 280 200, lineTo 266.667 193.333, moveTo 320 193.333, lineTo 306.667 200, moveTo 306.667 200, lineTo 293.333 193.333, moveTo 346.667 193.333, lineTo 333.333 200, moveTo 333.333 200, lineTo 320 193.333, moveTo 373.333 193.333, lineTo 360 200, moveTo 360 200, lineTo 346.667 193.333, moveTo 400 193.333, lineTo 386.667 200, moveTo 386.667 200, lineTo 373.333 193.333"
+    ]
+   ]
+  },
+  {
+   "at": [
+    80,
+    192,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "stroke",
+     0,
+     0.405,
+     3,
+     "moveTo -106.667 60, lineTo -120 53.333, moveTo -120 53.333, lineTo -106.667 46.667, moveTo -93.333 66.667, lineTo -106.667 73.333, moveTo -106.667 73.333, lineTo -120 66.667, moveTo -120 66.667, lineTo -106.667 60, moveTo -66.667 66.667, lineTo -80 73.333, moveTo -80 73.333, lineTo -93.333 66.667, moveTo -40 66.667, lineTo -53.333 73.333, moveTo -53.333 73.333, lineTo -66.667 66.667, moveTo -13.333 66.667, lineTo -26.667 73.333, moveTo -26.667 73.333, lineTo -40 66.667, moveTo 0 73.333, lineTo -13.333 66.667, moveTo 13.333 80, lineTo 0 73.333, moveTo 13.333 93.333, lineTo 0 86.667, moveTo 0 86.667, lineTo 13.333 80, moveTo 13.333 106.667, lineTo 0 100, moveTo 0 100, lineTo 13.333 93.333, moveTo 40 106.667, lineTo 26.667 113.333, moveTo 26.667 113.333, lineTo 13.333 106.667, moveTo 66.667 106.667, lineTo 53.333 113.333, moveTo 53.333 113.333, lineTo 40 106.667, moveTo 93.333 106.667, lineTo 80 113.333, moveTo 80 113.333, lineTo 66.667 106.667, moveTo 120 106.667, lineTo 106.667 113.333, moveTo 106.667 113.333, lineTo 93.333 106.667, moveTo 133.333 113.333, lineTo 120 106.667, moveTo 133.333 126.667, lineTo 120 120, moveTo 120 120, lineTo 133.333 113.333, moveTo 133.333 140, lineTo 120 133.333, moveTo 120 133.333, lineTo 133.333 126.667"
+    ],
+    [
+     "stroke",
+     14210244,
+     0.9,
+     1,
+     "moveTo -106.667 60, lineTo -120 53.333, moveTo -120 53.333, lineTo -106.667 46.667, moveTo -93.333 66.667, lineTo -106.667 73.333, moveTo -106.667 73.333, lineTo -120 66.667, moveTo -120 66.667, lineTo -106.667 60, moveTo -66.667 66.667, lineTo -80 73.333, moveTo -80 73.333, lineTo -93.333 66.667, moveTo -40 66.667, lineTo -53.333 73.333, moveTo -53.333 73.333, lineTo -66.667 66.667, moveTo -13.333 66.667, lineTo -26.667 73.333, moveTo -26.667 73.333, lineTo -40 66.667, moveTo 0 73.333, lineTo -13.333 66.667, moveTo 13.333 80, lineTo 0 73.333, moveTo 13.333 93.333, lineTo 0 86.667, moveTo 0 86.667, lineTo 13.333 80, moveTo 13.333 106.667, lineTo 0 100, moveTo 0 100, lineTo 13.333 93.333, moveTo 40 106.667, lineTo 26.667 113.333, moveTo 26.667 113.333, lineTo 13.333 106.667, moveTo 66.667 106.667, lineTo 53.333 113.333, moveTo 53.333 113.333, lineTo 40 106.667, moveTo 93.333 106.667, lineTo 80 113.333, moveTo 80 113.333, lineTo 66.667 106.667, moveTo 120 106.667, lineTo 106.667 113.333, moveTo 106.667 113.333, lineTo 93.333 106.667, moveTo 133.333 113.333, lineTo 120 106.667, moveTo 133.333 126.667, lineTo 120 120, moveTo 120 120, lineTo 133.333 113.333, moveTo 133.333 140, lineTo 120 133.333, moveTo 120 133.333, lineTo 133.333 126.667"
+    ],
+    [
+     "stroke",
+     14210244,
+     0.45,
+     1,
+     "moveTo 133.333 126.667, poly -70,39,-68,40,-70,41,-72,40  [pixi.js:Matrix a=1 b=0 c=0 d=1 tx=0 ty=0]"
+    ]
+   ]
+  },
+  {
+   "at": [
+    80,
+    192,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "stroke",
+     0,
+     0.405,
+     3,
+     "moveTo 106.667 -60, lineTo 120 -53.333, moveTo 120 -53.333, lineTo 106.667 -46.667, moveTo 106.667 -46.667, lineTo 120 -40, moveTo 120 -40, lineTo 106.667 -33.333, moveTo 106.667 -33.333, lineTo 120 -26.667, moveTo 120 -26.667, lineTo 133.333 -20, moveTo 146.667 -26.667, lineTo 160 -20, moveTo 133.333 -20, lineTo 146.667 -26.667, moveTo 173.333 -26.667, lineTo 186.667 -20, moveTo 160 -20, lineTo 173.333 -26.667, moveTo 200 -26.667, lineTo 213.333 -20, moveTo 186.667 -20, lineTo 200 -26.667, moveTo 213.333 -20, lineTo 226.667 -13.333, moveTo 226.667 -13.333, lineTo 213.333 -6.667, moveTo 213.333 -6.667, lineTo 226.667 0, moveTo 226.667 0, lineTo 213.333 6.667, moveTo 213.333 6.667, lineTo 226.667 13.333, moveTo 226.667 13.333, lineTo 240 20, moveTo 253.333 13.333, lineTo 266.667 20, moveTo 240 20, lineTo 253.333 13.333, moveTo 280 13.333, lineTo 293.333 20, moveTo 266.667 20, lineTo 280 13.333, moveTo 306.667 13.333, lineTo 320 20, moveTo 293.333 20, lineTo 306.667 13.333, moveTo 333.333 13.333, lineTo 346.667 20, moveTo 346.667 20, lineTo 333.333 26.667, moveTo 320 20, lineTo 333.333 13.333, moveTo 333.333 26.667, lineTo 346.667 33.333, moveTo 346.667 33.333, lineTo 333.333 40"
+    ],
+    [
+     "stroke",
+     14210244,
+     0.9,
+     1,
+     "moveTo 106.667 -60, lineTo 120 -53.333, moveTo 120 -53.333, lineTo 106.667 -46.667, moveTo 106.667 -46.667, lineTo 120 -40, moveTo 120 -40, lineTo 106.667 -33.333, moveTo 106.667 -33.333, lineTo 120 -26.667, moveTo 120 -26.667, lineTo 133.333 -20, moveTo 146.667 -26.667, lineTo 160 -20, moveTo 133.333 -20, lineTo 146.667 -26.667, moveTo 173.333 -26.667, lineTo 186.667 -20, moveTo 160 -20, lineTo 173.333 -26.667, moveTo 200 -26.667, lineTo 213.333 -20, moveTo 186.667 -20, lineTo 200 -26.667, moveTo 213.333 -20, lineTo 226.667 -13.333, moveTo 226.667 -13.333, lineTo 213.333 -6.667, moveTo 213.333 -6.667, lineTo 226.667 0, moveTo 226.667 0, lineTo 213.333 6.667, moveTo 213.333 6.667, lineTo 226.667 13.333, moveTo 226.667 13.333, lineTo 240 20, moveTo 253.333 13.333, lineTo 266.667 20, moveTo 240 20, lineTo 253.333 13.333, moveTo 280 13.333, lineTo 293.333 20, moveTo 266.667 20, lineTo 280 13.333, moveTo 306.667 13.333, lineTo 320 20, moveTo 293.333 20, lineTo 306.667 13.333, moveTo 333.333 13.333, lineTo 346.667 20, moveTo 346.667 20, lineTo 333.333 26.667, moveTo 320 20, lineTo 333.333 13.333, moveTo 333.333 26.667, lineTo 346.667 33.333, moveTo 346.667 33.333, lineTo 333.333 40"
+    ],
+    [
+     "stroke",
+     0,
+     0.45,
+     3,
+     "moveTo 160 6.667, lineTo 173.333 13.333, moveTo 160 20, lineTo 146.667 13.333, moveTo 146.667 13.333, lineTo 160 6.667, moveTo 186.667 6.667, lineTo 200 13.333, moveTo 200 13.333, lineTo 186.667 20, moveTo 173.333 13.333, lineTo 186.667 6.667, moveTo 186.667 20, lineTo 173.333 26.667, moveTo 173.333 26.667, lineTo 160 20"
+    ],
+    [
+     "stroke",
+     14210244,
+     1,
+     1,
+     "moveTo 160 6.667, lineTo 173.333 13.333, moveTo 160 20, lineTo 146.667 13.333, moveTo 146.667 13.333, lineTo 160 6.667, moveTo 186.667 6.667, lineTo 200 13.333, moveTo 200 13.333, lineTo 186.667 20, moveTo 173.333 13.333, lineTo 186.667 6.667, moveTo 186.667 20, lineTo 173.333 26.667, moveTo 173.333 26.667, lineTo 160 20"
+    ],
+    [
+     "stroke",
+     14210244,
+     0.45,
+     1,
+     "moveTo 160 20, poly 83.33333333333333,14.166666666666664,88.33333333333333,16.666666666666664,83.33333333333333,19.166666666666664,78.33333333333333,16.666666666666664  [pixi.js:Matrix a=1 b=0 c=0 d=1 tx=0 ty=0]"
+    ]
+   ]
+  },
+  {
+   "at": [
+    80,
+    192,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "stroke",
+     0,
+     0.405,
+     3,
+     "moveTo -106.667 -46.667, lineTo -120 -53.333, moveTo -120 -53.333, lineTo -106.667 -60, moveTo -106.667 -33.333, lineTo -120 -40, moveTo -120 -40, lineTo -106.667 -46.667, moveTo -106.667 -20, lineTo -120 -26.667, moveTo -120 -26.667, lineTo -106.667 -33.333, moveTo -106.667 -6.667, lineTo -120 -13.333, moveTo -120 -13.333, lineTo -106.667 -20, moveTo -106.667 6.667, lineTo -120 0, moveTo -120 0, lineTo -106.667 -6.667, moveTo -106.667 20, lineTo -120 13.333, moveTo -120 13.333, lineTo -106.667 6.667, moveTo -106.667 33.333, lineTo -120 26.667, moveTo -120 26.667, lineTo -106.667 20, moveTo -106.667 46.667, lineTo -120 40, moveTo -120 40, lineTo -106.667 33.333"
+    ],
+    [
+     "stroke",
+     14210244,
+     0.9,
+     1,
+     "moveTo -106.667 -46.667, lineTo -120 -53.333, moveTo -120 -53.333, lineTo -106.667 -60, moveTo -106.667 -33.333, lineTo -120 -40, moveTo -120 -40, lineTo -106.667 -46.667, moveTo -106.667 -20, lineTo -120 -26.667, moveTo -120 -26.667, lineTo -106.667 -33.333, moveTo -106.667 -6.667, lineTo -120 -13.333, moveTo -120 -13.333, lineTo -106.667 -20, moveTo -106.667 6.667, lineTo -120 0, moveTo -120 0, lineTo -106.667 -6.667, moveTo -106.667 20, lineTo -120 13.333, moveTo -120 13.333, lineTo -106.667 6.667, moveTo -106.667 33.333, lineTo -120 26.667, moveTo -120 26.667, lineTo -106.667 20, moveTo -106.667 46.667, lineTo -120 40, moveTo -120 40, lineTo -106.667 33.333"
+    ]
+   ]
+  },
+  {
+   "at": [
+    80,
+    192,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "stroke",
+     0,
+     0.405,
+     3,
+     "moveTo -106.667 -73.333, lineTo -93.333 -66.667, moveTo -106.667 -60, lineTo -120 -66.667, moveTo -120 -66.667, lineTo -106.667 -73.333, moveTo -80 -73.333, lineTo -66.667 -66.667, moveTo -93.333 -66.667, lineTo -80 -73.333, moveTo -53.333 -73.333, lineTo -40 -66.667, moveTo -66.667 -66.667, lineTo -53.333 -73.333, moveTo -26.667 -73.333, lineTo -13.333 -66.667, moveTo -40 -66.667, lineTo -26.667 -73.333, moveTo 0 -73.333, lineTo 13.333 -66.667, moveTo -13.333 -66.667, lineTo 0 -73.333, moveTo 26.667 -73.333, lineTo 40 -66.667, moveTo 13.333 -66.667, lineTo 26.667 -73.333, moveTo 53.333 -73.333, lineTo 66.667 -66.667, moveTo 40 -66.667, lineTo 53.333 -73.333, moveTo 80 -73.333, lineTo 93.333 -66.667, moveTo 66.667 -66.667, lineTo 80 -73.333, moveTo 106.667 -73.333, lineTo 120 -66.667, moveTo 120 -66.667, lineTo 106.667 -60, moveTo 93.333 -66.667, lineTo 106.667 -73.333"
+    ],
+    [
+     "stroke",
+     14210244,
+     0.9,
+     1,
+     "moveTo -106.667 -73.333, lineTo -93.333 -66.667, moveTo -106.667 -60, lineTo -120 -66.667, moveTo -120 -66.667, lineTo -106.667 -73.333, moveTo -80 -73.333, lineTo -66.667 -66.667, moveTo -93.333 -66.667, lineTo -80 -73.333, moveTo -53.333 -73.333, lineTo -40 -66.667, moveTo -66.667 -66.667, lineTo -53.333 -73.333, moveTo -26.667 -73.333, lineTo -13.333 -66.667, moveTo -40 -66.667, lineTo -26.667 -73.333, moveTo 0 -73.333, lineTo 13.333 -66.667, moveTo -13.333 -66.667, lineTo 0 -73.333, moveTo 26.667 -73.333, lineTo 40 -66.667, moveTo 13.333 -66.667, lineTo 26.667 -73.333, moveTo 53.333 -73.333, lineTo 66.667 -66.667, moveTo 40 -66.667, lineTo 53.333 -73.333, moveTo 80 -73.333, lineTo 93.333 -66.667, moveTo 66.667 -66.667, lineTo 80 -73.333, moveTo 106.667 -73.333, lineTo 120 -66.667, moveTo 120 -66.667, lineTo 106.667 -60, moveTo 93.333 -66.667, lineTo 106.667 -73.333"
+    ]
+   ]
+  },
+  {
+   "at": [
+    80,
+    192,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "texture",
+     null,
+     null,
+     null,
+     ""
+    ],
+    [
+     "texture",
+     null,
+     null,
+     null,
+     ""
+    ],
+    [
+     "texture",
+     null,
+     null,
+     null,
+     ""
+    ],
+    [
+     "texture",
+     null,
+     null,
+     null,
+     ""
+    ],
+    [
+     "texture",
+     null,
+     null,
+     null,
+     ""
+    ],
+    [
+     "texture",
+     null,
+     null,
+     null,
+     ""
+    ]
+   ]
+  },
+  {
+   "at": [
+    80,
+    192,
+    1.6,
+    1.6
+   ],
+   "alpha": 0.983,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "texture",
+     null,
+     null,
+     null,
+     ""
+    ],
+    [
+     "texture",
+     null,
+     null,
+     null,
+     ""
+    ]
+   ]
+  },
+  {
+   "at": [
+    640,
+    400,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "stroke",
+     0,
+     0.45,
+     3,
+     "moveTo -4 0, lineTo 4 0, moveTo 0 -4, lineTo 0 4"
+    ],
+    [
+     "stroke",
+     16777215,
+     1,
+     1,
+     "moveTo -4 0, lineTo 4 0, moveTo 0 -4, lineTo 0 4"
+    ]
+   ]
+  }
+ ],
+ [
+  {
+   "at": [
+    -107,
+    123,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "stroke",
+     0,
+     0.405,
+     3,
+     "moveTo 386.667 240, lineTo 373.333 246.667, moveTo 373.333 246.667, lineTo 360 240, moveTo 413.333 240, lineTo 400 246.667, moveTo 400 246.667, lineTo 386.667 240, moveTo 440 240, lineTo 426.667 246.667, moveTo 426.667 246.667, lineTo 413.333 240, moveTo 466.667 240, lineTo 453.333 246.667, moveTo 453.333 246.667, lineTo 440 240, moveTo 493.333 240, lineTo 480 246.667, moveTo 480 246.667, lineTo 466.667 240"
+    ],
+    [
+     "stroke",
+     14210244,
+     0.9,
+     1,
+     "moveTo 386.667 240, lineTo 373.333 246.667, moveTo 373.333 246.667, lineTo 360 240, moveTo 413.333 240, lineTo 400 246.667, moveTo 400 246.667, lineTo 386.667 240, moveTo 440 240, lineTo 426.667 246.667, moveTo 426.667 246.667, lineTo 413.333 240, moveTo 466.667 240, lineTo 453.333 246.667, moveTo 453.333 246.667, lineTo 440 240, moveTo 493.333 240, lineTo 480 246.667, moveTo 480 246.667, lineTo 466.667 240"
+    ]
+   ]
+  },
+  {
+   "at": [
+    -107,
+    123,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "stroke",
+     0,
+     0.405,
+     3,
+     "moveTo 573.333 133.333, lineTo 586.667 140, moveTo 586.667 140, lineTo 573.333 146.667, moveTo 573.333 146.667, lineTo 586.667 153.333, moveTo 586.667 153.333, lineTo 573.333 160, moveTo 573.333 160, lineTo 586.667 166.667, moveTo 586.667 166.667, lineTo 573.333 173.333, moveTo 573.333 173.333, lineTo 586.667 180, moveTo 586.667 180, lineTo 573.333 186.667, moveTo 573.333 186.667, lineTo 586.667 193.333, moveTo 586.667 193.333, lineTo 573.333 200, moveTo 573.333 200, lineTo 586.667 206.667, moveTo 586.667 206.667, lineTo 573.333 213.333, moveTo 520 240, lineTo 506.667 246.667, moveTo 506.667 246.667, lineTo 493.333 240, moveTo 573.333 213.333, lineTo 586.667 220, moveTo 586.667 220, lineTo 573.333 226.667, moveTo 546.667 240, lineTo 533.333 246.667, moveTo 533.333 246.667, lineTo 520 240, moveTo 573.333 226.667, lineTo 586.667 233.333, moveTo 586.667 233.333, lineTo 573.333 240, moveTo 573.333 240, lineTo 560 246.667, moveTo 560 246.667, lineTo 546.667 240"
+    ],
+    [
+     "stroke",
+     14210244,
+     0.9,
+     1,
+     "moveTo 573.333 133.333, lineTo 586.667 140, moveTo 586.667 140, lineTo 573.333 146.667, moveTo 573.333 146.667, lineTo 586.667 153.333, moveTo 586.667 153.333, lineTo 573.333 160, moveTo 573.333 160, lineTo 586.667 166.667, moveTo 586.667 166.667, lineTo 573.333 173.333, moveTo 573.333 173.333, lineTo 586.667 180, moveTo 586.667 180, lineTo 573.333 186.667, moveTo 573.333 186.667, lineTo 586.667 193.333, moveTo 586.667 193.333, lineTo 573.333 200, moveTo 573.333 200, lineTo 586.667 206.667, moveTo 586.667 206.667, lineTo 573.333 213.333, moveTo 520 240, lineTo 506.667 246.667, moveTo 506.667 246.667, lineTo 493.333 240, moveTo 573.333 213.333, lineTo 586.667 220, moveTo 586.667 220, lineTo 573.333 226.667, moveTo 546.667 240, lineTo 533.333 246.667, moveTo 533.333 246.667, lineTo 520 240, moveTo 573.333 226.667, lineTo 586.667 233.333, moveTo 586.667 233.333, lineTo 573.333 240, moveTo 573.333 240, lineTo 560 246.667, moveTo 560 246.667, lineTo 546.667 240"
+    ]
+   ]
+  },
+  {
+   "at": [
+    -107,
+    123,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "stroke",
+     0,
+     0.405,
+     3,
+     "moveTo 333.333 40, lineTo 346.667 46.667, moveTo 346.667 46.667, lineTo 333.333 53.333, moveTo 333.333 53.333, lineTo 346.667 60, moveTo 346.667 60, lineTo 360 66.667, moveTo 373.333 60, lineTo 386.667 66.667, moveTo 360 66.667, lineTo 373.333 60, moveTo 400 60, lineTo 413.333 66.667, moveTo 386.667 66.667, lineTo 400 60, moveTo 426.667 60, lineTo 440 66.667, moveTo 413.333 66.667, lineTo 426.667 60, moveTo 453.333 60, lineTo 466.667 66.667, moveTo 466.667 66.667, lineTo 453.333 73.333, moveTo 440 66.667, lineTo 453.333 60, moveTo 453.333 73.333, lineTo 466.667 80, moveTo 466.667 80, lineTo 453.333 86.667, moveTo 453.333 86.667, lineTo 466.667 93.333, moveTo 466.667 93.333, lineTo 453.333 100, moveTo 453.333 100, lineTo 466.667 106.667, moveTo 480 100, lineTo 493.333 106.667, moveTo 466.667 106.667, lineTo 480 100, moveTo 506.667 100, lineTo 520 106.667, moveTo 493.333 106.667, lineTo 506.667 100, moveTo 533.333 100, lineTo 546.667 106.667, moveTo 520 106.667, lineTo 533.333 100, moveTo 560 100, lineTo 573.333 106.667, moveTo 546.667 106.667, lineTo 560 100, moveTo 573.333 106.667, lineTo 586.667 113.333, moveTo 586.667 113.333, lineTo 573.333 120, moveTo 573.333 120, lineTo 586.667 126.667, moveTo 586.667 126.667, lineTo 573.333 133.333"
+    ],
+    [
+     "stroke",
+     14210244,
+     0.9,
+     1,
+     "moveTo 333.333 40, lineTo 346.667 46.667, moveTo 346.667 46.667, lineTo 333.333 53.333, moveTo 333.333 53.333, lineTo 346.667 60, moveTo 346.667 60, lineTo 360 66.667, moveTo 373.333 60, lineTo 386.667 66.667, moveTo 360 66.667, lineTo 373.333 60, moveTo 400 60, lineTo 413.333 66.667, moveTo 386.667 66.667, lineTo 400 60, moveTo 426.667 60, lineTo 440 66.667, moveTo 413.333 66.667, lineTo 426.667 60, moveTo 453.333 60, lineTo 466.667 66.667, moveTo 466.667 66.667, lineTo 453.333 73.333, moveTo 440 66.667, lineTo 453.333 60, moveTo 453.333 73.333, lineTo 466.667 80, moveTo 466.667 80, lineTo 453.333 86.667, moveTo 453.333 86.667, lineTo 466.667 93.333, moveTo 466.667 93.333, lineTo 453.333 100, moveTo 453.333 100, lineTo 466.667 106.667, moveTo 480 100, lineTo 493.333 106.667, moveTo 466.667 106.667, lineTo 480 100, moveTo 506.667 100, lineTo 520 106.667, moveTo 493.333 106.667, lineTo 506.667 100, moveTo 533.333 100, lineTo 546.667 106.667, moveTo 520 106.667, lineTo 533.333 100, moveTo 560 100, lineTo 573.333 106.667, moveTo 546.667 106.667, lineTo 560 100, moveTo 573.333 106.667, lineTo 586.667 113.333, moveTo 586.667 113.333, lineTo 573.333 120, moveTo 573.333 120, lineTo 586.667 126.667, moveTo 586.667 126.667, lineTo 573.333 133.333"
+    ]
+   ]
+  },
+  {
+   "at": [
+    -107,
+    123,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "stroke",
+     0,
+     0.405,
+     3,
+     "moveTo 133.333 153.333, lineTo 120 146.667, moveTo 120 146.667, lineTo 133.333 140, moveTo 160 153.333, lineTo 146.667 160, moveTo 146.667 160, lineTo 133.333 153.333, moveTo 186.667 153.333, lineTo 173.333 160, moveTo 173.333 160, lineTo 160 153.333, moveTo 213.333 153.333, lineTo 200 160, moveTo 200 160, lineTo 186.667 153.333, moveTo 240 153.333, lineTo 226.667 160, moveTo 226.667 160, lineTo 213.333 153.333, moveTo 253.333 160, lineTo 240 153.333, moveTo 253.333 173.333, lineTo 240 166.667, moveTo 240 166.667, lineTo 253.333 160, moveTo 253.333 186.667, lineTo 240 180, moveTo 240 180, lineTo 253.333 173.333, moveTo 266.667 193.333, lineTo 253.333 200, moveTo 253.333 200, lineTo 240 193.333, moveTo 240 193.333, lineTo 253.333 186.667, moveTo 293.333 193.333, lineTo 280 200, moveTo 280 200, lineTo 266.667 193.333, moveTo 320 193.333, lineTo 306.667 200, moveTo 306.667 200, lineTo 293.333 193.333, moveTo 346.667 193.333, lineTo 333.333 200, moveTo 333.333 200, lineTo 320 193.333, moveTo 360 200, lineTo 346.667 193.333, moveTo 360 213.333, lineTo 346.667 206.667, moveTo 346.667 206.667, lineTo 360 200, moveTo 360 226.667, lineTo 346.667 220, moveTo 346.667 220, lineTo 360 213.333, moveTo 360 240, lineTo 346.667 233.333, moveTo 346.667 233.333, lineTo 360 226.667"
+    ],
+    [
+     "stroke",
+     14210244,
+     0.9,
+     1,
+     "moveTo 133.333 153.333, lineTo 120 146.667, moveTo 120 146.667, lineTo 133.333 140, moveTo 160 153.333, lineTo 146.667 160, moveTo 146.667 160, lineTo 133.333 153.333, moveTo 186.667 153.333, lineTo 173.333 160, moveTo 173.333 160, lineTo 160 153.333, moveTo 213.333 153.333, lineTo 200 160, moveTo 200 160, lineTo 186.667 153.333, moveTo 240 153.333, lineTo 226.667 160, moveTo 226.667 160, lineTo 213.333 153.333, moveTo 253.333 160, lineTo 240 153.333, moveTo 253.333 173.333, lineTo 240 166.667, moveTo 240 166.667, lineTo 253.333 160, moveTo 253.333 186.667, lineTo 240 180, moveTo 240 180, lineTo 253.333 173.333, moveTo 266.667 193.333, lineTo 253.333 200, moveTo 253.333 200, lineTo 240 193.333, moveTo 240 193.333, lineTo 253.333 186.667, moveTo 293.333 193.333, lineTo 280 200, moveTo 280 200, lineTo 266.667 193.333, moveTo 320 193.333, lineTo 306.667 200, moveTo 306.667 200, lineTo 293.333 193.333, moveTo 346.667 193.333, lineTo 333.333 200, moveTo 333.333 200, lineTo 320 193.333, moveTo 360 200, lineTo 346.667 193.333, moveTo 360 213.333, lineTo 346.667 206.667, moveTo 346.667 206.667, lineTo 360 200, moveTo 360 226.667, lineTo 346.667 220, moveTo 346.667 220, lineTo 360 213.333, moveTo 360 240, lineTo 346.667 233.333, moveTo 346.667 233.333, lineTo 360 226.667"
+    ]
+   ]
+  },
+  {
+   "at": [
+    -107,
+    123,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "stroke",
+     0,
+     0.405,
+     3,
+     "moveTo -106.667 60, lineTo -120 53.333, moveTo -120 53.333, lineTo -106.667 46.667, moveTo -93.333 66.667, lineTo -106.667 73.333, moveTo -106.667 73.333, lineTo -120 66.667, moveTo -120 66.667, lineTo -106.667 60, moveTo -66.667 66.667, lineTo -80 73.333, moveTo -80 73.333, lineTo -93.333 66.667, moveTo -40 66.667, lineTo -53.333 73.333, moveTo -53.333 73.333, lineTo -66.667 66.667, moveTo -13.333 66.667, lineTo -26.667 73.333, moveTo -26.667 73.333, lineTo -40 66.667, moveTo 0 73.333, lineTo -13.333 66.667, moveTo 13.333 80, lineTo 0 73.333, moveTo 13.333 93.333, lineTo 0 86.667, moveTo 0 86.667, lineTo 13.333 80, moveTo 13.333 106.667, lineTo 0 100, moveTo 0 100, lineTo 13.333 93.333, moveTo 40 106.667, lineTo 26.667 113.333, moveTo 26.667 113.333, lineTo 13.333 106.667, moveTo 66.667 106.667, lineTo 53.333 113.333, moveTo 53.333 113.333, lineTo 40 106.667, moveTo 93.333 106.667, lineTo 80 113.333, moveTo 80 113.333, lineTo 66.667 106.667, moveTo 120 106.667, lineTo 106.667 113.333, moveTo 106.667 113.333, lineTo 93.333 106.667, moveTo 133.333 113.333, lineTo 120 106.667, moveTo 133.333 126.667, lineTo 120 120, moveTo 120 120, lineTo 133.333 113.333, moveTo 133.333 140, lineTo 120 133.333, moveTo 120 133.333, lineTo 133.333 126.667"
+    ],
+    [
+     "stroke",
+     14210244,
+     0.9,
+     1,
+     "moveTo -106.667 60, lineTo -120 53.333, moveTo -120 53.333, lineTo -106.667 46.667, moveTo -93.333 66.667, lineTo -106.667 73.333, moveTo -106.667 73.333, lineTo -120 66.667, moveTo -120 66.667, lineTo -106.667 60, moveTo -66.667 66.667, lineTo -80 73.333, moveTo -80 73.333, lineTo -93.333 66.667, moveTo -40 66.667, lineTo -53.333 73.333, moveTo -53.333 73.333, lineTo -66.667 66.667, moveTo -13.333 66.667, lineTo -26.667 73.333, moveTo -26.667 73.333, lineTo -40 66.667, moveTo 0 73.333, lineTo -13.333 66.667, moveTo 13.333 80, lineTo 0 73.333, moveTo 13.333 93.333, lineTo 0 86.667, moveTo 0 86.667, lineTo 13.333 80, moveTo 13.333 106.667, lineTo 0 100, moveTo 0 100, lineTo 13.333 93.333, moveTo 40 106.667, lineTo 26.667 113.333, moveTo 26.667 113.333, lineTo 13.333 106.667, moveTo 66.667 106.667, lineTo 53.333 113.333, moveTo 53.333 113.333, lineTo 40 106.667, moveTo 93.333 106.667, lineTo 80 113.333, moveTo 80 113.333, lineTo 66.667 106.667, moveTo 120 106.667, lineTo 106.667 113.333, moveTo 106.667 113.333, lineTo 93.333 106.667, moveTo 133.333 113.333, lineTo 120 106.667, moveTo 133.333 126.667, lineTo 120 120, moveTo 120 120, lineTo 133.333 113.333, moveTo 133.333 140, lineTo 120 133.333, moveTo 120 133.333, lineTo 133.333 126.667"
+    ],
+    [
+     "stroke",
+     14210244,
+     0.45,
+     1,
+     "moveTo 133.333 126.667, poly -70,39,-68,40,-70,41,-72,40  [pixi.js:Matrix a=1 b=0 c=0 d=1 tx=0 ty=0]"
+    ]
+   ]
+  },
+  {
+   "at": [
+    -107,
+    123,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "stroke",
+     0,
+     0.405,
+     3,
+     "moveTo 106.667 -60, lineTo 120 -53.333, moveTo 120 -53.333, lineTo 106.667 -46.667, moveTo 106.667 -46.667, lineTo 120 -40, moveTo 120 -40, lineTo 106.667 -33.333, moveTo 106.667 -33.333, lineTo 120 -26.667, moveTo 120 -26.667, lineTo 133.333 -20, moveTo 146.667 -26.667, lineTo 160 -20, moveTo 133.333 -20, lineTo 146.667 -26.667, moveTo 173.333 -26.667, lineTo 186.667 -20, moveTo 160 -20, lineTo 173.333 -26.667, moveTo 200 -26.667, lineTo 213.333 -20, moveTo 186.667 -20, lineTo 200 -26.667, moveTo 213.333 -20, lineTo 226.667 -13.333, moveTo 226.667 -13.333, lineTo 213.333 -6.667, moveTo 213.333 -6.667, lineTo 226.667 0, moveTo 226.667 0, lineTo 213.333 6.667, moveTo 213.333 6.667, lineTo 226.667 13.333, moveTo 226.667 13.333, lineTo 240 20, moveTo 253.333 13.333, lineTo 266.667 20, moveTo 240 20, lineTo 253.333 13.333, moveTo 280 13.333, lineTo 293.333 20, moveTo 266.667 20, lineTo 280 13.333, moveTo 306.667 13.333, lineTo 320 20, moveTo 293.333 20, lineTo 306.667 13.333, moveTo 333.333 13.333, lineTo 346.667 20, moveTo 346.667 20, lineTo 333.333 26.667, moveTo 320 20, lineTo 333.333 13.333, moveTo 333.333 26.667, lineTo 346.667 33.333, moveTo 346.667 33.333, lineTo 333.333 40"
+    ],
+    [
+     "stroke",
+     14210244,
+     0.9,
+     1,
+     "moveTo 106.667 -60, lineTo 120 -53.333, moveTo 120 -53.333, lineTo 106.667 -46.667, moveTo 106.667 -46.667, lineTo 120 -40, moveTo 120 -40, lineTo 106.667 -33.333, moveTo 106.667 -33.333, lineTo 120 -26.667, moveTo 120 -26.667, lineTo 133.333 -20, moveTo 146.667 -26.667, lineTo 160 -20, moveTo 133.333 -20, lineTo 146.667 -26.667, moveTo 173.333 -26.667, lineTo 186.667 -20, moveTo 160 -20, lineTo 173.333 -26.667, moveTo 200 -26.667, lineTo 213.333 -20, moveTo 186.667 -20, lineTo 200 -26.667, moveTo 213.333 -20, lineTo 226.667 -13.333, moveTo 226.667 -13.333, lineTo 213.333 -6.667, moveTo 213.333 -6.667, lineTo 226.667 0, moveTo 226.667 0, lineTo 213.333 6.667, moveTo 213.333 6.667, lineTo 226.667 13.333, moveTo 226.667 13.333, lineTo 240 20, moveTo 253.333 13.333, lineTo 266.667 20, moveTo 240 20, lineTo 253.333 13.333, moveTo 280 13.333, lineTo 293.333 20, moveTo 266.667 20, lineTo 280 13.333, moveTo 306.667 13.333, lineTo 320 20, moveTo 293.333 20, lineTo 306.667 13.333, moveTo 333.333 13.333, lineTo 346.667 20, moveTo 346.667 20, lineTo 333.333 26.667, moveTo 320 20, lineTo 333.333 13.333, moveTo 333.333 26.667, lineTo 346.667 33.333, moveTo 346.667 33.333, lineTo 333.333 40"
+    ],
+    [
+     "stroke",
+     0,
+     0.45,
+     3,
+     "moveTo 160 6.667, lineTo 173.333 13.333, moveTo 160 20, lineTo 146.667 13.333, moveTo 146.667 13.333, lineTo 160 6.667, moveTo 186.667 6.667, lineTo 200 13.333, moveTo 200 13.333, lineTo 186.667 20, moveTo 173.333 13.333, lineTo 186.667 6.667, moveTo 186.667 20, lineTo 173.333 26.667, moveTo 173.333 26.667, lineTo 160 20"
+    ],
+    [
+     "stroke",
+     14210244,
+     1,
+     1,
+     "moveTo 160 6.667, lineTo 173.333 13.333, moveTo 160 20, lineTo 146.667 13.333, moveTo 146.667 13.333, lineTo 160 6.667, moveTo 186.667 6.667, lineTo 200 13.333, moveTo 200 13.333, lineTo 186.667 20, moveTo 173.333 13.333, lineTo 186.667 6.667, moveTo 186.667 20, lineTo 173.333 26.667, moveTo 173.333 26.667, lineTo 160 20"
+    ],
+    [
+     "stroke",
+     14210244,
+     0.45,
+     1,
+     "moveTo 160 20, poly 83.33333333333333,14.166666666666664,88.33333333333333,16.666666666666664,83.33333333333333,19.166666666666664,78.33333333333333,16.666666666666664  [pixi.js:Matrix a=1 b=0 c=0 d=1 tx=0 ty=0]"
+    ]
+   ]
+  },
+  {
+   "at": [
+    -107,
+    123,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "stroke",
+     0,
+     0.405,
+     3,
+     "moveTo -106.667 -46.667, lineTo -120 -53.333, moveTo -120 -53.333, lineTo -106.667 -60, moveTo -106.667 -33.333, lineTo -120 -40, moveTo -120 -40, lineTo -106.667 -46.667, moveTo -106.667 -20, lineTo -120 -26.667, moveTo -120 -26.667, lineTo -106.667 -33.333, moveTo -106.667 -6.667, lineTo -120 -13.333, moveTo -120 -13.333, lineTo -106.667 -20, moveTo -106.667 6.667, lineTo -120 0, moveTo -120 0, lineTo -106.667 -6.667, moveTo -106.667 20, lineTo -120 13.333, moveTo -120 13.333, lineTo -106.667 6.667, moveTo -106.667 33.333, lineTo -120 26.667, moveTo -120 26.667, lineTo -106.667 20, moveTo -106.667 46.667, lineTo -120 40, moveTo -120 40, lineTo -106.667 33.333"
+    ],
+    [
+     "stroke",
+     14210244,
+     0.9,
+     1,
+     "moveTo -106.667 -46.667, lineTo -120 -53.333, moveTo -120 -53.333, lineTo -106.667 -60, moveTo -106.667 -33.333, lineTo -120 -40, moveTo -120 -40, lineTo -106.667 -46.667, moveTo -106.667 -20, lineTo -120 -26.667, moveTo -120 -26.667, lineTo -106.667 -33.333, moveTo -106.667 -6.667, lineTo -120 -13.333, moveTo -120 -13.333, lineTo -106.667 -20, moveTo -106.667 6.667, lineTo -120 0, moveTo -120 0, lineTo -106.667 -6.667, moveTo -106.667 20, lineTo -120 13.333, moveTo -120 13.333, lineTo -106.667 6.667, moveTo -106.667 33.333, lineTo -120 26.667, moveTo -120 26.667, lineTo -106.667 20, moveTo -106.667 46.667, lineTo -120 40, moveTo -120 40, lineTo -106.667 33.333"
+    ]
+   ]
+  },
+  {
+   "at": [
+    -107,
+    123,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "stroke",
+     0,
+     0.405,
+     3,
+     "moveTo -106.667 -73.333, lineTo -93.333 -66.667, moveTo -106.667 -60, lineTo -120 -66.667, moveTo -120 -66.667, lineTo -106.667 -73.333, moveTo -80 -73.333, lineTo -66.667 -66.667, moveTo -93.333 -66.667, lineTo -80 -73.333, moveTo -53.333 -73.333, lineTo -40 -66.667, moveTo -66.667 -66.667, lineTo -53.333 -73.333, moveTo -26.667 -73.333, lineTo -13.333 -66.667, moveTo -40 -66.667, lineTo -26.667 -73.333, moveTo 0 -73.333, lineTo 13.333 -66.667, moveTo -13.333 -66.667, lineTo 0 -73.333, moveTo 26.667 -73.333, lineTo 40 -66.667, moveTo 13.333 -66.667, lineTo 26.667 -73.333, moveTo 53.333 -73.333, lineTo 66.667 -66.667, moveTo 40 -66.667, lineTo 53.333 -73.333, moveTo 80 -73.333, lineTo 93.333 -66.667, moveTo 66.667 -66.667, lineTo 80 -73.333, moveTo 106.667 -73.333, lineTo 120 -66.667, moveTo 120 -66.667, lineTo 106.667 -60, moveTo 93.333 -66.667, lineTo 106.667 -73.333"
+    ],
+    [
+     "stroke",
+     14210244,
+     0.9,
+     1,
+     "moveTo -106.667 -73.333, lineTo -93.333 -66.667, moveTo -106.667 -60, lineTo -120 -66.667, moveTo -120 -66.667, lineTo -106.667 -73.333, moveTo -80 -73.333, lineTo -66.667 -66.667, moveTo -93.333 -66.667, lineTo -80 -73.333, moveTo -53.333 -73.333, lineTo -40 -66.667, moveTo -66.667 -66.667, lineTo -53.333 -73.333, moveTo -26.667 -73.333, lineTo -13.333 -66.667, moveTo -40 -66.667, lineTo -26.667 -73.333, moveTo 0 -73.333, lineTo 13.333 -66.667, moveTo -13.333 -66.667, lineTo 0 -73.333, moveTo 26.667 -73.333, lineTo 40 -66.667, moveTo 13.333 -66.667, lineTo 26.667 -73.333, moveTo 53.333 -73.333, lineTo 66.667 -66.667, moveTo 40 -66.667, lineTo 53.333 -73.333, moveTo 80 -73.333, lineTo 93.333 -66.667, moveTo 66.667 -66.667, lineTo 80 -73.333, moveTo 106.667 -73.333, lineTo 120 -66.667, moveTo 120 -66.667, lineTo 106.667 -60, moveTo 93.333 -66.667, lineTo 106.667 -73.333"
+    ]
+   ]
+  },
+  {
+   "at": [
+    -107,
+    123,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "texture",
+     null,
+     null,
+     null,
+     ""
+    ],
+    [
+     "texture",
+     null,
+     null,
+     null,
+     ""
+    ],
+    [
+     "texture",
+     null,
+     null,
+     null,
+     ""
+    ],
+    [
+     "texture",
+     null,
+     null,
+     null,
+     ""
+    ],
+    [
+     "texture",
+     null,
+     null,
+     null,
+     ""
+    ],
+    [
+     "texture",
+     null,
+     null,
+     null,
+     ""
+    ]
+   ]
+  },
+  {
+   "at": [
+    -107,
+    123,
+    1.6,
+    1.6
+   ],
+   "alpha": 0.775,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "texture",
+     null,
+     null,
+     null,
+     ""
+    ],
+    [
+     "texture",
+     null,
+     null,
+     null,
+     ""
+    ]
+   ]
+  },
+  {
+   "at": [
+    640,
+    400,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "stroke",
+     0,
+     0.45,
+     3,
+     "moveTo -4 0, lineTo 4 0, moveTo 0 -4, lineTo 0 4"
+    ],
+    [
+     "stroke",
+     16777215,
+     1,
+     1,
+     "moveTo -4 0, lineTo 4 0, moveTo 0 -4, lineTo 0 4"
+    ]
+   ]
+  }
+ ],
+ [
+  {
+   "at": [
+    -293,
+    53,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "stroke",
+     0,
+     0.405,
+     3,
+     "moveTo 386.667 240, lineTo 373.333 246.667, moveTo 373.333 246.667, lineTo 360 240, moveTo 413.333 240, lineTo 400 246.667, moveTo 400 246.667, lineTo 386.667 240, moveTo 440 240, lineTo 426.667 246.667, moveTo 426.667 246.667, lineTo 413.333 240, moveTo 466.667 240, lineTo 453.333 246.667, moveTo 453.333 246.667, lineTo 440 240, moveTo 480 246.667, lineTo 466.667 240, moveTo 480 260, lineTo 466.667 253.333, moveTo 466.667 253.333, lineTo 480 246.667, moveTo 480 273.333, lineTo 466.667 266.667, moveTo 466.667 266.667, lineTo 480 260, moveTo 493.333 280, lineTo 480 286.667, moveTo 480 286.667, lineTo 466.667 280, moveTo 466.667 280, lineTo 480 273.333, moveTo 520 280, lineTo 506.667 286.667, moveTo 506.667 286.667, lineTo 493.333 280, moveTo 546.667 280, lineTo 533.333 286.667, moveTo 533.333 286.667, lineTo 520 280, moveTo 573.333 280, lineTo 560 286.667, moveTo 560 286.667, lineTo 546.667 280"
+    ],
+    [
+     "stroke",
+     14210244,
+     0.9,
+     1,
+     "moveTo 386.667 240, lineTo 373.333 246.667, moveTo 373.333 246.667, lineTo 360 240, moveTo 413.333 240, lineTo 400 246.667, moveTo 400 246.667, lineTo 386.667 240, moveTo 440 240, lineTo 426.667 246.667, moveTo 426.667 246.667, lineTo 413.333 240, moveTo 466.667 240, lineTo 453.333 246.667, moveTo 453.333 246.667, lineTo 440 240, moveTo 480 246.667, lineTo 466.667 240, moveTo 480 260, lineTo 466.667 253.333, moveTo 466.667 253.333, lineTo 480 246.667, moveTo 480 273.333, lineTo 466.667 266.667, moveTo 466.667 266.667, lineTo 480 260, moveTo 493.333 280, lineTo 480 286.667, moveTo 480 286.667, lineTo 466.667 280, moveTo 466.667 280, lineTo 480 273.333, moveTo 520 280, lineTo 506.667 286.667, moveTo 506.667 286.667, lineTo 493.333 280, moveTo 546.667 280, lineTo 533.333 286.667, moveTo 533.333 286.667, lineTo 520 280, moveTo 573.333 280, lineTo 560 286.667, moveTo 560 286.667, lineTo 546.667 280"
+    ]
+   ]
+  },
+  {
+   "at": [
+    -293,
+    53,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "stroke",
+     0,
+     0.405,
+     3,
+     "moveTo 573.333 133.333, lineTo 586.667 140, moveTo 586.667 140, lineTo 573.333 146.667, moveTo 573.333 146.667, lineTo 586.667 153.333, moveTo 600 146.667, lineTo 613.333 153.333, moveTo 586.667 153.333, lineTo 600 146.667, moveTo 626.667 146.667, lineTo 640 153.333, moveTo 613.333 153.333, lineTo 626.667 146.667, moveTo 653.333 146.667, lineTo 666.667 153.333, moveTo 640 153.333, lineTo 653.333 146.667, moveTo 680 146.667, lineTo 693.333 153.333, moveTo 693.333 153.333, lineTo 680 160, moveTo 666.667 153.333, lineTo 680 146.667, moveTo 680 160, lineTo 693.333 166.667, moveTo 693.333 166.667, lineTo 680 173.333, moveTo 680 173.333, lineTo 693.333 180, moveTo 693.333 180, lineTo 680 186.667, moveTo 680 186.667, lineTo 693.333 193.333, moveTo 693.333 193.333, lineTo 680 200, moveTo 680 200, lineTo 693.333 206.667, moveTo 693.333 206.667, lineTo 680 213.333, moveTo 680 213.333, lineTo 693.333 220, moveTo 693.333 220, lineTo 680 226.667, moveTo 680 226.667, lineTo 693.333 233.333, moveTo 693.333 233.333, lineTo 680 240, moveTo 600 280, lineTo 586.667 286.667, moveTo 586.667 286.667, lineTo 573.333 280, moveTo 680 240, lineTo 693.333 246.667, moveTo 693.333 246.667, lineTo 680 253.333, moveTo 626.667 280, lineTo 613.333 286.667, moveTo 613.333 286.667, lineTo 600 280, moveTo 680 253.333, lineTo 693.333 260, moveTo 693.333 260, lineTo 680 266.667, moveTo 653.333 280, lineTo 640 286.667, moveTo 640 286.667, lineTo 626.667 280, moveTo 680 266.667, lineTo 693.333 273.333, moveTo 693.333 273.333, lineTo 680 280, moveTo 680 280, lineTo 666.667 286.667, moveTo 666.667 286.667, lineTo 653.333 280"
+    ],
+    [
+     "stroke",
+     14210244,
+     0.9,
+     1,
+     "moveTo 573.333 133.333, lineTo 586.667 140, moveTo 586.667 140, lineTo 573.333 146.667, moveTo 573.333 146.667, lineTo 586.667 153.333, moveTo 600 146.667, lineTo 613.333 153.333, moveTo 586.667 153.333, lineTo 600 146.667, moveTo 626.667 146.667, lineTo 640 153.333, moveTo 613.333 153.333, lineTo 626.667 146.667, moveTo 653.333 146.667, lineTo 666.667 153.333, moveTo 640 153.333, lineTo 653.333 146.667, moveTo 680 146.667, lineTo 693.333 153.333, moveTo 693.333 153.333, lineTo 680 160, moveTo 666.667 153.333, lineTo 680 146.667, moveTo 680 160, lineTo 693.333 166.667, moveTo 693.333 166.667, lineTo 680 173.333, moveTo 680 173.333, lineTo 693.333 180, moveTo 693.333 180, lineTo 680 186.667, moveTo 680 186.667, lineTo 693.333 193.333, moveTo 693.333 193.333, lineTo 680 200, moveTo 680 200, lineTo 693.333 206.667, moveTo 693.333 206.667, lineTo 680 213.333, moveTo 680 213.333, lineTo 693.333 220, moveTo 693.333 220, lineTo 680 226.667, moveTo 680 226.667, lineTo 693.333 233.333, moveTo 693.333 233.333, lineTo 680 240, moveTo 600 280, lineTo 586.667 286.667, moveTo 586.667 286.667, lineTo 573.333 280, moveTo 680 240, lineTo 693.333 246.667, moveTo 693.333 246.667, lineTo 680 253.333, moveTo 626.667 280, lineTo 613.333 286.667, moveTo 613.333 286.667, lineTo 600 280, moveTo 680 253.333, lineTo 693.333 260, moveTo 693.333 260, lineTo 680 266.667, moveTo 653.333 280, lineTo 640 286.667, moveTo 640 286.667, lineTo 626.667 280, moveTo 680 266.667, lineTo 693.333 273.333, moveTo 693.333 273.333, lineTo 680 280, moveTo 680 280, lineTo 666.667 286.667, moveTo 666.667 286.667, lineTo 653.333 280"
+    ]
+   ]
+  },
+  {
+   "at": [
+    -293,
+    53,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "stroke",
+     0,
+     0.405,
+     3,
+     "moveTo 333.333 40, lineTo 346.667 46.667, moveTo 346.667 46.667, lineTo 333.333 53.333, moveTo 333.333 53.333, lineTo 346.667 60, moveTo 346.667 60, lineTo 360 66.667, moveTo 373.333 60, lineTo 386.667 66.667, moveTo 360 66.667, lineTo 373.333 60, moveTo 400 60, lineTo 413.333 66.667, moveTo 386.667 66.667, lineTo 400 60, moveTo 426.667 60, lineTo 440 66.667, moveTo 413.333 66.667, lineTo 426.667 60, moveTo 453.333 60, lineTo 466.667 66.667, moveTo 466.667 66.667, lineTo 453.333 73.333, moveTo 440 66.667, lineTo 453.333 60, moveTo 453.333 73.333, lineTo 466.667 80, moveTo 466.667 80, lineTo 453.333 86.667, moveTo 453.333 86.667, lineTo 466.667 93.333, moveTo 466.667 93.333, lineTo 453.333 100, moveTo 453.333 100, lineTo 466.667 106.667, moveTo 480 100, lineTo 493.333 106.667, moveTo 466.667 106.667, lineTo 480 100, moveTo 506.667 100, lineTo 520 106.667, moveTo 493.333 106.667, lineTo 506.667 100, moveTo 533.333 100, lineTo 546.667 106.667, moveTo 520 106.667, lineTo 533.333 100, moveTo 560 100, lineTo 573.333 106.667, moveTo 546.667 106.667, lineTo 560 100, moveTo 573.333 106.667, lineTo 586.667 113.333, moveTo 586.667 113.333, lineTo 573.333 120, moveTo 573.333 120, lineTo 586.667 126.667, moveTo 586.667 126.667, lineTo 573.333 133.333"
+    ],
+    [
+     "stroke",
+     14210244,
+     0.9,
+     1,
+     "moveTo 333.333 40, lineTo 346.667 46.667, moveTo 346.667 46.667, lineTo 333.333 53.333, moveTo 333.333 53.333, lineTo 346.667 60, moveTo 346.667 60, lineTo 360 66.667, moveTo 373.333 60, lineTo 386.667 66.667, moveTo 360 66.667, lineTo 373.333 60, moveTo 400 60, lineTo 413.333 66.667, moveTo 386.667 66.667, lineTo 400 60, moveTo 426.667 60, lineTo 440 66.667, moveTo 413.333 66.667, lineTo 426.667 60, moveTo 453.333 60, lineTo 466.667 66.667, moveTo 466.667 66.667, lineTo 453.333 73.333, moveTo 440 66.667, lineTo 453.333 60, moveTo 453.333 73.333, lineTo 466.667 80, moveTo 466.667 80, lineTo 453.333 86.667, moveTo 453.333 86.667, lineTo 466.667 93.333, moveTo 466.667 93.333, lineTo 453.333 100, moveTo 453.333 100, lineTo 466.667 106.667, moveTo 480 100, lineTo 493.333 106.667, moveTo 466.667 106.667, lineTo 480 100, moveTo 506.667 100, lineTo 520 106.667, moveTo 493.333 106.667, lineTo 506.667 100, moveTo 533.333 100, lineTo 546.667 106.667, moveTo 520 106.667, lineTo 533.333 100, moveTo 560 100, lineTo 573.333 106.667, moveTo 546.667 106.667, lineTo 560 100, moveTo 573.333 106.667, lineTo 586.667 113.333, moveTo 586.667 113.333, lineTo 573.333 120, moveTo 573.333 120, lineTo 586.667 126.667, moveTo 586.667 126.667, lineTo 573.333 133.333"
+    ]
+   ]
+  },
+  {
+   "at": [
+    -293,
+    53,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "stroke",
+     0,
+     0.405,
+     3,
+     "moveTo 133.333 153.333, lineTo 120 146.667, moveTo 120 146.667, lineTo 133.333 140, moveTo 160 153.333, lineTo 146.667 160, moveTo 146.667 160, lineTo 133.333 153.333, moveTo 186.667 153.333, lineTo 173.333 160, moveTo 173.333 160, lineTo 160 153.333, moveTo 213.333 153.333, lineTo 200 160, moveTo 200 160, lineTo 186.667 153.333, moveTo 240 153.333, lineTo 226.667 160, moveTo 226.667 160, lineTo 213.333 153.333, moveTo 253.333 160, lineTo 240 153.333, moveTo 253.333 173.333, lineTo 240 166.667, moveTo 240 166.667, lineTo 253.333 160, moveTo 253.333 186.667, lineTo 240 180, moveTo 240 180, lineTo 253.333 173.333, moveTo 266.667 193.333, lineTo 253.333 200, moveTo 253.333 200, lineTo 240 193.333, moveTo 240 193.333, lineTo 253.333 186.667, moveTo 293.333 193.333, lineTo 280 200, moveTo 280 200, lineTo 266.667 193.333, moveTo 320 193.333, lineTo 306.667 200, moveTo 306.667 200, lineTo 293.333 193.333, moveTo 346.667 193.333, lineTo 333.333 200, moveTo 333.333 200, lineTo 320 193.333, moveTo 360 200, lineTo 346.667 193.333, moveTo 360 213.333, lineTo 346.667 206.667, moveTo 346.667 206.667, lineTo 360 200, moveTo 360 226.667, lineTo 346.667 220, moveTo 346.667 220, lineTo 360 213.333, moveTo 360 240, lineTo 346.667 233.333, moveTo 346.667 233.333, lineTo 360 226.667"
+    ],
+    [
+     "stroke",
+     14210244,
+     0.9,
+     1,
+     "moveTo 133.333 153.333, lineTo 120 146.667, moveTo 120 146.667, lineTo 133.333 140, moveTo 160 153.333, lineTo 146.667 160, moveTo 146.667 160, lineTo 133.333 153.333, moveTo 186.667 153.333, lineTo 173.333 160, moveTo 173.333 160, lineTo 160 153.333, moveTo 213.333 153.333, lineTo 200 160, moveTo 200 160, lineTo 186.667 153.333, moveTo 240 153.333, lineTo 226.667 160, moveTo 226.667 160, lineTo 213.333 153.333, moveTo 253.333 160, lineTo 240 153.333, moveTo 253.333 173.333, lineTo 240 166.667, moveTo 240 166.667, lineTo 253.333 160, moveTo 253.333 186.667, lineTo 240 180, moveTo 240 180, lineTo 253.333 173.333, moveTo 266.667 193.333, lineTo 253.333 200, moveTo 253.333 200, lineTo 240 193.333, moveTo 240 193.333, lineTo 253.333 186.667, moveTo 293.333 193.333, lineTo 280 200, moveTo 280 200, lineTo 266.667 193.333, moveTo 320 193.333, lineTo 306.667 200, moveTo 306.667 200, lineTo 293.333 193.333, moveTo 346.667 193.333, lineTo 333.333 200, moveTo 333.333 200, lineTo 320 193.333, moveTo 360 200, lineTo 346.667 193.333, moveTo 360 213.333, lineTo 346.667 206.667, moveTo 346.667 206.667, lineTo 360 200, moveTo 360 226.667, lineTo 346.667 220, moveTo 346.667 220, lineTo 360 213.333, moveTo 360 240, lineTo 346.667 233.333, moveTo 346.667 233.333, lineTo 360 226.667"
+    ]
+   ]
+  },
+  {
+   "at": [
+    -293,
+    53,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "stroke",
+     0,
+     0.405,
+     3,
+     "moveTo -106.667 60, lineTo -120 53.333, moveTo -120 53.333, lineTo -106.667 46.667, moveTo -93.333 66.667, lineTo -106.667 73.333, moveTo -106.667 73.333, lineTo -120 66.667, moveTo -120 66.667, lineTo -106.667 60, moveTo -66.667 66.667, lineTo -80 73.333, moveTo -80 73.333, lineTo -93.333 66.667, moveTo -40 66.667, lineTo -53.333 73.333, moveTo -53.333 73.333, lineTo -66.667 66.667, moveTo -13.333 66.667, lineTo -26.667 73.333, moveTo -26.667 73.333, lineTo -40 66.667, moveTo 0 73.333, lineTo -13.333 66.667, moveTo 13.333 80, lineTo 0 73.333, moveTo 13.333 93.333, lineTo 0 86.667, moveTo 0 86.667, lineTo 13.333 80, moveTo 13.333 106.667, lineTo 0 100, moveTo 0 100, lineTo 13.333 93.333, moveTo 40 106.667, lineTo 26.667 113.333, moveTo 26.667 113.333, lineTo 13.333 106.667, moveTo 66.667 106.667, lineTo 53.333 113.333, moveTo 53.333 113.333, lineTo 40 106.667, moveTo 93.333 106.667, lineTo 80 113.333, moveTo 80 113.333, lineTo 66.667 106.667, moveTo 120 106.667, lineTo 106.667 113.333, moveTo 106.667 113.333, lineTo 93.333 106.667, moveTo 133.333 113.333, lineTo 120 106.667, moveTo 133.333 126.667, lineTo 120 120, moveTo 120 120, lineTo 133.333 113.333, moveTo 133.333 140, lineTo 120 133.333, moveTo 120 133.333, lineTo 133.333 126.667"
+    ],
+    [
+     "stroke",
+     14210244,
+     0.9,
+     1,
+     "moveTo -106.667 60, lineTo -120 53.333, moveTo -120 53.333, lineTo -106.667 46.667, moveTo -93.333 66.667, lineTo -106.667 73.333, moveTo -106.667 73.333, lineTo -120 66.667, moveTo -120 66.667, lineTo -106.667 60, moveTo -66.667 66.667, lineTo -80 73.333, moveTo -80 73.333, lineTo -93.333 66.667, moveTo -40 66.667, lineTo -53.333 73.333, moveTo -53.333 73.333, lineTo -66.667 66.667, moveTo -13.333 66.667, lineTo -26.667 73.333, moveTo -26.667 73.333, lineTo -40 66.667, moveTo 0 73.333, lineTo -13.333 66.667, moveTo 13.333 80, lineTo 0 73.333, moveTo 13.333 93.333, lineTo 0 86.667, moveTo 0 86.667, lineTo 13.333 80, moveTo 13.333 106.667, lineTo 0 100, moveTo 0 100, lineTo 13.333 93.333, moveTo 40 106.667, lineTo 26.667 113.333, moveTo 26.667 113.333, lineTo 13.333 106.667, moveTo 66.667 106.667, lineTo 53.333 113.333, moveTo 53.333 113.333, lineTo 40 106.667, moveTo 93.333 106.667, lineTo 80 113.333, moveTo 80 113.333, lineTo 66.667 106.667, moveTo 120 106.667, lineTo 106.667 113.333, moveTo 106.667 113.333, lineTo 93.333 106.667, moveTo 133.333 113.333, lineTo 120 106.667, moveTo 133.333 126.667, lineTo 120 120, moveTo 120 120, lineTo 133.333 113.333, moveTo 133.333 140, lineTo 120 133.333, moveTo 120 133.333, lineTo 133.333 126.667"
+    ],
+    [
+     "stroke",
+     14210244,
+     0.45,
+     1,
+     "moveTo 133.333 126.667, poly -70,39,-68,40,-70,41,-72,40  [pixi.js:Matrix a=1 b=0 c=0 d=1 tx=0 ty=0]"
+    ]
+   ]
+  },
+  {
+   "at": [
+    -293,
+    53,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "stroke",
+     0,
+     0.405,
+     3,
+     "moveTo 106.667 -60, lineTo 120 -53.333, moveTo 120 -53.333, lineTo 106.667 -46.667, moveTo 106.667 -46.667, lineTo 120 -40, moveTo 120 -40, lineTo 106.667 -33.333, moveTo 106.667 -33.333, lineTo 120 -26.667, moveTo 120 -26.667, lineTo 133.333 -20, moveTo 146.667 -26.667, lineTo 160 -20, moveTo 133.333 -20, lineTo 146.667 -26.667, moveTo 173.333 -26.667, lineTo 186.667 -20, moveTo 160 -20, lineTo 173.333 -26.667, moveTo 200 -26.667, lineTo 213.333 -20, moveTo 186.667 -20, lineTo 200 -26.667, moveTo 213.333 -20, lineTo 226.667 -13.333, moveTo 226.667 -13.333, lineTo 213.333 -6.667, moveTo 213.333 -6.667, lineTo 226.667 0, moveTo 226.667 0, lineTo 213.333 6.667, moveTo 213.333 6.667, lineTo 226.667 13.333, moveTo 226.667 13.333, lineTo 240 20, moveTo 253.333 13.333, lineTo 266.667 20, moveTo 240 20, lineTo 253.333 13.333, moveTo 280 13.333, lineTo 293.333 20, moveTo 266.667 20, lineTo 280 13.333, moveTo 306.667 13.333, lineTo 320 20, moveTo 293.333 20, lineTo 306.667 13.333, moveTo 333.333 13.333, lineTo 346.667 20, moveTo 346.667 20, lineTo 333.333 26.667, moveTo 320 20, lineTo 333.333 13.333, moveTo 333.333 26.667, lineTo 346.667 33.333, moveTo 346.667 33.333, lineTo 333.333 40"
+    ],
+    [
+     "stroke",
+     14210244,
+     0.9,
+     1,
+     "moveTo 106.667 -60, lineTo 120 -53.333, moveTo 120 -53.333, lineTo 106.667 -46.667, moveTo 106.667 -46.667, lineTo 120 -40, moveTo 120 -40, lineTo 106.667 -33.333, moveTo 106.667 -33.333, lineTo 120 -26.667, moveTo 120 -26.667, lineTo 133.333 -20, moveTo 146.667 -26.667, lineTo 160 -20, moveTo 133.333 -20, lineTo 146.667 -26.667, moveTo 173.333 -26.667, lineTo 186.667 -20, moveTo 160 -20, lineTo 173.333 -26.667, moveTo 200 -26.667, lineTo 213.333 -20, moveTo 186.667 -20, lineTo 200 -26.667, moveTo 213.333 -20, lineTo 226.667 -13.333, moveTo 226.667 -13.333, lineTo 213.333 -6.667, moveTo 213.333 -6.667, lineTo 226.667 0, moveTo 226.667 0, lineTo 213.333 6.667, moveTo 213.333 6.667, lineTo 226.667 13.333, moveTo 226.667 13.333, lineTo 240 20, moveTo 253.333 13.333, lineTo 266.667 20, moveTo 240 20, lineTo 253.333 13.333, moveTo 280 13.333, lineTo 293.333 20, moveTo 266.667 20, lineTo 280 13.333, moveTo 306.667 13.333, lineTo 320 20, moveTo 293.333 20, lineTo 306.667 13.333, moveTo 333.333 13.333, lineTo 346.667 20, moveTo 346.667 20, lineTo 333.333 26.667, moveTo 320 20, lineTo 333.333 13.333, moveTo 333.333 26.667, lineTo 346.667 33.333, moveTo 346.667 33.333, lineTo 333.333 40"
+    ],
+    [
+     "stroke",
+     0,
+     0.45,
+     3,
+     "moveTo 160 6.667, lineTo 173.333 13.333, moveTo 160 20, lineTo 146.667 13.333, moveTo 146.667 13.333, lineTo 160 6.667, moveTo 186.667 6.667, lineTo 200 13.333, moveTo 200 13.333, lineTo 186.667 20, moveTo 173.333 13.333, lineTo 186.667 6.667, moveTo 186.667 20, lineTo 173.333 26.667, moveTo 173.333 26.667, lineTo 160 20"
+    ],
+    [
+     "stroke",
+     14210244,
+     1,
+     1,
+     "moveTo 160 6.667, lineTo 173.333 13.333, moveTo 160 20, lineTo 146.667 13.333, moveTo 146.667 13.333, lineTo 160 6.667, moveTo 186.667 6.667, lineTo 200 13.333, moveTo 200 13.333, lineTo 186.667 20, moveTo 173.333 13.333, lineTo 186.667 6.667, moveTo 186.667 20, lineTo 173.333 26.667, moveTo 173.333 26.667, lineTo 160 20"
+    ],
+    [
+     "stroke",
+     14210244,
+     0.45,
+     1,
+     "moveTo 160 20, poly 83.33333333333333,14.166666666666664,88.33333333333333,16.666666666666664,83.33333333333333,19.166666666666664,78.33333333333333,16.666666666666664  [pixi.js:Matrix a=1 b=0 c=0 d=1 tx=0 ty=0]"
+    ]
+   ]
+  },
+  {
+   "at": [
+    -293,
+    53,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "stroke",
+     0,
+     0.405,
+     3,
+     "moveTo -106.667 -46.667, lineTo -120 -53.333, moveTo -120 -53.333, lineTo -106.667 -60, moveTo -106.667 -33.333, lineTo -120 -40, moveTo -120 -40, lineTo -106.667 -46.667, moveTo -106.667 -20, lineTo -120 -26.667, moveTo -120 -26.667, lineTo -106.667 -33.333, moveTo -106.667 -6.667, lineTo -120 -13.333, moveTo -120 -13.333, lineTo -106.667 -20, moveTo -106.667 6.667, lineTo -120 0, moveTo -120 0, lineTo -106.667 -6.667, moveTo -106.667 20, lineTo -120 13.333, moveTo -120 13.333, lineTo -106.667 6.667, moveTo -106.667 33.333, lineTo -120 26.667, moveTo -120 26.667, lineTo -106.667 20, moveTo -106.667 46.667, lineTo -120 40, moveTo -120 40, lineTo -106.667 33.333"
+    ],
+    [
+     "stroke",
+     14210244,
+     0.9,
+     1,
+     "moveTo -106.667 -46.667, lineTo -120 -53.333, moveTo -120 -53.333, lineTo -106.667 -60, moveTo -106.667 -33.333, lineTo -120 -40, moveTo -120 -40, lineTo -106.667 -46.667, moveTo -106.667 -20, lineTo -120 -26.667, moveTo -120 -26.667, lineTo -106.667 -33.333, moveTo -106.667 -6.667, lineTo -120 -13.333, moveTo -120 -13.333, lineTo -106.667 -20, moveTo -106.667 6.667, lineTo -120 0, moveTo -120 0, lineTo -106.667 -6.667, moveTo -106.667 20, lineTo -120 13.333, moveTo -120 13.333, lineTo -106.667 6.667, moveTo -106.667 33.333, lineTo -120 26.667, moveTo -120 26.667, lineTo -106.667 20, moveTo -106.667 46.667, lineTo -120 40, moveTo -120 40, lineTo -106.667 33.333"
+    ]
+   ]
+  },
+  {
+   "at": [
+    -293,
+    53,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "stroke",
+     0,
+     0.405,
+     3,
+     "moveTo -106.667 -73.333, lineTo -93.333 -66.667, moveTo -106.667 -60, lineTo -120 -66.667, moveTo -120 -66.667, lineTo -106.667 -73.333, moveTo -80 -73.333, lineTo -66.667 -66.667, moveTo -93.333 -66.667, lineTo -80 -73.333, moveTo -53.333 -73.333, lineTo -40 -66.667, moveTo -66.667 -66.667, lineTo -53.333 -73.333, moveTo -26.667 -73.333, lineTo -13.333 -66.667, moveTo -40 -66.667, lineTo -26.667 -73.333, moveTo 0 -73.333, lineTo 13.333 -66.667, moveTo -13.333 -66.667, lineTo 0 -73.333, moveTo 26.667 -73.333, lineTo 40 -66.667, moveTo 13.333 -66.667, lineTo 26.667 -73.333, moveTo 53.333 -73.333, lineTo 66.667 -66.667, moveTo 40 -66.667, lineTo 53.333 -73.333, moveTo 80 -73.333, lineTo 93.333 -66.667, moveTo 66.667 -66.667, lineTo 80 -73.333, moveTo 106.667 -73.333, lineTo 120 -66.667, moveTo 120 -66.667, lineTo 106.667 -60, moveTo 93.333 -66.667, lineTo 106.667 -73.333"
+    ],
+    [
+     "stroke",
+     14210244,
+     0.9,
+     1,
+     "moveTo -106.667 -73.333, lineTo -93.333 -66.667, moveTo -106.667 -60, lineTo -120 -66.667, moveTo -120 -66.667, lineTo -106.667 -73.333, moveTo -80 -73.333, lineTo -66.667 -66.667, moveTo -93.333 -66.667, lineTo -80 -73.333, moveTo -53.333 -73.333, lineTo -40 -66.667, moveTo -66.667 -66.667, lineTo -53.333 -73.333, moveTo -26.667 -73.333, lineTo -13.333 -66.667, moveTo -40 -66.667, lineTo -26.667 -73.333, moveTo 0 -73.333, lineTo 13.333 -66.667, moveTo -13.333 -66.667, lineTo 0 -73.333, moveTo 26.667 -73.333, lineTo 40 -66.667, moveTo 13.333 -66.667, lineTo 26.667 -73.333, moveTo 53.333 -73.333, lineTo 66.667 -66.667, moveTo 40 -66.667, lineTo 53.333 -73.333, moveTo 80 -73.333, lineTo 93.333 -66.667, moveTo 66.667 -66.667, lineTo 80 -73.333, moveTo 106.667 -73.333, lineTo 120 -66.667, moveTo 120 -66.667, lineTo 106.667 -60, moveTo 93.333 -66.667, lineTo 106.667 -73.333"
+    ]
+   ]
+  },
+  {
+   "at": [
+    -293,
+    53,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "texture",
+     null,
+     null,
+     null,
+     ""
+    ],
+    [
+     "texture",
+     null,
+     null,
+     null,
+     ""
+    ],
+    [
+     "texture",
+     null,
+     null,
+     null,
+     ""
+    ],
+    [
+     "texture",
+     null,
+     null,
+     null,
+     ""
+    ],
+    [
+     "texture",
+     null,
+     null,
+     null,
+     ""
+    ]
+   ]
+  },
+  {
+   "at": [
+    -293,
+    53,
+    1.6,
+    1.6
+   ],
+   "alpha": 0.567,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "texture",
+     null,
+     null,
+     null,
+     ""
+    ]
+   ]
+  },
+  {
+   "at": [
+    640,
+    400,
+    1.6,
+    1.6
+   ],
+   "alpha": 1,
+   "visible": true,
+   "blend": "normal",
+   "instructions": [
+    [
+     "stroke",
+     0,
+     0.45,
+     3,
+     "moveTo -4 0, lineTo 4 0, moveTo 0 -4, lineTo 0 4"
+    ],
+    [
+     "stroke",
+     16777215,
+     1,
+     1,
+     "moveTo -4 0, lineTo 4 0, moveTo 0 -4, lineTo 0 4"
+    ]
+   ]
+  }
+ ]
+]

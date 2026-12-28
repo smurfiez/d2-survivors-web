@@ -1,0 +1,6615 @@
+{
+ "schema": 1,
+ "generatedAt": "2026-10-24T18:04:39.880Z",
+ "date": "2026-10-24",
+ "build": "20261024.2",
+ "commit": "67f1fa16",
+ "rules": {
+  "boards": [
+   "normal",
+   "nightmare",
+   "hell",
+   "tier-1",
+   "tier-5",
+   "tier-10",
+   "tier-20"
+  ],
+  "minPlayers": 30,
+  "trails": 0.8,
+  "leads": 1.25,
+  "stages": [
+   "nightmare",
+   "hell",
+   "terror1"
+  ],
+  "held": 0.25,
+  "unplayed": 0.15,
+  "classSkillUnder": 0.9,
+  "skillUnder": 0.5,
+  "minStep": 1.1,
+  "maxClassStep": 1.5,
+  "maxSkillStep": 2,
+  "rework": 3,
+  "round": 0.05,
+  "deathsOver": 1.5
+ },
+ "sources": [
+  {
+   "id": "leaderboard",
+   "status": "ok",
+   "trust": "real-players",
+   "n": {
+    "runs": 14027,
+    "players": 4859,
+    "players:normal": 3439,
+    "players:nightmare": 1198,
+    "players:hell": 695,
+    "players:tier-1": 615,
+    "players:tier-5": 386,
+    "players:tier-10": 253,
+    "players:tier-20": 86
+   },
+   "period": {
+    "from": "2026-10-24",
+    "to": "2026-10-24"
+   },
+   "where": "https://d2survivors.example/api/leaderboard/stats, /stats?board=<normal|nightmare|hell|tier-1|tier-5|tier-10|tier-20>",
+   "notes": [
+    "flagged runs excluded by the service (HOR-2866)",
+    "a run is a clear; deaths send nothing, so reach is clears by board, not survival",
+    "selection: heroes kept progress from before the board opened (build 20261024.1), so a board counts who cleared it since, not who could",
+    "selection: which class a player picks, and how far they play it, is the player's"
+   ]
+  },
+  {
+   "id": "analytics",
+   "status": "empty",
+   "trust": "none",
+   "n": {},
+   "period": {
+    "from": null,
+    "to": null
+   },
+   "where": "src/ and play/index.html searched for an analytics client: play/index.html",
+   "notes": [
+    "page views only, no events: no runs, deaths or class picks",
+    "suggestedEvents lists what would fill the gaps; sending events changes what the privacy page says (privacy/index.html), the owner's call"
+   ]
+  },
+  {
+   "id": "push",
+   "status": "ok",
+   "trust": "bot",
+   "n": {
+    "runs": 28
+   },
+   "period": {
+    "from": "2026-10-23",
+    "to": "2026-10-23"
+   },
+   "where": "tools/harness/reports/baseline/push-20261023.1.json (build 20261023.1, commit e0871ee6)",
+   "notes": [
+    "the gate's Terror push: 4 runs a class, Node harness bot",
+    "paladin: god-mode career hero (no kiting career killed Hell's Baal), not judged",
+    "sorceress: god-mode career hero (no kiting career killed Hell's Baal), not judged"
+   ]
+  },
+  {
+   "id": "career",
+   "status": "ok",
+   "trust": "bot",
+   "n": {
+    "runs": 36
+   },
+   "period": {
+    "from": "2026-10-24",
+    "to": "2026-10-24"
+   },
+   "where": "main checkout: tools/harness/reports/2026-10-24-one-tree-eval/new/career (commit fe2454c7)",
+   "notes": [
+    "the smart build of each class, Normal Act I to Hell's Baal, dying and going again (matrix.ts --career); deaths are the bot's, which kites and never drinks by choice"
+   ]
+  },
+  {
+   "id": "ladder",
+   "status": "ok",
+   "trust": "bot",
+   "n": {
+    "archetypeRows": 110,
+    "skillRows": 640
+   },
+   "period": {
+    "from": "2026-10-24",
+    "to": "2026-10-24"
+   },
+   "where": "tools/harness/reports/ladder (npm run balance:ladder; the checkout's code, not the live build)",
+   "notes": [
+    "an arena: each build or skill alone against a horde and a boss for seconds; damage, not survival",
+    "stages read: nightmare, hell, terror1"
+   ]
+  },
+  {
+   "id": "linear",
+   "status": "ok",
+   "trust": "player-reports",
+   "n": {
+    "tickets": 40,
+    "open": 25
+   },
+   "period": {
+    "from": "2026-10-18",
+    "to": "2026-10-24"
+   },
+   "where": "Linear MCP, 24 Oct: open D2 Survivors issues naming a class, a skill or balance, and [Balance] player reports of 17-24 Oct",
+   "notes": [
+    "player reports: often a misdiagnosis (docs/working.md#deciding, two checks on every report); counted, never sized from"
+   ]
+  }
+ ],
+ "classes": [
+  {
+   "id": "amazon",
+   "rank": 6,
+   "liveIndex": 1.139,
+   "botIndex": 1.102,
+   "standing": "par",
+   "live": {
+    "runs": 4088,
+    "players": 1601,
+    "playersByBoard": {
+     "normal": 933,
+     "nightmare": 453,
+     "hell": 239,
+     "tier-1": 225,
+     "tier-5": 138,
+     "tier-10": 93,
+     "tier-20": 24
+    },
+    "lowN": [
+     "tier-20"
+    ],
+    "reachHell": 0.257,
+    "reachTier10": 0.39,
+    "medianTime": {
+     "normal": 1967.5,
+     "nightmare": 2048.6,
+     "hell": 1988.3
+    },
+    "medianLevel": 95,
+    "highestTier": 64,
+    "ratios": {
+     "reachHell": 1.344,
+     "reachTier10": 1.082,
+     "hellSpeed": 1.016
+    },
+    "uniques": [
+     {
+      "id": "Mara's Kaleidoscope",
+      "share": 0.327
+     },
+     {
+      "id": "Harlequin Crest",
+      "share": 0.321
+     },
+     {
+      "id": "Raven Frost",
+      "share": 0.269
+     },
+     {
+      "id": "Arachnid Mesh",
+      "share": 0.235
+     },
+     {
+      "id": "Bul-Kathos' Wedding Band",
+      "share": 0.213
+     }
+    ],
+    "mercs": [
+     {
+      "id": "desert",
+      "share": 0.424
+     },
+     {
+      "id": "rogue",
+      "share": 0.178
+     },
+     {
+      "id": "barbarian",
+      "share": 0.101
+     },
+     {
+      "id": "ironWolf",
+      "share": 0.067
+     }
+    ],
+    "noMerc": 0.23
+   },
+   "bot": {
+    "push": {
+     "tiers": [
+      17,
+      3,
+      5,
+      10
+     ],
+     "killsPerMinute": 1008.3,
+     "god": false,
+     "ratio": 2.796
+    },
+    "career": {
+     "runs": 4,
+     "hellBaal": 1,
+     "deaths": {
+      "normal": 1,
+      "nightmare": 3,
+      "hell": 9
+     },
+     "deathsPerRun": 3.25,
+     "hellMinutes": 35.633,
+     "ratio": 0.5
+    },
+    "ladder": {
+     "best": "bowazon",
+     "mixed": {
+      "hell": 0.788,
+      "nightmare": 2.235,
+      "terror1": 0.966
+     },
+     "ratio": 0.956,
+     "skillMedian": 2.153
+    }
+   },
+   "tickets": [
+    "HOR-1608",
+    "HOR-1524"
+   ]
+  },
+  {
+   "id": "assassin",
+   "rank": 4,
+   "liveIndex": 1.089,
+   "botIndex": 0.547,
+   "standing": "par",
+   "live": {
+    "runs": 1209,
+    "players": 487,
+    "playersByBoard": {
+     "normal": 327,
+     "nightmare": 111,
+     "hell": 73,
+     "tier-1": 58,
+     "tier-5": 37,
+     "tier-10": 29,
+     "tier-20": 9
+    },
+    "lowN": [
+     "tier-10",
+     "tier-20"
+    ],
+    "reachHell": 0.225,
+    "reachTier10": 0.4,
+    "medianTime": {
+     "normal": 1981.5,
+     "nightmare": 2058.3,
+     "hell": 2044.4499999999998
+    },
+    "medianLevel": 94,
+    "highestTier": 38,
+    "ratios": {
+     "reachHell": 1.178,
+     "reachTier10": 1.109,
+     "hellSpeed": 0.988
+    },
+    "uniques": [
+     {
+      "id": "Jade Talon",
+      "share": 0.299
+     },
+     {
+      "id": "Harlequin Crest",
+      "share": 0.293
+     },
+     {
+      "id": "Raven Frost",
+      "share": 0.279
+     },
+     {
+      "id": "Mara's Kaleidoscope",
+      "share": 0.274
+     },
+     {
+      "id": "Firelizard's Talons",
+      "share": 0.233
+     }
+    ],
+    "mercs": [
+     {
+      "id": "desert",
+      "share": 0.381
+     },
+     {
+      "id": "barbarian",
+      "share": 0.148
+     },
+     {
+      "id": "rogue",
+      "share": 0.054
+     },
+     {
+      "id": "ironWolf",
+      "share": 0.045
+     }
+    ],
+    "noMerc": 0.371
+   },
+   "bot": {
+    "push": {
+     "tiers": [
+      7,
+      14,
+      8,
+      14
+     ],
+     "killsPerMinute": 63.6,
+     "god": false,
+     "ratio": 0.176
+    },
+    "career": {
+     "runs": 4,
+     "hellBaal": 4,
+     "deaths": {
+      "normal": 1
+     },
+     "deathsPerRun": 0.25,
+     "hellMinutes": 45.45,
+     "ratio": 1.25
+    },
+    "ladder": {
+     "best": "martial",
+     "mixed": {
+      "hell": 0.756,
+      "nightmare": 1.354,
+      "terror1": 0.776
+     },
+     "ratio": 0.742,
+     "skillMedian": 0.534
+    }
+   },
+   "tickets": [
+    "HOR-2046",
+    "HOR-2919",
+    "HOR-2176",
+    "HOR-1316",
+    "HOR-2587",
+    "HOR-2760",
+    "HOR-2661"
+   ]
+  },
+  {
+   "id": "barbarian",
+   "rank": 7,
+   "liveIndex": 1.234,
+   "botIndex": 1.208,
+   "standing": "par",
+   "live": {
+    "runs": 2359,
+    "players": 802,
+    "playersByBoard": {
+     "normal": 415,
+     "nightmare": 180,
+     "hell": 145,
+     "tier-1": 131,
+     "tier-5": 94,
+     "tier-10": 52,
+     "tier-20": 20
+    },
+    "lowN": [
+     "tier-20"
+    ],
+    "reachHell": 0.35,
+    "reachTier10": 0.361,
+    "medianTime": {
+     "normal": 1912.15,
+     "nightmare": 1984.4499999999998,
+     "hell": 1972.4
+    },
+    "medianLevel": 96,
+    "highestTier": 86,
+    "ratios": {
+     "reachHell": 1.833,
+     "reachTier10": 1,
+     "hellSpeed": 1.024
+    },
+    "uniques": [
+     {
+      "id": "Arreat's Face",
+      "share": 0.263
+     },
+     {
+      "id": "Dracul's Grasp",
+      "share": 0.251
+     },
+     {
+      "id": "Raven Frost",
+      "share": 0.228
+     },
+     {
+      "id": "Arachnid Mesh",
+      "share": 0.211
+     },
+     {
+      "id": "Gore Rider",
+      "share": 0.206
+     }
+    ],
+    "mercs": [
+     {
+      "id": "desert",
+      "share": 0.476
+     },
+     {
+      "id": "barbarian",
+      "share": 0.112
+     },
+     {
+      "id": "rogue",
+      "share": 0.08
+     },
+     {
+      "id": "ironWolf",
+      "share": 0.047
+     }
+    ],
+    "noMerc": 0.285
+   },
+   "bot": {
+    "push": {
+     "tiers": [
+      19,
+      18,
+      18,
+      18
+     ],
+     "killsPerMinute": 404.1,
+     "god": false,
+     "ratio": 1.121
+    },
+    "career": {
+     "runs": 4,
+     "hellBaal": 4,
+     "deaths": {
+      "nightmare": 2
+     },
+     "deathsPerRun": 0.5,
+     "hellMinutes": 36.583,
+     "ratio": 1.25
+    },
+    "ladder": {
+     "best": "frenzy",
+     "mixed": {
+      "hell": 1.558,
+      "nightmare": 1.455,
+      "terror1": 1.706
+     },
+     "ratio": 1.258,
+     "skillMedian": 1.071
+    }
+   },
+   "tickets": [
+    "HOR-2272",
+    "HOR-813",
+    "HOR-2161",
+    "HOR-2587",
+    "HOR-2013"
+   ]
+  },
+  {
+   "id": "druid",
+   "rank": 3,
+   "liveIndex": 0.762,
+   "botIndex": 1.15,
+   "standing": "trails",
+   "live": {
+    "runs": 859,
+    "players": 470,
+    "playersByBoard": {
+     "normal": 354,
+     "nightmare": 124,
+     "hell": 67,
+     "tier-1": 37,
+     "tier-5": 18,
+     "tier-10": 10,
+     "tier-20": 3
+    },
+    "lowN": [
+     "tier-5",
+     "tier-10",
+     "tier-20"
+    ],
+    "reachHell": 0.191,
+    "reachTier10": 0.159,
+    "medianTime": {
+     "normal": 1952.15,
+     "nightmare": 2067.7,
+     "hell": 2020.7
+    },
+    "medianLevel": 83,
+    "highestTier": 39,
+    "ratios": {
+     "reachHell": 1,
+     "reachTier10": 0.442,
+     "hellSpeed": 1
+    },
+    "uniques": [
+     {
+      "id": "Mara's Kaleidoscope",
+      "share": 0.2
+     },
+     {
+      "id": "Raven Frost",
+      "share": 0.169
+     },
+     {
+      "id": "Arachnid Mesh",
+      "share": 0.148
+     },
+     {
+      "id": "Bul-Kathos' Wedding Band",
+      "share": 0.136
+     },
+     {
+      "id": "Jalal's Mane",
+      "share": 0.133
+     }
+    ],
+    "mercs": [
+     {
+      "id": "desert",
+      "share": 0.258
+     },
+     {
+      "id": "rogue",
+      "share": 0.112
+     },
+     {
+      "id": "barbarian",
+      "share": 0.111
+     },
+     {
+      "id": "ironWolf",
+      "share": 0.075
+     }
+    ],
+    "noMerc": 0.445
+   },
+   "bot": {
+    "push": {
+     "tiers": [
+      12,
+      17,
+      16,
+      17
+     ],
+     "killsPerMinute": 360.6,
+     "god": false,
+     "ratio": 1
+    },
+    "career": {
+     "runs": 4,
+     "hellBaal": 4,
+     "deaths": {},
+     "deathsPerRun": 0,
+     "hellMinutes": 35.85,
+     "ratio": 1.25
+    },
+    "ladder": {
+     "best": "fury",
+     "mixed": {
+      "hell": 1.237,
+      "nightmare": 2.073,
+      "terror1": 1.363
+     },
+     "ratio": 1.216,
+     "skillMedian": 1.036
+    }
+   },
+   "tickets": [
+    "HOR-2173",
+    "HOR-2155",
+    "HOR-2645",
+    "HOR-2487",
+    "HOR-2069",
+    "HOR-2779"
+   ]
+  },
+  {
+   "id": "necromancer",
+   "rank": 2,
+   "liveIndex": 0.5,
+   "botIndex": 0.761,
+   "standing": "trails",
+   "live": {
+    "runs": 937,
+    "players": 705,
+    "playersByBoard": {
+     "normal": 628,
+     "nightmare": 82,
+     "hell": 25,
+     "tier-1": 19,
+     "tier-5": 10,
+     "tier-10": 5,
+     "tier-20": 0
+    },
+    "lowN": [
+     "hell",
+     "tier-1",
+     "tier-5",
+     "tier-10",
+     "tier-20"
+    ],
+    "reachHell": 0.041,
+    "reachTier10": 0.222,
+    "medianTime": {
+     "normal": 1987.3,
+     "nightmare": 2166.7,
+     "hell": 2150.9
+    },
+    "medianLevel": 66,
+    "highestTier": 28,
+    "ratios": {
+     "reachHell": 0.216,
+     "reachTier10": 0.616,
+     "hellSpeed": 0.939
+    },
+    "uniques": [
+     {
+      "id": "Marrowwalk",
+      "share": 0.12
+     },
+     {
+      "id": "Skin of the Vipermagi",
+      "share": 0.118
+     },
+     {
+      "id": "Nagelring",
+      "share": 0.11
+     },
+     {
+      "id": "Mara's Kaleidoscope",
+      "share": 0.104
+     },
+     {
+      "id": "Harlequin Crest",
+      "share": 0.096
+     }
+    ],
+    "mercs": [
+     {
+      "id": "desert",
+      "share": 0.288
+     },
+     {
+      "id": "rogue",
+      "share": 0.097
+     },
+     {
+      "id": "barbarian",
+      "share": 0.069
+     },
+     {
+      "id": "ironWolf",
+      "share": 0.059
+     }
+    ],
+    "noMerc": 0.487
+   },
+   "bot": {
+    "push": {
+     "tiers": [
+      17,
+      4,
+      14,
+      8
+     ],
+     "killsPerMinute": 161,
+     "god": false,
+     "ratio": 0.446
+    },
+    "career": {
+     "runs": 4,
+     "hellBaal": 3,
+     "deaths": {
+      "normal": 3,
+      "nightmare": 2,
+      "hell": 3
+     },
+     "deathsPerRun": 2,
+     "hellMinutes": 36.433,
+     "ratio": 1
+    },
+    "ladder": {
+     "best": "bone",
+     "mixed": {
+      "hell": 1.198,
+      "nightmare": 1.215,
+      "terror1": 1.289
+     },
+     "ratio": 0.988,
+     "skillMedian": 0.64
+    }
+   },
+   "tickets": [
+    "HOR-2660",
+    "HOR-2773",
+    "HOR-2715"
+   ]
+  },
+  {
+   "id": "paladin",
+   "rank": 5,
+   "liveIndex": 1.112,
+   "botIndex": 0.719,
+   "standing": "par",
+   "live": {
+    "runs": 3312,
+    "players": 1057,
+    "playersByBoard": {
+     "normal": 750,
+     "nightmare": 178,
+     "hell": 137,
+     "tier-1": 124,
+     "tier-5": 82,
+     "tier-10": 68,
+     "tier-20": 31
+    },
+    "lowN": [],
+    "reachHell": 0.184,
+    "reachTier10": 0.496,
+    "medianTime": {
+     "normal": 1953.8,
+     "nightmare": 1966.1,
+     "hell": 1942.65
+    },
+    "medianLevel": 97,
+    "highestTier": 117,
+    "ratios": {
+     "reachHell": 0.961,
+     "reachTier10": 1.377,
+     "hellSpeed": 1.04
+    },
+    "uniques": [
+     {
+      "id": "Dracul's Grasp",
+      "share": 0.439
+     },
+     {
+      "id": "Herald of Zakarum",
+      "share": 0.398
+     },
+     {
+      "id": "Arachnid Mesh",
+      "share": 0.394
+     },
+     {
+      "id": "Mara's Kaleidoscope",
+      "share": 0.321
+     },
+     {
+      "id": "Andariel's Visage",
+      "share": 0.31
+     }
+    ],
+    "mercs": [
+     {
+      "id": "desert",
+      "share": 0.487
+     },
+     {
+      "id": "barbarian",
+      "share": 0.116
+     },
+     {
+      "id": "rogue",
+      "share": 0.085
+     },
+     {
+      "id": "ironWolf",
+      "share": 0.037
+     }
+    ],
+    "noMerc": 0.275
+   },
+   "bot": {
+    "push": {
+     "tiers": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "killsPerMinute": 369.15,
+     "god": true,
+     "ratio": null
+    },
+    "career": {
+     "runs": 4,
+     "hellBaal": 0,
+     "deaths": {
+      "normal": 4,
+      "nightmare": 10,
+      "hell": 6
+     },
+     "deathsPerRun": 5,
+     "hellMinutes": null,
+     "ratio": 0.25
+    },
+    "ladder": {
+     "best": "auradin",
+     "mixed": {
+      "hell": 2.572,
+      "nightmare": 2.406,
+      "terror1": 2.773
+     },
+     "ratio": 2.066,
+     "skillMedian": 1.522
+    }
+   },
+   "tickets": [
+    "HOR-2919",
+    "HOR-1495",
+    "HOR-1106",
+    "HOR-2069",
+    "HOR-2587",
+    "HOR-2703",
+    "HOR-2013"
+   ]
+  },
+  {
+   "id": "sorceress",
+   "rank": 1,
+   "liveIndex": 0.363,
+   "botIndex": 0.5,
+   "standing": "trails",
+   "live": {
+    "runs": 1263,
+    "players": 962,
+    "playersByBoard": {
+     "normal": 816,
+     "nightmare": 153,
+     "hell": 41,
+     "tier-1": 44,
+     "tier-5": 13,
+     "tier-10": 2,
+     "tier-20": 0
+    },
+    "lowN": [
+     "tier-5",
+     "tier-10",
+     "tier-20"
+    ],
+    "reachHell": 0.051,
+    "reachTier10": 0.07,
+    "medianTime": {
+     "normal": 2082.4,
+     "nightmare": 2240.3,
+     "hell": 2192.2
+    },
+    "medianLevel": 67,
+    "highestTier": 19,
+    "ratios": {
+     "reachHell": 0.269,
+     "reachTier10": 0.194,
+     "hellSpeed": 0.922
+    },
+    "uniques": [
+     {
+      "id": "Nagelring",
+      "share": 0.106
+     },
+     {
+      "id": "Mara's Kaleidoscope",
+      "share": 0.099
+     },
+     {
+      "id": "Skin of the Vipermagi",
+      "share": 0.094
+     },
+     {
+      "id": "Harlequin Crest",
+      "share": 0.087
+     },
+     {
+      "id": "Magefist",
+      "share": 0.087
+     }
+    ],
+    "mercs": [
+     {
+      "id": "desert",
+      "share": 0.257
+     },
+     {
+      "id": "rogue",
+      "share": 0.15
+     },
+     {
+      "id": "ironWolf",
+      "share": 0.07
+     },
+     {
+      "id": "barbarian",
+      "share": 0.048
+     }
+    ],
+    "noMerc": 0.475
+   },
+   "bot": {
+    "push": {
+     "tiers": [
+      2,
+      2,
+      2,
+      1
+     ],
+     "killsPerMinute": 574.2,
+     "god": true,
+     "ratio": null
+    },
+    "career": {
+     "runs": 4,
+     "hellBaal": 0,
+     "deaths": {
+      "normal": 5,
+      "hell": 6,
+      "nightmare": 6
+     },
+     "deathsPerRun": 4.25,
+     "hellMinutes": null,
+     "ratio": 0.25
+    },
+    "ladder": {
+     "best": "meteor",
+     "mixed": {
+      "hell": 0.978,
+      "nightmare": 1.532,
+      "terror1": 1.298
+     },
+     "ratio": 1,
+     "skillMedian": 0.591
+    }
+   },
+   "tickets": [
+    "HOR-2086",
+    "HOR-2661",
+    "HOR-2376",
+    "HOR-2484",
+    "HOR-1945",
+    "HOR-2156"
+   ]
+  }
+ ],
+ "skills": [
+  {
+   "id": "magicArrow",
+   "cls": "amazon",
+   "name": "Magic Arrow",
+   "damage": true,
+   "evolves": false,
+   "share": 0.373,
+   "hellShare": 0.378,
+   "ladder": {
+    "hell": {
+     "horde": 395390,
+     "boss": 32867
+    },
+    "nightmare": {
+     "horde": 273165,
+     "boss": 49908
+    },
+    "terror1": {
+     "horde": 527925,
+     "boss": 43288
+    }
+   },
+   "global": 2.644,
+   "inClass": 1.325,
+   "rankInClass": 7,
+   "tickets": []
+  },
+  {
+   "id": "fireArrow",
+   "cls": "amazon",
+   "name": "Fire Arrow",
+   "damage": true,
+   "evolves": false,
+   "share": 0.494,
+   "hellShare": 0.55,
+   "ladder": {
+    "hell": {
+     "horde": 315904,
+     "boss": 28375
+    },
+    "nightmare": {
+     "horde": 275429,
+     "boss": 39213
+    },
+    "terror1": {
+     "horde": 332625,
+     "boss": 36659
+    }
+   },
+   "global": 2.153,
+   "inClass": 1.079,
+   "rankInClass": 11,
+   "tickets": []
+  },
+  {
+   "id": "coldArrow",
+   "cls": "amazon",
+   "name": "Cold Arrow",
+   "damage": true,
+   "evolves": true,
+   "share": 0.21,
+   "hellShare": 0.209,
+   "ladder": {
+    "hell": {
+     "horde": 213936,
+     "boss": 31915
+    },
+    "nightmare": {
+     "horde": 348792,
+     "boss": 63314
+    },
+    "terror1": {
+     "horde": 236326,
+     "boss": 41257
+    }
+   },
+   "global": 2.233,
+   "inClass": 1.12,
+   "rankInClass": 10,
+   "tickets": []
+  },
+  {
+   "id": "explodingArrow",
+   "cls": "amazon",
+   "name": "Exploding Arrow",
+   "damage": true,
+   "evolves": true,
+   "share": 0.459,
+   "hellShare": 0.462,
+   "ladder": {
+    "hell": {
+     "horde": 891688,
+     "boss": 12728
+    },
+    "nightmare": {
+     "horde": 834844,
+     "boss": 14730
+    },
+    "terror1": {
+     "horde": 956419,
+     "boss": 17884
+    }
+   },
+   "global": 2.421,
+   "inClass": 1.214,
+   "rankInClass": 9,
+   "tickets": []
+  },
+  {
+   "id": "multipleShot",
+   "cls": "amazon",
+   "name": "Multiple Shot",
+   "damage": true,
+   "evolves": true,
+   "share": 0.497,
+   "hellShare": 0.598,
+   "ladder": {
+    "hell": {
+     "horde": 148365,
+     "boss": 32768
+    },
+    "nightmare": {
+     "horde": 194121,
+     "boss": 27719
+    },
+    "terror1": {
+     "horde": 171479,
+     "boss": 38768
+    }
+   },
+   "global": 1.565,
+   "inClass": 0.784,
+   "rankInClass": 14,
+   "tickets": []
+  },
+  {
+   "id": "guidedArrow",
+   "cls": "amazon",
+   "name": "Guided Arrow",
+   "damage": true,
+   "evolves": true,
+   "share": 0.503,
+   "hellShare": 0.49,
+   "ladder": {
+    "hell": {
+     "horde": 473691,
+     "boss": 28376
+    },
+    "nightmare": {
+     "horde": 694836,
+     "boss": 24006
+    },
+    "terror1": {
+     "horde": 574526,
+     "boss": 33574
+    }
+   },
+   "global": 2.673,
+   "inClass": 1.34,
+   "rankInClass": 6,
+   "tickets": []
+  },
+  {
+   "id": "jab",
+   "cls": "amazon",
+   "name": "Jab",
+   "damage": true,
+   "evolves": true,
+   "share": null,
+   "hellShare": null,
+   "ladder": {
+    "hell": {
+     "horde": 29107,
+     "boss": 19473
+    },
+    "nightmare": {
+     "horde": 14789,
+     "boss": 20409
+    },
+    "terror1": {
+     "horde": 44487,
+     "boss": 26292
+    }
+   },
+   "global": 0.507,
+   "inClass": 0.254,
+   "rankInClass": 19,
+   "tickets": []
+  },
+  {
+   "id": "powerStrike",
+   "cls": "amazon",
+   "name": "Power Strike",
+   "damage": true,
+   "evolves": true,
+   "share": null,
+   "hellShare": 0.137,
+   "ladder": {
+    "hell": {
+     "horde": 18616,
+     "boss": 14348
+    },
+    "nightmare": {
+     "horde": 15845,
+     "boss": 9533
+    },
+    "terror1": {
+     "horde": 14439,
+     "boss": 19338
+    }
+   },
+   "global": 0.314,
+   "inClass": 0.157,
+   "rankInClass": 21,
+   "tickets": [
+    "HOR-1524"
+   ]
+  },
+  {
+   "id": "poisonJavelin",
+   "cls": "amazon",
+   "name": "Poison Javelin",
+   "damage": true,
+   "evolves": true,
+   "share": 0.083,
+   "hellShare": null,
+   "ladder": {
+    "hell": {
+     "horde": 219703,
+     "boss": 10979
+    },
+    "nightmare": {
+     "horde": 175485,
+     "boss": 11859
+    },
+    "terror1": {
+     "horde": 261687,
+     "boss": 14342
+    }
+   },
+   "global": 1.08,
+   "inClass": 0.542,
+   "rankInClass": 17,
+   "tickets": []
+  },
+  {
+   "id": "impale",
+   "cls": "amazon",
+   "name": "Impale",
+   "damage": true,
+   "evolves": false,
+   "share": 0.099,
+   "hellShare": 0.137,
+   "ladder": {
+    "hell": {
+     "horde": 18082,
+     "boss": 31144
+    },
+    "nightmare": {
+     "horde": 11584,
+     "boss": 33092
+    },
+    "terror1": {
+     "horde": 22204,
+     "boss": 39294
+    }
+   },
+   "global": 0.501,
+   "inClass": 0.251,
+   "rankInClass": 20,
+   "tickets": []
+  },
+  {
+   "id": "lightningBolt",
+   "cls": "amazon",
+   "name": "Lightning Bolt",
+   "damage": true,
+   "evolves": true,
+   "share": 0.245,
+   "hellShare": 0.365,
+   "ladder": {
+    "hell": {
+     "horde": 267827,
+     "boss": 28124
+    },
+    "nightmare": {
+     "horde": 245251,
+     "boss": 16919
+    },
+    "terror1": {
+     "horde": 331951,
+     "boss": 38770
+    }
+   },
+   "global": 1.799,
+   "inClass": 0.902,
+   "rankInClass": 12,
+   "tickets": []
+  },
+  {
+   "id": "valkyrie",
+   "cls": "amazon",
+   "name": "Valkyrie",
+   "damage": false,
+   "evolves": false,
+   "share": 0.633,
+   "hellShare": 0.602,
+   "ladder": {
+    "hell": {
+     "horde": 0,
+     "boss": 0
+    },
+    "nightmare": {
+     "horde": 0,
+     "boss": 0
+    },
+    "terror1": {
+     "horde": 0,
+     "boss": 0
+    }
+   },
+   "global": null,
+   "inClass": null,
+   "rankInClass": null,
+   "tickets": []
+  },
+  {
+   "id": "iceArrow",
+   "cls": "amazon",
+   "name": "Ice Arrow",
+   "damage": true,
+   "evolves": true,
+   "share": 0.516,
+   "hellShare": 0.55,
+   "ladder": {
+    "hell": {
+     "horde": 243088,
+     "boss": 36232
+    },
+    "nightmare": {
+     "horde": 404915,
+     "boss": 78810
+    },
+    "terror1": {
+     "horde": 246957,
+     "boss": 46664
+    }
+   },
+   "global": 2.548,
+   "inClass": 1.277,
+   "rankInClass": 8,
+   "tickets": []
+  },
+  {
+   "id": "strafe",
+   "cls": "amazon",
+   "name": "Strafe",
+   "damage": true,
+   "evolves": false,
+   "share": 0.927,
+   "hellShare": 0.952,
+   "ladder": {
+    "hell": {
+     "horde": 369882,
+     "boss": 110115
+    },
+    "nightmare": {
+     "horde": 424118,
+     "boss": 96365
+    },
+    "terror1": {
+     "horde": 438574,
+     "boss": 137744
+    }
+   },
+   "global": 4.516,
+   "inClass": 2.264,
+   "rankInClass": 1,
+   "tickets": [
+    "HOR-1608"
+   ]
+  },
+  {
+   "id": "fend",
+   "cls": "amazon",
+   "name": "Fend",
+   "damage": true,
+   "evolves": false,
+   "share": 0.198,
+   "hellShare": 0.233,
+   "ladder": {
+    "hell": {
+     "horde": 108216,
+     "boss": 7888
+    },
+    "nightmare": {
+     "horde": 84677,
+     "boss": 8619
+    },
+    "terror1": {
+     "horde": 145274,
+     "boss": 10946
+    }
+   },
+   "global": 0.661,
+   "inClass": 0.331,
+   "rankInClass": 18,
+   "tickets": []
+  },
+  {
+   "id": "chargedStrike",
+   "cls": "amazon",
+   "name": "Charged Strike",
+   "damage": true,
+   "evolves": true,
+   "share": 0.193,
+   "hellShare": 0.261,
+   "ladder": {
+    "hell": {
+     "horde": 74663,
+     "boss": 54249
+    },
+    "nightmare": {
+     "horde": 86470,
+     "boss": 35886
+    },
+    "terror1": {
+     "horde": 39822,
+     "boss": 76503
+    }
+   },
+   "global": 1.216,
+   "inClass": 0.61,
+   "rankInClass": 16,
+   "tickets": [
+    "HOR-1524"
+   ]
+  },
+  {
+   "id": "lightningStrike",
+   "cls": "amazon",
+   "name": "Lightning Strike",
+   "damage": true,
+   "evolves": false,
+   "share": 0.334,
+   "hellShare": 0.474,
+   "ladder": {
+    "hell": {
+     "horde": 193054,
+     "boss": 25152
+    },
+    "nightmare": {
+     "horde": 174830,
+     "boss": 16479
+    },
+    "terror1": {
+     "horde": 189864,
+     "boss": 32429
+    }
+   },
+   "global": 1.392,
+   "inClass": 0.698,
+   "rankInClass": 15,
+   "tickets": [
+    "HOR-1524"
+   ]
+  },
+  {
+   "id": "plagueJavelin",
+   "cls": "amazon",
+   "name": "Plague Javelin",
+   "damage": true,
+   "evolves": false,
+   "share": 0.3,
+   "hellShare": 0.349,
+   "ladder": {
+    "hell": {
+     "horde": 395768,
+     "boss": 16113
+    },
+    "nightmare": {
+     "horde": 288027,
+     "boss": 17739
+    },
+    "terror1": {
+     "horde": 478045,
+     "boss": 21367
+    }
+   },
+   "global": 1.744,
+   "inClass": 0.874,
+   "rankInClass": 13,
+   "tickets": []
+  },
+  {
+   "id": "lightningFury",
+   "cls": "amazon",
+   "name": "Lightning Fury",
+   "damage": true,
+   "evolves": false,
+   "share": 0.551,
+   "hellShare": 0.691,
+   "ladder": {
+    "hell": {
+     "horde": 747633,
+     "boss": 32813
+    },
+    "nightmare": {
+     "horde": 1270774,
+     "boss": 22650
+    },
+    "terror1": {
+     "horde": 954857,
+     "boss": 45987
+    }
+   },
+   "global": 3.712,
+   "inClass": 1.861,
+   "rankInClass": 3,
+   "tickets": []
+  },
+  {
+   "id": "freezingArrow",
+   "cls": "amazon",
+   "name": "Freezing Arrow",
+   "damage": true,
+   "evolves": false,
+   "share": 0.637,
+   "hellShare": 0.759,
+   "ladder": {
+    "hell": {
+     "horde": 700097,
+     "boss": 20709
+    },
+    "nightmare": {
+     "horde": 1183219,
+     "boss": 43444
+    },
+    "terror1": {
+     "horde": 439839,
+     "boss": 26796
+    }
+   },
+   "global": 3.008,
+   "inClass": 1.508,
+   "rankInClass": 5,
+   "tickets": []
+  },
+  {
+   "id": "immolationArrow",
+   "cls": "amazon",
+   "name": "Immolation Arrow",
+   "damage": true,
+   "evolves": false,
+   "share": 0.657,
+   "hellShare": 0.747,
+   "ladder": {
+    "hell": {
+     "horde": 777286,
+     "boss": 38358
+    },
+    "nightmare": {
+     "horde": 1080155,
+     "boss": 45046
+    },
+    "terror1": {
+     "horde": 962888,
+     "boss": 55852
+    }
+   },
+   "global": 4.329,
+   "inClass": 2.17,
+   "rankInClass": 2,
+   "tickets": []
+  },
+  {
+   "id": "seekerArrow",
+   "cls": "amazon",
+   "name": "Widowmaker",
+   "damage": true,
+   "evolves": false,
+   "share": 0.81,
+   "hellShare": 0.94,
+   "ladder": {
+    "hell": {
+     "horde": 617405,
+     "boss": 35258
+    },
+    "nightmare": {
+     "horde": 838313,
+     "boss": 31683
+    },
+    "terror1": {
+     "horde": 752796,
+     "boss": 44877
+    }
+   },
+   "global": 3.437,
+   "inClass": 1.723,
+   "rankInClass": 4,
+   "tickets": []
+  },
+  {
+   "id": "fireTrauma",
+   "cls": "assassin",
+   "name": "Fire Blast",
+   "damage": true,
+   "evolves": true,
+   "share": null,
+   "hellShare": null,
+   "ladder": {
+    "hell": {
+     "horde": 32256,
+     "boss": 607
+    },
+    "nightmare": {
+     "horde": 38543,
+     "boss": 979
+    },
+    "terror1": {
+     "horde": 36144,
+     "boss": 681
+    }
+   },
+   "global": 0.107,
+   "inClass": 0.252,
+   "rankInClass": 22,
+   "tickets": []
+  },
+  {
+   "id": "shockField",
+   "cls": "assassin",
+   "name": "Shock Web",
+   "damage": true,
+   "evolves": false,
+   "share": 0.261,
+   "hellShare": 0.289,
+   "ladder": {
+    "hell": {
+     "horde": 71077,
+     "boss": 3047
+    },
+    "nightmare": {
+     "horde": 74737,
+     "boss": 4852
+    },
+    "terror1": {
+     "horde": 77864,
+     "boss": 3448
+    }
+   },
+   "global": 0.348,
+   "inClass": 0.816,
+   "rankInClass": 16,
+   "tickets": []
+  },
+  {
+   "id": "chargedBoltSentry",
+   "cls": "assassin",
+   "name": "Charged Bolt Sentry",
+   "damage": true,
+   "evolves": true,
+   "share": null,
+   "hellShare": 0.039,
+   "ladder": {
+    "hell": {
+     "horde": 3676,
+     "boss": 1684
+    },
+    "nightmare": {
+     "horde": 5227,
+     "boss": 2691
+    },
+    "terror1": {
+     "horde": 4098,
+     "boss": 1877
+    }
+   },
+   "global": 0.062,
+   "inClass": 0.145,
+   "rankInClass": 23,
+   "tickets": []
+  },
+  {
+   "id": "bladeSentinel",
+   "cls": "assassin",
+   "name": "Blade Sentinel",
+   "damage": true,
+   "evolves": true,
+   "share": null,
+   "hellShare": null,
+   "ladder": {
+    "hell": {
+     "horde": 74434,
+     "boss": 10107
+    },
+    "nightmare": {
+     "horde": 62352,
+     "boss": 10230
+    },
+    "terror1": {
+     "horde": 88084,
+     "boss": 12288
+    }
+   },
+   "global": 0.594,
+   "inClass": 1.392,
+   "rankInClass": 10,
+   "tickets": []
+  },
+  {
+   "id": "tigerStrike",
+   "cls": "assassin",
+   "name": "Tiger Strike",
+   "damage": true,
+   "evolves": true,
+   "share": 0.379,
+   "hellShare": 0.434,
+   "ladder": {
+    "hell": {
+     "horde": 34208,
+     "boss": 15856
+    },
+    "nightmare": {
+     "horde": 19186,
+     "boss": 23632
+    },
+    "terror1": {
+     "horde": 34889,
+     "boss": 18376
+    }
+   },
+   "global": 0.487,
+   "inClass": 1.142,
+   "rankInClass": 13,
+   "tickets": []
+  },
+  {
+   "id": "cobraStrike",
+   "cls": "assassin",
+   "name": "Cobra Strike",
+   "damage": true,
+   "evolves": false,
+   "share": 0.729,
+   "hellShare": 0.763,
+   "ladder": {
+    "hell": {
+     "horde": 9892,
+     "boss": 4256
+    },
+    "nightmare": {
+     "horde": 6157,
+     "boss": 6091
+    },
+    "terror1": {
+     "horde": 11047,
+     "boss": 4932
+    }
+   },
+   "global": 0.139,
+   "inClass": 0.326,
+   "rankInClass": 19,
+   "tickets": []
+  },
+  {
+   "id": "fistsOfFire",
+   "cls": "assassin",
+   "name": "Fists of Fire",
+   "damage": true,
+   "evolves": true,
+   "share": 0.27,
+   "hellShare": 0.263,
+   "ladder": {
+    "hell": {
+     "horde": 104223,
+     "boss": 4140
+    },
+    "nightmare": {
+     "horde": 105515,
+     "boss": 6004
+    },
+    "terror1": {
+     "horde": 110351,
+     "boss": 4660
+    }
+   },
+   "global": 0.478,
+   "inClass": 1.12,
+   "rankInClass": 14,
+   "tickets": [
+    "HOR-1316"
+   ]
+  },
+  {
+   "id": "dragonTalon",
+   "cls": "assassin",
+   "name": "Dragon Talon",
+   "damage": true,
+   "evolves": true,
+   "share": 0.085,
+   "hellShare": 0.079,
+   "ladder": {
+    "hell": {
+     "horde": 24510,
+     "boss": 14028
+    },
+    "nightmare": {
+     "horde": 13112,
+     "boss": 18656
+    },
+    "terror1": {
+     "horde": 24331,
+     "boss": 16256
+    }
+   },
+   "global": 0.376,
+   "inClass": 0.881,
+   "rankInClass": 15,
+   "tickets": []
+  },
+  {
+   "id": "psychicHammer",
+   "cls": "assassin",
+   "name": "Psychic Hammer",
+   "damage": true,
+   "evolves": true,
+   "share": null,
+   "hellShare": null,
+   "ladder": {
+    "hell": {
+     "horde": 8121,
+     "boss": 3810
+    },
+    "nightmare": {
+     "horde": 5008,
+     "boss": 5134
+    },
+    "terror1": {
+     "horde": 9189,
+     "boss": 4311
+    }
+   },
+   "global": 0.118,
+   "inClass": 0.276,
+   "rankInClass": 21,
+   "tickets": []
+  },
+  {
+   "id": "cloakOfShadows",
+   "cls": "assassin",
+   "name": "Cloak of Shadows",
+   "damage": false,
+   "evolves": false,
+   "share": 0.519,
+   "hellShare": 0.645,
+   "ladder": {},
+   "global": null,
+   "inClass": null,
+   "rankInClass": null,
+   "tickets": []
+  },
+  {
+   "id": "shadowWarrior",
+   "cls": "assassin",
+   "name": "Shadow Warrior",
+   "damage": true,
+   "evolves": true,
+   "share": null,
+   "hellShare": null,
+   "ladder": {
+    "hell": {
+     "horde": 1438,
+     "boss": 0
+    },
+    "nightmare": {
+     "horde": 365,
+     "boss": 0
+    },
+    "terror1": {
+     "horde": 1688,
+     "boss": 0
+    }
+   },
+   "global": 0.008,
+   "inClass": 0.014,
+   "rankInClass": 24,
+   "tickets": []
+  },
+  {
+   "id": "wakeOfFireSentry",
+   "cls": "assassin",
+   "name": "Wake of Fire",
+   "damage": true,
+   "evolves": true,
+   "share": 0.124,
+   "hellShare": null,
+   "ladder": {
+    "hell": {
+     "horde": 57501,
+     "boss": 1109
+    },
+    "nightmare": {
+     "horde": 80525,
+     "boss": 1739
+    },
+    "terror1": {
+     "horde": 65903,
+     "boss": 1271
+    }
+   },
+   "global": 0.2,
+   "inClass": 0.468,
+   "rankInClass": 17,
+   "tickets": []
+  },
+  {
+   "id": "infernoSentry",
+   "cls": "assassin",
+   "name": "Wake of Inferno",
+   "damage": true,
+   "evolves": false,
+   "share": 0.323,
+   "hellShare": 0.368,
+   "ladder": {
+    "hell": {
+     "horde": 137756,
+     "boss": 4574
+    },
+    "nightmare": {
+     "horde": 142243,
+     "boss": 7172
+    },
+    "terror1": {
+     "horde": 154610,
+     "boss": 5243
+    }
+   },
+   "global": 0.594,
+   "inClass": 1.393,
+   "rankInClass": 11,
+   "tickets": []
+  },
+  {
+   "id": "lightningSentry",
+   "cls": "assassin",
+   "name": "Lightning Sentry",
+   "damage": true,
+   "evolves": true,
+   "share": 0.098,
+   "hellShare": 0.158,
+   "ladder": {
+    "hell": {
+     "horde": 137524,
+     "boss": 5172
+    },
+    "nightmare": {
+     "horde": 143320,
+     "boss": 6507
+    },
+    "terror1": {
+     "horde": 142996,
+     "boss": 5928
+    }
+   },
+   "global": 0.602,
+   "inClass": 1.411,
+   "rankInClass": 9,
+   "tickets": []
+  },
+  {
+   "id": "deathSentry",
+   "cls": "assassin",
+   "name": "Death Sentry",
+   "damage": true,
+   "evolves": false,
+   "share": 0.457,
+   "hellShare": 0.487,
+   "ladder": {
+    "hell": {
+     "horde": 146322,
+     "boss": 4842
+    },
+    "nightmare": {
+     "horde": 114077,
+     "boss": 6286
+    },
+    "terror1": {
+     "horde": 162213,
+     "boss": 5549
+    }
+   },
+   "global": 0.581,
+   "inClass": 1.363,
+   "rankInClass": 12,
+   "tickets": [
+    "HOR-2661"
+   ]
+  },
+  {
+   "id": "bladeFury",
+   "cls": "assassin",
+   "name": "Blade Fury",
+   "damage": true,
+   "evolves": true,
+   "share": 0.153,
+   "hellShare": 0.171,
+   "ladder": {
+    "hell": {
+     "horde": 92746,
+     "boss": 15829
+    },
+    "nightmare": {
+     "horde": 112123,
+     "boss": 32405
+    },
+    "terror1": {
+     "horde": 107633,
+     "boss": 19976
+    }
+   },
+   "global": 0.995,
+   "inClass": 2.332,
+   "rankInClass": 4,
+   "tickets": [
+    "HOR-2046"
+   ]
+  },
+  {
+   "id": "bladeShield",
+   "cls": "assassin",
+   "name": "Blade Shield",
+   "damage": true,
+   "evolves": false,
+   "share": 0.525,
+   "hellShare": 0.658,
+   "ladder": {
+    "hell": {
+     "horde": 250837,
+     "boss": 10370
+    },
+    "nightmare": {
+     "horde": 287120,
+     "boss": 21466
+    },
+    "terror1": {
+     "horde": 304389,
+     "boss": 13088
+    }
+   },
+   "global": 1.324,
+   "inClass": 3.105,
+   "rankInClass": 2,
+   "tickets": []
+  },
+  {
+   "id": "royalStrike",
+   "cls": "assassin",
+   "name": "Phoenix Strike",
+   "damage": true,
+   "evolves": false,
+   "share": 0.797,
+   "hellShare": 0.934,
+   "ladder": {
+    "hell": {
+     "horde": 336906,
+     "boss": 5110
+    },
+    "nightmare": {
+     "horde": 302598,
+     "boss": 7857
+    },
+    "terror1": {
+     "horde": 364192,
+     "boss": 5716
+    }
+   },
+   "global": 0.947,
+   "inClass": 2.22,
+   "rankInClass": 5,
+   "tickets": []
+  },
+  {
+   "id": "clawsOfThunder",
+   "cls": "assassin",
+   "name": "Claws of Thunder",
+   "damage": true,
+   "evolves": true,
+   "share": 0.537,
+   "hellShare": 0.618,
+   "ladder": {
+    "hell": {
+     "horde": 162276,
+     "boss": 5728
+    },
+    "nightmare": {
+     "horde": 195593,
+     "boss": 8624
+    },
+    "terror1": {
+     "horde": 180405,
+     "boss": 6410
+    }
+   },
+   "global": 0.731,
+   "inClass": 1.715,
+   "rankInClass": 8,
+   "tickets": []
+  },
+  {
+   "id": "bladesOfIce",
+   "cls": "assassin",
+   "name": "Blades of Ice",
+   "damage": true,
+   "evolves": false,
+   "share": 0.755,
+   "hellShare": 0.934,
+   "ladder": {
+    "hell": {
+     "horde": 223070,
+     "boss": 8174
+    },
+    "nightmare": {
+     "horde": 298053,
+     "boss": 16731
+    },
+    "terror1": {
+     "horde": 233337,
+     "boss": 9032
+    }
+   },
+   "global": 1.083,
+   "inClass": 2.541,
+   "rankInClass": 3,
+   "tickets": []
+  },
+  {
+   "id": "dragonClaw",
+   "cls": "assassin",
+   "name": "Dragon Claw",
+   "damage": true,
+   "evolves": true,
+   "share": 0.202,
+   "hellShare": 0.289,
+   "ladder": {
+    "hell": {
+     "horde": 25154,
+     "boss": 36183
+    },
+    "nightmare": {
+     "horde": 32695,
+     "boss": 47896
+    },
+    "terror1": {
+     "horde": 44918,
+     "boss": 41932
+    }
+   },
+   "global": 0.781,
+   "inClass": 1.831,
+   "rankInClass": 6,
+   "tickets": []
+  },
+  {
+   "id": "dragonTail",
+   "cls": "assassin",
+   "name": "Dragon Tail",
+   "damage": true,
+   "evolves": true,
+   "share": 0.418,
+   "hellShare": 0.526,
+   "ladder": {
+    "hell": {
+     "horde": 525935,
+     "boss": 14401
+    },
+    "nightmare": {
+     "horde": 395119,
+     "boss": 17101
+    },
+    "terror1": {
+     "horde": 537062,
+     "boss": 16441
+    }
+   },
+   "global": 1.835,
+   "inClass": 4.302,
+   "rankInClass": 1,
+   "tickets": []
+  },
+  {
+   "id": "dragonFlight",
+   "cls": "assassin",
+   "name": "Dragon Flight",
+   "damage": true,
+   "evolves": false,
+   "share": 0.762,
+   "hellShare": 0.882,
+   "ladder": {
+    "hell": {
+     "horde": 34238,
+     "boss": 32960
+    },
+    "nightmare": {
+     "horde": 23273,
+     "boss": 47891
+    },
+    "terror1": {
+     "horde": 39432,
+     "boss": 38197
+    }
+   },
+   "global": 0.737,
+   "inClass": 1.728,
+   "rankInClass": 7,
+   "tickets": []
+  },
+  {
+   "id": "mindBlast",
+   "cls": "assassin",
+   "name": "Mind Blast",
+   "damage": true,
+   "evolves": false,
+   "share": 0.463,
+   "hellShare": 0.5,
+   "ladder": {
+    "hell": {
+     "horde": 57075,
+     "boss": 787
+    },
+    "nightmare": {
+     "horde": 36044,
+     "boss": 898
+    },
+    "terror1": {
+     "horde": 65416,
+     "boss": 902
+    }
+   },
+   "global": 0.139,
+   "inClass": 0.326,
+   "rankInClass": 20,
+   "tickets": []
+  },
+  {
+   "id": "shadowMaster",
+   "cls": "assassin",
+   "name": "Shadow Master",
+   "damage": true,
+   "evolves": false,
+   "share": 0.661,
+   "hellShare": 0.868,
+   "ladder": {
+    "hell": {
+     "horde": 21086,
+     "boss": 0
+    },
+    "nightmare": {
+     "horde": 11092,
+     "boss": 0
+    },
+    "terror1": {
+     "horde": 25038,
+     "boss": 0
+    }
+   },
+   "global": 0.144,
+   "inClass": 0.264,
+   "rankInClass": 18,
+   "tickets": []
+  },
+  {
+   "id": "doubleSwing",
+   "cls": "barbarian",
+   "name": "Double Swing",
+   "damage": true,
+   "evolves": true,
+   "share": 0.575,
+   "hellShare": 0.575,
+   "ladder": {
+    "hell": {
+     "horde": 96041,
+     "boss": 17623
+    },
+    "nightmare": {
+     "horde": 65667,
+     "boss": 8589
+    },
+    "terror1": {
+     "horde": 119862,
+     "boss": 21875
+    }
+   },
+   "global": 0.772,
+   "inClass": 1.013,
+   "rankInClass": 7,
+   "tickets": []
+  },
+  {
+   "id": "bash",
+   "cls": "barbarian",
+   "name": "Bash",
+   "damage": true,
+   "evolves": true,
+   "share": 0.226,
+   "hellShare": 0.235,
+   "ladder": {
+    "hell": {
+     "horde": 14249,
+     "boss": 14969
+    },
+    "nightmare": {
+     "horde": 10059,
+     "boss": 7703
+    },
+    "terror1": {
+     "horde": 19256,
+     "boss": 18709
+    }
+   },
+   "global": 0.282,
+   "inClass": 0.37,
+   "rankInClass": 9,
+   "tickets": []
+  },
+  {
+   "id": "stun",
+   "cls": "barbarian",
+   "name": "Stun",
+   "damage": true,
+   "evolves": false,
+   "share": 0.559,
+   "hellShare": 0.601,
+   "ladder": {
+    "hell": {
+     "horde": 5619,
+     "boss": 5723
+    },
+    "nightmare": {
+     "horde": 3218,
+     "boss": 2594
+    },
+    "terror1": {
+     "horde": 6917,
+     "boss": 7071
+    }
+   },
+   "global": 0.102,
+   "inClass": 0.134,
+   "rankInClass": 11,
+   "tickets": []
+  },
+  {
+   "id": "leap",
+   "cls": "barbarian",
+   "name": "Leap",
+   "damage": true,
+   "evolves": true,
+   "share": 0.088,
+   "hellShare": 0.124,
+   "ladder": {
+    "hell": {
+     "horde": 33319,
+     "boss": 458
+    },
+    "nightmare": {
+     "horde": 24977,
+     "boss": 307
+    },
+    "terror1": {
+     "horde": 38799,
+     "boss": 642
+    }
+   },
+   "global": 0.079,
+   "inClass": 0.104,
+   "rankInClass": 12,
+   "tickets": [
+    "HOR-2161"
+   ]
+  },
+  {
+   "id": "doubleThrow",
+   "cls": "barbarian",
+   "name": "Double Throw",
+   "damage": true,
+   "evolves": true,
+   "share": 0.467,
+   "hellShare": 0.484,
+   "ladder": {
+    "hell": {
+     "horde": 56110,
+     "boss": 13653
+    },
+    "nightmare": {
+     "horde": 39375,
+     "boss": 6740
+    },
+    "terror1": {
+     "horde": 70442,
+     "boss": 16798
+    }
+   },
+   "global": 0.522,
+   "inClass": 0.686,
+   "rankInClass": 8,
+   "tickets": []
+  },
+  {
+   "id": "whirlwind",
+   "cls": "barbarian",
+   "name": "Whirlwind",
+   "damage": true,
+   "evolves": false,
+   "share": 0.876,
+   "hellShare": 0.908,
+   "ladder": {
+    "hell": {
+     "horde": 677277,
+     "boss": 21659
+    },
+    "nightmare": {
+     "horde": 393967,
+     "boss": 10436
+    },
+    "terror1": {
+     "horde": 781393,
+     "boss": 25910
+    }
+   },
+   "global": 2.165,
+   "inClass": 2.843,
+   "rankInClass": 2,
+   "tickets": []
+  },
+  {
+   "id": "howl",
+   "cls": "barbarian",
+   "name": "Howl",
+   "damage": false,
+   "evolves": false,
+   "share": 0.106,
+   "hellShare": 0.111,
+   "ladder": {},
+   "global": null,
+   "inClass": null,
+   "rankInClass": null,
+   "tickets": []
+  },
+  {
+   "id": "taunt",
+   "cls": "barbarian",
+   "name": "Taunt",
+   "damage": false,
+   "evolves": false,
+   "share": 0.35,
+   "hellShare": 0.444,
+   "ladder": {},
+   "global": null,
+   "inClass": null,
+   "rankInClass": null,
+   "tickets": [
+    "HOR-2161"
+   ]
+  },
+  {
+   "id": "shout",
+   "cls": "barbarian",
+   "name": "Shout",
+   "damage": false,
+   "evolves": true,
+   "share": 0.038,
+   "hellShare": 0.033,
+   "ladder": {},
+   "global": null,
+   "inClass": null,
+   "rankInClass": null,
+   "tickets": []
+  },
+  {
+   "id": "battleCry",
+   "cls": "barbarian",
+   "name": "Battle Cry",
+   "damage": false,
+   "evolves": false,
+   "share": 0.872,
+   "hellShare": 0.922,
+   "ladder": {},
+   "global": null,
+   "inClass": null,
+   "rankInClass": null,
+   "tickets": []
+  },
+  {
+   "id": "warCry",
+   "cls": "barbarian",
+   "name": "War Cry",
+   "damage": true,
+   "evolves": false,
+   "share": 0.737,
+   "hellShare": 0.869,
+   "ladder": {
+    "hell": {
+     "horde": 43878,
+     "boss": 680
+    },
+    "nightmare": {
+     "horde": 28559,
+     "boss": 326
+    },
+    "terror1": {
+     "horde": 61990,
+     "boss": 892
+    }
+   },
+   "global": 0.104,
+   "inClass": 0.137,
+   "rankInClass": 10,
+   "tickets": []
+  },
+  {
+   "id": "grimWard",
+   "cls": "barbarian",
+   "name": "Grim Ward",
+   "damage": false,
+   "evolves": false,
+   "share": 0.217,
+   "hellShare": 0.301,
+   "ladder": {},
+   "global": null,
+   "inClass": null,
+   "rankInClass": null,
+   "tickets": []
+  },
+  {
+   "id": "frenzy",
+   "cls": "barbarian",
+   "name": "Frenzy",
+   "damage": true,
+   "evolves": false,
+   "share": 0.945,
+   "hellShare": 0.961,
+   "ladder": {
+    "hell": {
+     "horde": 773289,
+     "boss": 131742
+    },
+    "nightmare": {
+     "horde": 349970,
+     "boss": 60443
+    },
+    "terror1": {
+     "horde": 941327,
+     "boss": 152209
+    }
+   },
+   "global": 5.445,
+   "inClass": 7.149,
+   "rankInClass": 1,
+   "tickets": []
+  },
+  {
+   "id": "concentrate",
+   "cls": "barbarian",
+   "name": "Concentrate",
+   "damage": true,
+   "evolves": true,
+   "share": 0.427,
+   "hellShare": 0.497,
+   "ladder": {
+    "hell": {
+     "horde": 186472,
+     "boss": 34308
+    },
+    "nightmare": {
+     "horde": 131091,
+     "boss": 15551
+    },
+    "terror1": {
+     "horde": 218853,
+     "boss": 40522
+    }
+   },
+   "global": 1.462,
+   "inClass": 1.92,
+   "rankInClass": 4,
+   "tickets": []
+  },
+  {
+   "id": "berserk",
+   "cls": "barbarian",
+   "name": "Berserk",
+   "damage": true,
+   "evolves": false,
+   "share": 0.66,
+   "hellShare": 0.765,
+   "ladder": {
+    "hell": {
+     "horde": 80269,
+     "boss": 57399
+    },
+    "nightmare": {
+     "horde": 33333,
+     "boss": 67880
+    },
+    "terror1": {
+     "horde": 103888,
+     "boss": 76701
+    }
+   },
+   "global": 1.383,
+   "inClass": 1.817,
+   "rankInClass": 5,
+   "tickets": []
+  },
+  {
+   "id": "leapAttack",
+   "cls": "barbarian",
+   "name": "Leap Attack",
+   "damage": true,
+   "evolves": false,
+   "share": 0.44,
+   "hellShare": 0.523,
+   "ladder": {
+    "hell": {
+     "horde": 311888,
+     "boss": 26199
+    },
+    "nightmare": {
+     "horde": 208287,
+     "boss": 12965
+    },
+    "terror1": {
+     "horde": 376453,
+     "boss": 32107
+    }
+   },
+   "global": 1.68,
+   "inClass": 2.206,
+   "rankInClass": 3,
+   "tickets": []
+  },
+  {
+   "id": "whirlingAxes",
+   "cls": "barbarian",
+   "name": "Lacerator",
+   "damage": true,
+   "evolves": false,
+   "share": 0.653,
+   "hellShare": 0.706,
+   "ladder": {
+    "hell": {
+     "horde": 143786,
+     "boss": 35830
+    },
+    "nightmare": {
+     "horde": 104354,
+     "boss": 16890
+    },
+    "terror1": {
+     "horde": 185146,
+     "boss": 46538
+    }
+   },
+   "global": 1.37,
+   "inClass": 1.798,
+   "rankInClass": 6,
+   "tickets": []
+  },
+  {
+   "id": "battleOrders",
+   "cls": "barbarian",
+   "name": "Battle Orders",
+   "damage": false,
+   "evolves": true,
+   "share": 0.114,
+   "hellShare": 0.026,
+   "ladder": {},
+   "global": null,
+   "inClass": null,
+   "rankInClass": null,
+   "tickets": [
+    "HOR-2272"
+   ]
+  },
+  {
+   "id": "battleCommand",
+   "cls": "barbarian",
+   "name": "Battle Command",
+   "damage": false,
+   "evolves": false,
+   "share": 0.778,
+   "hellShare": 0.902,
+   "ladder": {},
+   "global": null,
+   "inClass": null,
+   "rankInClass": null,
+   "tickets": []
+  },
+  {
+   "id": "firestorm",
+   "cls": "druid",
+   "name": "Firestorm",
+   "damage": true,
+   "evolves": true,
+   "share": 0.395,
+   "hellShare": 0.507,
+   "ladder": {
+    "hell": {
+     "horde": 78564,
+     "boss": 5312
+    },
+    "nightmare": {
+     "horde": 76853,
+     "boss": 7031
+    },
+    "terror1": {
+     "horde": 97803,
+     "boss": 6478
+    }
+   },
+   "global": 0.479,
+   "inClass": 0.293,
+   "rankInClass": 16,
+   "tickets": []
+  },
+  {
+   "id": "arcticBlast",
+   "cls": "druid",
+   "name": "Arctic Blast",
+   "damage": true,
+   "evolves": false,
+   "share": 0.522,
+   "hellShare": 0.603,
+   "ladder": {
+    "hell": {
+     "horde": 105760,
+     "boss": 7860
+    },
+    "nightmare": {
+     "horde": 161514,
+     "boss": 13946
+    },
+    "terror1": {
+     "horde": 127477,
+     "boss": 9222
+    }
+   },
+   "global": 0.755,
+   "inClass": 0.462,
+   "rankInClass": 15,
+   "tickets": []
+  },
+  {
+   "id": "eruption",
+   "cls": "druid",
+   "name": "Fissure",
+   "damage": true,
+   "evolves": true,
+   "share": 0.328,
+   "hellShare": 0.411,
+   "ladder": {
+    "hell": {
+     "horde": 71393,
+     "boss": 876
+    },
+    "nightmare": {
+     "horde": 73757,
+     "boss": 1155
+    },
+    "terror1": {
+     "horde": 87374,
+     "boss": 1068
+    }
+   },
+   "global": 0.186,
+   "inClass": 0.114,
+   "rankInClass": 17,
+   "tickets": []
+  },
+  {
+   "id": "twister",
+   "cls": "druid",
+   "name": "Twister",
+   "damage": true,
+   "evolves": true,
+   "share": 0.384,
+   "hellShare": 0.493,
+   "ladder": {
+    "hell": {
+     "horde": 152417,
+     "boss": 421020
+    },
+    "nightmare": {
+     "horde": 57515,
+     "boss": 128044
+    },
+    "terror1": {
+     "horde": 142558,
+     "boss": 353978
+    }
+   },
+   "global": 3.553,
+   "inClass": 2.171,
+   "rankInClass": 8,
+   "tickets": []
+  },
+  {
+   "id": "raven",
+   "cls": "druid",
+   "name": "Raven",
+   "damage": true,
+   "evolves": true,
+   "share": 0.105,
+   "hellShare": 0.055,
+   "ladder": {
+    "hell": {
+     "horde": 4932,
+     "boss": 4599
+    },
+    "nightmare": {
+     "horde": 4643,
+     "boss": 5306
+    },
+    "terror1": {
+     "horde": 5618,
+     "boss": 5377
+    }
+   },
+   "global": 0.106,
+   "inClass": 0.065,
+   "rankInClass": 18,
+   "tickets": [
+    "HOR-2069"
+   ]
+  },
+  {
+   "id": "plaguePoppy",
+   "cls": "druid",
+   "name": "Poison Creeper",
+   "damage": true,
+   "evolves": true,
+   "share": 0.078,
+   "hellShare": null,
+   "ladder": {
+    "hell": {
+     "horde": 491,
+     "boss": 239
+    },
+    "nightmare": {
+     "horde": 3586,
+     "boss": 128471
+    },
+    "terror1": {
+     "horde": 603,
+     "boss": 282
+    }
+   },
+   "global": 0.03,
+   "inClass": 0.019,
+   "rankInClass": 19,
+   "tickets": [
+    "HOR-2645"
+   ]
+  },
+  {
+   "id": "oakSage",
+   "cls": "druid",
+   "name": "Oak Sage",
+   "damage": false,
+   "evolves": true,
+   "share": 0.108,
+   "hellShare": 0.041,
+   "ladder": {},
+   "global": null,
+   "inClass": null,
+   "rankInClass": null,
+   "tickets": []
+  },
+  {
+   "id": "wearwolf",
+   "cls": "druid",
+   "name": "Werewolf",
+   "damage": true,
+   "evolves": true,
+   "share": null,
+   "hellShare": 0.041,
+   "ladder": {
+    "hell": {
+     "horde": 309101,
+     "boss": 311450
+    },
+    "nightmare": {
+     "horde": 208930,
+     "boss": 82940
+    },
+    "terror1": {
+     "horde": 362981,
+     "boss": 312490
+    }
+   },
+   "global": 5.018,
+   "inClass": 3.066,
+   "rankInClass": 5,
+   "tickets": []
+  },
+  {
+   "id": "wearbear",
+   "cls": "druid",
+   "name": "Werebear",
+   "damage": true,
+   "evolves": true,
+   "share": null,
+   "hellShare": null,
+   "ladder": {
+    "hell": {
+     "horde": 766903,
+     "boss": 264189
+    },
+    "nightmare": {
+     "horde": 525718,
+     "boss": 76685
+    },
+    "terror1": {
+     "horde": 900459,
+     "boss": 254810
+    }
+   },
+   "global": 7.354,
+   "inClass": 4.493,
+   "rankInClass": 2,
+   "tickets": [
+    "HOR-2173"
+   ]
+  },
+  {
+   "id": "moltenBoulder",
+   "cls": "druid",
+   "name": "Molten Boulder",
+   "damage": true,
+   "evolves": false,
+   "share": 0.671,
+   "hellShare": 0.767,
+   "ladder": {
+    "hell": {
+     "horde": 171850,
+     "boss": 9526
+    },
+    "nightmare": {
+     "horde": 141391,
+     "boss": 9760
+    },
+    "terror1": {
+     "horde": 202331,
+     "boss": 11711
+    }
+   },
+   "global": 0.876,
+   "inClass": 0.535,
+   "rankInClass": 14,
+   "tickets": []
+  },
+  {
+   "id": "volcano",
+   "cls": "druid",
+   "name": "Volcano",
+   "damage": true,
+   "evolves": true,
+   "share": 0.602,
+   "hellShare": 0.699,
+   "ladder": {
+    "hell": {
+     "horde": 273697,
+     "boss": 8921
+    },
+    "nightmare": {
+     "horde": 208989,
+     "boss": 8669
+    },
+    "terror1": {
+     "horde": 305478,
+     "boss": 10858
+    }
+   },
+   "global": 1.036,
+   "inClass": 0.633,
+   "rankInClass": 11,
+   "tickets": []
+  },
+  {
+   "id": "armageddon",
+   "cls": "druid",
+   "name": "Armageddon",
+   "damage": true,
+   "evolves": false,
+   "share": 0.503,
+   "hellShare": 0.671,
+   "ladder": {
+    "hell": {
+     "horde": 410468,
+     "boss": 18152
+    },
+    "nightmare": {
+     "horde": 370390,
+     "boss": 20615
+    },
+    "terror1": {
+     "horde": 409863,
+     "boss": 20883
+    }
+   },
+   "global": 1.858,
+   "inClass": 1.135,
+   "rankInClass": 9,
+   "tickets": []
+  },
+  {
+   "id": "tornado",
+   "cls": "druid",
+   "name": "Tornado",
+   "damage": true,
+   "evolves": true,
+   "share": 0.42,
+   "hellShare": 0.644,
+   "ladder": {
+    "hell": {
+     "horde": 247005,
+     "boss": 273146
+    },
+    "nightmare": {
+     "horde": 124861,
+     "boss": 84255
+    },
+    "terror1": {
+     "horde": 284643,
+     "boss": 284593
+    }
+   },
+   "global": 4.115,
+   "inClass": 2.514,
+   "rankInClass": 7,
+   "tickets": []
+  },
+  {
+   "id": "hurricane",
+   "cls": "druid",
+   "name": "Hurricane",
+   "damage": true,
+   "evolves": false,
+   "share": 0.608,
+   "hellShare": 0.74,
+   "ladder": {
+    "hell": {
+     "horde": 313511,
+     "boss": 4231
+    },
+    "nightmare": {
+     "horde": 411922,
+     "boss": 7389
+    },
+    "terror1": {
+     "horde": 324305,
+     "boss": 4837
+    }
+   },
+   "global": 0.901,
+   "inClass": 0.55,
+   "rankInClass": 13,
+   "tickets": []
+  },
+  {
+   "id": "summonSpiritWolf",
+   "cls": "druid",
+   "name": "Summon Spirit Wolf",
+   "damage": true,
+   "evolves": true,
+   "share": null,
+   "hellShare": null,
+   "ladder": {
+    "hell": {
+     "horde": 118965,
+     "boss": 17433
+    },
+    "nightmare": {
+     "horde": 110719,
+     "boss": 19863
+    },
+    "terror1": {
+     "horde": 131471,
+     "boss": 20501
+    }
+   },
+   "global": 1.006,
+   "inClass": 0.615,
+   "rankInClass": 12,
+   "tickets": []
+  },
+  {
+   "id": "summonFenris",
+   "cls": "druid",
+   "name": "Summon Dire Wolf",
+   "damage": true,
+   "evolves": true,
+   "share": 0.112,
+   "hellShare": 0.068,
+   "ladder": {
+    "hell": {
+     "horde": 217911,
+     "boss": 29457
+    },
+    "nightmare": {
+     "horde": 178607,
+     "boss": 33316
+    },
+    "terror1": {
+     "horde": 236166,
+     "boss": 34866
+    }
+   },
+   "global": 1.727,
+   "inClass": 1.055,
+   "rankInClass": 10,
+   "tickets": []
+  },
+  {
+   "id": "summonGrizzly",
+   "cls": "druid",
+   "name": "Summon Grizzly",
+   "damage": true,
+   "evolves": false,
+   "share": 0.574,
+   "hellShare": 0.753,
+   "ladder": {
+    "hell": {
+     "horde": 795620,
+     "boss": 146843
+    },
+    "nightmare": {
+     "horde": 534527,
+     "boss": 168638
+    },
+    "terror1": {
+     "horde": 883584,
+     "boss": 173118
+    }
+   },
+   "global": 7.171,
+   "inClass": 4.381,
+   "rankInClass": 3,
+   "tickets": [
+    "HOR-2069"
+   ]
+  },
+  {
+   "id": "cycleOfLife",
+   "cls": "druid",
+   "name": "Carrion Vine",
+   "damage": true,
+   "evolves": true,
+   "share": 0.122,
+   "hellShare": 0.123,
+   "ladder": {
+    "hell": {
+     "horde": 456,
+     "boss": 202
+    },
+    "nightmare": {
+     "horde": 855,
+     "boss": 80536
+    },
+    "terror1": {
+     "horde": 571,
+     "boss": 242
+    }
+   },
+   "global": 0.02,
+   "inClass": 0.013,
+   "rankInClass": 20,
+   "tickets": []
+  },
+  {
+   "id": "vines",
+   "cls": "druid",
+   "name": "Solar Creeper",
+   "damage": true,
+   "evolves": false,
+   "share": 0.605,
+   "hellShare": 0.808,
+   "ladder": {
+    "hell": {
+     "horde": 456,
+     "boss": 202
+    },
+    "nightmare": {
+     "horde": 855,
+     "boss": 80536
+    },
+    "terror1": {
+     "horde": 571,
+     "boss": 242
+    }
+   },
+   "global": 0.02,
+   "inClass": 0.013,
+   "rankInClass": 21,
+   "tickets": []
+  },
+  {
+   "id": "heartOfWolverine",
+   "cls": "druid",
+   "name": "Heart of Wolverine",
+   "damage": false,
+   "evolves": true,
+   "share": 0.088,
+   "hellShare": 0.014,
+   "ladder": {},
+   "global": null,
+   "inClass": null,
+   "rankInClass": null,
+   "tickets": []
+  },
+  {
+   "id": "spiritOfBarbs",
+   "cls": "druid",
+   "name": "Spirit of Barbs",
+   "damage": false,
+   "evolves": false,
+   "share": 0.678,
+   "hellShare": 0.945,
+   "ladder": {},
+   "global": null,
+   "inClass": null,
+   "rankInClass": null,
+   "tickets": []
+  },
+  {
+   "id": "fury",
+   "cls": "druid",
+   "name": "Fury",
+   "damage": true,
+   "evolves": false,
+   "share": 0.359,
+   "hellShare": 0.438,
+   "ladder": {
+    "hell": {
+     "horde": 1008605,
+     "boss": 105582
+    },
+    "nightmare": {
+     "horde": 541814,
+     "boss": 115038
+    },
+    "terror1": {
+     "horde": 1075858,
+     "boss": 139673
+    }
+   },
+   "global": 6.62,
+   "inClass": 4.045,
+   "rankInClass": 4,
+   "tickets": []
+  },
+  {
+   "id": "maul",
+   "cls": "druid",
+   "name": "Maul",
+   "damage": true,
+   "evolves": true,
+   "share": null,
+   "hellShare": null,
+   "ladder": {
+    "hell": {
+     "horde": 779908,
+     "boss": 44318
+    },
+    "nightmare": {
+     "horde": 465867,
+     "boss": 87645
+    },
+    "terror1": {
+     "horde": 958283,
+     "boss": 69994
+    }
+   },
+   "global": 4.471,
+   "inClass": 2.732,
+   "rankInClass": 6,
+   "tickets": []
+  },
+  {
+   "id": "shockWave",
+   "cls": "druid",
+   "name": "Shock Wave",
+   "damage": true,
+   "evolves": false,
+   "share": 0.409,
+   "hellShare": 0.589,
+   "ladder": {
+    "hell": {
+     "horde": 1930742,
+     "boss": 336434
+    },
+    "nightmare": {
+     "horde": 931156,
+     "boss": 121252
+    },
+    "terror1": {
+     "horde": 2161079,
+     "boss": 344085
+    }
+   },
+   "global": 12.897,
+   "inClass": 7.88,
+   "rankInClass": 1,
+   "tickets": []
+  },
+  {
+   "id": "teeth",
+   "cls": "necromancer",
+   "name": "Teeth",
+   "damage": true,
+   "evolves": true,
+   "share": 0.157,
+   "hellShare": 0.44,
+   "ladder": {
+    "hell": {
+     "horde": 83969,
+     "boss": 43303
+    },
+    "nightmare": {
+     "horde": 59369,
+     "boss": 59100
+    },
+    "terror1": {
+     "horde": 102344,
+     "boss": 51401
+    }
+   },
+   "global": 1.335,
+   "inClass": 2.901,
+   "rankInClass": 3,
+   "tickets": []
+  },
+  {
+   "id": "corpseExplosion",
+   "cls": "necromancer",
+   "name": "Corpse Explosion",
+   "damage": false,
+   "evolves": false,
+   "share": 0.578,
+   "hellShare": 0.96,
+   "ladder": {},
+   "global": null,
+   "inClass": null,
+   "rankInClass": null,
+   "tickets": []
+  },
+  {
+   "id": "poisonDagger",
+   "cls": "necromancer",
+   "name": "Poison Dagger",
+   "damage": true,
+   "evolves": true,
+   "share": null,
+   "hellShare": 0.08,
+   "ladder": {
+    "hell": {
+     "horde": 14415,
+     "boss": 2309
+    },
+    "nightmare": {
+     "horde": 12442,
+     "boss": 1692
+    },
+    "terror1": {
+     "horde": 17326,
+     "boss": 2780
+    }
+   },
+   "global": 0.119,
+   "inClass": 0.259,
+   "rankInClass": 11,
+   "tickets": []
+  },
+  {
+   "id": "bonePrison",
+   "cls": "necromancer",
+   "name": "Bone Prison",
+   "damage": false,
+   "evolves": false,
+   "share": 0.601,
+   "hellShare": 0.56,
+   "ladder": {},
+   "global": null,
+   "inClass": null,
+   "rankInClass": null,
+   "tickets": []
+  },
+  {
+   "id": "amplifyDamage",
+   "cls": "necromancer",
+   "name": "Amplify Damage",
+   "damage": false,
+   "evolves": true,
+   "share": 0.052,
+   "hellShare": 0.12,
+   "ladder": {},
+   "global": null,
+   "inClass": null,
+   "rankInClass": null,
+   "tickets": []
+  },
+  {
+   "id": "weaken",
+   "cls": "necromancer",
+   "name": "Weaken",
+   "damage": false,
+   "evolves": false,
+   "share": 0.163,
+   "hellShare": 0.4,
+   "ladder": {},
+   "global": null,
+   "inClass": null,
+   "rankInClass": null,
+   "tickets": []
+  },
+  {
+   "id": "dimVision",
+   "cls": "necromancer",
+   "name": "Dim Vision",
+   "damage": false,
+   "evolves": true,
+   "share": null,
+   "hellShare": null,
+   "ladder": {},
+   "global": null,
+   "inClass": null,
+   "rankInClass": null,
+   "tickets": []
+  },
+  {
+   "id": "ironMaiden",
+   "cls": "necromancer",
+   "name": "Iron Maiden",
+   "damage": false,
+   "evolves": false,
+   "share": 0.162,
+   "hellShare": 0.4,
+   "ladder": {},
+   "global": null,
+   "inClass": null,
+   "rankInClass": null,
+   "tickets": []
+  },
+  {
+   "id": "terror",
+   "cls": "necromancer",
+   "name": "Terror",
+   "damage": false,
+   "evolves": false,
+   "share": 0.055,
+   "hellShare": 0.12,
+   "ladder": {},
+   "global": null,
+   "inClass": null,
+   "rankInClass": null,
+   "tickets": []
+  },
+  {
+   "id": "lifeTap",
+   "cls": "necromancer",
+   "name": "Life Tap",
+   "damage": false,
+   "evolves": false,
+   "share": 0.697,
+   "hellShare": 0.88,
+   "ladder": {},
+   "global": null,
+   "inClass": null,
+   "rankInClass": null,
+   "tickets": []
+  },
+  {
+   "id": "raiseSkeleton",
+   "cls": "necromancer",
+   "name": "Raise Skeleton",
+   "damage": true,
+   "evolves": true,
+   "share": null,
+   "hellShare": null,
+   "ladder": {
+    "hell": {
+     "horde": 27774,
+     "boss": 28345
+    },
+    "nightmare": {
+     "horde": 5398,
+     "boss": 5800
+    },
+    "terror1": {
+     "horde": 41814,
+     "boss": 39186
+    }
+   },
+   "global": 0.388,
+   "inClass": 0.843,
+   "rankInClass": 7,
+   "tickets": []
+  },
+  {
+   "id": "raiseSkeletalMage",
+   "cls": "necromancer",
+   "name": "Raise Skeletal Mage",
+   "damage": true,
+   "evolves": false,
+   "share": 0.658,
+   "hellShare": 0.8,
+   "ladder": {
+    "hell": {
+     "horde": 114345,
+     "boss": 93280
+    },
+    "nightmare": {
+     "horde": 27918,
+     "boss": 19831
+    },
+    "terror1": {
+     "horde": 165511,
+     "boss": 134591
+    }
+   },
+   "global": 1.494,
+   "inClass": 3.245,
+   "rankInClass": 2,
+   "tickets": []
+  },
+  {
+   "id": "clayGolem",
+   "cls": "necromancer",
+   "name": "Clay Golem",
+   "damage": true,
+   "evolves": true,
+   "share": 0.066,
+   "hellShare": null,
+   "ladder": {
+    "hell": {
+     "horde": 31322,
+     "boss": 1783
+    },
+    "nightmare": {
+     "horde": 10232,
+     "boss": 651
+    },
+    "terror1": {
+     "horde": 39095,
+     "boss": 2226
+    }
+   },
+   "global": 0.118,
+   "inClass": 0.257,
+   "rankInClass": 12,
+   "tickets": []
+  },
+  {
+   "id": "boneSpear",
+   "cls": "necromancer",
+   "name": "Bone Spear",
+   "damage": true,
+   "evolves": true,
+   "share": 0.398,
+   "hellShare": 0.6,
+   "ladder": {
+    "hell": {
+     "horde": 183080,
+     "boss": 11890
+    },
+    "nightmare": {
+     "horde": 125383,
+     "boss": 17970
+    },
+    "terror1": {
+     "horde": 241332,
+     "boss": 16089
+    }
+   },
+   "global": 1.082,
+   "inClass": 2.352,
+   "rankInClass": 4,
+   "tickets": []
+  },
+  {
+   "id": "boneSpirit",
+   "cls": "necromancer",
+   "name": "Bone Spirit",
+   "damage": true,
+   "evolves": false,
+   "share": 0.631,
+   "hellShare": 0.84,
+   "ladder": {
+    "hell": {
+     "horde": 112802,
+     "boss": 60919
+    },
+    "nightmare": {
+     "horde": 83333,
+     "boss": 94696
+    },
+    "terror1": {
+     "horde": 145342,
+     "boss": 78425
+    }
+   },
+   "global": 1.933,
+   "inClass": 4.2,
+   "rankInClass": 1,
+   "tickets": []
+  },
+  {
+   "id": "poisonExplosion",
+   "cls": "necromancer",
+   "name": "Poison Explosion",
+   "damage": false,
+   "evolves": true,
+   "share": 0.192,
+   "hellShare": 0.2,
+   "ladder": {
+    "hell": {
+     "horde": 0,
+     "boss": 0
+    },
+    "nightmare": {
+     "horde": 0,
+     "boss": 0
+    },
+    "terror1": {
+     "horde": 0,
+     "boss": 0
+    }
+   },
+   "global": null,
+   "inClass": null,
+   "rankInClass": null,
+   "tickets": []
+  },
+  {
+   "id": "poisonNova",
+   "cls": "necromancer",
+   "name": "Poison Nova",
+   "damage": true,
+   "evolves": false,
+   "share": 0.322,
+   "hellShare": 0.68,
+   "ladder": {
+    "hell": {
+     "horde": 152941,
+     "boss": 2294
+    },
+    "nightmare": {
+     "horde": 103878,
+     "boss": 1496
+    },
+    "terror1": {
+     "horde": 183264,
+     "boss": 2769
+    }
+   },
+   "global": 0.364,
+   "inClass": 0.791,
+   "rankInClass": 8,
+   "tickets": [
+    "HOR-2773"
+   ]
+  },
+  {
+   "id": "decrepify",
+   "cls": "necromancer",
+   "name": "Decrepify",
+   "damage": false,
+   "evolves": false,
+   "share": 0.536,
+   "hellShare": 0.8,
+   "ladder": {},
+   "global": null,
+   "inClass": null,
+   "rankInClass": null,
+   "tickets": []
+  },
+  {
+   "id": "confuse",
+   "cls": "necromancer",
+   "name": "Confuse",
+   "damage": false,
+   "evolves": true,
+   "share": 0.057,
+   "hellShare": null,
+   "ladder": {},
+   "global": null,
+   "inClass": null,
+   "rankInClass": null,
+   "tickets": []
+  },
+  {
+   "id": "attract",
+   "cls": "necromancer",
+   "name": "Attract",
+   "damage": false,
+   "evolves": false,
+   "share": 0.196,
+   "hellShare": 0.52,
+   "ladder": {},
+   "global": null,
+   "inClass": null,
+   "rankInClass": null,
+   "tickets": []
+  },
+  {
+   "id": "revive",
+   "cls": "necromancer",
+   "name": "Revive",
+   "damage": true,
+   "evolves": false,
+   "share": 0.793,
+   "hellShare": 0.88,
+   "ladder": {
+    "hell": {
+     "horde": 41693,
+     "boss": 45958
+    },
+    "nightmare": {
+     "horde": 31300,
+     "boss": 37783
+    },
+    "terror1": {
+     "horde": 48748,
+     "boss": 53670
+    }
+   },
+   "global": 0.891,
+   "inClass": 1.936,
+   "rankInClass": 6,
+   "tickets": []
+  },
+  {
+   "id": "bloodGolem",
+   "cls": "necromancer",
+   "name": "Blood Golem",
+   "damage": true,
+   "evolves": true,
+   "share": 0.27,
+   "hellShare": 0.04,
+   "ladder": {
+    "hell": {
+     "horde": 45411,
+     "boss": 2819
+    },
+    "nightmare": {
+     "horde": 15297,
+     "boss": 1019
+    },
+    "terror1": {
+     "horde": 57382,
+     "boss": 3562
+    }
+   },
+   "global": 0.18,
+   "inClass": 0.392,
+   "rankInClass": 9,
+   "tickets": []
+  },
+  {
+   "id": "ironGolem",
+   "cls": "necromancer",
+   "name": "Iron Golem",
+   "damage": true,
+   "evolves": true,
+   "share": null,
+   "hellShare": null,
+   "ladder": {
+    "hell": {
+     "horde": 40239,
+     "boss": 2819
+    },
+    "nightmare": {
+     "horde": 13288,
+     "boss": 1019
+    },
+    "terror1": {
+     "horde": 50847,
+     "boss": 3562
+    }
+   },
+   "global": 0.169,
+   "inClass": 0.368,
+   "rankInClass": 10,
+   "tickets": []
+  },
+  {
+   "id": "fireGolem",
+   "cls": "necromancer",
+   "name": "Fire Golem",
+   "damage": true,
+   "evolves": false,
+   "share": 0.369,
+   "hellShare": 0.68,
+   "ladder": {
+    "hell": {
+     "horde": 346404,
+     "boss": 6077
+    },
+    "nightmare": {
+     "horde": 276768,
+     "boss": 8519
+    },
+    "terror1": {
+     "horde": 296618,
+     "boss": 6800
+    }
+   },
+   "global": 0.972,
+   "inClass": 2.113,
+   "rankInClass": 5,
+   "tickets": []
+  },
+  {
+   "id": "blessedHammer",
+   "cls": "paladin",
+   "name": "Blessed Hammer",
+   "damage": true,
+   "evolves": true,
+   "share": 0.46,
+   "hellShare": 0.431,
+   "ladder": {
+    "hell": {
+     "horde": 1135149,
+     "boss": 37283
+    },
+    "nightmare": {
+     "horde": 583371,
+     "boss": 61261
+    },
+    "terror1": {
+     "horde": 1242171,
+     "boss": 43107
+    }
+   },
+   "global": 4.356,
+   "inClass": 2.117,
+   "rankInClass": 4,
+   "tickets": [
+    "HOR-1495"
+   ]
+  },
+  {
+   "id": "holyBolt",
+   "cls": "paladin",
+   "name": "Holy Bolt",
+   "damage": true,
+   "evolves": true,
+   "share": 0.283,
+   "hellShare": 0.264,
+   "ladder": {
+    "hell": {
+     "horde": 24531,
+     "boss": 2435
+    },
+    "nightmare": {
+     "horde": 20356,
+     "boss": 4406
+    },
+    "terror1": {
+     "horde": 27108,
+     "boss": 2719
+    }
+   },
+   "global": 0.179,
+   "inClass": 0.087,
+   "rankInClass": 13,
+   "tickets": [
+    "HOR-2069"
+   ]
+  },
+  {
+   "id": "zeal",
+   "cls": "paladin",
+   "name": "Zeal",
+   "damage": true,
+   "evolves": true,
+   "share": 0.569,
+   "hellShare": 0.66,
+   "ladder": {
+    "hell": {
+     "horde": 68712,
+     "boss": 136285
+    },
+    "nightmare": {
+     "horde": 23514,
+     "boss": 26006
+    },
+    "terror1": {
+     "horde": 80812,
+     "boss": 136777
+    }
+   },
+   "global": 1.322,
+   "inClass": 0.643,
+   "rankInClass": 9,
+   "tickets": []
+  },
+  {
+   "id": "charge",
+   "cls": "paladin",
+   "name": "Charge",
+   "damage": true,
+   "evolves": true,
+   "share": 0.478,
+   "hellShare": 0.556,
+   "ladder": {
+    "hell": {
+     "horde": 175120,
+     "boss": 272197
+    },
+    "nightmare": {
+     "horde": 104913,
+     "boss": 33197
+    },
+    "terror1": {
+     "horde": 190173,
+     "boss": 260591
+    }
+   },
+   "global": 2.976,
+   "inClass": 1.446,
+   "rankInClass": 6,
+   "tickets": []
+  },
+  {
+   "id": "holyShield",
+   "cls": "paladin",
+   "name": "Holy Shield",
+   "damage": false,
+   "evolves": true,
+   "share": 0.324,
+   "hellShare": 0.174,
+   "ladder": {
+    "hell": {
+     "horde": 0,
+     "boss": 0
+    },
+    "nightmare": {
+     "horde": 0,
+     "boss": 0
+    },
+    "terror1": {
+     "horde": 0,
+     "boss": 0
+    }
+   },
+   "global": null,
+   "inClass": null,
+   "rankInClass": null,
+   "tickets": [
+    "HOR-1106"
+   ]
+  },
+  {
+   "id": "smite",
+   "cls": "paladin",
+   "name": "Smite",
+   "damage": true,
+   "evolves": true,
+   "share": 0.379,
+   "hellShare": 0.41,
+   "ladder": {
+    "hell": {
+     "horde": 33693,
+     "boss": 301267
+    },
+    "nightmare": {
+     "horde": 14099,
+     "boss": 15123
+    },
+    "terror1": {
+     "horde": 35032,
+     "boss": 284985
+    }
+   },
+   "global": 1.105,
+   "inClass": 0.537,
+   "rankInClass": 10,
+   "tickets": []
+  },
+  {
+   "id": "sacrifice",
+   "cls": "paladin",
+   "name": "Sacrifice",
+   "damage": true,
+   "evolves": true,
+   "share": 0.393,
+   "hellShare": 0.472,
+   "ladder": {
+    "hell": {
+     "horde": 39132,
+     "boss": 67708
+    },
+    "nightmare": {
+     "horde": 25718,
+     "boss": 35269
+    },
+    "terror1": {
+     "horde": 50988,
+     "boss": 77906
+    }
+   },
+   "global": 0.965,
+   "inClass": 0.469,
+   "rankInClass": 11,
+   "tickets": []
+  },
+  {
+   "id": "vengeance",
+   "cls": "paladin",
+   "name": "Vengeance",
+   "damage": true,
+   "evolves": true,
+   "share": 0.445,
+   "hellShare": 0.444,
+   "ladder": {
+    "hell": {
+     "horde": 30000,
+     "boss": 1517
+    },
+    "nightmare": {
+     "horde": 31544,
+     "boss": 2371
+    },
+    "terror1": {
+     "horde": 35390,
+     "boss": 1789
+    }
+   },
+   "global": 0.162,
+   "inClass": 0.079,
+   "rankInClass": 14,
+   "tickets": []
+  },
+  {
+   "id": "conversion",
+   "cls": "paladin",
+   "name": "Conversion",
+   "damage": false,
+   "evolves": false,
+   "share": 0.515,
+   "hellShare": 0.59,
+   "ladder": {},
+   "global": null,
+   "inClass": null,
+   "rankInClass": null,
+   "tickets": []
+  },
+  {
+   "id": "hammerOfZakarum",
+   "cls": "paladin",
+   "name": "hammerOfZakarum",
+   "damage": true,
+   "evolves": false,
+   "share": 0.665,
+   "hellShare": 0.674,
+   "ladder": {
+    "hell": {
+     "horde": 1860008,
+     "boss": 64216
+    },
+    "nightmare": {
+     "horde": 924623,
+     "boss": 104223
+    },
+    "terror1": {
+     "horde": 1780448,
+     "boss": 75028
+    }
+   },
+   "global": 7.115,
+   "inClass": 3.458,
+   "rankInClass": 2,
+   "tickets": []
+  },
+  {
+   "id": "fistOfTheHeavens",
+   "cls": "paladin",
+   "name": "Fist of the Heavens",
+   "damage": true,
+   "evolves": false,
+   "share": 0.448,
+   "hellShare": 0.444,
+   "ladder": {
+    "hell": {
+     "horde": 158862,
+     "boss": 9238
+    },
+    "nightmare": {
+     "horde": 172454,
+     "boss": 16221
+    },
+    "terror1": {
+     "horde": 172657,
+     "boss": 10407
+    }
+   },
+   "global": 0.924,
+   "inClass": 0.449,
+   "rankInClass": 12,
+   "tickets": [
+    "HOR-2069"
+   ]
+  },
+  {
+   "id": "fanaticZeal",
+   "cls": "paladin",
+   "name": "Passion",
+   "damage": true,
+   "evolves": false,
+   "share": 0.805,
+   "hellShare": 0.917,
+   "ladder": {
+    "hell": {
+     "horde": 753481,
+     "boss": 285571
+    },
+    "nightmare": {
+     "horde": 362526,
+     "boss": 160501
+    },
+    "terror1": {
+     "horde": 875645,
+     "boss": 347963
+    }
+   },
+   "global": 8.279,
+   "inClass": 4.024,
+   "rankInClass": 1,
+   "tickets": []
+  },
+  {
+   "id": "holyCharge",
+   "cls": "paladin",
+   "name": "Herald of Zakarum",
+   "damage": true,
+   "evolves": false,
+   "share": 0.726,
+   "hellShare": 0.875,
+   "ladder": {
+    "hell": {
+     "horde": 690207,
+     "boss": 316531
+    },
+    "nightmare": {
+     "horde": 330846,
+     "boss": 61875
+    },
+    "terror1": {
+     "horde": 747496,
+     "boss": 306686
+    }
+   },
+   "global": 6.651,
+   "inClass": 3.232,
+   "rankInClass": 3,
+   "tickets": []
+  },
+  {
+   "id": "exile",
+   "cls": "paladin",
+   "name": "Exile",
+   "damage": true,
+   "evolves": false,
+   "share": 0.645,
+   "hellShare": 0.806,
+   "ladder": {
+    "hell": {
+     "horde": 21635,
+     "boss": 169
+    },
+    "nightmare": {
+     "horde": 17391,
+     "boss": 271
+    },
+    "terror1": {
+     "horde": 24374,
+     "boss": 190
+    }
+   },
+   "global": 0.043,
+   "inClass": 0.021,
+   "rankInClass": 15,
+   "tickets": [
+    "HOR-1106"
+   ]
+  },
+  {
+   "id": "rusthandle",
+   "cls": "paladin",
+   "name": "Rusthandle",
+   "damage": true,
+   "evolves": false,
+   "share": 0.6,
+   "hellShare": 0.764,
+   "ladder": {
+    "hell": {
+     "horde": 413359,
+     "boss": 18209
+    },
+    "nightmare": {
+     "horde": 182759,
+     "boss": 9472
+    },
+    "terror1": {
+     "horde": 483435,
+     "boss": 23381
+    }
+   },
+   "global": 1.522,
+   "inClass": 0.74,
+   "rankInClass": 8,
+   "tickets": []
+  },
+  {
+   "id": "almaNegra",
+   "cls": "paladin",
+   "name": "Alma Negra",
+   "damage": true,
+   "evolves": false,
+   "share": 0.782,
+   "hellShare": 0.889,
+   "ladder": {
+    "hell": {
+     "horde": 433558,
+     "boss": 94377
+    },
+    "nightmare": {
+     "horde": 222967,
+     "boss": 52238
+    },
+    "terror1": {
+     "horde": 460445,
+     "boss": 110226
+    }
+   },
+   "global": 3.562,
+   "inClass": 1.731,
+   "rankInClass": 5,
+   "tickets": []
+  },
+  {
+   "id": "bloodrise",
+   "cls": "paladin",
+   "name": "Bloodrise",
+   "damage": true,
+   "evolves": false,
+   "share": 0.423,
+   "hellShare": 0.625,
+   "ladder": {
+    "hell": {
+     "horde": 304395,
+     "boss": 67708
+    },
+    "nightmare": {
+     "horde": 154155,
+     "boss": 35269
+    },
+    "terror1": {
+     "horde": 341894,
+     "boss": 77906
+    }
+   },
+   "global": 2.513,
+   "inClass": 1.221,
+   "rankInClass": 7,
+   "tickets": []
+  },
+  {
+   "id": "fireBolt",
+   "cls": "sorceress",
+   "name": "Fire Bolt",
+   "damage": true,
+   "evolves": true,
+   "share": null,
+   "hellShare": 0.098,
+   "ladder": {
+    "hell": {
+     "horde": 21087,
+     "boss": 24896
+    },
+    "nightmare": {
+     "horde": 29476,
+     "boss": 24682
+    },
+    "terror1": {
+     "horde": 24645,
+     "boss": 39769
+    }
+   },
+   "global": 0.562,
+   "inClass": 0.669,
+   "rankInClass": 11,
+   "tickets": []
+  },
+  {
+   "id": "iceBolt",
+   "cls": "sorceress",
+   "name": "Ice Bolt",
+   "damage": true,
+   "evolves": true,
+   "share": 0.176,
+   "hellShare": 0.122,
+   "ladder": {
+    "hell": {
+     "horde": 12777,
+     "boss": 5060
+    },
+    "nightmare": {
+     "horde": 23008,
+     "boss": 5088
+    },
+    "terror1": {
+     "horde": 15087,
+     "boss": 6117
+    }
+   },
+   "global": 0.197,
+   "inClass": 0.235,
+   "rankInClass": 17,
+   "tickets": []
+  },
+  {
+   "id": "chargedBolt",
+   "cls": "sorceress",
+   "name": "Charged Bolt",
+   "damage": true,
+   "evolves": true,
+   "share": 0.172,
+   "hellShare": 0.244,
+   "ladder": {
+    "hell": {
+     "horde": 20046,
+     "boss": 10701
+    },
+    "nightmare": {
+     "horde": 15810,
+     "boss": 10565
+    },
+    "terror1": {
+     "horde": 20985,
+     "boss": 14774
+    }
+   },
+   "global": 0.313,
+   "inClass": 0.372,
+   "rankInClass": 16,
+   "tickets": [
+    "HOR-2661"
+   ]
+  },
+  {
+   "id": "nova",
+   "cls": "sorceress",
+   "name": "Nova",
+   "damage": true,
+   "evolves": true,
+   "share": 0.135,
+   "hellShare": 0.098,
+   "ladder": {
+    "hell": {
+     "horde": 158549,
+     "boss": 2392
+    },
+    "nightmare": {
+     "horde": 180939,
+     "boss": 2361
+    },
+    "terror1": {
+     "horde": 208070,
+     "boss": 3349
+    }
+   },
+   "global": 0.46,
+   "inClass": 0.548,
+   "rankInClass": 13,
+   "tickets": []
+  },
+  {
+   "id": "blaze",
+   "cls": "sorceress",
+   "name": "Blaze",
+   "damage": true,
+   "evolves": true,
+   "share": null,
+   "hellShare": null,
+   "ladder": {
+    "hell": {
+     "horde": 46361,
+     "boss": 0
+    },
+    "nightmare": {
+     "horde": 37793,
+     "boss": 0
+    },
+    "terror1": {
+     "horde": 43350,
+     "boss": 0
+    }
+   },
+   "global": 0.338,
+   "inClass": 0.457,
+   "rankInClass": 15,
+   "tickets": []
+  },
+  {
+   "id": "staticField",
+   "cls": "sorceress",
+   "name": "Static Field",
+   "damage": false,
+   "evolves": false,
+   "share": 0.508,
+   "hellShare": 0.854,
+   "ladder": {},
+   "global": null,
+   "inClass": null,
+   "rankInClass": null,
+   "tickets": []
+  },
+  {
+   "id": "inferno",
+   "cls": "sorceress",
+   "name": "Inferno",
+   "damage": true,
+   "evolves": false,
+   "share": null,
+   "hellShare": 0.098,
+   "ladder": {
+    "hell": {
+     "horde": 199545,
+     "boss": 18595
+    },
+    "nightmare": {
+     "horde": 245506,
+     "boss": 18435
+    },
+    "terror1": {
+     "horde": 281772,
+     "boss": 30355
+    }
+   },
+   "global": 1.516,
+   "inClass": 1.803,
+   "rankInClass": 5,
+   "tickets": []
+  },
+  {
+   "id": "hydra",
+   "cls": "sorceress",
+   "name": "Hydra",
+   "damage": true,
+   "evolves": false,
+   "share": 0.354,
+   "hellShare": 0.512,
+   "ladder": {
+    "hell": {
+     "horde": 24046,
+     "boss": 21166
+    },
+    "nightmare": {
+     "horde": 26525,
+     "boss": 20984
+    },
+    "terror1": {
+     "horde": 38439,
+     "boss": 35527
+    }
+   },
+   "global": 0.565,
+   "inClass": 0.672,
+   "rankInClass": 10,
+   "tickets": []
+  },
+  {
+   "id": "lightning",
+   "cls": "sorceress",
+   "name": "Lightning",
+   "damage": true,
+   "evolves": false,
+   "share": 0.515,
+   "hellShare": 0.707,
+   "ladder": {
+    "hell": {
+     "horde": 99274,
+     "boss": 7281
+    },
+    "nightmare": {
+     "horde": 111958,
+     "boss": 7188
+    },
+    "terror1": {
+     "horde": 110461,
+     "boss": 10190
+    }
+   },
+   "global": 0.617,
+   "inClass": 0.734,
+   "rankInClass": 9,
+   "tickets": []
+  },
+  {
+   "id": "teleport",
+   "cls": "sorceress",
+   "name": "Teleport",
+   "damage": false,
+   "evolves": false,
+   "share": 0.561,
+   "hellShare": 0.756,
+   "ladder": {},
+   "global": null,
+   "inClass": null,
+   "rankInClass": null,
+   "tickets": []
+  },
+  {
+   "id": "frostNova",
+   "cls": "sorceress",
+   "name": "Frost Nova",
+   "damage": true,
+   "evolves": false,
+   "share": 0.438,
+   "hellShare": 0.463,
+   "ladder": {
+    "hell": {
+     "horde": 49206,
+     "boss": 1005
+    },
+    "nightmare": {
+     "horde": 62997,
+     "boss": 1018
+    },
+    "terror1": {
+     "horde": 58175,
+     "boss": 1230
+    }
+   },
+   "global": 0.164,
+   "inClass": 0.195,
+   "rankInClass": 18,
+   "tickets": []
+  },
+  {
+   "id": "iceBlast",
+   "cls": "sorceress",
+   "name": "Ice Blast",
+   "damage": true,
+   "evolves": true,
+   "share": 0.067,
+   "hellShare": 0.146,
+   "ladder": {
+    "hell": {
+     "horde": 0,
+     "boss": 15725
+    },
+    "nightmare": {
+     "horde": 16574,
+     "boss": 15610
+    },
+    "terror1": {
+     "horde": 0,
+     "boss": 19132
+    }
+   },
+   "global": 0.686,
+   "inClass": 0.753,
+   "rankInClass": 8,
+   "tickets": []
+  },
+  {
+   "id": "frozenArmor",
+   "cls": "sorceress",
+   "name": "Frozen Armor",
+   "damage": false,
+   "evolves": true,
+   "share": 0.102,
+   "hellShare": null,
+   "ladder": {},
+   "global": null,
+   "inClass": null,
+   "rankInClass": null,
+   "tickets": []
+  },
+  {
+   "id": "fireBall",
+   "cls": "sorceress",
+   "name": "Fire Ball",
+   "damage": true,
+   "evolves": true,
+   "share": 0.272,
+   "hellShare": 0.268,
+   "ladder": {
+    "hell": {
+     "horde": 384684,
+     "boss": 27323
+    },
+    "nightmare": {
+     "horde": 428645,
+     "boss": 22160
+    },
+    "terror1": {
+     "horde": 435035,
+     "boss": 35625
+    }
+   },
+   "global": 2.252,
+   "inClass": 2.679,
+   "rankInClass": 4,
+   "tickets": []
+  },
+  {
+   "id": "meteor",
+   "cls": "sorceress",
+   "name": "Meteor",
+   "damage": true,
+   "evolves": false,
+   "share": 0.367,
+   "hellShare": 0.732,
+   "ladder": {
+    "hell": {
+     "horde": 823715,
+     "boss": 41840
+    },
+    "nightmare": {
+     "horde": 623611,
+     "boss": 33933
+    },
+    "terror1": {
+     "horde": 1032784,
+     "boss": 54552
+    }
+   },
+   "global": 3.891,
+   "inClass": 4.628,
+   "rankInClass": 1,
+   "tickets": [
+    "HOR-2086"
+   ]
+  },
+  {
+   "id": "frozenOrb",
+   "cls": "sorceress",
+   "name": "Frozen Orb",
+   "damage": true,
+   "evolves": false,
+   "share": 0.576,
+   "hellShare": 0.878,
+   "ladder": {
+    "hell": {
+     "horde": 43108,
+     "boss": 23432
+    },
+    "nightmare": {
+     "horde": 40868,
+     "boss": 23145
+    },
+    "terror1": {
+     "horde": 46406,
+     "boss": 29065
+    }
+   },
+   "global": 0.691,
+   "inClass": 0.822,
+   "rankInClass": 7,
+   "tickets": []
+  },
+  {
+   "id": "chainLightning",
+   "cls": "sorceress",
+   "name": "Chain Lightning",
+   "damage": true,
+   "evolves": false,
+   "share": 0.686,
+   "hellShare": 0.902,
+   "ladder": {
+    "hell": {
+     "horde": 49999,
+     "boss": 5137
+    },
+    "nightmare": {
+     "horde": 52898,
+     "boss": 5072
+    },
+    "terror1": {
+     "horde": 67665,
+     "boss": 7501
+    }
+   },
+   "global": 0.379,
+   "inClass": 0.451,
+   "rankInClass": 14,
+   "tickets": []
+  },
+  {
+   "id": "thunderStorm",
+   "cls": "sorceress",
+   "name": "Thunder Storm",
+   "damage": true,
+   "evolves": false,
+   "share": 0.468,
+   "hellShare": 0.78,
+   "ladder": {
+    "hell": {
+     "horde": 200449,
+     "boss": 14627
+    },
+    "nightmare": {
+     "horde": 175719,
+     "boss": 14441
+    },
+    "terror1": {
+     "horde": 249701,
+     "boss": 21357
+    }
+   },
+   "global": 1.223,
+   "inClass": 1.455,
+   "rankInClass": 6,
+   "tickets": []
+  },
+  {
+   "id": "fireWall",
+   "cls": "sorceress",
+   "name": "Fire Wall",
+   "damage": true,
+   "evolves": false,
+   "share": 0.192,
+   "hellShare": 0.317,
+   "ladder": {
+    "hell": {
+     "horde": 518459,
+     "boss": 61699
+    },
+    "nightmare": {
+     "horde": 422659,
+     "boss": 50039
+    },
+    "terror1": {
+     "horde": 501551,
+     "boss": 80445
+    }
+   },
+   "global": 3.634,
+   "inClass": 4.323,
+   "rankInClass": 2,
+   "tickets": [
+    "HOR-2086"
+   ]
+  },
+  {
+   "id": "glacialSpike",
+   "cls": "sorceress",
+   "name": "Glacial Spike",
+   "damage": true,
+   "evolves": true,
+   "share": 0.333,
+   "hellShare": 0.512,
+   "ladder": {
+    "hell": {
+     "horde": 115626,
+     "boss": 6036
+    },
+    "nightmare": {
+     "horde": 82544,
+     "boss": 5963
+    },
+    "terror1": {
+     "horde": 129308,
+     "boss": 7488
+    }
+   },
+   "global": 0.551,
+   "inClass": 0.656,
+   "rankInClass": 12,
+   "tickets": []
+  },
+  {
+   "id": "blizzard",
+   "cls": "sorceress",
+   "name": "Blizzard",
+   "damage": true,
+   "evolves": false,
+   "share": 0.553,
+   "hellShare": 0.854,
+   "ladder": {
+    "hell": {
+     "horde": 417284,
+     "boss": 35199
+    },
+    "nightmare": {
+     "horde": 536424,
+     "boss": 34769
+    },
+    "terror1": {
+     "horde": 366191,
+     "boss": 43662
+    }
+   },
+   "global": 2.679,
+   "inClass": 3.187,
+   "rankInClass": 3,
+   "tickets": []
+  },
+  {
+   "id": "shiverArmor",
+   "cls": "sorceress",
+   "name": "Shiver Armor",
+   "damage": false,
+   "evolves": true,
+   "share": 0.097,
+   "hellShare": null,
+   "ladder": {
+    "hell": {
+     "horde": 0,
+     "boss": 0
+    },
+    "nightmare": {
+     "horde": 0,
+     "boss": 0
+    },
+    "terror1": {
+     "horde": 0,
+     "boss": 0
+    }
+   },
+   "global": null,
+   "inClass": null,
+   "rankInClass": null,
+   "tickets": []
+  },
+  {
+   "id": "chillingArmor",
+   "cls": "sorceress",
+   "name": "Chilling Armor",
+   "damage": false,
+   "evolves": false,
+   "share": 0.308,
+   "hellShare": 0.585,
+   "ladder": {
+    "hell": {
+     "horde": 0,
+     "boss": 0
+    },
+    "nightmare": {
+     "horde": 0,
+     "boss": 0
+    },
+    "terror1": {
+     "horde": 0,
+     "boss": 0
+    }
+   },
+   "global": null,
+   "inClass": null,
+   "rankInClass": null,
+   "tickets": []
+  }
+ ],
+ "proposals": [
+  {
+   "id": "P1",
+   "kind": "class-damage",
+   "target": {
+    "type": "skill",
+    "id": "chainLightning",
+    "cls": "sorceress"
+   },
+   "lever": {
+    "ref": "src/game/classes/sorceress.ts:chainLightningHit",
+    "file": "src/game/classes/sorceress.ts",
+    "line": 618,
+    "current": [
+     {
+      "name": "CHAIN_LIGHTNING",
+      "line": 392,
+      "value": "45"
+     }
+    ]
+   },
+   "change": {
+    "multiplier": 1.5,
+    "to": null,
+    "capped": true,
+    "note": null
+   },
+   "gap": {
+    "metric": "ladder.global (skill vs the stage median skill)",
+    "value": 0.379,
+    "median": 1,
+    "after": 0.569
+   },
+   "evidence": [
+    {
+     "source": "leaderboard",
+     "metric": "liveIndex",
+     "value": 0.363,
+     "n": 962
+    },
+    {
+     "source": "leaderboard",
+     "metric": "reachHell (players hell/normal)",
+     "value": 0.051,
+     "n": 816
+    },
+    {
+     "source": "leaderboard",
+     "metric": "reachTier10 (players tier-10/hell)",
+     "value": 0.07,
+     "n": 41
+    },
+    {
+     "source": "ladder",
+     "metric": "chainLightning.global",
+     "value": 0.379
+    },
+    {
+     "source": "leaderboard",
+     "metric": "chainLightning.hellShare",
+     "value": 0.902,
+     "n": 41
+    }
+   ],
+   "confidence": "high",
+   "harness": {
+    "required": true,
+    "command": "npm run balance:ladder -- skills --stages nightmare,hell,terror1 && npm run balance:state"
+   }
+  },
+  {
+   "id": "P2",
+   "kind": "class-damage",
+   "target": {
+    "type": "skill",
+    "id": "lightning",
+    "cls": "sorceress"
+   },
+   "lever": {
+    "ref": "src/game/classes/sorceress.ts:lightningHit",
+    "file": "src/game/classes/sorceress.ts",
+    "line": 611,
+    "current": []
+   },
+   "change": {
+    "multiplier": 1.5,
+    "to": null,
+    "capped": true,
+    "note": null
+   },
+   "gap": {
+    "metric": "ladder.global (skill vs the stage median skill)",
+    "value": 0.617,
+    "median": 1,
+    "after": 0.926
+   },
+   "evidence": [
+    {
+     "source": "leaderboard",
+     "metric": "liveIndex",
+     "value": 0.363,
+     "n": 962
+    },
+    {
+     "source": "leaderboard",
+     "metric": "reachHell (players hell/normal)",
+     "value": 0.051,
+     "n": 816
+    },
+    {
+     "source": "leaderboard",
+     "metric": "reachTier10 (players tier-10/hell)",
+     "value": 0.07,
+     "n": 41
+    },
+    {
+     "source": "ladder",
+     "metric": "lightning.global",
+     "value": 0.617
+    },
+    {
+     "source": "leaderboard",
+     "metric": "lightning.hellShare",
+     "value": 0.707,
+     "n": 41
+    }
+   ],
+   "confidence": "high",
+   "harness": {
+    "required": true,
+    "command": "npm run balance:ladder -- skills --stages nightmare,hell,terror1 && npm run balance:state"
+   }
+  },
+  {
+   "id": "P3",
+   "kind": "class-damage",
+   "target": {
+    "type": "skill",
+    "id": "frozenOrb",
+    "cls": "sorceress"
+   },
+   "lever": {
+    "ref": "src/game/classes/sorceress.ts:frozenOrbShard",
+    "file": "src/game/classes/sorceress.ts",
+    "line": 617,
+    "current": [
+     {
+      "name": "FROZEN_ORB_REACH",
+      "line": 666,
+      "value": "10"
+     },
+     {
+      "name": "FROZEN_ORB_SHARD",
+      "line": 409,
+      "value": "95"
+     }
+    ]
+   },
+   "change": {
+    "multiplier": 1.45,
+    "to": null,
+    "capped": false,
+    "note": null
+   },
+   "gap": {
+    "metric": "ladder.global (skill vs the stage median skill)",
+    "value": 0.691,
+    "median": 1,
+    "after": 1.002
+   },
+   "evidence": [
+    {
+     "source": "leaderboard",
+     "metric": "liveIndex",
+     "value": 0.363,
+     "n": 962
+    },
+    {
+     "source": "leaderboard",
+     "metric": "reachHell (players hell/normal)",
+     "value": 0.051,
+     "n": 816
+    },
+    {
+     "source": "leaderboard",
+     "metric": "reachTier10 (players tier-10/hell)",
+     "value": 0.07,
+     "n": 41
+    },
+    {
+     "source": "ladder",
+     "metric": "frozenOrb.global",
+     "value": 0.691
+    },
+    {
+     "source": "leaderboard",
+     "metric": "frozenOrb.hellShare",
+     "value": 0.878,
+     "n": 41
+    }
+   ],
+   "confidence": "high",
+   "harness": {
+    "required": true,
+    "command": "npm run balance:ladder -- skills --stages nightmare,hell,terror1 && npm run balance:state"
+   }
+  },
+  {
+   "id": "P4",
+   "kind": "class-damage",
+   "target": {
+    "type": "skill",
+    "id": "poisonNova",
+    "cls": "necromancer"
+   },
+   "lever": {
+    "ref": "src/game/classes/necromancer.ts:poisonNovaDps",
+    "file": "src/game/classes/necromancer.ts",
+    "line": 279,
+    "current": [
+     {
+      "name": "POISON_TIME",
+      "line": 98,
+      "value": "3"
+     },
+     {
+      "name": "PLAGUE_WAVE",
+      "line": 1053,
+      "value": "{ radius: 340, share: 0.95 }"
+     },
+     {
+      "name": "VENOM_RING",
+      "line": 1054,
+      "value": "{ radius: 140, share: 1.13 }"
+     },
+     {
+      "name": "NOVA_POISON",
+      "line": 99,
+      "value": "60"
+     }
+    ]
+   },
+   "change": {
+    "multiplier": 1.5,
+    "to": null,
+    "capped": true,
+    "note": null
+   },
+   "gap": {
+    "metric": "ladder.global (skill vs the stage median skill)",
+    "value": 0.364,
+    "median": 1,
+    "after": 0.546
+   },
+   "evidence": [
+    {
+     "source": "leaderboard",
+     "metric": "liveIndex",
+     "value": 0.5,
+     "n": 705
+    },
+    {
+     "source": "leaderboard",
+     "metric": "reachHell (players hell/normal)",
+     "value": 0.041,
+     "n": 628
+    },
+    {
+     "source": "leaderboard",
+     "metric": "reachTier10 (players tier-10/hell)",
+     "value": 0.222,
+     "n": 25
+    },
+    {
+     "source": "ladder",
+     "metric": "poisonNova.global",
+     "value": 0.364
+    },
+    {
+     "source": "leaderboard",
+     "metric": "poisonNova.share",
+     "value": 0.322,
+     "n": 937
+    }
+   ],
+   "confidence": "medium",
+   "harness": {
+    "required": true,
+    "command": "npm run balance:ladder -- skills --stages nightmare,hell,terror1 && npm run balance:state"
+   }
+  },
+  {
+   "id": "P5",
+   "kind": "class-damage",
+   "target": {
+    "type": "skill",
+    "id": "bloodGolem",
+    "cls": "necromancer"
+   },
+   "lever": {
+    "ref": "src/game/classes/necromancer.ts:golemHit",
+    "file": "src/game/classes/necromancer.ts",
+    "line": 286,
+    "current": [
+     {
+      "name": "BLOOD_GOLEM",
+      "line": 209,
+      "value": "{ life: 1400, damage: 280, heal: 0.1 }"
+     },
+     {
+      "name": "GOLEM_ATTACK",
+      "line": 134,
+      "value": "1"
+     }
+    ]
+   },
+   "change": {
+    "multiplier": 1.5,
+    "to": null,
+    "capped": true,
+    "note": "gap 5.6×: check the skill works before scaling it"
+   },
+   "gap": {
+    "metric": "ladder.global (skill vs the stage median skill)",
+    "value": 0.18,
+    "median": 1,
+    "after": 0.27
+   },
+   "evidence": [
+    {
+     "source": "leaderboard",
+     "metric": "liveIndex",
+     "value": 0.5,
+     "n": 705
+    },
+    {
+     "source": "leaderboard",
+     "metric": "reachHell (players hell/normal)",
+     "value": 0.041,
+     "n": 628
+    },
+    {
+     "source": "leaderboard",
+     "metric": "reachTier10 (players tier-10/hell)",
+     "value": 0.222,
+     "n": 25
+    },
+    {
+     "source": "ladder",
+     "metric": "bloodGolem.global",
+     "value": 0.18
+    },
+    {
+     "source": "leaderboard",
+     "metric": "bloodGolem.share",
+     "value": 0.27,
+     "n": 937
+    }
+   ],
+   "confidence": "medium",
+   "harness": {
+    "required": true,
+    "command": "npm run balance:ladder -- skills --stages nightmare,hell,terror1 && npm run balance:state"
+   }
+  },
+  {
+   "id": "P6",
+   "kind": "class-damage",
+   "target": {
+    "type": "skill",
+    "id": "revive",
+    "cls": "necromancer"
+   },
+   "lever": {
+    "ref": "src/game/classes/necromancer.ts:skeletonHit",
+    "file": "src/game/classes/necromancer.ts",
+    "line": 281,
+    "current": [
+     {
+      "name": "ARMY_LEVEL",
+      "line": 228,
+      "value": "10"
+     },
+     {
+      "name": "ARMY_SKELETONS",
+      "line": 229,
+      "value": "skeletonCap(SKILL_LEVELS)"
+     },
+     {
+      "name": "SKELETON_ATTACK",
+      "line": 132,
+      "value": "0.75"
+     }
+    ]
+   },
+   "change": {
+    "multiplier": 1.1,
+    "to": null,
+    "capped": false,
+    "note": null
+   },
+   "gap": {
+    "metric": "ladder.global (skill vs the stage median skill)",
+    "value": 0.891,
+    "median": 1,
+    "after": 0.98
+   },
+   "evidence": [
+    {
+     "source": "leaderboard",
+     "metric": "liveIndex",
+     "value": 0.5,
+     "n": 705
+    },
+    {
+     "source": "leaderboard",
+     "metric": "reachHell (players hell/normal)",
+     "value": 0.041,
+     "n": 628
+    },
+    {
+     "source": "leaderboard",
+     "metric": "reachTier10 (players tier-10/hell)",
+     "value": 0.222,
+     "n": 25
+    },
+    {
+     "source": "ladder",
+     "metric": "revive.global",
+     "value": 0.891
+    },
+    {
+     "source": "leaderboard",
+     "metric": "revive.share",
+     "value": 0.793,
+     "n": 937
+    }
+   ],
+   "confidence": "medium",
+   "harness": {
+    "required": true,
+    "command": "npm run balance:ladder -- skills --stages nightmare,hell,terror1 && npm run balance:state"
+   }
+  },
+  {
+   "id": "P7",
+   "kind": "class-damage",
+   "target": {
+    "type": "skill",
+    "id": "vines",
+    "cls": "druid"
+   },
+   "lever": {
+    "ref": "src/game/classes/druid.ts:creeperDps",
+    "file": "src/game/classes/druid.ts",
+    "line": 2225,
+    "current": [
+     {
+      "name": "PACK_CREEPER_LEVEL",
+      "line": 257,
+      "value": "8"
+     },
+     {
+      "name": "CREEPER_POISON_TIME",
+      "line": 251,
+      "value": "4"
+     },
+     {
+      "name": "PACK_CREEPERS",
+      "line": 258,
+      "value": "2"
+     },
+     {
+      "name": "SPIRIT_MASTERY",
+      "line": 383,
+      "value": "0.12"
+     }
+    ]
+   },
+   "change": {
+    "multiplier": 1.5,
+    "to": null,
+    "capped": true,
+    "note": "gap 50.0×: check the skill works before scaling it"
+   },
+   "gap": {
+    "metric": "ladder.global (skill vs the stage median skill)",
+    "value": 0.02,
+    "median": 1,
+    "after": 0.03
+   },
+   "evidence": [
+    {
+     "source": "leaderboard",
+     "metric": "liveIndex",
+     "value": 0.762,
+     "n": 470
+    },
+    {
+     "source": "leaderboard",
+     "metric": "reachHell (players hell/normal)",
+     "value": 0.191,
+     "n": 354
+    },
+    {
+     "source": "leaderboard",
+     "metric": "reachTier10 (players tier-10/hell)",
+     "value": 0.159,
+     "n": 67
+    },
+    {
+     "source": "ladder",
+     "metric": "vines.global",
+     "value": 0.02
+    },
+    {
+     "source": "leaderboard",
+     "metric": "vines.hellShare",
+     "value": 0.808,
+     "n": 73
+    }
+   ],
+   "confidence": "medium",
+   "harness": {
+    "required": true,
+    "command": "npm run balance:ladder -- skills --stages nightmare,hell,terror1 && npm run balance:state"
+   }
+  },
+  {
+   "id": "P8",
+   "kind": "class-damage",
+   "target": {
+    "type": "skill",
+    "id": "arcticBlast",
+    "cls": "druid"
+   },
+   "lever": {
+    "ref": "src/game/classes/druid.ts:arcticHit",
+    "file": "src/game/classes/druid.ts",
+    "line": 2203,
+    "current": [
+     {
+      "name": "ARCTIC_SHARDS",
+      "line": 223,
+      "value": "5"
+     }
+    ]
+   },
+   "change": {
+    "multiplier": 1.3,
+    "to": null,
+    "capped": false,
+    "note": null
+   },
+   "gap": {
+    "metric": "ladder.global (skill vs the stage median skill)",
+    "value": 0.755,
+    "median": 1,
+    "after": 0.982
+   },
+   "evidence": [
+    {
+     "source": "leaderboard",
+     "metric": "liveIndex",
+     "value": 0.762,
+     "n": 470
+    },
+    {
+     "source": "leaderboard",
+     "metric": "reachHell (players hell/normal)",
+     "value": 0.191,
+     "n": 354
+    },
+    {
+     "source": "leaderboard",
+     "metric": "reachTier10 (players tier-10/hell)",
+     "value": 0.159,
+     "n": 67
+    },
+    {
+     "source": "ladder",
+     "metric": "arcticBlast.global",
+     "value": 0.755
+    },
+    {
+     "source": "leaderboard",
+     "metric": "arcticBlast.hellShare",
+     "value": 0.603,
+     "n": 73
+    }
+   ],
+   "confidence": "medium",
+   "harness": {
+    "required": true,
+    "command": "npm run balance:ladder -- skills --stages nightmare,hell,terror1 && npm run balance:state"
+   }
+  },
+  {
+   "id": "P9",
+   "kind": "class-damage",
+   "target": {
+    "type": "skill",
+    "id": "moltenBoulder",
+    "cls": "druid"
+   },
+   "lever": {
+    "ref": "src/game/classes/druid.ts:boulderHit",
+    "file": "src/game/classes/druid.ts",
+    "line": 2208,
+    "current": []
+   },
+   "change": {
+    "multiplier": 1.15,
+    "to": null,
+    "capped": false,
+    "note": null
+   },
+   "gap": {
+    "metric": "ladder.global (skill vs the stage median skill)",
+    "value": 0.876,
+    "median": 1,
+    "after": 1.007
+   },
+   "evidence": [
+    {
+     "source": "leaderboard",
+     "metric": "liveIndex",
+     "value": 0.762,
+     "n": 470
+    },
+    {
+     "source": "leaderboard",
+     "metric": "reachHell (players hell/normal)",
+     "value": 0.191,
+     "n": 354
+    },
+    {
+     "source": "leaderboard",
+     "metric": "reachTier10 (players tier-10/hell)",
+     "value": 0.159,
+     "n": 67
+    },
+    {
+     "source": "ladder",
+     "metric": "moltenBoulder.global",
+     "value": 0.876
+    },
+    {
+     "source": "leaderboard",
+     "metric": "moltenBoulder.hellShare",
+     "value": 0.767,
+     "n": 73
+    }
+   ],
+   "confidence": "medium",
+   "harness": {
+    "required": true,
+    "command": "npm run balance:ladder -- skills --stages nightmare,hell,terror1 && npm run balance:state"
+   }
+  },
+  {
+   "id": "P10",
+   "kind": "class-survival",
+   "target": {
+    "type": "class",
+    "id": "sorceress",
+    "cls": "sorceress"
+   },
+   "lever": {
+    "ref": "src/game/life.ts:CHARSTATS.sorceress",
+    "file": "src/game/life.ts",
+    "line": 32,
+    "current": [
+     {
+      "name": "lifePerLevel",
+      "line": 32,
+      "value": "4"
+     },
+     {
+      "name": "lifePerVitality",
+      "line": 32,
+      "value": "8"
+     }
+    ]
+   },
+   "change": {
+    "multiplier": null,
+    "to": {
+     "lifePerLevel": 8,
+     "lifePerVitality": 12
+    },
+    "capped": false,
+    "note": "departs from D2 charstats.txt"
+   },
+   "gap": {
+    "metric": "career deaths a run vs the median class",
+    "value": 4.25,
+    "median": 2,
+    "after": null
+   },
+   "evidence": [
+    {
+     "source": "leaderboard",
+     "metric": "liveIndex",
+     "value": 0.363,
+     "n": 962
+    },
+    {
+     "source": "leaderboard",
+     "metric": "reachHell (players hell/normal)",
+     "value": 0.051,
+     "n": 816
+    },
+    {
+     "source": "leaderboard",
+     "metric": "reachTier10 (players tier-10/hell)",
+     "value": 0.07,
+     "n": 41
+    },
+    {
+     "source": "career",
+     "metric": "deathsPerRun",
+     "value": 4.25,
+     "n": 4
+    },
+    {
+     "source": "career",
+     "metric": "hellBaal",
+     "value": "0/4"
+    }
+   ],
+   "confidence": "medium",
+   "harness": {
+    "required": true,
+    "command": "mkdir /tmp/d2s/d2s-heavy.lock && node tools/harness/matrix.ts --classes sorceress --builds smart --difficulties normal --career --minutes 240 --career-deaths 3 --timeout 100 --runs 4 --modes kite --equip --seed 1 --pin-math --workers 2 --max-load 12 --out tools/harness/reports/2026-10-24-sorceress-career; rmdir /tmp/d2s/d2s-heavy.lock"
+   }
+  },
+  {
+   "id": "P11",
+   "kind": "skill-damage",
+   "target": {
+    "type": "skill",
+    "id": "impale",
+    "cls": "amazon"
+   },
+   "lever": {
+    "ref": "src/game/classes/amazon.ts:impaleHit",
+    "file": "src/game/classes/amazon.ts",
+    "line": 340,
+    "current": []
+   },
+   "change": {
+    "multiplier": 2,
+    "to": null,
+    "capped": false,
+    "note": null
+   },
+   "gap": {
+    "metric": "ladder.inClass (skill vs its class median skill)",
+    "value": 0.251,
+    "median": 1,
+    "after": 0.502
+   },
+   "evidence": [
+    {
+     "source": "ladder",
+     "metric": "impale.inClass",
+     "value": 0.251
+    },
+    {
+     "source": "ladder",
+     "metric": "impale.global",
+     "value": 0.501
+    },
+    {
+     "source": "leaderboard",
+     "metric": "impale.share",
+     "value": 0.099
+    }
+   ],
+   "confidence": "medium",
+   "harness": {
+    "required": true,
+    "command": "npm run balance:ladder -- skills --stages nightmare,hell,terror1 && npm run balance:state"
+   }
+  },
+  {
+   "id": "P12",
+   "kind": "skill-damage",
+   "target": {
+    "type": "skill",
+    "id": "cobraStrike",
+    "cls": "assassin"
+   },
+   "lever": {
+    "ref": "src/game/classes/assassin.ts:cobraDamage",
+    "file": "src/game/classes/assassin.ts",
+    "line": 210,
+    "current": []
+   },
+   "change": {
+    "multiplier": 2,
+    "to": null,
+    "capped": true,
+    "note": "gap 3.1×: check the skill works before scaling it"
+   },
+   "gap": {
+    "metric": "ladder.inClass (skill vs its class median skill)",
+    "value": 0.326,
+    "median": 1,
+    "after": 0.652
+   },
+   "evidence": [
+    {
+     "source": "ladder",
+     "metric": "cobraStrike.inClass",
+     "value": 0.326
+    },
+    {
+     "source": "ladder",
+     "metric": "cobraStrike.global",
+     "value": 0.139
+    },
+    {
+     "source": "leaderboard",
+     "metric": "cobraStrike.share",
+     "value": 0.729
+    }
+   ],
+   "confidence": "low",
+   "harness": {
+    "required": true,
+    "command": "npm run balance:ladder -- skills --stages nightmare,hell,terror1 && npm run balance:state"
+   }
+  },
+  {
+   "id": "P13",
+   "kind": "skill-damage",
+   "target": {
+    "type": "skill",
+    "id": "mindBlast",
+    "cls": "assassin"
+   },
+   "lever": {
+    "ref": "src/game/classes/assassin.ts:mindBlastHit",
+    "file": "src/game/classes/assassin.ts",
+    "line": 448,
+    "current": []
+   },
+   "change": {
+    "multiplier": 2,
+    "to": null,
+    "capped": true,
+    "note": "gap 3.1×: check the skill works before scaling it"
+   },
+   "gap": {
+    "metric": "ladder.inClass (skill vs its class median skill)",
+    "value": 0.326,
+    "median": 1,
+    "after": 0.652
+   },
+   "evidence": [
+    {
+     "source": "ladder",
+     "metric": "mindBlast.inClass",
+     "value": 0.326
+    },
+    {
+     "source": "ladder",
+     "metric": "mindBlast.global",
+     "value": 0.139
+    },
+    {
+     "source": "leaderboard",
+     "metric": "mindBlast.share",
+     "value": 0.463
+    }
+   ],
+   "confidence": "low",
+   "harness": {
+    "required": true,
+    "command": "npm run balance:ladder -- skills --stages nightmare,hell,terror1 && npm run balance:state"
+   }
+  },
+  {
+   "id": "P14",
+   "kind": "skill-damage",
+   "target": {
+    "type": "skill",
+    "id": "shadowMaster",
+    "cls": "assassin"
+   },
+   "lever": {
+    "ref": "src/game/classes/assassin.ts:masterHit",
+    "file": "src/game/classes/assassin.ts",
+    "line": 389,
+    "current": [
+     {
+      "name": "SHADOW_BLOWS",
+      "line": 390,
+      "value": "4 / 3"
+     },
+     {
+      "name": "MASTER_ATTACK",
+      "line": 383,
+      "value": "0.45"
+     },
+     {
+      "name": "MASTER_BLOW",
+      "line": 388,
+      "value": "Math.ceil((warriorDamage(SKILL_LEVELS) * MASTER_ATTACK) / WARRIOR_ATTACK)"
+     }
+    ]
+   },
+   "change": {
+    "multiplier": 2,
+    "to": null,
+    "capped": true,
+    "note": "gap 3.8×: check the skill works before scaling it"
+   },
+   "gap": {
+    "metric": "ladder.inClass (skill vs its class median skill)",
+    "value": 0.264,
+    "median": 1,
+    "after": 0.528
+   },
+   "evidence": [
+    {
+     "source": "ladder",
+     "metric": "shadowMaster.inClass",
+     "value": 0.264
+    },
+    {
+     "source": "ladder",
+     "metric": "shadowMaster.global",
+     "value": 0.144
+    },
+    {
+     "source": "leaderboard",
+     "metric": "shadowMaster.share",
+     "value": 0.661
+    }
+   ],
+   "confidence": "low",
+   "harness": {
+    "required": true,
+    "command": "npm run balance:ladder -- skills --stages nightmare,hell,terror1 && npm run balance:state"
+   }
+  },
+  {
+   "id": "P15",
+   "kind": "skill-damage",
+   "target": {
+    "type": "skill",
+    "id": "stun",
+    "cls": "barbarian"
+   },
+   "lever": {
+    "ref": "src/game/classes/barbarian.ts:stunHit",
+    "file": "src/game/classes/barbarian.ts",
+    "line": 247,
+    "current": [
+     {
+      "name": "REACH",
+      "line": 69,
+      "value": "48"
+     }
+    ]
+   },
+   "change": {
+    "multiplier": 2,
+    "to": null,
+    "capped": true,
+    "note": "gap 7.5×: check the skill works before scaling it"
+   },
+   "gap": {
+    "metric": "ladder.inClass (skill vs its class median skill)",
+    "value": 0.134,
+    "median": 1,
+    "after": 0.268
+   },
+   "evidence": [
+    {
+     "source": "ladder",
+     "metric": "stun.inClass",
+     "value": 0.134
+    },
+    {
+     "source": "ladder",
+     "metric": "stun.global",
+     "value": 0.102
+    },
+    {
+     "source": "leaderboard",
+     "metric": "stun.share",
+     "value": 0.559
+    }
+   ],
+   "confidence": "low",
+   "harness": {
+    "required": true,
+    "command": "npm run balance:ladder -- skills --stages nightmare,hell,terror1 && npm run balance:state"
+   }
+  },
+  {
+   "id": "P16",
+   "kind": "skill-damage",
+   "target": {
+    "type": "skill",
+    "id": "warCry",
+    "cls": "barbarian"
+   },
+   "lever": {
+    "ref": "src/game/classes/barbarian.ts:warCryHit",
+    "file": "src/game/classes/barbarian.ts",
+    "line": 253,
+    "current": []
+   },
+   "change": {
+    "multiplier": 2,
+    "to": null,
+    "capped": true,
+    "note": "gap 7.3×: check the skill works before scaling it"
+   },
+   "gap": {
+    "metric": "ladder.inClass (skill vs its class median skill)",
+    "value": 0.137,
+    "median": 1,
+    "after": 0.274
+   },
+   "evidence": [
+    {
+     "source": "ladder",
+     "metric": "warCry.inClass",
+     "value": 0.137
+    },
+    {
+     "source": "ladder",
+     "metric": "warCry.global",
+     "value": 0.104
+    },
+    {
+     "source": "leaderboard",
+     "metric": "warCry.share",
+     "value": 0.737
+    }
+   ],
+   "confidence": "low",
+   "harness": {
+    "required": true,
+    "command": "npm run balance:ladder -- skills --stages nightmare,hell,terror1 && npm run balance:state"
+   }
+  },
+  {
+   "id": "P17",
+   "kind": "skill-damage",
+   "target": {
+    "type": "skill",
+    "id": "exile",
+    "cls": "paladin"
+   },
+   "lever": {
+    "ref": "src/game/classes/paladin.ts:exileBlast",
+    "file": "src/game/classes/paladin.ts",
+    "line": 447,
+    "current": [
+     {
+      "name": "SHIELD_LEVELS",
+      "line": 244,
+      "value": "8"
+     }
+    ]
+   },
+   "change": {
+    "multiplier": 2,
+    "to": null,
+    "capped": true,
+    "note": "gap 23.3×: check the skill works before scaling it"
+   },
+   "gap": {
+    "metric": "ladder.inClass (skill vs its class median skill)",
+    "value": 0.021,
+    "median": 1,
+    "after": 0.042
+   },
+   "evidence": [
+    {
+     "source": "ladder",
+     "metric": "exile.inClass",
+     "value": 0.021
+    },
+    {
+     "source": "ladder",
+     "metric": "exile.global",
+     "value": 0.043
+    },
+    {
+     "source": "leaderboard",
+     "metric": "exile.share",
+     "value": 0.645
+    },
+    {
+     "source": "linear",
+     "metric": "tickets",
+     "value": "HOR-1106"
+    }
+   ],
+   "confidence": "low",
+   "harness": {
+    "required": true,
+    "command": "npm run balance:ladder -- skills --stages nightmare,hell,terror1 && npm run balance:state"
+   }
+  },
+  {
+   "id": "P18",
+   "kind": "skill-damage",
+   "target": {
+    "type": "skill",
+    "id": "frostNova",
+    "cls": "sorceress"
+   },
+   "lever": {
+    "ref": "src/game/classes/sorceress.ts:frostNovaHit",
+    "file": "src/game/classes/sorceress.ts",
+    "line": 612,
+    "current": []
+   },
+   "change": {
+    "multiplier": 2,
+    "to": null,
+    "capped": true,
+    "note": "gap 5.1×: check the skill works before scaling it"
+   },
+   "gap": {
+    "metric": "ladder.inClass (skill vs its class median skill)",
+    "value": 0.195,
+    "median": 1,
+    "after": 0.39
+   },
+   "evidence": [
+    {
+     "source": "ladder",
+     "metric": "frostNova.inClass",
+     "value": 0.195
+    },
+    {
+     "source": "ladder",
+     "metric": "frostNova.global",
+     "value": 0.164
+    },
+    {
+     "source": "leaderboard",
+     "metric": "frostNova.share",
+     "value": 0.438
+    }
+   ],
+   "confidence": "low",
+   "harness": {
+    "required": true,
+    "command": "npm run balance:ladder -- skills --stages nightmare,hell,terror1 && npm run balance:state"
+   }
+  },
+  {
+   "id": "P19",
+   "kind": "skill-damage",
+   "target": {
+    "type": "skill",
+    "id": "fend",
+    "cls": "amazon"
+   },
+   "lever": {
+    "ref": "src/game/classes/amazon.ts:fendHit",
+    "file": "src/game/classes/amazon.ts",
+    "line": 346,
+    "current": [
+     {
+      "name": "FEND_MOST",
+      "line": 162,
+      "value": "12"
+     },
+     {
+      "name": "FEND_REACH",
+      "line": 157,
+      "value": "REACH + 26"
+     }
+    ]
+   },
+   "change": {
+    "multiplier": 1.5,
+    "to": null,
+    "capped": false,
+    "note": null
+   },
+   "gap": {
+    "metric": "ladder.inClass (skill vs its class median skill)",
+    "value": 0.331,
+    "median": 1,
+    "after": 0.497
+   },
+   "evidence": [
+    {
+     "source": "ladder",
+     "metric": "fend.inClass",
+     "value": 0.331
+    },
+    {
+     "source": "ladder",
+     "metric": "fend.global",
+     "value": 0.661
+    },
+    {
+     "source": "leaderboard",
+     "metric": "fend.share",
+     "value": 0.198
+    }
+   ],
+   "confidence": "low",
+   "harness": {
+    "required": true,
+    "command": "npm run balance:ladder -- skills --stages nightmare,hell,terror1 && npm run balance:state"
+   }
+  },
+  {
+   "id": "P20",
+   "kind": "skill-damage",
+   "target": {
+    "type": "skill",
+    "id": "fistOfTheHeavens",
+    "cls": "paladin"
+   },
+   "lever": {
+    "ref": "src/game/classes/paladin.ts:fistBolt",
+    "file": "src/game/classes/paladin.ts",
+    "line": 433,
+    "current": []
+   },
+   "change": {
+    "multiplier": 1.1,
+    "to": null,
+    "capped": false,
+    "note": null
+   },
+   "gap": {
+    "metric": "ladder.inClass (skill vs its class median skill)",
+    "value": 0.449,
+    "median": 1,
+    "after": 0.494
+   },
+   "evidence": [
+    {
+     "source": "ladder",
+     "metric": "fistOfTheHeavens.inClass",
+     "value": 0.449
+    },
+    {
+     "source": "ladder",
+     "metric": "fistOfTheHeavens.global",
+     "value": 0.924
+    },
+    {
+     "source": "leaderboard",
+     "metric": "fistOfTheHeavens.share",
+     "value": 0.448
+    },
+    {
+     "source": "linear",
+     "metric": "tickets",
+     "value": "HOR-2069"
+    }
+   ],
+   "confidence": "low",
+   "harness": {
+    "required": false,
+    "command": "npm run balance:ladder -- skills --stages nightmare,hell,terror1 && npm run balance:state"
+   }
+  }
+ ],
+ "leaders": [],
+ "tickets": [
+  {
+   "id": "HOR-2660",
+   "title": "[Balance] Necromancer summons stopped doing damage and revived monsters behaved wrongly",
+   "status": "Backlog",
+   "open": true,
+   "classes": [
+    "necromancer"
+   ],
+   "skills": [],
+   "asks": "other"
+  },
+  {
+   "id": "HOR-2046",
+   "title": "Trapsin and Blade Fury Assassins are the ladder's weakest in Hell (0.39× and 0.18× the median), and her traps land far from her",
+   "status": "Backlog",
+   "open": true,
+   "classes": [
+    "assassin"
+   ],
+   "skills": [
+    "bladeFury"
+   ],
+   "asks": "buff"
+  },
+  {
+   "id": "HOR-1608",
+   "title": "Strafe Bowazon kills 16.6× the median in Normal Act V and 3.5× in Nightmare (ladder)",
+   "status": "Backlog",
+   "open": true,
+   "classes": [
+    "amazon"
+   ],
+   "skills": [
+    "strafe"
+   ],
+   "asks": "nerf"
+  },
+  {
+   "id": "HOR-2173",
+   "title": "Nightmare Druid: an elemental build deals about a quarter of a Werebear's damage (one player, unmeasured)",
+   "status": "Backlog",
+   "open": true,
+   "classes": [
+    "druid"
+   ],
+   "skills": [
+    "wearbear"
+   ],
+   "asks": "buff"
+  },
+  {
+   "id": "HOR-2155",
+   "title": "A Druid kept hero has 7,300-8,000 life at level 92, 4-7× every other class's: check it against D2",
+   "status": "Backlog",
+   "open": true,
+   "classes": [
+    "druid"
+   ],
+   "skills": [],
+   "asks": "other"
+  },
+  {
+   "id": "HOR-2272",
+   "title": "The Barbarian's life at Hell and Terror is 3.5-6× the casters': Battle Orders and Increased Stamina with +skills, check against D2",
+   "status": "Backlog",
+   "open": true,
+   "classes": [
+    "barbarian"
+   ],
+   "skills": [
+    "battleOrders"
+   ],
+   "asks": "other"
+  },
+  {
+   "id": "HOR-2919",
+   "title": "At the next balance gate, check the audit buffs: the Assassin's push with D2-share potions, and the Paladin's",
+   "status": "Todo",
+   "open": true,
+   "classes": [
+    "assassin",
+    "paladin"
+   ],
+   "skills": [],
+   "asks": "other"
+  },
+  {
+   "id": "HOR-1495",
+   "title": "Blessed Hammer takes all of Concentration; D2 gives it half (needs the user's call: cuts the Hammerdin ~18%)",
+   "status": "Backlog",
+   "open": true,
+   "classes": [
+    "paladin"
+   ],
+   "skills": [
+    "blessedHammer"
+   ],
+   "asks": "other"
+  },
+  {
+   "id": "HOR-2505",
+   "title": "[Balance] Cleansing should shorten curses",
+   "status": "Backlog",
+   "open": true,
+   "classes": [],
+   "skills": [],
+   "asks": "other"
+  },
+  {
+   "id": "HOR-813",
+   "title": "Make the Barbarian's weapon masteries his evolution catalysts",
+   "status": "Backlog",
+   "open": true,
+   "classes": [
+    "barbarian"
+   ],
+   "skills": [],
+   "asks": "other"
+  },
+  {
+   "id": "HOR-2645",
+   "title": "[Bug] the poison creeper summon did not appear or attack",
+   "status": "Backlog",
+   "open": true,
+   "classes": [
+    "druid"
+   ],
+   "skills": [
+    "plaguePoppy"
+   ],
+   "asks": "other"
+  },
+  {
+   "id": "HOR-2086",
+   "title": "Meteor drops on three random monsters in range; aim it at packs, as Fire Wall's (HOR-788)",
+   "status": "Backlog",
+   "open": true,
+   "classes": [
+    "sorceress"
+   ],
+   "skills": [
+    "fireWall",
+    "meteor"
+   ],
+   "asks": "other"
+  },
+  {
+   "id": "HOR-1524",
+   "title": "The Javazon's spear thrusts (Power Strike, Charged Strike, Lightning Strike) are dealt wholly as lightning; D2's thrust is the weapon's physical blow",
+   "status": "Backlog",
+   "open": true,
+   "classes": [
+    "amazon"
+   ],
+   "skills": [
+    "lightningStrike",
+    "chargedStrike",
+    "powerStrike"
+   ],
+   "asks": "other"
+  },
+  {
+   "id": "HOR-1106",
+   "title": "Holy Shield's \"+35% Chance to Block\" is 3% when it opens and 1% from level 45 on the Paladin's 20 Dexterity, and Exile smites for 40 against its 57",
+   "status": "Backlog",
+   "open": true,
+   "classes": [
+    "paladin"
+   ],
+   "skills": [
+    "holyShield",
+    "exile"
+   ],
+   "asks": "other"
+  },
+  {
+   "id": "HOR-2161",
+   "title": "A Normal Barbarian with only Leap and Taunt deals no damage (Act I, needs a repro)",
+   "status": "Backlog",
+   "open": true,
+   "classes": [
+    "barbarian"
+   ],
+   "skills": [
+    "taunt",
+    "leap"
+   ],
+   "asks": "buff"
+  },
+  {
+   "id": "HOR-2487",
+   "title": "A wereform Druid with no spells turns back to human whenever nothing is in claw reach for 2 s, then stays human 4 s",
+   "status": "Backlog",
+   "open": true,
+   "classes": [
+    "druid"
+   ],
+   "skills": [],
+   "asks": "buff"
+  },
+  {
+   "id": "HOR-2176",
+   "title": "[Bug] Assassin blade skills did not trigger on-striking item effects",
+   "status": "Backlog",
+   "open": true,
+   "classes": [
+    "assassin"
+   ],
+   "skills": [],
+   "asks": "other"
+  },
+  {
+   "id": "HOR-1316",
+   "title": "Fists of Fire's release by D2's cumulative charges (after HOR-1029)",
+   "status": "Backlog",
+   "open": true,
+   "classes": [
+    "assassin"
+   ],
+   "skills": [
+    "fistsOfFire"
+   ],
+   "asks": "other"
+  },
+  {
+   "id": "HOR-2069",
+   "title": "An evolution loses its base's \"+N to <skill>\" from gear: Holy Bolt's goes dead under Fist of the Heavens, while Summon Grizzly keeps Raven's",
+   "status": "Backlog",
+   "open": true,
+   "classes": [
+    "paladin",
+    "druid"
+   ],
+   "skills": [
+    "fistOfTheHeavens",
+    "summonGrizzly",
+    "holyBolt",
+    "raven"
+   ],
+   "asks": "other"
+  },
+  {
+   "id": "HOR-2587",
+   "title": "Buffs wait for a monster in range: the Barbarian's shouts and the Assassin's buffs aren't kept up before a fight, unlike the Paladin's casts",
+   "status": "Backlog",
+   "open": true,
+   "classes": [
+    "assassin",
+    "barbarian",
+    "paladin"
+   ],
+   "skills": [],
+   "asks": "other"
+  },
+  {
+   "id": "HOR-2760",
+   "title": "[Bug] an Assassin would not attack or kick a particular elite wraith",
+   "status": "Backlog",
+   "open": true,
+   "classes": [
+    "assassin"
+   ],
+   "skills": [],
+   "asks": "other"
+  },
+  {
+   "id": "HOR-2661",
+   "title": "[Bug] traps stopped firing after a second bolt skill was taken and evolved",
+   "status": "Backlog",
+   "open": true,
+   "classes": [
+    "assassin",
+    "sorceress"
+   ],
+   "skills": [
+    "deathSentry",
+    "chargedBolt"
+   ],
+   "asks": "other"
+  },
+  {
+   "id": "HOR-2773",
+   "title": "[Bug] the game crashed on an iPhone when evolving into Poison Nova",
+   "status": "Backlog",
+   "open": true,
+   "classes": [
+    "necromancer"
+   ],
+   "skills": [
+    "poisonNova"
+   ],
+   "asks": "other"
+  },
+  {
+   "id": "HOR-2643",
+   "title": "[Balance] Act IV was too long, especially its last area",
+   "status": "Backlog",
+   "open": true,
+   "classes": [],
+   "skills": [],
+   "asks": "other"
+  },
+  {
+   "id": "HOR-1367",
+   "title": "[Balance] Feature: D2's small, large and grand charms with their own charm window",
+   "status": "Backlog",
+   "open": true,
+   "classes": [],
+   "skills": [],
+   "asks": "other"
+  },
+  {
+   "id": "HOR-2715",
+   "title": "[Balance] the summoning Necromancer was still far too weak",
+   "status": "Canceled",
+   "open": false,
+   "classes": [
+    "necromancer"
+   ],
+   "skills": [],
+   "asks": "buff"
+  },
+  {
+   "id": "HOR-2376",
+   "title": "[Balance] the Sorceress was very weak",
+   "status": "Canceled",
+   "open": false,
+   "classes": [
+    "sorceress"
+   ],
+   "skills": [],
+   "asks": "buff"
+  },
+  {
+   "id": "HOR-2484",
+   "title": "[Balance] the Sorceress suffered because monsters were all immune",
+   "status": "Duplicate",
+   "open": false,
+   "classes": [
+    "sorceress"
+   ],
+   "skills": [],
+   "asks": "buff"
+  },
+  {
+   "id": "HOR-2222",
+   "title": "[Balance] summons were still useless",
+   "status": "Duplicate",
+   "open": false,
+   "classes": [],
+   "skills": [],
+   "asks": "buff"
+  },
+  {
+   "id": "HOR-1565",
+   "title": "[Balance] summons were very weak",
+   "status": "Duplicate",
+   "open": false,
+   "classes": [],
+   "skills": [],
+   "asks": "buff"
+  },
+  {
+   "id": "HOR-1607",
+   "title": "[Balance] summons did very little damage",
+   "status": "Canceled",
+   "open": false,
+   "classes": [],
+   "skills": [],
+   "asks": "other"
+  },
+  {
+   "id": "HOR-2703",
+   "title": "[Balance] heavy lag, and the Paladin played itself",
+   "status": "Duplicate",
+   "open": false,
+   "classes": [
+    "paladin"
+   ],
+   "skills": [],
+   "asks": "nerf"
+  },
+  {
+   "id": "HOR-1945",
+   "title": "[Balance] Sorceress damage scaling was far too low, with top spells capped",
+   "status": "Canceled",
+   "open": false,
+   "classes": [
+    "sorceress"
+   ],
+   "skills": [],
+   "asks": "buff"
+  },
+  {
+   "id": "HOR-2779",
+   "title": "[Balance] a Druid could not pass Hell using only one skill tree, blocking a quest",
+   "status": "Duplicate",
+   "open": false,
+   "classes": [
+    "druid"
+   ],
+   "skills": [],
+   "asks": "other"
+  },
+  {
+   "id": "HOR-2156",
+   "title": "[Balance] monsters immune to both of a Sorceress's elements piled up and felt wrong",
+   "status": "Canceled",
+   "open": false,
+   "classes": [
+    "sorceress"
+   ],
+   "skills": [],
+   "asks": "other"
+  },
+  {
+   "id": "HOR-2013",
+   "title": "[Balance] most classes could not reach enough resistance to survive elemental damage",
+   "status": "Duplicate",
+   "open": false,
+   "classes": [
+    "barbarian",
+    "paladin"
+   ],
+   "skills": [],
+   "asks": "other"
+  },
+  {
+   "id": "HOR-2764",
+   "title": "[Balance] Charsi's upgrades gave less and cost far more at higher ranks",
+   "status": "Canceled",
+   "open": false,
+   "classes": [],
+   "skills": [],
+   "asks": "other"
+  },
+  {
+   "id": "HOR-2612",
+   "title": "[Balance] the no-damage quest was impossible for melee characters",
+   "status": "Canceled",
+   "open": false,
+   "classes": [],
+   "skills": [],
+   "asks": "other"
+  },
+  {
+   "id": "HOR-2185",
+   "title": "[Balance] chill lasted far too long",
+   "status": "Canceled",
+   "open": false,
+   "classes": [],
+   "skills": [],
+   "asks": "other"
+  },
+  {
+   "id": "HOR-2791",
+   "title": "[Balance] Windforce dealt no more damage than weaker bows despite higher max damage",
+   "status": "Duplicate",
+   "open": false,
+   "classes": [],
+   "skills": [],
+   "asks": "other"
+  }
+ ],
+ "analytics": {
+  "clients": [
+   "play/index.html"
+  ],
+  "events": [],
+  "suggestedEvents": [
+   "run_start {class, difficulty|tier, level, continued, build_id}",
+   "run_end {class, difficulty|tier, act, outcome: death|clear|quit, seconds, level, kills, killer_kind}",
+   "skill_pick {class, skill_id, level, offered[]} and skill_skip",
+   "class_pick {class, new|swap|start_over}",
+   "death {class, difficulty|tier, act, killer_kind, life_max, resistances}"
+  ]
+ }
+}

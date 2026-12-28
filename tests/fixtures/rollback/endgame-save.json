@@ -1,0 +1,2807 @@
+{
+ "version": 26,
+ "gold": 3574,
+ "ranks": {
+  "strength": 10,
+  "dexterity": 10,
+  "vitality": 10,
+  "energy": 10,
+  "goldFind": 10,
+  "magicFind": 10,
+  "damageReduced": 5,
+  "replenish": 5,
+  "rerolls": 3,
+  "skips": 3,
+  "banishes": 3,
+  "resurrect": 2,
+  "frw": 5,
+  "fcr": 5,
+  "sellPrice": 5,
+  "potions": 5,
+  "experience": 5,
+  "firePierce": 5,
+  "coldPierce": 5,
+  "lightningPierce": 5,
+  "poisonPierce": 5,
+  "physicalPierce": 5,
+  "mercLife": 5,
+  "mercResist": 5,
+  "mercDefense": 5
+ },
+ "bestTimes": {
+  "normal": 2379.2833333360177,
+  "nightmare": 0,
+  "hell": 0
+ },
+ "unlocked": {
+  "sorceress": "hell"
+ },
+ "inventoryByClass": {
+  "sorceress": [
+   {
+    "id": "mbca06lymvu3fqne",
+    "base": "bkd",
+    "type": "quest",
+    "rarity": "unique",
+    "name": "Key to the Cairn Stones",
+    "level": 0,
+    "mods": [],
+    "at": {
+     "x": 0,
+     "y": 0
+    }
+   }
+  ]
+ },
+ "equippedByClass": {
+  "sorceress": {
+   "weapon": {
+    "id": "pz0jd8w3mvu3gebg",
+    "base": "Swirling Crystal",
+    "type": "weapon",
+    "rarity": "unique",
+    "name": "The Oculus",
+    "level": 55,
+    "stats": [
+     {
+      "stat": "item_addclassskills",
+      "value": 3,
+      "param": 1
+     },
+     {
+      "stat": "item_skillongethit",
+      "value": 25,
+      "param": 54,
+      "level": 1
+     },
+     {
+      "stat": "fireresist",
+      "value": 20
+     },
+     {
+      "stat": "lightresist",
+      "value": 20
+     },
+     {
+      "stat": "coldresist",
+      "value": 20
+     },
+     {
+      "stat": "poisonresist",
+      "value": 20
+     },
+     {
+      "stat": "item_fastercastrate",
+      "value": 30
+     },
+     {
+      "stat": "item_armor_percent",
+      "value": 20
+     },
+     {
+      "stat": "vitality",
+      "value": 20
+     },
+     {
+      "stat": "energy",
+      "value": 20
+     },
+     {
+      "stat": "item_manaafterkill",
+      "value": 5
+     },
+     {
+      "stat": "item_magicbonus",
+      "value": 50
+     }
+    ],
+    "mods": [
+     {
+      "stat": "damage",
+      "value": 20,
+      "implicit": true
+     },
+     {
+      "stat": "classskills1",
+      "value": 3
+     },
+     {
+      "stat": "fireResist",
+      "value": 20
+     },
+     {
+      "stat": "lightningResist",
+      "value": 20
+     },
+     {
+      "stat": "coldResist",
+      "value": 20
+     },
+     {
+      "stat": "poisonResist",
+      "value": 20
+     },
+     {
+      "stat": "fcr",
+      "value": 30
+     },
+     {
+      "stat": "enhancedDefense",
+      "value": 20
+     },
+     {
+      "stat": "vitality",
+      "value": 20
+     },
+     {
+      "stat": "energy",
+      "value": 20
+     },
+     {
+      "stat": "fcr",
+      "value": 5
+     },
+     {
+      "stat": "magicFind",
+      "value": 50
+     }
+    ],
+    "roll": [
+     1,
+     1067288773,
+     52
+    ]
+   },
+   "head": {
+    "id": "l032r9uqmvu3gt5d",
+    "base": "War Hat",
+    "type": "head",
+    "rarity": "unique",
+    "name": "Peasant Crown",
+    "level": 63,
+    "stats": [
+     {
+      "stat": "energy",
+      "value": 20
+     },
+     {
+      "stat": "vitality",
+      "value": 20
+     },
+     {
+      "stat": "item_allskills",
+      "value": 1
+     },
+     {
+      "stat": "item_fastermovevelocity",
+      "value": 15
+     },
+     {
+      "stat": "hpregen",
+      "value": 6
+     },
+     {
+      "stat": "item_armor_percent",
+      "value": 100
+     }
+    ],
+    "mods": [
+     {
+      "stat": "damageReduction",
+      "value": 6,
+      "implicit": true
+     },
+     {
+      "stat": "energy",
+      "value": 20
+     },
+     {
+      "stat": "vitality",
+      "value": 20
+     },
+     {
+      "stat": "allSkills",
+      "value": 1
+     },
+     {
+      "stat": "frw",
+      "value": 15
+     },
+     {
+      "stat": "replenishLife",
+      "value": 6
+     },
+     {
+      "stat": "enhancedDefense",
+      "value": 100
+     }
+    ],
+    "defense": 54,
+    "roll": [
+     1,
+     473809035,
+     60
+    ]
+   },
+   "amulet": {
+    "id": "l7ecuwu6mvu3iikp",
+    "base": "Amulet",
+    "type": "amulet",
+    "rarity": "unique",
+    "name": "Mara's Kaleidoscope",
+    "level": 113,
+    "stats": [
+     {
+      "stat": "item_allskills",
+      "value": 2
+     },
+     {
+      "stat": "fireresist",
+      "value": 29
+     },
+     {
+      "stat": "lightresist",
+      "value": 29
+     },
+     {
+      "stat": "coldresist",
+      "value": 29
+     },
+     {
+      "stat": "poisonresist",
+      "value": 29
+     },
+     {
+      "stat": "strength",
+      "value": 5
+     },
+     {
+      "stat": "dexterity",
+      "value": 5
+     },
+     {
+      "stat": "vitality",
+      "value": 5
+     },
+     {
+      "stat": "energy",
+      "value": 5
+     }
+    ],
+    "mods": [
+     {
+      "stat": "allSkills",
+      "value": 2
+     },
+     {
+      "stat": "fireResist",
+      "value": 29
+     },
+     {
+      "stat": "lightningResist",
+      "value": 29
+     },
+     {
+      "stat": "coldResist",
+      "value": 29
+     },
+     {
+      "stat": "poisonResist",
+      "value": 29
+     },
+     {
+      "stat": "strength",
+      "value": 5
+     },
+     {
+      "stat": "dexterity",
+      "value": 5
+     },
+     {
+      "stat": "vitality",
+      "value": 5
+     },
+     {
+      "stat": "energy",
+      "value": 5
+     }
+    ],
+    "roll": [
+     1,
+     836049850,
+     93
+    ]
+   },
+   "shield": {
+    "id": "ix8fopb9mvu3iwmw",
+    "base": "Pavise",
+    "type": "shield",
+    "rarity": "unique",
+    "name": "Gerke's Sanctuary",
+    "level": 103,
+    "stats": [
+     {
+      "stat": "normal_damage_reduction",
+      "value": 11
+     },
+     {
+      "stat": "magic_damage_reduction",
+      "value": 14
+     },
+     {
+      "stat": "hpregen",
+      "value": 15
+     },
+     {
+      "stat": "item_armor_percent",
+      "value": 223
+     },
+     {
+      "stat": "maxdurability",
+      "value": 100
+     },
+     {
+      "stat": "toblock",
+      "value": 30
+     },
+     {
+      "stat": "fireresist",
+      "value": 22
+     },
+     {
+      "stat": "lightresist",
+      "value": 22
+     },
+     {
+      "stat": "coldresist",
+      "value": 22
+     },
+     {
+      "stat": "poisonresist",
+      "value": 22
+     }
+    ],
+    "mods": [
+     {
+      "stat": "damageReduction",
+      "value": 5,
+      "implicit": true
+     },
+     {
+      "stat": "damageReduced",
+      "value": 11
+     },
+     {
+      "stat": "magicReduced",
+      "value": 14
+     },
+     {
+      "stat": "replenishLife",
+      "value": 15
+     },
+     {
+      "stat": "enhancedDefense",
+      "value": 223
+     },
+     {
+      "stat": "block",
+      "value": 30
+     },
+     {
+      "stat": "fireResist",
+      "value": 22
+     },
+     {
+      "stat": "lightningResist",
+      "value": 22
+     },
+     {
+      "stat": "coldResist",
+      "value": 22
+     },
+     {
+      "stat": "poisonResist",
+      "value": 22
+     }
+    ],
+    "defense": 79,
+    "roll": [
+     1,
+     2512103092,
+     83
+    ]
+   },
+   "body": {
+    "id": "0a5gqvlxmvu3fsrx",
+    "base": "Serpentskin Armor",
+    "type": "body",
+    "rarity": "unique",
+    "name": "Skin of the Vipermagi",
+    "level": 43,
+    "stats": [
+     {
+      "stat": "item_armor_percent",
+      "value": 120
+     },
+     {
+      "stat": "fireresist",
+      "value": 25
+     },
+     {
+      "stat": "lightresist",
+      "value": 25
+     },
+     {
+      "stat": "coldresist",
+      "value": 25
+     },
+     {
+      "stat": "poisonresist",
+      "value": 25
+     },
+     {
+      "stat": "item_fastercastrate",
+      "value": 30
+     },
+     {
+      "stat": "magic_damage_reduction",
+      "value": 10
+     },
+     {
+      "stat": "item_allskills",
+      "value": 1
+     }
+    ],
+    "mods": [
+     {
+      "stat": "damageReduction",
+      "value": 8,
+      "implicit": true
+     },
+     {
+      "stat": "enhancedDefense",
+      "value": 120
+     },
+     {
+      "stat": "fireResist",
+      "value": 25
+     },
+     {
+      "stat": "lightningResist",
+      "value": 25
+     },
+     {
+      "stat": "coldResist",
+      "value": 25
+     },
+     {
+      "stat": "poisonResist",
+      "value": 25
+     },
+     {
+      "stat": "fcr",
+      "value": 30
+     },
+     {
+      "stat": "magicReduced",
+      "value": 10
+     },
+     {
+      "stat": "allSkills",
+      "value": 1
+     }
+    ],
+    "defense": 127,
+    "roll": [
+     1,
+     45923065,
+     40
+    ]
+   },
+   "gloves": {
+    "id": "hrcru9pfmvu3jela",
+    "base": "Bramble Mitts",
+    "type": "gloves",
+    "rarity": "set",
+    "name": "Laying of Hands",
+    "level": 107,
+    "stats": [
+     {
+      "stat": "armorclass",
+      "value": 25
+     },
+     {
+      "stat": "item_fasterattackrate",
+      "value": 20
+     },
+     {
+      "stat": "fireresist",
+      "value": 50
+     },
+     {
+      "stat": "item_demondamage_percent",
+      "value": 350
+     },
+     {
+      "stat": "item_skillonhit",
+      "value": 10,
+      "param": 101,
+      "level": 3
+     }
+    ],
+    "mods": [
+     {
+      "stat": "damageReduction",
+      "value": 3,
+      "implicit": true
+     },
+     {
+      "stat": "damageReduction",
+      "value": 0.4166666666666667
+     },
+     {
+      "stat": "attackSpeed",
+      "value": 20
+     },
+     {
+      "stat": "fireResist",
+      "value": 50
+     },
+     {
+      "stat": "demonDamage",
+      "value": 350
+     }
+    ],
+    "defense": 59,
+    "roll": [
+     1,
+     2675621676,
+     87
+    ]
+   },
+   "ring1": {
+    "id": "votb3w1kmvu3hqoo",
+    "base": "Ring",
+    "type": "ring",
+    "rarity": "unique",
+    "name": "Dwarf Star",
+    "level": 92,
+    "stats": [
+     {
+      "stat": "item_goldbonus",
+      "value": 100
+     },
+     {
+      "stat": "maxstamina",
+      "value": 40
+     },
+     {
+      "stat": "staminarecoverybonus",
+      "value": 15
+     },
+     {
+      "stat": "maxhp",
+      "value": 40
+     },
+     {
+      "stat": "magic_damage_reduction",
+      "value": 15
+     },
+     {
+      "stat": "item_absorbfire_percent",
+      "value": 15
+     }
+    ],
+    "mods": [
+     {
+      "stat": "goldFind",
+      "value": 100
+     },
+     {
+      "stat": "stamina",
+      "value": 40
+     },
+     {
+      "stat": "healStamina",
+      "value": 15
+     },
+     {
+      "stat": "life",
+      "value": 40
+     },
+     {
+      "stat": "magicReduced",
+      "value": 15
+     },
+     {
+      "stat": "absorbFirePercent",
+      "value": 15
+     }
+    ],
+    "roll": [
+     1,
+     45956123,
+     72
+    ]
+   },
+   "ring2": {
+    "id": "iazf0fizmvu3f9iw",
+    "base": "Ring",
+    "type": "ring",
+    "rarity": "magic",
+    "name": "Felicitous Ring",
+    "level": 16,
+    "mods": [
+     {
+      "stat": "magicFind",
+      "value": 5
+     }
+    ],
+    "roll": [
+     1,
+     526620856,
+     26,
+     "sorceress"
+    ]
+   },
+   "belt": {
+    "id": "h5lto01cmvu3jsed",
+    "base": "Sash",
+    "type": "belt",
+    "rarity": "magic",
+    "name": "Saintly Sash of the Squid",
+    "level": 105,
+    "mods": [
+     {
+      "stat": "damageReduction",
+      "value": 1,
+      "implicit": true
+     },
+     {
+      "stat": "enhancedDefense",
+      "value": 69
+     },
+     {
+      "stat": "life",
+      "value": 78
+     }
+    ],
+    "roll": [
+     1,
+     209183609,
+     85,
+     "sorceress"
+    ]
+   },
+   "boots": {
+    "id": "qweo3heimvu3iazc",
+    "base": "Boneweave Boots",
+    "type": "boots",
+    "rarity": "unique",
+    "name": "Marrowwalk",
+    "level": 99,
+    "stats": [
+     {
+      "stat": "item_armor_percent",
+      "value": 197
+     },
+     {
+      "stat": "item_fastermovevelocity",
+      "value": 20
+     },
+     {
+      "stat": "item_charged_skill",
+      "value": 13,
+      "param": 88,
+      "level": 33
+     },
+     {
+      "stat": "item_charged_skill",
+      "value": 10,
+      "param": 82,
+      "level": 12
+     },
+     {
+      "stat": "staminarecoverybonus",
+      "value": 10
+     },
+     {
+      "stat": "manarecoverybonus",
+      "value": 10
+     },
+     {
+      "stat": "item_halffreezeduration",
+      "value": 1
+     },
+     {
+      "stat": "strength",
+      "value": 15
+     },
+     {
+      "stat": "dexterity",
+      "value": 17
+     },
+     {
+      "stat": "item_singleskill",
+      "value": 2,
+      "param": 69
+     }
+    ],
+    "mods": [
+     {
+      "stat": "damageReduction",
+      "value": 3,
+      "implicit": true
+     },
+     {
+      "stat": "enhancedDefense",
+      "value": 197
+     },
+     {
+      "stat": "frw",
+      "value": 20
+     },
+     {
+      "stat": "healStamina",
+      "value": 10
+     },
+     {
+      "stat": "fcr",
+      "value": 2.5
+     },
+     {
+      "stat": "halfFreeze",
+      "value": 1
+     },
+     {
+      "stat": "strength",
+      "value": 15
+     },
+     {
+      "stat": "dexterity",
+      "value": 17
+     }
+    ],
+    "defense": 68,
+    "roll": [
+     1,
+     2542776582,
+     79
+    ]
+   }
+  }
+ },
+ "stockByClass": {
+  "sorceress": [
+   {
+    "id": "flkzebcbmvu3k5ym",
+    "base": "Ward",
+    "type": "shield",
+    "rarity": "rare",
+    "name": "Corpse Aegis",
+    "level": 138,
+    "mods": [
+     {
+      "stat": "damageReduction",
+      "value": 6,
+      "implicit": true
+     },
+     {
+      "stat": "enhancedDefense",
+      "value": 13
+     },
+     {
+      "stat": "thorns",
+      "value": 3
+     },
+     {
+      "stat": "fireResist",
+      "value": 15
+     },
+     {
+      "stat": "lightningResist",
+      "value": 15
+     },
+     {
+      "stat": "coldResist",
+      "value": 15
+     },
+     {
+      "stat": "poisonResist",
+      "value": 15
+     },
+     {
+      "stat": "poisonLength",
+      "value": 25
+     }
+    ],
+    "roll": [
+     1,
+     2706952918,
+     85,
+     "sorceress"
+    ]
+   },
+   {
+    "id": "iiia1mg9mvu3k5yn",
+    "base": "Ring",
+    "type": "ring",
+    "rarity": "rare",
+    "name": "Plague Knot",
+    "level": 138,
+    "mods": [
+     {
+      "stat": "lightningResist",
+      "value": 30
+     },
+     {
+      "stat": "maxDamage",
+      "value": 1
+     },
+     {
+      "stat": "fireResist",
+      "value": 15
+     },
+     {
+      "stat": "fcr",
+      "value": 10
+     },
+     {
+      "stat": "attackRatingPoints",
+      "value": 32
+     },
+     {
+      "stat": "goldFind",
+      "value": 33
+     }
+    ],
+    "roll": [
+     1,
+     1657059599,
+     85,
+     "sorceress"
+    ]
+   },
+   {
+    "id": "ooftwnqrmvu3k5yn",
+    "base": "Ring",
+    "type": "ring",
+    "rarity": "magic",
+    "name": "Ring of Maiming",
+    "level": 138,
+    "mods": [
+     {
+      "stat": "maxDamage",
+      "value": 4
+     }
+    ],
+    "roll": [
+     1,
+     3591502638,
+     85,
+     "sorceress"
+    ]
+   },
+   {
+    "id": "4u7bnyy9mvu3k5yn",
+    "base": "Mirrored Boots",
+    "type": "boots",
+    "rarity": "magic",
+    "name": "Mirrored Boots of Wealth",
+    "level": 138,
+    "mods": [
+     {
+      "stat": "damageReduction",
+      "value": 3,
+      "implicit": true
+     },
+     {
+      "stat": "goldFind",
+      "value": 51
+     }
+    ],
+    "roll": [
+     1,
+     3765187803,
+     85,
+     "sorceress"
+    ]
+   },
+   {
+    "id": "fcax3nyhmvu3k5yn",
+    "base": "Crusader Gauntlets",
+    "type": "gloves",
+    "rarity": "magic",
+    "name": "Crusader Gauntlets of Readiness",
+    "level": 138,
+    "mods": [
+     {
+      "stat": "damageReduction",
+      "value": 3,
+      "implicit": true
+     },
+     {
+      "stat": "attackSpeed",
+      "value": 10
+     }
+    ],
+    "roll": [
+     1,
+     1024941032,
+     85,
+     "sorceress"
+    ]
+   },
+   {
+    "id": "d9l67gl8mvu3k5yn",
+    "base": "Myrmidon Greaves",
+    "type": "boots",
+    "rarity": "magic",
+    "name": "Glorious Myrmidon Greaves of Regeneration",
+    "level": 138,
+    "mods": [
+     {
+      "stat": "damageReduction",
+      "value": 3,
+      "implicit": true
+     },
+     {
+      "stat": "enhancedDefense",
+      "value": 44
+     },
+     {
+      "stat": "replenishLife",
+      "value": 5
+     }
+    ],
+    "roll": [
+     1,
+     4020446035,
+     85,
+     "sorceress"
+    ]
+   }
+  ]
+ },
+ "gambleByClass": {
+  "sorceress": [
+   {
+    "id": "762vme8hmvu3k5yn",
+    "base": "Ring",
+    "type": "ring",
+    "rarity": "normal",
+    "name": "Ring",
+    "level": 87,
+    "mods": []
+   },
+   {
+    "id": "ztsp6cb6mvu3k5yn",
+    "base": "Amulet",
+    "type": "amulet",
+    "rarity": "normal",
+    "name": "Amulet",
+    "level": 87,
+    "mods": []
+   },
+   {
+    "id": "w1qx3eb4mvu3k5yn",
+    "base": "Vampirebone Gloves",
+    "type": "gloves",
+    "rarity": "normal",
+    "name": "Vampirebone Gloves",
+    "level": 87,
+    "mods": [
+     {
+      "stat": "damageReduction",
+      "value": 3,
+      "implicit": true
+     }
+    ]
+   },
+   {
+    "id": "qca4xo0mmvu3k5yn",
+    "base": "Boneweave",
+    "type": "body",
+    "rarity": "normal",
+    "name": "Boneweave",
+    "level": 87,
+    "mods": [
+     {
+      "stat": "damageReduction",
+      "value": 10,
+      "implicit": true
+     }
+    ]
+   },
+   {
+    "id": "2e4lvj1omvu3k5yn",
+    "base": "Hydraskull",
+    "type": "head",
+    "rarity": "normal",
+    "name": "Hydraskull",
+    "level": 87,
+    "mods": [
+     {
+      "stat": "damageReduction",
+      "value": 7,
+      "implicit": true
+     }
+    ]
+   },
+   {
+    "id": "xm2711hsmvu3k5yn",
+    "base": "Spiderweb Sash",
+    "type": "belt",
+    "rarity": "normal",
+    "name": "Spiderweb Sash",
+    "level": 87,
+    "mods": [
+     {
+      "stat": "damageReduction",
+      "value": 2,
+      "implicit": true
+     }
+    ]
+   },
+   {
+    "id": "k85b7armmvu3k5yn",
+    "base": "Heavenly Stone",
+    "type": "weapon",
+    "rarity": "normal",
+    "name": "Heavenly Stone",
+    "level": 87,
+    "mods": [
+     {
+      "stat": "damage",
+      "value": 23,
+      "implicit": true
+     }
+    ]
+   },
+   {
+    "id": "lbu4pzigmvu3k5yn",
+    "base": "Wyrmhide Boots",
+    "type": "boots",
+    "rarity": "normal",
+    "name": "Wyrmhide Boots",
+    "level": 87,
+    "mods": [
+     {
+      "stat": "damageReduction",
+      "value": 3,
+      "implicit": true
+     }
+    ]
+   },
+   {
+    "id": "5jik6o2fmvu3k5yn",
+    "base": "Luna",
+    "type": "shield",
+    "rarity": "normal",
+    "name": "Luna",
+    "level": 87,
+    "mods": [
+     {
+      "stat": "damageReduction",
+      "value": 6,
+      "implicit": true
+     }
+    ]
+   },
+   {
+    "id": "46cnd32fmvu3k5yn",
+    "base": "Giant Conch",
+    "type": "head",
+    "rarity": "normal",
+    "name": "Giant Conch",
+    "level": 87,
+    "mods": [
+     {
+      "stat": "damageReduction",
+      "value": 7,
+      "implicit": true
+     }
+    ]
+   },
+   {
+    "id": "gx5m167kmvu3k5yn",
+    "base": "Heater",
+    "type": "shield",
+    "rarity": "normal",
+    "name": "Heater",
+    "level": 87,
+    "mods": [
+     {
+      "stat": "damageReduction",
+      "value": 6,
+      "implicit": true
+     }
+    ]
+   },
+   {
+    "id": "b9om5b6bmvu3k5yn",
+    "base": "Bramble Mitts",
+    "type": "gloves",
+    "rarity": "normal",
+    "name": "Bramble Mitts",
+    "level": 87,
+    "mods": [
+     {
+      "stat": "damageReduction",
+      "value": 3,
+      "implicit": true
+     }
+    ]
+   }
+  ]
+ },
+ "charmsByClass": {
+  "sorceress": []
+ },
+ "stashTabs": {},
+ "mercs": {
+  "sorceress": {
+   "hired": {
+    "rogue": {
+     "name": 0,
+     "picks": [
+      "innerSight",
+      "explodingArrow"
+     ]
+    }
+   },
+   "active": "rogue"
+  }
+ },
+ "hireOpen": 5,
+ "searchAsked": {
+  "sorceress": "nightmare"
+ },
+ "thiefDry": 3,
+ "skillMods": {
+  "sorceress": {
+   "points": 2,
+   "on": {
+    "frostNova": "echo",
+    "inferno": "napalm"
+   }
+  }
+ },
+ "codexDry": 0,
+ "inventoryHinted": true,
+ "born": 1793311567,
+ "wavesRestart": {
+  "deep": 0
+ },
+ "keptNoted": true,
+ "extraRanks": {
+  "strength": 1,
+  "dexterity": 1,
+  "vitality": 1,
+  "energy": 1,
+  "goldFind": 1,
+  "damageReduced": 1,
+  "replenish": 2,
+  "frw": 2,
+  "fcr": 2,
+  "sellPrice": 4,
+  "potions": 2,
+  "experience": 1,
+  "firePierce": 2,
+  "coldPierce": 2,
+  "lightningPierce": 2,
+  "poisonPierce": 2,
+  "physicalPierce": 2,
+  "mercLife": 1,
+  "mercResist": 1,
+  "mercDefense": 1
+ },
+ "continuedBest": {
+  "nightmare": 2576.6166666734334,
+  "hell": 2369.649999965517
+ },
+ "baalSlain": {
+  "sorceress": "hell"
+ },
+ "terror": {
+  "sorceress": {
+   "open": 102,
+   "best": 101,
+   "cleared": 101,
+   "offers": [
+    {
+     "tier": 1,
+     "act": 2,
+     "affixes": [
+      "manahit"
+     ]
+    },
+    {
+     "tier": 1,
+     "act": 3,
+     "affixes": [
+      "manahit"
+     ]
+    },
+    {
+     "tier": 1,
+     "act": 4,
+     "affixes": [
+      "strong"
+     ]
+    }
+   ],
+   "waves": true
+  }
+ },
+ "heroes": {
+  "sorceress": {
+   "kept": {
+    "version": 1,
+    "cls": "sorceress",
+    "difficulty": "hell",
+    "act": 5,
+    "time": 7609.116666640087,
+    "run": {
+     "xp": 421834.36167647317,
+     "level": 93,
+     "pendingLevelUps": 0,
+     "pendingChests": [],
+     "buildFullAt": 2310.6166666684767,
+     "continuedAt": 5144.933333342612,
+     "pastBaal": 2
+    },
+    "build": {
+     "level": 93,
+     "skills": [
+      {
+       "id": "meteor",
+       "level": 1,
+       "cooldown": 0
+      },
+      {
+       "id": "frostNova",
+       "level": 8,
+       "cooldown": 0
+      },
+      {
+       "id": "inferno",
+       "level": 8,
+       "cooldown": 0
+      },
+      {
+       "id": "chillingArmor",
+       "level": 1,
+       "cooldown": 0
+      },
+      {
+       "id": "lightning",
+       "level": 8,
+       "cooldown": 0
+      },
+      {
+       "id": "blizzard",
+       "level": 1,
+       "cooldown": 0
+      },
+      {
+       "id": "fireWall",
+       "level": 1,
+       "cooldown": 0
+      },
+      {
+       "id": "staticField",
+       "level": 8,
+       "cooldown": 0
+      },
+      {
+       "id": "chainLightning",
+       "level": 1,
+       "cooldown": 0
+      },
+      {
+       "id": "frozenOrb",
+       "level": 1,
+       "cooldown": 0
+      }
+     ],
+     "passives": {
+      "vitality": 5,
+      "fcr": 5,
+      "frw": 5,
+      "replenish": 5,
+      "telekinesis": 3,
+      "energyShield": 5,
+      "fireMastery": 5,
+      "coldMastery": 5,
+      "warmth": 5,
+      "enchant": 5
+     },
+     "banished": [],
+     "attributes": {
+      "strength": 50,
+      "dexterity": 45,
+      "vitality": 160,
+      "energy": 340
+     },
+     "trees": [
+      3,
+      3,
+      3
+     ],
+     "rerolls": 0,
+     "skips": 5,
+     "banishes": 5,
+     "history": [
+      "level",
+      "passive:warmth",
+      "level",
+      "level",
+      "level",
+      "level",
+      "level",
+      "level",
+      "level",
+      "level",
+      "level",
+      "level",
+      "level",
+      "level",
+      "level",
+      "passive:vitality",
+      "level",
+      "level",
+      "level",
+      "level",
+      "level",
+      "level",
+      "level",
+      "passive:enchant",
+      "level",
+      "passive:vitality",
+      "level",
+      "passive:fcr",
+      "level",
+      "passive:enchant",
+      "level",
+      "passive:warmth",
+      "level",
+      "passive:enchant",
+      "level",
+      "passive:enchant",
+      "level",
+      "level",
+      "passive:vitality",
+      "level",
+      "level",
+      "level",
+      "level",
+      "passive:replenish",
+      "level",
+      "passive:telekinesis",
+      "passive:telekinesis",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "level",
+      "passive:vitality",
+      "tree:2",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "level",
+      "passive:vitality",
+      "bank",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "level",
+      "passive:telekinesis",
+      "tree:3",
+      "level",
+      "tree:1",
+      "level",
+      "bank",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "level",
+      "passive:warmth",
+      "passive:replenish",
+      "level",
+      "passive:enchant",
+      "level",
+      "tree:1",
+      "tree:1",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "level",
+      "passive:warmth",
+      "level",
+      "level",
+      "level",
+      "passive:fcr",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "bank",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "level",
+      "passive:warmth",
+      "level",
+      "passive:replenish",
+      "bank",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "level",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "bank",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "bank",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "level",
+      "tree:2",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "bank",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "level",
+      "passive:fcr",
+      "bank",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "tree:2",
+      "level",
+      "passive:fcr",
+      "bank",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "bank",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "level",
+      "passive:replenish",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "tree:3",
+      "bank",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "bank",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "level",
+      "passive:replenish",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "level",
+      "passive:fcr",
+      "bank",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "bank",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "level",
+      "tree:3",
+      "level",
+      "level",
+      "attribute:energy",
+      "level",
+      "level",
+      "level",
+      "attribute:vitality",
+      "level",
+      "level",
+      "attribute:strength",
+      "level",
+      "attribute:vitality",
+      "level",
+      "attribute:energy",
+      "level",
+      "attribute:dexterity",
+      "level",
+      "attribute:energy",
+      "level",
+      "attribute:strength",
+      "level",
+      "attribute:dexterity",
+      "bank",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "bank",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "passive:coldMastery",
+      "passive:frw",
+      "level",
+      "level",
+      "passive:coldMastery",
+      "passive:frw",
+      "level",
+      "passive:frw",
+      "level",
+      "passive:frw",
+      "passive:coldMastery",
+      "passive:coldMastery",
+      "level",
+      "passive:coldMastery",
+      "passive:frw",
+      "level",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "level",
+      "attribute:vitality",
+      "bank",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "bank",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "bank",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "level",
+      "attribute:strength",
+      "bank",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "level",
+      "attribute:energy",
+      "bank",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "bank",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "bank",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "level",
+      "attribute:energy",
+      "bank",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "bank",
+      "bank",
+      "bank",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "bank",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "level",
+      "attribute:vitality",
+      "bank",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "level",
+      "attribute:vitality",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "bank",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "bank",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "bank",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "bank",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "level",
+      "attribute:energy",
+      "bank",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "bank",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "level",
+      "attribute:energy",
+      "passive:energyShield",
+      "passive:fireMastery",
+      "passive:fireMastery",
+      "level",
+      "level",
+      "passive:fireMastery",
+      "passive:energyShield",
+      "level",
+      "passive:energyShield",
+      "passive:energyShield",
+      "passive:fireMastery",
+      "passive:fireMastery",
+      "passive:energyShield",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "bank",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "level",
+      "attribute:vitality",
+      "bank",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "level",
+      "attribute:energy",
+      "level",
+      "attribute:strength",
+      "level",
+      "attribute:vitality",
+      "level",
+      "attribute:dexterity",
+      "level",
+      "attribute:vitality"
+     ],
+     "slots": 10
+    },
+    "hero": {
+     "revives": 0
+    },
+    "world": {
+     "kills": 0,
+     "belt": {
+      "rows": 2,
+      "columns": [
+       [
+        "potion",
+        "potion"
+       ],
+       [
+        "potion",
+        "potion"
+       ],
+       [
+        "potion",
+        "potion"
+       ],
+       [
+        "potion",
+        "potion"
+       ]
+      ]
+     }
+    }
+   },
+   "run": {
+    "version": 1,
+    "cls": "sorceress",
+    "difficulty": "hell",
+    "act": 3,
+    "time": 8819.116666640086,
+    "run": {
+     "xp": 421834.36167647317,
+     "level": 93,
+     "pendingLevelUps": 0,
+     "pendingChests": [],
+     "buildFullAt": 2310.6166666684767,
+     "continuedAt": 7609.116666640087,
+     "pastBaal": 2,
+     "siege": {
+      "infernal": false,
+      "began": 7609.116666640087,
+      "jumps": 120,
+      "acts": 2,
+      "deepest": 23,
+      "boons": {
+       "cls": "sorceress",
+       "level": 2,
+       "kills": 36,
+       "owed": 0,
+       "held": {
+        "damage:physical": 10,
+        "skill:battleOrders": 1
+       },
+       "picks": [
+        {
+         "key": "damage:physical",
+         "rarity": "normal",
+         "value": 10
+        },
+        {
+         "key": "skill:battleOrders",
+         "rarity": "normal",
+         "value": 1
+        }
+       ],
+       "banished": [],
+       "rerolls": 2,
+       "skips": 2,
+       "banishes": 2
+      }
+     }
+    },
+    "build": {
+     "level": 93,
+     "skills": [
+      {
+       "id": "meteor",
+       "level": 1,
+       "cooldown": 0
+      },
+      {
+       "id": "frostNova",
+       "level": 8,
+       "cooldown": 0
+      },
+      {
+       "id": "inferno",
+       "level": 8,
+       "cooldown": 0
+      },
+      {
+       "id": "chillingArmor",
+       "level": 1,
+       "cooldown": 0
+      },
+      {
+       "id": "lightning",
+       "level": 8,
+       "cooldown": 0
+      },
+      {
+       "id": "blizzard",
+       "level": 1,
+       "cooldown": 0
+      },
+      {
+       "id": "fireWall",
+       "level": 1,
+       "cooldown": 0
+      },
+      {
+       "id": "staticField",
+       "level": 8,
+       "cooldown": 0
+      },
+      {
+       "id": "chainLightning",
+       "level": 1,
+       "cooldown": 0
+      },
+      {
+       "id": "frozenOrb",
+       "level": 1,
+       "cooldown": 0
+      }
+     ],
+     "passives": {
+      "vitality": 5,
+      "fcr": 5,
+      "frw": 5,
+      "replenish": 5,
+      "telekinesis": 3,
+      "energyShield": 5,
+      "fireMastery": 5,
+      "coldMastery": 5,
+      "warmth": 5,
+      "enchant": 5
+     },
+     "banished": [],
+     "attributes": {
+      "strength": 50,
+      "dexterity": 45,
+      "vitality": 160,
+      "energy": 340
+     },
+     "trees": [
+      3,
+      3,
+      3
+     ],
+     "rerolls": 0,
+     "skips": 5,
+     "banishes": 5,
+     "history": [
+      "level",
+      "passive:warmth",
+      "level",
+      "level",
+      "level",
+      "level",
+      "level",
+      "level",
+      "level",
+      "level",
+      "level",
+      "level",
+      "level",
+      "level",
+      "level",
+      "passive:vitality",
+      "level",
+      "level",
+      "level",
+      "level",
+      "level",
+      "level",
+      "level",
+      "passive:enchant",
+      "level",
+      "passive:vitality",
+      "level",
+      "passive:fcr",
+      "level",
+      "passive:enchant",
+      "level",
+      "passive:warmth",
+      "level",
+      "passive:enchant",
+      "level",
+      "passive:enchant",
+      "level",
+      "level",
+      "passive:vitality",
+      "level",
+      "level",
+      "level",
+      "level",
+      "passive:replenish",
+      "level",
+      "passive:telekinesis",
+      "passive:telekinesis",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "level",
+      "passive:vitality",
+      "tree:2",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "level",
+      "passive:vitality",
+      "bank",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "level",
+      "passive:telekinesis",
+      "tree:3",
+      "level",
+      "tree:1",
+      "level",
+      "bank",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "level",
+      "passive:warmth",
+      "passive:replenish",
+      "level",
+      "passive:enchant",
+      "level",
+      "tree:1",
+      "tree:1",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "level",
+      "passive:warmth",
+      "level",
+      "level",
+      "level",
+      "passive:fcr",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "bank",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "level",
+      "passive:warmth",
+      "level",
+      "passive:replenish",
+      "bank",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "level",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "bank",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "bank",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "level",
+      "tree:2",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "bank",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "level",
+      "passive:fcr",
+      "bank",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "tree:2",
+      "level",
+      "passive:fcr",
+      "bank",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "bank",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "level",
+      "passive:replenish",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "tree:3",
+      "bank",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "bank",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "level",
+      "passive:replenish",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "level",
+      "passive:fcr",
+      "bank",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "bank",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "level",
+      "tree:3",
+      "level",
+      "level",
+      "attribute:energy",
+      "level",
+      "level",
+      "level",
+      "attribute:vitality",
+      "level",
+      "level",
+      "attribute:strength",
+      "level",
+      "attribute:vitality",
+      "level",
+      "attribute:energy",
+      "level",
+      "attribute:dexterity",
+      "level",
+      "attribute:energy",
+      "level",
+      "attribute:strength",
+      "level",
+      "attribute:dexterity",
+      "bank",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "bank",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "passive:coldMastery",
+      "passive:frw",
+      "level",
+      "level",
+      "passive:coldMastery",
+      "passive:frw",
+      "level",
+      "passive:frw",
+      "level",
+      "passive:frw",
+      "passive:coldMastery",
+      "passive:coldMastery",
+      "level",
+      "passive:coldMastery",
+      "passive:frw",
+      "level",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "level",
+      "attribute:vitality",
+      "bank",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "bank",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "bank",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "level",
+      "attribute:strength",
+      "bank",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "level",
+      "attribute:energy",
+      "bank",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "bank",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "bank",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "level",
+      "attribute:energy",
+      "bank",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "bank",
+      "bank",
+      "bank",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "bank",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "level",
+      "attribute:vitality",
+      "bank",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "level",
+      "attribute:vitality",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "bank",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "bank",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "bank",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "bank",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "level",
+      "attribute:energy",
+      "bank",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "bank",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "level",
+      "attribute:energy",
+      "passive:energyShield",
+      "passive:fireMastery",
+      "passive:fireMastery",
+      "level",
+      "level",
+      "passive:fireMastery",
+      "passive:energyShield",
+      "level",
+      "passive:energyShield",
+      "passive:energyShield",
+      "passive:fireMastery",
+      "passive:fireMastery",
+      "passive:energyShield",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "bank",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "bank",
+      "point:energy",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "level",
+      "attribute:vitality",
+      "bank",
+      "point:vitality",
+      "point:energy",
+      "point:energy",
+      "point:energy",
+      "point:vitality",
+      "level",
+      "attribute:energy",
+      "level",
+      "attribute:strength",
+      "level",
+      "attribute:vitality",
+      "level",
+      "attribute:dexterity",
+      "level",
+      "attribute:vitality"
+     ],
+     "slots": 10
+    },
+    "hero": {
+     "revives": 1
+    },
+    "world": {
+     "kills": 0,
+     "belt": {
+      "rows": 2,
+      "columns": [
+       [
+        "potion",
+        "potion"
+       ],
+       [
+        "potion",
+        "potion"
+       ],
+       [
+        "potion",
+        "potion"
+       ],
+       [
+        "potion",
+        "potion"
+       ]
+      ]
+     }
+    }
+   }
+  }
+ },
+ "freshStartOffered": true,
+ "climbs": {
+  "sorceress": {
+   "hero": "WoHxw77WpDNXGUf-M1Nsnw",
+   "base": {
+    "h": "ce33d258cbc16ec4",
+    "t": 0,
+    "c": 0,
+    "a": 0,
+    "n": 1795855281
+   },
+   "steps": [],
+   "seen": 0
+  }
+ },
+ "siege": {
+  "sorceress": {
+   "infernal": true,
+   "best": {
+    "tier": 64,
+    "time": 1934.5,
+    "kills": 2210
+   }
+  }
+ },
+ "crafts": {
+  "sorceress": {
+   "seed": 123456789,
+   "magicFind": 140,
+   "steps": [
+    {
+     "kind": "pick",
+     "card": 1
+    },
+    {
+     "kind": "reroll"
+    },
+    {
+     "kind": "pick",
+     "card": 0
+    },
+    {
+     "kind": "pick",
+     "card": 2
+    }
+   ],
+   "at": 1763460000000
+  }
+ }
+}

@@ -1,0 +1,2717 @@
+# The ticket index
+
+What every `HOR-…` number in this repository was. The project's tickets lived in a private Linear workspace that isn't shared, so this gives one plain line for each of the 2,676 that the code and the docs mention. The reasons behind the big ones are in [the decisions](decisions.md) and [the lessons](lessons.md).
+
+To see what a ticket changed, search for its number: comments, tests and docs carry it beside the thing it changed.
+
+- **Unmarked** tickets were done: players had it, or the tool was in use. A line that states a problem was a bug, and it was fixed.
+- *(open)* wasn't finished when the project stopped, on 24 December 2026. [Open problems](open-problems.md) and [ideas](ideas.md) sort through these.
+- *(dropped)* was decided against, or turned out not to be real. *(duplicate)* was another ticket's.
+- Titles are as they were written at the time, with players' names taken out. Some tickets about the checks on online runs say only that.
+- A few numbers in the tests (HOR-1, HOR-99999 and the like) are made up.
+
+## HOR-1 to HOR-999
+
+- **HOR-37**: Cap the build at 6 skills and 6 passives, with reroll, skip and banish
+- **HOR-38**: Script waves per minute and end the run with Diablo at 30:00
+- **HOR-40**: Evolve maxed skills from chests
+- **HOR-43**: Add gold and a between-runs shop with permanent upgrades
+- **HOR-44**: Extract D2 sprites, palettes and sounds from the MPQ files
+- **HOR-49**: Play through the five acts, each ending with its act boss
+- **HOR-56**: Rebuild the UI with D2's own HUD, panels and fonts
+- **HOR-57**: Add D2-style unit shadows and lighting
+- **HOR-61**: Make the Paladin playable with his D2 skills and auras
+- **HOR-65**: Make the Assassin playable with her traps, martial arts and shadows
+- **HOR-72**: Add D2's title screen, main menu, hero select, loading screens and act intros
+- **HOR-75**: Keep act-boss fights short for weak builds
+- **HOR-77**: Stop movement clicks from picking a level-up card by accident
+- **HOR-80**: Add a D2S favicon
+- **HOR-82**: Export and import the save to move progress between browsers
+- **HOR-83**: Play on mobile in portrait mode
+- **HOR-86**: Mobile foundations: thumb movement, safe areas, home-screen app and a portrait camera
+- **HOR-88**: Draw Charsi's wares and the death screen in D2's own interface
+- **HOR-89**: Show D2's name bar for champions and unique monsters
+- **HOR-90**: Add D2 and LoD unique items, adapted to Survivors
+- **HOR-91**: Fit D2's HUD and panels to a portrait phone
+- **HOR-92**: Fit D2's title, menus and campfire to a portrait phone
+- **HOR-93**: Deferred: Play a full run on real phones without dropped frames or tab crashes *(dropped)*
+- **HOR-94**: Unlock Nightmare and Hell after killing Baal
+- **HOR-95**: Monster art peaks at 389 MB in a full run, over the 250 MB budget
+- **HOR-97**: Open D2's Esc menu in a run: Options, Save and Exit Game, Return to Game
+- **HOR-99**: Renderer crash "addressModeU of null" around act changes
+- **HOR-100**: Monster bar stays visible over the death and victory screens
+- **HOR-103**: Fill every class's skill trees from D2's own
+- **HOR-108**: Barbarian: fill his trees — Stun, Taunt, the weapon masteries, Find Item
+- **HOR-110**: Druid: add the vines and Rabies and Hunger, his last four D2 skills
+- **HOR-111**: Monsters of the last area turn and walk away when the act moves on
+- **HOR-113**: Misshapen's lightning ball one-shots the hero in Act I
+- **HOR-114**: Necromancer level-ups offer too many curses that deal no damage
+- **HOR-116**: Replace invented evolution names and make Impale a melee thrust
+- **HOR-117**: Pace the build across the whole run: it's maxed by early Act II
+- **HOR-118**: Fewer chests: one per champion pack, rarer 3- and 5-level chests
+- **HOR-119**: D2's required levels: skills unlock by tier, and character level caps skill level
+- **HOR-120**: Once the build is full, level-ups offer attribute points and +1 to a skill tree
+- **HOR-121**: D2 synergies: skills of a tree raise each other
+- **HOR-122**: Check every unique item against D2's uniqueitems.txt
+- **HOR-123**: Give gold a use late in the game: more Charsi upgrades and items to buy
+- **HOR-125**: Make first evolutions reachable before level 30: earlier catalysts for Sorceress, Necromancer and Paladin
+- **HOR-126**: D2's experience penalty when the hero out-levels the monsters
+- **HOR-127**: Add D2's missing unique rings and amulets
+- **HOR-128**: Load each class's skill art per skill, not all at once
+- **HOR-129**: Split Charsi: upgrades from the menu, each hero's gear from the campfire
+- **HOR-132**: Make the act transition feel like D2 instead of an abrupt swap
+- **HOR-133**: Roll D2 synergies out to the other six classes
+- **HOR-134**: Necromancer out-kills every other class by an order of magnitude
+- **HOR-135**: Black gap under the control panel on a real iPhone *(dropped)*
+- **HOR-136**: Skills that pull the hero toward enemies feel like rubber-banding
+- **HOR-137**: Desktop app for Mac and Windows that plays offline with the player's own Diablo II files
+- **HOR-138**: Mac prototype: Electron shell with first-launch extraction from the player's Diablo II
+- **HOR-139**: Make the desktop setup screen look like Diablo II
+- **HOR-140**: Normal difficulty gets too hard from Act II
+- **HOR-141**: Players don't find recognisable D2 uniques: show them with their real D2 graphics and drop them more often
+- **HOR-142**: Potion belt: store spare potions in D2's 4 belt slots for later
+- **HOR-143**: Audit class skills against D2, check evolutions, and decide the skill/passive slot counts
+- **HOR-144**: Re-evaluate class balance across all seven classes
+- **HOR-145**: Itemization: class-specific drops and a shared stash
+- **HOR-146**: More terrain variety within each act
+- **HOR-147**: Make the SURVIVORS title look more like Diablo II's own lettering
+- **HOR-148**: Offer the desktop app on the website and explain bring-your-own-files
+- **HOR-151**: Hero life doesn't grow with level: give it D2's life per level and Vitality
+- **HOR-152**: Act II's Claw Viper ring at 250 s is the top killer and isn't from D2
+- **HOR-153**: Catalysts: offer them more, and replace the ones with no D2 logic
+- **HOR-154**: D2's late skills rarely get a slot: slots fill by level 19, before they open
+- **HOR-155**: Item flow during a run: monsters and champions almost never drop items
+- **HOR-156**: Banners stack on top of each other: act card, area name and "X approaches"
+- **HOR-158**: Monster burst damage blocks Normal: Act II leapers, Act III Willowisps, Act IV Oblivion Knights
+- **HOR-159**: Necromancer's Revive and Corpse Explosion scale with the monsters, keeping him about 3x ahead
+- **HOR-161**: HTML text in D2's own bitmap Exocet, built as a web font from the player's install
+- **HOR-162**: Stash close button looks wrong: "no entry" sign, offset in its slot
+- **HOR-163**: Walk into the next area instead of the ground changing under the hero
+- **HOR-164**: Uniques carry only one of their D2 properties; give them all of UniqueItems.txt
+- **HOR-165**: Character and inventory panels need D2's close buttons
+- **HOR-166**: Opening the skill tree should pause the game
+- **HOR-167**: Evolutions are confusing and the last skill tiers are hard to reach
+- **HOR-168**: Poison Explosion, Bone Spirit and Confuse still keep the Necromancer about 2.5× ahead
+- **HOR-169**: Missile elements always roll their minimum: extractor reads EMax, column is Emax
+- **HOR-170**: Normal still stops most runs before Act IV: Andariel's poison, Act II–III bites, Chaos Sanctuary knight density
+- **HOR-171**: Give grey unique properties a use: light radius, procs, auras, block, absorb, on-hit effects, mana
+- **HOR-173**: Gamble at Gheed's: a gold sink for late runs
+- **HOR-174**: D2 set items: drops, green names and partial/full set bonuses
+- **HOR-175**: Item requirements: Str/Dex/Level block equipping, in red, as in D2
+- **HOR-176**: Paladins never pass Act II on Normal; Holy Shield stacks past D2's 75% block cap
+- **HOR-177**: Hero voice lines from D2: "I can't carry any more", "Not enough mana" and the act greetings
+- **HOR-178**: Nightmare and Hell: measure, and apply HOR-170's density clock and boss lairs
+- **HOR-179**: Mercenaries: D2's four hirelings, with skills the player picks, balanced to each other, D2's gear, a portrait and an O panel
+- **HOR-180**: Runewords drop as finished items, kept in the Uniques tab's own rune row
+- **HOR-181**: Move items around the inventory and stash, as in D2 (pick up, place, swap)
+- **HOR-182**: Sacrifice's self-damage is most of what kills Paladins
+- **HOR-184**: Give the Mac .dmg window a D2-flavoured look
+- **HOR-185**: End-of-run and death screens in D2's classic menu style; show the loot the sweep picked up
+- **HOR-186**: Sign and notarize the Mac app, and auto-update it from the site
+- **HOR-187**: Gameplay showcase video for social (no voice-over, no captions)
+- **HOR-188**: Level-up card cuts off a three-line evolution text
+- **HOR-193**: Balance harness: automated runs for every class, build and act, with a report and regression checks
+- **HOR-194**: Rough-edges sweep: play through every screen and flow, file what feels unfinished
+- **HOR-195**: Animation and visuals review: heroes, monsters and skill casts against D2
+- **HOR-196**: Performance: asset sizes, loading times, memory and frame rate
+- **HOR-197**: Player report: Act II "just a black screen"
+- **HOR-198**: Run UI polish from the rough-edges sweep: mouse path to C and Esc, Charsi → new run, hover wraps, portal banner
+- **HOR-199**: Animation follow-ups: hero get-hit, random-unique colormaps, remaining fixed rates, corpse sorting
+- **HOR-200**: Design calls for the user: screen-even movement vs D2's floor-even, and casts 30–50% faster than D2 *(dropped)*
+- **HOR-201**: Performance follow-ups: music bitrate, MonsterBank peak and lookahead, a faster first frame of a run
+- **HOR-202**: Act IV is a wall: Oblivion Knights' Bone Spirit, Venom Lord inferno, Corpse Spitter corpses
+- **HOR-203**: Lightning spikes: Act III Gloams and Zakarum priests, Act I Misshapen
+- **HOR-204**: Assassin: Fire Blast out-damages every other starting skill; the Martial Arts build is weak
+- **HOR-205**: Amazon has the weakest start: Act I damage at less than half the median
+- **HOR-206**: Druid: the Shapeshifter build is weak, and the Druid is the lowest class in god runs
+- **HOR-207**: Sorceress, Barbarian and Paladin balance: Blizzard is slow before level 24, Whirlwind does little of its build's damage, Sacrifice's cost
+- **HOR-208**: Act IV still too hard: too many ranged monsters that keep their distance build up on the field
+- **HOR-209**: Assassin traps: check Wake of Inferno and Death Sentry against skills.txt
+- **HOR-210**: Chaos Sanctuary seal bosses fight with a full field at the hero's back
+- **HOR-211**: Monster pace averages Velocity and Run for monsters whose D2 AI only walks
+- **HOR-212**: Druid summons (Ravens, Spirit Wolves, Dire Wolves, Grizzly) to D2's numbers; Summoner weak in Act II
+- **HOR-213**: No way to drop an item from the inventory during a run (desktop and touch)
+- **HOR-214**: Overall mobile portrait improvements
+- **HOR-215**: Add the Secret Cow Level
+- **HOR-216**: Harness: start a run from a saved act-start checkpoint, so Act IV and V checks skip Acts I–III
+- **HOR-217**: Sorceress fire evolutions (Fire Ball, Meteor) may be compressed against D2's skills.txt
+- **HOR-218**: Full screen lags badly past Act III; a smaller window plays fine
+- **HOR-219**: Desktop update re-extracts every game file when only one extractor changed
+- **HOR-220**: Nightmare items should beat Normal's endgame items, and Hell's beat Nightmare's
+- **HOR-221**: Review map and terrain generation, and area transitions, to look more like D2
+- **HOR-222**: Character screen stats like D2's: show real damage output, and recalculate on item swap
+- **HOR-223**: Class skill mods roll on the wrong bases (Amazon bow skills on axes); review item bases per class
+- **HOR-224**: Lightning Sorceress is slow in Act I: Charged Bolt at half of D2's ratio per cast
+- **HOR-225**: Let cloud agents develop with the game files: mirror the live site's d2/ into a cloud checkout
+- **HOR-226**: Verify gems and items on the ground persist for the whole act
+- **HOR-227**: Add D2's weapon affixes (Leech, Maiming, Crushing Blow, Deadly Strike…): bows, axes and swords only roll "of Regeneration"
+- **HOR-228**: Kiting runs die early in Act I (3.5–5.5 min) to archers' and Quill Rats' missiles
+- **HOR-229**: Life/Mana Stolen ignore D2's monster Drain; Crushing Blow isn't halved for missile hits
+- **HOR-230**: D2's leech, attack speed, +damage and elemental rows for rings, amulets, gloves and circlets; poison and Attack Rating weapon affixes
+- **HOR-231**: Should magic and rare items ask their D2 affixes' Required Level (levelreq)? *(dropped)*
+- **HOR-232**: Fine, Warrior's, Master's and King's roll this game's +% Damage, but D2's are Attack Rating + Enhanced Damage
+- **HOR-233**: fetch-d2 fails behind a cloud session's proxy: Node's fetch ignores HTTPS_PROXY
+- **HOR-234**: Life Stolen leeches overkill damage; D2 caps it at the monster's remaining life
+- **HOR-235**: Necromancer heads' automagic poison reads "+N Average Damage"; uniques' poison isn't on the affixes' poison stat
+- **HOR-236**: Item names on the floor overlap when gear lies close together
+- **HOR-258**: D2's armour and jewellery affix ladders, so Hell's helms, gloves, belts and rings beat Nightmare's
+- **HOR-259**: Refined D2 bases: fill the weapon kinds class skills use and the armour ladders' gaps (not every base)
+- **HOR-260**: Remove item Required Level: every run starts the hero at level 1
+- **HOR-261**: Buy back sold items from Charsi, in her window from the menu
+- **HOR-262**: Champions' and uniques' drops at D2's +2 and +3 monster levels
+- **HOR-263**: Area border patches look like round blobs (Act V snow): make the edge read like D2's ground transitions
+- **HOR-264**: Necromancer sits at the bottom of the balance band (0.46–0.56× the median class)
+- **HOR-265**: Monster hits never miss: D2 rolls every physical hit, arrows included, against the hero's Defense and level *(dropped)*
+- **HOR-268**: deploy/update-site.sh refuses to run: another site's Caddy block now follows d2's
+- **HOR-271**: Make Nightmare and Hell hard (they're finishable now, but easier than Normal with a carried kit)
+- **HOR-281**: Sorceress +skills prefixes roll about 40% less often since HOR-227/230's affix rows: check against D2's frequencies
+- **HOR-282**: Balance harness: an --equip option so the driven hero wears the gear she finds
+- **HOR-286**: The game slows down the longer a run goes ("lags after a while")
+- **HOR-287**: Balance harness: --to-act N stops as the run enters Act N, not as it leaves it (whenever N is past the act it started in)
+- **HOR-306**: Windows desktop app lags more than the browser: check Electron's GPU and throttling settings
+- **HOR-308**: MonsterBank: a Necromancer's revives push it to about 300-320 MB in real play
+- **HOR-309**: MonsterBank: four super uniques' kind looks are fetched every run and never worn
+- **HOR-310**: Scenery's 21 sounds are separate copies of files in sounds/ (404 KB fetched twice)
+- **HOR-311**: Circlets drop only where one is among the head kind's two highest bases: none in Nightmare I or Hell I
+- **HOR-312**: A unique's Enhanced Defense is ÷40 Damage Reduction, a magic armour's 15 × ln(1 + ED%)
+- **HOR-313**: The rest of D2's armour and jewellery affixes, and this game's own regen, cast rate, gold and Magic Find suffixes as D2's rows
+- **HOR-314**: Resume a run: Esc's SAVE AND EXIT GAME ends the run instead of saving it
+- **HOR-321**: Leaders bring only their first minion type: check D2's Minion2 (Flayer Shamans' blowgun Flayers, Witch Doctor Endugu)
+- **HOR-322**: A closed tab keeps the saved run but loses the run's gold
+- **HOR-323**: Packs whose minion1 is their own kind: D2 gives every group member a party (Fallen, Scarabs, Fetishes)
+- **HOR-324**: Online and leaderboards: a check on how runs are played
+- **HOR-326**: Two open tabs overwrite each other's save: gold a closed tab banked can be lost
+- **HOR-329**: Affix families roll as often as each other, so D2's frequency-1 groups (light, life a level) are as common as life
+- **HOR-330**: Armour's affix level barely steps between difficulties: drops take a kind's two highest bases, whose qlvl halves it
+- **HOR-336**: Tab opens D2's automap overlay, marking chests, drops, rares and bosses
+- **HOR-350**: Act IV still lags for players: measure on a slow machine and cut what's left
+- **HOR-351**: D2's uniques on HOR-259's bases: Buriza-Do Kyanon, Wizardspike, Arkaine's Valor, Shadow Dancer and the rest
+- **HOR-352**: Make skills, passives and progression readable by playing: slots, levels, evolutions, and what a full build gets
+- **HOR-353**: Rare heads and amulets lose class +skills to HOR-258's resistance and mana prefixes (100% → 83%, 89% → 83%)
+- **HOR-354**: Show a held skill's evolution progress without a hover (catalyst held or missing)
+- **HOR-355**: Portrait: the build's slots out of sight in play (the HUD strip is hidden)
+- **HOR-356**: Automap: LoD's corner mini-map mode (Tab cycles overlay → corner → off)
+- **HOR-357**: Automap: draw D2's real automap (MaxiMap.dc6 cells per tile by AutoMap.txt, D2's symbols and blend), not code-drawn lines
+- **HOR-358**: Nightmare and Hell: some of MonUMin/MonUMax's packs as D2's random uniques (a boss with mods and minions), not all champions
+- **HOR-359**: Hell's level-1 opening: Assassin, Sorceress and Druid kill under 30 monsters a minute in Hell's Act I with a modest kit
+- **HOR-364**: Nightmare and Hell runs can sit at level 5-8 for minutes in Act I as its monsters toughen
+- **HOR-365**: Per-level unique properties read greyed: Arkaine's Valor's Vitality, Buriza-Do Kyanon's Maximum Damage and five more
+- **HOR-366**: Extractor: write one file for monster pages that are the same pixels (93 MB of 311 MB WebP)
+- **HOR-367**: MonsterBank: a fallen body holds its whole death (DT) for the one frame it shows
+- **HOR-372**: Whirlwind and Leap fight the player's movement: steering must always win
+- **HOR-373**: Rest a skill: pause and resume a held skill from its HUD slot; Howl only when the Barbarian is in trouble
+- **HOR-374**: Dual wielding: a weapon in the shield slot for the Barbarian, and claws for the Assassin, as in D2
+- **HOR-375**: Continue the run into Nightmare and Hell after Baal (+2/+2 slots), and the cow portal at Griswold for a hero carrying Wirt's Leg
+- **HOR-376**: Wirt's Leg is an item in the inventory, with a cryptic hint to carry it into a harder Tristram
+- **HOR-378**: "What's new since you last played": player-facing patch notes beside the main menu
+- **HOR-380**: Charsi: an endless gold sink for meta progress (ranks past the maximum, and D2's Imbue)
+- **HOR-382**: 16:9 showcase video of the Secret Cow Level
+- **HOR-383**: Decide how much harder continued Nightmare and Hell should hit
+- **HOR-384**: Barbarian loses lives 3-5× faster than other classes in Act II (kiting)
+- **HOR-385**: Restoring a Barbarian's act start loses about 30% of his life and his masteries (harness checkpoints; maybe Save and Exit too)
+- **HOR-386**: Gear's +skills never reach passives or auras (every class); the character screen shows +levels that do nothing
+- **HOR-387**: Evolutions scale worse with +skills than their base skills, so geared heroes lose damage by evolving
+- **HOR-388**: Chests are hard to see in busy fights: draw them above the crowd with a glow, and D2's sparkly chest for act-boss chests
+- **HOR-389**: Don't pause for attribute-only level-ups: bank them as D2's unspent stat points, with an optional auto-assign
+- **HOR-390**: Druid's Raven, Oak Sage and wereform speed and damage stop growing at level 8 despite +skills
+- **HOR-391**: Some evolutions deal less than their maxed base skill even with no +skills
+- **HOR-392**: Sorceress fire and cold trail the bow Amazon 2.4-3.4× in Hell: give Meteor and Blizzard D2's synergies
+- **HOR-393**: On touch, items can't be sold to Charsi, only dropped
+- **HOR-394**: Pacing review: the power curve against the threat, act by act (fresh and continued runs)
+- **HOR-396**: Desktop app: show update status in a corner while it checks and downloads, and find updates faster
+- **HOR-404**: Play the game in Korean
+- **HOR-405**: Bigger stash: more room than LoD's 6×8 shared stash
+- **HOR-406**: Uber Diablo: the Annihilus hunt (Stones of Jordan, Diablo Clone)
+- **HOR-408**: The hero is invisible in Brave, and some sprites draw white in Android browsers
+- **HOR-409**: Don't force the hero into the next act: the act's portal waits until the player walks in
+- **HOR-410**: Nightmare and Hell drop the smallest experience gems: gem tiers should follow the difficulty
+- **HOR-411**: Run gold and banked gold are confusing: say which is which
+- **HOR-412**: Verify player claims: resistances feel useless; random monsters teleport and slow when they shouldn't
+- **HOR-413**: New players don't find the inventory: a one-time, D2-like hint when the first item drops
+- **HOR-414**: Balance check: the Paladin may be overpowered since auras take +skills, and Minions of Destruction feel too tanky
+- **HOR-415**: The game is too loud even at the lowest volume: drowns out other audio
+- **HOR-416**: The build fills by minute 20 on Normal: lengthen it through the cards, not slower levels
+- **HOR-418**: The Smiter Paladin all but stops killing in Act I on Smite alone
+- **HOR-419**: The bow Amazon kills 2.9× the median class in Hell
+- **HOR-420**: Start a run with D2's basic Attack outside the slots, and pick the first skill, instead of a fixed starting skill
+- **HOR-421**: The control panel's stamina bar draws with the wrong texture
+- **HOR-426**: Evolutions only from boss chests, from Act II on, at D2's required level *(dropped)*
+- **HOR-429**: Necromancer sits at one level for 2-3.5 minutes before Andariel in about 1 of 6 fresh Normal runs
+- **HOR-430**: The gearless smart Sorceress dies in Act I at 3-5 minutes in about 4 of 10 kiting runs
+- **HOR-445**: tests/stashTabs.test.ts "refused: deep nesting" overflows the stack in the test's own saveCode on Node 22 (fails on main)
+- **HOR-446**: Put the threat ahead of the hero: the pace and difficulty overhaul *(dropped)*
+- **HOR-447**: The pacing targets as an automated harness check, with a baseline of main
+- **HOR-448**: Hell's difficulty divisors shorten the hero's chills and curses on monsters, not the monsters' on her
+- **HOR-449**: Immunities break only as D2 breaks them: Amplify Damage the physical one, Lower Resist and Conviction at a fifth
+- **HOR-450**: D2's experience penalty with no lead: take LEVEL_LEAD from 18 to 0 so the hero levels where D2's character would
+- **HOR-451**: Gear can be worn from the start but works from its D2 required level: red until then, on by itself when she reaches it
+- **HOR-452**: A gentle first minute: walkers first, the ranged monsters from 1:00
+- **HOR-453**: D2's /players steps from 1 to 8 within each act, in place of the act's toughening
+- **HOR-454**: The field thickens across the whole run, towards 250-300 alive in Act V
+- **HOR-455**: Elites at D2's rate, with D2's dangerous mods: auras, Multiple Shots, Mana Burn, the Enchanteds' resistance, Possessed
+- **HOR-456**: Act bosses and super uniques meet the hero's level (D2R's Terror Zone rule), so a boss stays a check
+- **HOR-457**: Monster hits grow with their level, as D2's do: retire monsterHitShare
+- **HOR-458**: The swarm closes in: D2's run speed while chasing, spawns all round her, D2's diminishing Faster Run/Walk
+- **HOR-459**: Playtest the overhaul after phase 2: a fresh Normal, a continued Nightmare and a Hell run *(dropped)*
+- **HOR-460**: Champions' and uniques' chests give loot and gold, never a level-up (D2's quest rewards now come from Cain's quests, HOR-1609) *(dropped)*
+- **HOR-461**: Drops closer to D2's quality rolls, if the gear she finds still dominates after phase 2
+- **HOR-462**: A continued Hell meets D2's jump in full: life 0.9 → 1.0, measured on the new curve *(dropped)*
+- **HOR-463**: /players as an opt-in slider at the campfire (1-8), paying experience and drops by D2's breakpoints *(duplicate)*
+- **HOR-464**: The returning player against the targets: cap Charsi's endless ranks if they push a run out of band *(dropped)*
+- **HOR-465**: A fresh Nightmare or Hell run starts as the hero who beat the difficulty below, not a level-1 hero against softened monsters
+- **HOR-466**: Review the Windows desktop app's performance, and take the improvements that measure
+- **HOR-467**: A fresh Nightmare or Hell run starts with 6/6 slots; it should have Nightmare's 8/8 and Hell's 10/10
+- **HOR-468**: The HUD disappears after Baal dies, until the game is restarted
+- **HOR-469**: On a phone, drag an item with one touch *(dropped)*
+- **HOR-470**: Review the sound and music levels on the current build: confirm they're fine, change only what isn't
+- **HOR-471**: D2's character slots: delete a hero and start the class from scratch *(dropped)*
+- **HOR-472**: Spike: D2's mana as the casting resource, with the mana orb as its meter and the experience in D2's bar *(dropped)*
+- **HOR-479**: Wearing Nature's Peace grows the hero's life without end (1.6e34 / 1.6e34)
+- **HOR-480**: 16:9 showcase video: into the dark, D2's lighting and what shipped since the Cow Level
+- **HOR-481**: Player report (Mac): a dark rectangle over the ground in Nightmare Act I, around a large tree *(duplicate)*
+- **HOR-482**: Player report: d2survivors.example fails with ERR_SSL_PROTOCOL_ERROR for one player ("the url no longer loads") *(dropped)*
+- **HOR-483**: A fresh Nightmare or Hell run is near impossible since today's builds: give it back its experience lead, and add fresh Nightmare and Hell arms to the pacing check
+- **HOR-484**: The website asks for the player's own Diablo II files and extracts them in the browser, so the site hosts no Blizzard files
+- **HOR-488**: The death screen after a continued or snapshot run reads "Best time: 0:00"
+- **HOR-489**: The act's end is a breather: the field clears, the portal opens a few strides from the loot, and the act's blacksmith stands by it to trade and stash
+- **HOR-490**: Gear works at any level: drop the Required Level rule (was: red gear at part of its power)
+- **HOR-491**: Import a classic Diablo II install in the browser: pick the folder, extract in a worker, keep it in local storage
+- **HOR-492**: A CASC reader for D2R installs, in TypeScript, reading synchronously in a worker and in Node
+- **HOR-493**: Extract from a D2R install: its paths, its SD FLAC audio, and a table adapter that keeps 1.14's numbers
+- **HOR-494**: The setup screen takes a D2R install as well as a classic one, on the website and in the desktop app
+- **HOR-495**: Phones get the player's own game files: decide how, then build it *(dropped)*
+- **HOR-496**: An unofficial-project disclaimer on the website and in the desktop app
+- **HOR-497**: Own files only: stop hosting Diablo II's files *(dropped)*
+- **HOR-498**: A Druid caster who takes a wereform late is stuck shifted in a horde and stops casting his spells
+- **HOR-506**: Credits: the X button sits on the right, opposite EXIT
+- **HOR-507**: Hero select: START in the middle (was OK), INVENTORY on the right, and START waits for a hero to be picked
+- **HOR-508**: A naked level-1 hero can barely kill in fresh Hell's Act I: 13 of 14 die whatever her experience *(duplicate)*
+- **HOR-509**: Death screen after a continued run: "You fell … after X" counts the difficulty below, the best time beside it doesn't
+- **HOR-510**: In-game Report: players send bugs, balance notes and ideas with the run's context attached, filed into Linear for triage
+- **HOR-511**: Controller support: play a whole run and every menu with a gamepad, as D2R does
+- **HOR-512**: Release process: changelog fragments, a smoke-run gate in deploy, one-command rollback, a /next/ preview build, and docs/release.md
+- **HOR-513**: Spike: run the balance harness without a browser, and prove it matches the browser run
+- **HOR-514**: A one-time "this is a beta" note from the developer: the game keeps changing, feedback welcome, find me on X
+- **HOR-515**: Move the balance matrix (matrix.ts) onto the headless Node harness
+- **HOR-517**: A player finds the game unplayable from stutters (X, 17 Oct): get their diagnostics, then find the cause *(duplicate)*
+- **HOR-520**: Balance: mana leech gave so little cast speed per point that it felt worthless
+- **HOR-521**: Bug: the on-screen cursor stuck at the far left on iPhone
+- **HOR-522**: Going on to Nightmare from Baal's screen draws one frame with a freed texture ("Cannot read properties of null (reading 'addressModeU')")
+- **HOR-523**: Bug: shrines, barrels and scenery drew as black boxes after an update
+- **HOR-524**: Bug: the experience shown on the blue globe was mistaken for an enormous mana pool
+- **HOR-525**: Bug: frame rate fell over long sessions until the game was unplayable
+- **HOR-526**: Bug: the main menu's exit button froze the game and dropped back to the title
+- **HOR-527**: Bug: dozens of a bow Amazon's arrows on screen dropped the browser to a few frames a second
+- **HOR-528**: Idea: say on the character screen whether Dexterity's critical chance helps spell builds
+- **HOR-529**: Bug: saving and reloading sometimes rolled back level or act while later items stayed
+- **HOR-530**: Nightmare and Hell a little harder for a geared veteran, now that gear works at any level: hard but beatable, measured
+- **HOR-531**: After Hell: Terror tiers, an endless endgame of rolled runs with D2's monster mods as affixes and rewards that climb, as Path of Exile's maps
+- **HOR-532**: Make the saved-hero start obvious: tell the player after Baal that their hero can enter Nightmare or Hell, and say why a fresh start is level 1
+- **HOR-537**: Idea: a Horadric Cube drop giving stash access during play *(dropped)*
+- **HOR-540**: Experience only in D2's experience bar; the full mana orb shows "Mana: N", and its hover explains D2S mana
+- **HOR-541**: Design: what mana, its modifiers and the mana orb should mean in an auto-cast game
+- **HOR-542**: Bug: a unique belt applied its attack speed bonus as a penalty *(duplicate)*
+- **HOR-543**: Item boxes say what mana stats really do: "+40 to Mana (+10% Faster Cast Rate)" *(dropped)*
+- **HOR-546**: D2's experience cut for monsters above the hero's level (×clvl/mlvl past 5 levels) in killExperience
+- **HOR-547**: Terror phase 1: tiers and the climb (snapshot, 85 + N, monlvl past 99, /players to 8 and past, NEXT TIER, score)
+- **HOR-548**: Terror phase 2: affixes from D2's monster mods (pool, count, stacking, title card, HUD list)
+- **HOR-549**: Terror phase 3: rewards per affix (NoDrop, Magic Find, experience, gold, the gamble) and the tiers 1-10 pacing check
+- **HOR-550**: Terror phase 4: three rolled offers on D2's stone panel, kept in the save
+- **HOR-551**: Terror phase 5: the Cow tier, the Moo Moo Farm through Wirt's Leg, trippier with time
+- **HOR-552**: CONTINUE into a saved Act I throws in render every frame until the portal travels
+- **HOR-553**: The smoke gate reports "game time stood still" when level-up cards stack after the act change
+- **HOR-555**: Bug: Fire Arrow in Act I hit only undead monsters and could not target demons
+- **HOR-558**: Terror tiers, part 1: the unlock, a tier run at monster level 85 + N, three offers, NEXT TIER and the score
+- **HOR-569**: Re-baseline the pacing check on Node once phase-2 and HOR-530 are on main *(dropped)*
+- **HOR-570**: Overdrive mana behind ?mana: casting past base speed costs mana, the orb drains and refills, measured against the flag off
+- **HOR-572**: Bug: a hero seemed stuck at one level after continuing a run *(duplicate)*
+- **HOR-573**: Bug: heavy lag on a high-end graphics card made the desktop game unplayable *(duplicate)*
+- **HOR-579**: Bug: an owned faster cast rate item was not shown as acquired on Ice Blast's upgrade path
+- **HOR-588**: The class speed skills add to Faster Run/Walk as D2's do (Increased Speed, Burst of Speed, Vigor, wereforms)
+- **HOR-591**: Bug: after save and exit the game started over
+- **HOR-594**: Bug: save data could not be moved *(duplicate)*
+- **HOR-599**: Bug: life was shown with decimals *(duplicate)*
+- **HOR-600**: Bug: the item sell button was missing on iPad *(duplicate)*
+- **HOR-619**: Bug: a save from a phone could not be imported into the browser *(duplicate)*
+- **HOR-621**: Bug: choosing a new run reopened the old one *(duplicate)*
+- **HOR-627**: Bug: run and walk speed upgrades also sped up bosses *(duplicate)*
+- **HOR-631**: Bug: a sword's magic damage did not apply to physically resistant monsters *(duplicate)*
+- **HOR-632**: phase-2 fails the pacing check's Chrome/Node parity on the `sprites` tally: elites' aura overlays load on first use
+- **HOR-633**: Bug: a monster boss wore another boss's appearance
+- **HOR-639**: Balance: need a way to drop items without picking them straight back up *(duplicate)*
+- **HOR-640**: Idea: a Horadric Cube for permanent upgrades and extra inventory space *(dropped)*
+- **HOR-643**: Bug: a unique item took two inventory cells instead of three *(duplicate)*
+- **HOR-644**: Idea: make corpses vanish sooner to reduce lag *(duplicate)*
+- **HOR-649**: Balance: too many breakable objects used as decoration *(duplicate)*
+- **HOR-659**: A naked or low-gear fresh Nightmare/Hell start stays beatable, by a lever that can't be gamed by equipping mid-run *(dropped)*
+- **HOR-660**: Bug: a unique shield had the wrong inventory size for its art *(duplicate)*
+- **HOR-663**: Bug: a poison spreading effect worked only while moving *(duplicate)*
+- **HOR-664**: Bug: frame rate suddenly collapsed partway through a session *(duplicate)*
+- **HOR-666**: Bug: heavy lag with many monsters that stopped when the desktop window was made smaller *(duplicate)*
+- **HOR-671**: Bug: memory use grew to several gigabytes and was not released between runs *(duplicate)*
+- **HOR-672**: Bug: very choppy play with Holy Bolt and hammer skills even on a strong computer *(duplicate)*
+- **HOR-673**: A naked or low-gear fresh Nightmare/Hell start is a wall since HOR-530: a lever that can't be gamed *(duplicate)*
+- **HOR-679**: Bug: frame rate kept dropping badly in both the web and desktop versions *(duplicate)*
+- **HOR-682**: Balance: rethink Barbarian evolution pairings and a few passives' strength *(duplicate)*
+- **HOR-684**: Balance: healing potions restored too little as life grew *(duplicate)*
+- **HOR-685**: Bug: max life showed decimals after buying life passives from Charsi *(duplicate)*
+- **HOR-687**: Idea: mark each class's beaten difficulties on character select
+- **HOR-688**: Idea: only D2's containers should be breakable, not lamps, torches or rocks
+- **HOR-692**: Small fixes from player reports: life decimals, item sizes and art, Baal's loot on CONTINUE, iPad sell button, REPORT everywhere, dropped items picked straight back up
+- **HOR-693**: Check five plausible bugs from player reports, fix the real ones: boss speed with Faster Run/Walk, a Druid poison skill only while moving, Lightsabre vs physical immunes, NEW RUN reopening the old run, moving saves between devices
+- **HOR-694**: Mobile: the screen stays black after switching apps (WebGL context lost and not restored)
+- **HOR-695**: Idea: tell players that toggling fullscreen cures lag in windowed mode *(duplicate)*
+- **HOR-697**: Bug: severe lag down to a frame a second with an elemental Druid *(duplicate)*
+- **HOR-698**: Live regression: runs freeze at an act's start and act bosses come as placeholder shapes (white orb Andariel, star Diablo)
+- **HOR-701**: Bug: attack rating seemed to have no effect *(duplicate)*
+- **HOR-706**: Cut the bytes each website player downloads (the VPS is bandwidth-bound)
+- **HOR-711**: Windows GPUs lose frames outside the game's step in dense fights (bow Amazon, Necromancer, lightning Sorceress): the draw cost, and stalls that grow over a session
+- **HOR-713**: Monsters sometimes flee and vanish for good
+- **HOR-715**: Feature: quivers with magic and rare arrows and bolts for the bow Amazon
+- **HOR-716**: Bug: severe lag whenever skills fired on desktop *(duplicate)*
+- **HOR-718**: Moving to own-files only: tell players ahead, a server switch for the hosted files, the desktop app first, and saves that always travel
+- **HOR-719**: Reorganize the menus: a clear main menu in D2's style, fewer buttons on each screen, things where a player looks for them
+- **HOR-720**: Idea: add the Uber bosses *(duplicate)*
+- **HOR-721**: Bug: Cant enter the portal because it spawn inside a prop
+- **HOR-726**: Idea: make magic items on the floor easier to find after they drop
+- **HOR-727**: Windows performance: reproduce the players' slowdown reports on a real Windows PC, find the causes, fix them
+- **HOR-730**: A landing page at d2survivors.example: what D2 Survivors is, play in the browser, the desktop app, own files, links; the game moves to /play/
+- **HOR-732**: Full audit of the combat maths against D2 1.14: damage, breakpoints, stats and every modifier (IAS, FCR, FHR, FBR, FRW, crit, deadly strike, resistances, leech…)
+- **HOR-733**: Bug: a unique dropped inside a scenery statue and could not be picked up *(duplicate)*
+- **HOR-738**: Idea: let banished skills come back when a run continues to the next difficulty
+- **HOR-739**: Mana stats as fuel for overdrive (behind ?mana): +Mana, % max mana, regen, leech, Mana After Each Kill, Warmth, Energy *(dropped)*
+- **HOR-741**: Mana Burn drains mana at D2's numbers (Gloams, Black Souls, the champion mod), behind ?mana *(dropped)*
+- **HOR-742**: Ship overdrive mana: remove the ?mana flag, the orb's hover, the skills' Mana Cost, a one-time notice *(dropped)*
+- **HOR-745**: Combat batch 1: passives on D2's skills.txt curves (dm/ln at d2Level), set not compounded, capped as D2 caps them
+- **HOR-746**: Combat batch 2: Faster Cast Rate on D2's formula (100 + 120·F/(120+F), capped 175), every source summed into it
+- **HOR-747**: Combat batch 3: Damage Reduced is physical only and capped at 50%, as D2's
+- **HOR-748**: Combat batch 4: damage bonuses add into one pool as D2's (off-weapon ED, Str/Dex bonus, skill ED, vs Undead/Demons), not multiply
+- **HOR-750**: NEW RUN on Nightmare/Hell says where it starts (as your saved hero, Act I), so it isn't mistaken for reopening the old run
+- **HOR-752**: Link the Discord server from the landing and the game
+- **HOR-754**: Grey unique properties that have a counterpart: +N to another class's skill, Life after each Demon Kill, -Monster Defense per hit, Half Freeze Duration
+- **HOR-755**: Three small stacking questions from the combat audit: Battle Orders' life base, Combat Shrine, the resist auras' max resist from +skills
+- **HOR-761**: Idea: more item variety with sets, runes, runewords, jewels and sockets *(duplicate)*
+- **HOR-762**: Idea: random quest objectives that give rewards *(dropped)*
+- **HOR-765**: Bug: frequent crashes on a small iPhone, losing progress
+- **HOR-768**: Bug: Barbarian attacks played no swing or impact sound
+- **HOR-770**: Bug: sound effects vanished after pausing while music kept playing
+- **HOR-787**: Balance: a new Hydra replacing the last one made the skill nearly useless
+- **HOR-788**: Balance: Fire Wall landed in front of the hero and missed; aim it at monsters
+- **HOR-790**: Bug: resizing the window made the screen flash black and left the game stuck paused
+- **HOR-792**: Combat batch 5: gear's +Life, Life per Level and Life after each Kill on LIFE_SCALE, as Vitality already is
+- **HOR-799**: Idea: explain what the auto stats option does
+- **HOR-804**: Idea: make champion and rare monsters easier to tell apart
+- **HOR-809**: Idea: fewer skill and passive slots so builds differ *(dropped)*
+- **HOR-813**: Idea: make each Barbarian weapon mastery an evolution requirement *(dropped)*
+- **HOR-818**: Bug: a shield showed through the character's body when facing one way
+- **HOR-820**: Desktop app's first extraction stops on "EIO: i/o error, read" and shows the player a raw stack trace
+- **HOR-821**: Balance: plus-to-skills bonuses on gear scaled damage far too much *(duplicate)*
+- **HOR-823**: Bug: chest upgrades offered stats the player had banished
+- **HOR-829**: Bug: drinking a potion while running left the hero stuck moving
+- **HOR-830**: Bug: bright white orbs followed the hero in place of summons after an update
+- **HOR-832**: Bug: an item's Blizzard on cast had no animation
+- **HOR-834**: Idea: an option to skip a skill's evolution *(dropped)*
+- **HOR-835**: Idea: drop a pickup magnet after the act boss to collect what is left
+- **HOR-836**: Terror tiers in the harness: a Hell's-Baal checkpoint and terror-1, terror-4 and terror-climb pacing arms
+- **HOR-837**: The smoke gate fails at "first card" on origin/main in a cloud VM: the level-up card stays up (13 of 14 runs)
+- **HOR-840**: Bug: a unique helm's raven bonus did not carry to the skill that evolves from Raven
+- **HOR-842**: Idea: an opacity setting for spells to cut screen clutter
+- **HOR-843**: Feature: a Rogue Encampment town hub with vendors, stash and waypoint
+- **HOR-844**: Balance: the Paladin was far too strong and almost played itself
+- **HOR-845**: Bug: images for skills, items and modifiers were missing
+- **HOR-846**: Feature: a Holy Grail page listing every unique found
+- **HOR-849**: Website on Windows: Chrome/Edge's Direct3D 11 GPU process grows ~0.5-1 MB a kill; find what in the game's drawing it keeps
+- **HOR-854**: Bug: a skill stopped being offered in a new run after dying on Nightmare
+- **HOR-857**: Bug: the run ended so fast that the final boss's loot could be lost
+- **HOR-858**: Bug: a chest could not be reached
+- **HOR-865**: D2R installed through Steam is refused: "That folder won't do", on the website and in the desktop app
+- **HOR-866**: Every D2 and LoD unique in the game: 189 of D2 1.14d's 372 today (no sets, no runewords)
+- **HOR-867**: Never ask for the game files again once they're known: re-extract from the remembered folder, all parts too
+- **HOR-868**: Idea: explain how werewolf and werebear skills interact and how to switch forms
+- **HOR-869**: Idea: make ordinary chests easier to see at high movement speed
+- **HOR-870**: Bug: removing a life ring kept the extra life its spirit summon had given
+- **HOR-871**: A save code from another build is refused whole over one saved run or kept hero it can't read
+- **HOR-872**: Terror: every act and the Cow tier equally hard at a tier, with no gentle first minute
+- **HOR-873**: Bug: stuck on the pause menu with no way to resume
+- **HOR-874**: Dev server: the game sometimes fails to load with "Cannot access 'ALL_SKILLS' before initialization" (an import cycle)
+- **HOR-875**: Nightmare's and Hell's Act I open like Normal's beginner minute: open them as a continued run's acts
+- **HOR-876**: Terror climb: memory grows about 250 MB a tier in one page (202 MB at tier 1, 3.1 GB at tier 12)
+- **HOR-879**: Bug: skeleton mages used the plain skeleton model instead of their own
+- **HOR-880**: Idea: a game speed option to make runs shorter *(open)*
+- **HOR-881**: Bug: visual artifacts from Diablo's bone prison spell
+- **HOR-882**: Korean: eight item and unique names show another meaning (Maul shows the Druid skill)
+- **HOR-884**: Idea: add item level requirements so new heroes cannot wear endgame gear *(dropped)*
+- **HOR-886**: Idea: let missed chests appear at the end of the act for pickup
+- **HOR-890**: Flaky test: tests/skillDamage.assassin.test.ts "bladeFury at level 1" fails now and then in the full suite
+- **HOR-893**: Idea: keep upgrading experience drops past perfect diamonds
+- **HOR-894**: Balance: health potions restored so little they were useless
+- **HOR-897**: Bug: a chest was stuck inside a rock
+- **HOR-899**: Idea: add higher difficulties or an endless mode after Hell
+- **HOR-900**: Bug: killing Duriel logged the player out
+- **HOR-901**: Gear's +skills raise a skill's damage, not its recharge or its projectile count
+- **HOR-902**: A save code is refused whole when a stash tab holds an item with no room on the grid
+- **HOR-904**: The character sheet's damage leaves out -% to enemy resistance, so Griffon's Eye reads below Shako on a lightning build
+- **HOR-906**: Idea: show damage per second on the character panel
+- **HOR-908**: Bug: the Amazon's animation on character select drew multiple sprites
+- **HOR-911**: Idea: pull all experience to the hero when the round ends
+- **HOR-913**: Bug: monsters still drew as white orbs
+- **HOR-914**: Bug: items sold in earlier acts came back to the inventory at the next act
+- **HOR-916**: Steam D2R still refused: read CASC static storage (Data/.build.config, NN-XXXXXXXX.data)
+- **HOR-917**: deploy.sh: one deploy at a time on this machine
+- **HOR-919**: Bug: large frame rate drops when playing the Assassin
+- **HOR-920**: Bug: Diablo's bone prison drew wrongly
+- **HOR-921**: Bug: mismatched floor tiles
+- **HOR-922**: Balance: rare items never rolled more than four modifiers, unlike D2's six
+- **HOR-924**: Letting a class's skill art go frees a texture another loader of the same file still draws (addressModeU render error)
+- **HOR-925**: Bug: the Dexterity tooltip was cut off
+- **HOR-928**: Continued NM/Hell AFK gate: a standing veteran outlives 1:30 at the bot's continued limit
+- **HOR-930**: Balance: make chests and Dragon Flight easier to use; movement skills felt annoying
+- **HOR-932**: Idea: more difficulty levels, special events, multiplayer and fewer active skills
+- **HOR-933**: Pack: Normal's Act IV late field kills half the fresh runs before Diablo arrives
+- **HOR-934**: Balance: Poison Nova did almost no damage
+- **HOR-936**: Idea: add achievements, a leaderboard, runes, gems and parties *(duplicate)*
+- **HOR-937**: Idea: a rift-style mode with leaderboards *(duplicate)*
+- **HOR-944**: Balance: skills stop progressing after Normal and later chests give only plain stats *(duplicate)*
+- **HOR-949**: Terror: a death costs the kept hero D2's Hell experience penalty
+- **HOR-951**: Levels 90-99 cost a step more: +10% a level, compounding
+- **HOR-955**: Terror opens for classes that beat Hell's Baal before the update
+- **HOR-956**: Bug: stats were assigned automatically with the auto stats option off
+- **HOR-957**: Windows: every desktop update fails on the first try ("The old application files could not be uninstalled: 2"), works on the second
+- **HOR-959**: Composited monster and summon sheets stack their layers in the wrong direction's COF order
+- **HOR-961**: Too much loot since 20261019.1: elite drops grow with the field's elite packs
+- **HOR-962**: Harness: the gear scorer picks weak gear, so the bots' balance numbers are under-geared
+- **HOR-963**: Death screen says what killed you
+- **HOR-964**: Death screen: review and clean it up so it reads nicer
+- **HOR-965**: After Baal falls, open a portal: the player ends the run when ready, as in every other act
+- **HOR-967**: Bug: the automap kept marking used-up shrines
+- **HOR-968**: Bug: item name colours shifted in the Cow Level
+- **HOR-969**: Ship D2 Survivors 20261019.2
+- **HOR-971**: Act IV's Burning Souls one-shot heroes
+- **HOR-972**: Terror tiers drop twice Hell's items a minute
+- **HOR-973**: Item quality by D2 1.14's own formula (itemratio.txt), not flat chances
+- **HOR-975**: Bug: some inventory items showed their name instead of art and had wrong stats
+- **HOR-980**: Balance: vendor upgrades and life regeneration made the game too easy after Act I
+- **HOR-993**: Loot model: D2's own drops, and faster killing pays with diminishing returns as in D2
+- **HOR-994**: Bug: a black box covered part of the field late in a long session
+- **HOR-998**: Bug: items left on the floor could not be picked up, with no message why
+
+## HOR-1000 to HOR-1999
+
+- **HOR-1001**: Bug: Fire Wall was invisible on an older graphics setup in Firefox
+- **HOR-1002**: Ship D2 Survivors 20261019.3
+- **HOR-1003**: HOR-955's Terror hero is dropped at the next load: TERROR vanishes again for classes that beat Hell before the tiers came
+- **HOR-1004**: Lightning Enchanted's charged bolts and Cold Enchanted's frost nova hit the hero as physical damage, not lightning and cold
+- **HOR-1005**: A Terror hero who keeps climbing is dropped from the save: each cleared tier adds to her world clock, and the reader refuses one past 6 hours
+- **HOR-1006**: Crushing Blow ignores /players: it takes 2.5-4.5 times D2's share of a monster's life late in each act and in continued runs
+- **HOR-1007**: Berserker champions keep a full champion's life, and Ghostly ones lack D2's 80% physical resistance
+- **HOR-1008**: A Terror death costs 30% of the level's experience, called D2's Hell penalty; D2 1.14's is 10%
+- **HOR-1009**: Open Wounds' bleed is resisted as a physical blow: nothing on physical immunes, half at 50% physical resistance
+- **HOR-1010**: Magic Resistant adds +40 to an element a unique is already immune to, so Conviction and Lower Resist can't break it
+- **HOR-1011**: Charsi's ranks bought at Baal's wares don't reach the run that continues past him (Resurrect, Vitality, Damage Reduced, Gold Find, Reroll...)
+- **HOR-1012**: A monster's Amplify Damage and Decrepify on the hero come after her 50% Damage Reduced cap, not before it as D2's
+- **HOR-1013**: Life Stolen counts a weapon's added elemental damage as physical
+- **HOR-1014**: Cold Mastery is +% cold damage where D2's is -% to enemy cold resistance (HOR-732's open row) *(duplicate)*
+- **HOR-1015**: A kept hero's runs never get Charsi's Reroll, Skip and Banish: what was left at Baal carries into Nightmare, Hell and every Terror tier
+- **HOR-1016**: Charsi's Damage Reduced rank says "2% less damage taken" but only cuts physical hits since HOR-747
+- **HOR-1017**: Since HOR-956, chests' stat points make long runs and kept heroes unreadable: the save refuses more banked level-ups than levels
+- **HOR-1018**: A Terror tier's +25% gold per affix skips chests' gold and the gold swept up at its boss's portal
+- **HOR-1019**: 17 uniques from HOR-866 carry grey stats that have a counterpart here: Hellslayer's Strength, Doombringer's +20% Life, Ali Baba's gold, Ondal's experience
+- **HOR-1020**: A rare rolls up to three +skills prefixes (+3 Fire, +3 Cold and +3 Lightning Skills on one orb) where D2 allows one: magicprefix.txt group 125
+- **HOR-1021**: Affix rolls miss three of D2's rules: level × frequency on staves, wands, orbs and circlets; no magic level on Elite wands; automagic's affix level and rare column
+- **HOR-1022**: A magic item has a prefix 2 times in 3 and a suffix 2 times in 3; D2's has a prefix half the time and a suffix 3 times in 4
+- **HOR-1023**: D2's per-level prefixes are missing: Gritty and Paleocene could roll today; Trump, Hawkeye and Visionary need Attack Rating per level
+- **HOR-1024**: D2's four ethereal uniques (Ghostflame, Shadow Killer, Ethereal Edge, Wraith Flight) lose ethereal's ×1.5 base damage: a third less than D2's
+- **HOR-1025**: HUD: the run summary moves to the top right in rows, as D2's automap text; no hero level
+- **HOR-1026**: Character screen shows resistances and follows D2's layout more closely
+- **HOR-1028**: Procs and charges of a skill that's a passive here (Enchant, Venom, Fade, Lower Resist) read grey for every class, its own too: 8 uniques
+- **HOR-1029**: Damage dealt outside a cast has no element: the Paladin's auras, Armageddon, the traps and summons' own blows ignore immunities
+- **HOR-1030**: Hits of another element inside a skill take the skill's: Fist of the Heavens' holy bolts as lightning, Phoenix Strike's lightning and ice as fire, finishers' releases *(duplicate)*
+- **HOR-1031**: A skill's weapon blow is dealt as its element: Fists of Fire, Claws of Thunder, Blades of Ice and Phoenix Strike's claws, Poison and Plague Javelin, Poison Dagger
+- **HOR-1032**: Holy Bolt's double damage to the undead never happens: it checks the fallback kinds 'zombie' and 'skeleton', not the catalog's undead flag
+- **HOR-1033**: Gear's +skills never reach the Skeletal Mages, the Valkyrie or Holy Shield's smite, though the character screen counts them (HOR-901)
+- **HOR-1034**: Corpse Explosion is all fire: fire immunes take none of it, physical immunes all of it; D2's is half fire, half physical
+- **HOR-1035**: The Valkyrie's thrusts carry the hero's on-hit gear: her Crushing Blow takes a quarter of a monster's life a thrust, and Life Stolen heals the hero
+- **HOR-1036**: Blackhand Key gives any class the Barbarian's Strength bonus (+78% physical at level 49), and it stays after the wand comes off
+- **HOR-1037**: A curse lent by gear never lifts once the item comes off: the Necromancer kit has no putAway (Weaken, Decrepify, Terror and Iron Maiden stay for good)
+- **HOR-1038**: War Cry's hits roll the hero's Crushing Blow, Open Wounds, leech and on-hit procs, as weapon blows *(duplicate)*
+- **HOR-1039**: Leap Attack's blow loses the weapon's added elements: it lands as source 'leap', which isn't a weapon blow, so it's all resisted as physical
+- **HOR-1040**: Howl and Cloak of Shadows give back a gear flee's heading that has run out: the monster walks off for good
+- **HOR-1041**: Synergies raise parts of a skill D2 keeps them off: Resist Fire raises all of Vengeance, Holy Bolt raises Fist of the Heavens' lightning
+- **HOR-1042**: Hunger heals off the raw blow, not the damage dealt: as much from a 50% physical-resistant monster as from a plain one, and past its life
+- **HOR-1043**: Gear's Fires Magic Arrows on a Fire or Cold Arrow shot takes that skill's split: the magic proc is resisted 32% as physical
+- **HOR-1044**: A corpse the Necromancer explodes, raises or Revives can still be raised by Fallen Shamans and Greater Mummies
+- **HOR-1045**: Bug: a Barbarian lost dozens of levels after dying and restarting on Nightmare
+- **HOR-1046**: Idea: move Charsi away from the next-act portal to avoid misclicks
+- **HOR-1047**: Bug: chests showed stat points instead of a named stat and raised nothing
+- **HOR-1048**: Spike: can D2R's 3D heroes, monsters, NPCs, props and floors be played, from the player's own D2R files? Go or no-go *(dropped)*
+- **HOR-1053**: Offer returning players a fresh start in place of the first-visit notes
+- **HOR-1055**: Monster bar as D2 draws it: the name in white, the bar sized to it
+- **HOR-1056**: An item's "+N to ‹skill›" of another class's list (oskill) gives its class all N; D2 holds it to +3: Dragonscale's +10 Hydra, Flamebellow's +18 Inferno
+- **HOR-1057**: The hero's cold resistance never shortens a chill or a freeze on her: D2 takes the length by her cold resistance, Hell's penalty in it (twice as long at 0%, a quarter at 75%)
+- **HOR-1058**: Poison on the hero lasts as long on Hell as on Normal: D2's Poison Length Reduced takes the difficulty's resistance penalty, so Hell's poison lasts twice as long without it
+- **HOR-1059**: A monster's cold resistance never shortens the hero's chill or freeze on it: D2 takes the length by its cold resistance before the difficulty's divisor
+- **HOR-1060**: A chill, Decrepify or a monster's Holy Freeze halves the hero's whole speed: D2 takes their points off her speed's sum (−50 from 171% is 121%), adds them together and floors at 25%
+- **HOR-1061**: Magic Find takes a drop's rare chance past itemratio.txt's RareMin: at 300 MF a ring is rare 1 in 19 where D2 stops at 1 in 25, at 1000 MF 1 in 12
+- **HOR-1062**: "+N to Fire Skills" never reaches a passive: D2's raises every fire skill of any class by its EType, Fire Mastery, Warmth, Enchant and the Druid's Fire Claws among them
+- **HOR-1063**: A Skill Shrine gives +1 to all skills; D2's gives +2 (shrines.txt Arg0 2, STATE_SHRINE_SKILL)
+- **HOR-1064**: Tomb Reaver's "10% Reanimate As: Returned" is missing from its box and does nothing: descfunc 23 has no line, and the stat no effect
+- **HOR-1065**: Battle Cry and Cloak of Shadows stack with a Necromancer curse from gear on one monster; D2 holds them all as curses, one at a time *(dropped)*
+- **HOR-1066**: A weapon's speed (weapons.txt WSM) is never read: a Phase Blade (−30) and a Great Maul (+20) recharge the hero's weapon skills alike *(dropped)*
+- **HOR-1067**: A spider's web is a chill here: the hero turns cold-blue under Cannot Be Frozen (Raven Frost), where D2's web is its own uncoloured "slowed" state
+- **HOR-1068**: Dexterity adds weapon damage with any weapon and Strength with a bow: D2's weapons.txt StrBonus and DexBonus give an axe or a sword none of Dexterity, a bow none of Strength
+- **HOR-1069**: Korean: every magic item's name stays English (its box, the floor, the stock, Baal's list), and nearly every drop is magic
+- **HOR-1070**: A chest beside the hero won't open: a click on it stops short, and scenery laid after it fell can stand on it
+- **HOR-1071**: Hover boxes are hard to read over the character screen
+- **HOR-1072**: Bone Spirit clears hordes far worse than the Bone Spear it evolves from
+- **HOR-1073**: Evolved skills' bases come back to the level-up pool, so slots don't sit empty
+- **HOR-1074**: Weapon swap: the inventory's I / II tabs do nothing *(dropped)*
+- **HOR-1075**: Overflow loot lands scattered among the stash's own items *(dropped)*
+- **HOR-1076**: Korean: monster kinds, random uniques and shrines stay English (the monster bar, the death screen, the shrine's name, message and timer)
+- **HOR-1077**: Pad: at an act's end A reopens the smith's window instead of taking the portal beside her (tools/harness/pad.ts never reaches Act II)
+- **HOR-1078**: Touch held sideways: a phone gets the desktop frame at 0.65× (19 px inventory cells, 20 px belt), the touch hint overflows its box, an iPad's Pause covers the shrine timer
+- **HOR-1079**: Pad prompts: the strip covers the level-up's "Level Up" at 800×600, and the character screen's hint stays the mouse's under it
+- **HOR-1080**: Level-up: the slot bar runs out of the cards' column at 8/8 and 10/10, hiding its counts (under the skill tree on desktop, off a phone's edges)
+- **HOR-1081**: Korean: the SAVES window's import box still reads "Paste a save code here" (lang/dom.ts never translates a text box's placeholder)
+- **HOR-1082**: Touch: buttons still name keyboard keys: SAVES' and REPORT's "Close (Esc)", the level-up's "Reroll (R)" held sideways
+- **HOR-1083**: Life leech lets multi-hit builds AFK: measure it against D2 and close the gaps *(duplicate)*
+- **HOR-1085**: Windows installer says D2 Survivors is running and won't install, on a fresh install (Wine, or a PC where PowerShell can't start)
+- **HOR-1086**: Monsters drawn as black silhouettes with pale heads in Lower Kurast (desktop, AMD) *(dropped)*
+- **HOR-1089**: Bug: heroes and saved runs an older version could not read were lost for good
+- **HOR-1090**: Bug: the experience bar's hover text did not update while the pointer stayed on it
+- **HOR-1091**: T opens D2's skill tree panel, as in D2, not only the build's skill list
+- **HOR-1092**: Claws of Thunder evolves into a weaker Blades of Ice: half the horde damage, a quarter on a boss, and the Martial Arts Assassin loses 35-45% of her damage
+- **HOR-1093**: Shock Wave swaps every third Maul blow for a 31-damage stomp: the werebear's evolution deals 0.6 of Maul, and Lycanthropy forces it on him
+- **HOR-1094**: Nova evolves into a Thunder Storm that strikes one spot at a time: 0.6 of Nova's damage in a horde and a sixth of its kills, though the character screen shows it 2.3× higher
+- **HOR-1095**: Frozen Orb clears a quarter of the Ice Bolt it evolves from: its shards are 22 where Ice Bolt's bolts are 40, though D2's orb bolt is 3-6× an Ice Bolt
+- **HOR-1096**: Since HOR-901, gear's +skills grow an evolution 2-5× faster than its base: evolvedScale still prices the base's recharge and count at the raised level (+10: Fire Ball ×9.4, Fire Bolt ×1.8)
+- **HOR-1097**: A Druid caster whose wereform is maxed or evolved stops casting his evolved spells: Werebear 7 → 8 costs a Hurricane Druid a quarter of his damage, and the harness's Tornado-and-Werewolf build falls at Act III
+- **HOR-1098**: The character screen's per second ranks area skills backwards: Nova's ring counts one monster, Frozen Orb's 40 shards all land on one, a poison dose counts whole each cast, and HOR-391's guard trusts it
+- **HOR-1099**: A held skill's hover counts its bolts at its level plus gear's +skills: Fire Bolt 8 with +3 reads "6 bolts" and fires 4 (HOR-901 casts the count at the card level)
+- **HOR-1100**: A held passive's hover reads its level-1 value "per level": Natural Resistance 5 says "+35% … per level" and gives 67%, its fifth level adding 3
+- **HOR-1101**: Shout and Battle Orders say "you take 30% less damage" but guard physical hits only (HOR-747), while Berserk's "30% more for a moment" takes fire and cold too and never lets up while he swings
+- **HOR-1102**: The Barbarian's Sword, Mace, Pole Arm and Spear Mastery are one passive at half Axe Mastery: each counts with any weapon, and all five stack to 3× Axe Mastery
+- **HOR-1103**: Fire Claws adds nothing to a wereform beside Feral Rage: the claws take the better of physical and nine tenths of fire, never both, and stay physical
+- **HOR-1104**: The respec never offers the Valkyrie: it trades a late skill for an early one of its tree, and the Amazon's Passive and Magic tree holds no other skill
+- **HOR-1105**: A catalyst's card names one evolution when it sets off two: Weapon Block says "Evolves Shadow Warrior into Shadow Master" and also turns Claws of Thunder into Blades of Ice
+- **HOR-1106**: Holy Shield's "+35% Chance to Block" is 3% when it opens and 1% from level 45 on the Paladin's 20 Dexterity, and Exile, "Holy Shield at its height", smites for 40 against its 57 *(dropped)*
+- **HOR-1108**: The Zealot doesn't clear: Passion with Might and Fanaticism deals a fifth of Frenzy in a horde, a quarter of Berserk on a boss, and the build ends with a quarter of the Hammerdin's kills
+- **HOR-1110**: Curses stack on a monster: each of the Necromancer's different curses holds at once
+- **HOR-1112**: Bug: a fully geared Sorceress suddenly could barely kill anything in Hell *(dropped)*
+- **HOR-1113**: Bug: a mouse side button reset the game to the main menu and lost the run
+- **HOR-1116**: Bug: Baal's clone could be told apart because it had no map marker
+- **HOR-1117**: Feature: open D2's other loot containers such as caskets, corpses, logs and baskets
+- **HOR-1119**: Bug: Terror act bosses were weaker than elites because they ignored the player count scaling
+- **HOR-1120**: Bug: the iPhone browser page died when Act IV was cleared, returning to the act's start *(duplicate)*
+- **HOR-1121**: SEO, robots and LLM signals so the site ranks as the original over its copies
+- **HOR-1123**: Bug: in the desktop app Charsi's window opened the inventory instead of the stash
+- **HOR-1125**: Balance: took almost no damage in a high Terror tier *(duplicate)*
+- **HOR-1126**: Idea: add faster game modes like other survivor games *(duplicate)*
+- **HOR-1127**: Reset a kept hero's build: a re-draft at the campfire, with bundled cards
+- **HOR-1128**: Hub 1: extract the Rogue Encampment, its map, walls, NPCs, waypoint and stash
+- **HOR-1129**: Hub 2: the camp as a walkable scene, from PLAY, and back to it after every run
+- **HOR-1130**: Hub 3: the camp's people: Charsi, Gheed, the stash chest, and Kashya's "Soon™"
+- **HOR-1131**: Hub 4: the waypoint starts the run: difficulty, and the Terror tiers
+- **HOR-1132**: Hub 5: every hero standing in camp; click one to play as them
+- **HOR-1133**: Hub 6: Akara resets a kept hero's build (HOR-1127 moves to her)
+- **HOR-1134**: Hub 7: the tools and phones go through the camp: smoke gate, harness, video, portrait
+- **HOR-1135**: Balance: unique items were too scarce in Hell and Terror
+- **HOR-1136**: Bug: the Windows desktop app stuttered where a fullscreen browser did not *(dropped)*
+- **HOR-1138**: Bug: aura Paladins were far too weak from Nightmare on
+- **HOR-1140**: Balance: Terror became easy past tier 10 as monsters barely got tougher
+- **HOR-1143**: Balance: a single hit did an implausibly large amount of damage
+- **HOR-1145**: The pacing check compared the batch with an 18 Oct main: matrix.ts reuses stale runs, and the report names a commit that played nothing
+- **HOR-1151**: Bug: Meditation did nothing once casting speed hit its cap
+- **HOR-1153**: The skill tree panel (T) shows no close button, unlike D2's other panels
+- **HOR-1154**: An elite's traits under the monster bar print as one white line: D2 sets its type, traits and immunities apart
+- **HOR-1155**: Paladin and Assassin kill 10-20× slower than Amazon in Terror: they struggle in Hell and Terror
+- **HOR-1156**: Class and skill balance: every D2 archetype within a band of the others at every stage
+- **HOR-1157**: Bug: a green popup showing screen resolution and font sizes appeared
+- **HOR-1158**: Idea: let summons draw monsters' attention as in D2 *(dropped)*
+- **HOR-1163**: Idea: rename skill evolutions that share names with D2 unique items *(dropped)*
+- **HOR-1164**: Balance: a Fire Enchanted death explosion dealt huge damage through resistances
+- **HOR-1165**: Idea: let evolved skills keep upgrading *(dropped)*
+- **HOR-1167**: The harness's parity check fails: seeded runs no longer play the same in Node as in Chrome
+- **HOR-1169**: Ship D2 Survivors 20261020.1
+- **HOR-1172**: Martial Arts' charge-up releases scale with Energy, which a Strength-built martial artist never has
+- **HOR-1173**: Phoenix Strike's meteor, chain lightning and chaos ice deal a seventh of D2's, and its synergies count a twentieth
+- **HOR-1174**: No Shadow Warrior or Shadow Master ever stands in Node: the harness and the ladder count none of them
+- **HOR-1175**: AUTO STATS and the harness's smart builds put a Hammerdin's points into Strength, though his hammers take Energy
+- **HOR-1178**: Fire Mastery and Lightning Mastery give +10% a level, off D2's curves: Lightning Mastery, D2's strongest, is the fire one's
+- **HOR-1179**: Twister and Tornado take Strength, not Energy: a Wind Druid's points never reach the skill D2 clears with
+- **HOR-1180**: Bug: banished skills came back in Nightmare and Hell despite the hint saying otherwise
+- **HOR-1182**: Bug: the act-end super unique walked off before there was time to kill it
+- **HOR-1185**: Bug: some monsters still drew as white discs on an Android phone
+- **HOR-1186**: Frenzy's blow is 45, under Double Swing's 56: D2's Frenzy adds +185% to a weapon blow at 20 points
+- **HOR-1187**: The Barbarian's Double Swing, Frenzy, Concentrate, Berserk, Stun and Leap Attack knock monsters back, which D2's don't
+- **HOR-1188**: A standing Whirlwind cuts through the nearest monster and 90 px past it, out of the pack it whirled into
+- **HOR-1191**: The ladder's Whirlwind and Frenzy Barbarians hold War Cry, which D2's never take, and its stun holds the pack out of their reach
+- **HOR-1194**: The ladder's Whirlwind Barbarian fights Hell and Terror with Frostwind alone, a one-handed sword whose freeze holds the pack in place
+- **HOR-1196**: Bug: kills by summons wrongly triggered the hero's on-kill item effects
+- **HOR-1198**: Idea: add runewords and sockets *(duplicate)*
+- **HOR-1199**: Balance: item and gold drops felt too low in Hell and Terror *(dropped)*
+- **HOR-1200**: Balance: drop and gold rates too low in Terror *(duplicate)*
+- **HOR-1201**: Bug: crash on continuing to Nightmare after buying upgrades past their maximum *(dropped)*
+- **HOR-1205**: Bug: a controller could no longer move between level-up cards
+- **HOR-1206**: Bug: the iPhone browser page reloaded at boss kills and lost progress *(duplicate)*
+- **HOR-1209**: Strafe's arrow is 0.94 of a Multiple Shot arrow: D2's is Multiple Shot's with +100% damage at 20 points
+- **HOR-1210**: Guided Arrow's arrow is 1.85 of a Multiple Shot arrow: D2's is 2.6 (the bow's whole shot, +95% at 20 points)
+- **HOR-1212**: Wake of Fire counts its synergies a level each, where its sibling sentries count D2's points
+- **HOR-1213**: A new trap replaces sentries that are still shooting: most Lightning Sentry shots go unfired
+- **HOR-1214**: Bug: the iPhone browser crashed partway through Act II *(duplicate)*
+- **HOR-1215**: Bug: the screen went black while loading or early in Act I on the Windows app *(dropped)*
+- **HOR-1217**: Bug: a hybrid Druid kept leaving werewolf form when casting spells
+- **HOR-1220**: Start over from Options: a manual progression wipe, with a confirmation
+- **HOR-1221**: Review the Options menu: it's getting crowded; reword and reorganize it
+- **HOR-1222**: Hub: at the camp's edges the view shows the black void past the town map
+- **HOR-1223**: Hub: make the change of hero at the bonfire a proper transition
+- **HOR-1225**: Bug: Frozen Orb kept casting with no monster in range
+- **HOR-1226**: Bug: massive lag that also crashed other programs *(duplicate)*
+- **HOR-1227**: Chain Lightning, Hurricane and Armageddon count their synergies a level each, where the other tree tops count D2's points
+- **HOR-1228**: Lightning counts its synergies a level each: the lightning tree's damage is a base skill and its top, and only the top counts D2's points
+- **HOR-1229**: Lightning Mastery gives half of D2's curve, though lightning has no second damage passive as fire has Enchant
+- **HOR-1230**: The Amazon's bow shots fly under half as long as D2's: Guided Arrow's hunt ends before it reaches its mark
+- **HOR-1231**: Blade Fury's and Blade Shield's blades deal a seventh of a Dragon Claw blow: D2's are about half of one
+- **HOR-1232**: Blade Fury's blades pass through one monster: a blade a mark can't clear a pack of hundreds
+- **HOR-1233**: Herald of Zakarum knocks back every monster within 70 px at each landing, which D2's Charge doesn't
+- **HOR-1234**: Charge and Herald leave a standing Paladin where his last charge ended, off the pack his hammers and auras work on
+- **HOR-1235**: A standing Whirlwind stops in the pack's middle, short of its length: it spins out less than it was cast for
+- **HOR-1236**: A volley with fewer monsters in reach than shots fires one at each: a lone boss takes one of Multiple Shot's arrows
+- **HOR-1237**: Charged Strike's bolts never strike the monster it hit: a lone boss takes none of them
+- **HOR-1238**: Leave the floor's gear where it lies at the act's portal and Baal's end: no more auto-collect into the bag and stash
+- **HOR-1239**: Bug: the hero was still frozen while wearing a ring that prevents freezing *(dropped)*
+- **HOR-1240**: Chain Lightning, Lightning Strike and Phoenix Strike's lightning never go back to a monster they've struck: D2's bounce back and forth
+- **HOR-1241**: Coldworm the Burrower's Enchanted bursts take the ×187 life-ratio multiplier on continued Hell
+- **HOR-1242**: The Summoner's Glacial Spike, Frost Nova and Fire Ball deal a token 1 × might, not D2's damage
+- **HOR-1243**: Audit the game's robustness: error handling, saved data and crashes
+- **HOR-1244**: A crash or a killed tab leaves nothing to diagnose: the next page's report says "No errors" at uptime 0:41
+- **HOR-1245**: Desktop app: a crashed game page stays blank until the player quits and restarts the app
+- **HOR-1246**: A throw in the render-scale or frame-stats ticker listener stops the game loop for good (frozen screen)
+- **HOR-1247**: SAVES' Import replaces the save with no copy kept: a wrong or older code loses the progress for good
+- **HOR-1248**: Bug: an active shrine's countdown overlapped the run summary's kill count
+- **HOR-1249**: iPhone: the tab is killed at the act bosses' memory peak (Duriel, Diablo), and CONTINUE puts the player back before the same peak
+- **HOR-1250**: A frame that throws every frame freezes the run without a word: one failing system stops every system after it
+- **HOR-1251**: Website: nothing asks before the page leaves a run (Back, Alt+Left, a trackpad swipe, Ctrl+W, F5): the act's progress is lost
+- **HOR-1252**: An older build reads a newer save as its own and writes it back at its version, dropping what it doesn't know (rollback, an older app)
+- **HOR-1253**: A throw while the game boots leaves a title whose buttons do nothing, and nothing on screen says why
+- **HOR-1254**: Queued REPORT screenshots share the save's localStorage quota: on Safari two can leave the save no room
+- **HOR-1255**: Safari can delete the save on its own (7 days without a visit, a private tab closing), and the game neither asks to keep it nor reminds the player to export
+- **HOR-1256**: Bug: evolved skills shared their base's icon and looked like duplicates on the bar
+- **HOR-1258**: Bug: the hero was hidden behind tall rocks that never turned see-through
+- **HOR-1259**: Multi-target melee against D2's rules: Zeal's and Fury's blows move on, Double Swing's and Frenzy's two targets, Martial Arts' releases
+- **HOR-1260**: Keep the skill-evolutions chart current: its generator in the repo, republished when a release changes it
+- **HOR-1261**: Skill tree hover gives Blessed Hammer Required Level 18 and Double Swing 6, though both open at level 1
+- **HOR-1264**: Bug: level-ups gave no attribute points until all skill slots were full *(dropped)*
+- **HOR-1265**: Option to auto-sell magic (blue) and rare (yellow) items as they're picked up
+- **HOR-1266**: Touch: no way to sell from the inventory during a run, where desktop Shift-clicks
+- **HOR-1267**: Necromancer summons: an army as in D2, more skeletons and mages, each weaker
+- **HOR-1268**: Dodge and Avoid work only standing still, so a kiting Amazon gets nothing from them: D2's says "when attacking or standing still"
+- **HOR-1269**: More of Charsi's permanent upgrades: run/walk speed, cast rate, sell price, potion healing, experience and enemy resistance pierce
+- **HOR-1271**: Bug: a quest item could not be discarded and piled up in the stash
+- **HOR-1272**: Raise the cast-speed cap past D2's 43%: Faster Cast Rate up to twice as fast
+- **HOR-1275**: Balance: Barbarians needed more healing from containers and elite or boss kills *(dropped)*
+- **HOR-1276**: The skill tree (T) doesn't open in the Rogue Encampment
+- **HOR-1284**: The Hydra is one head: D2's cast raises three (hydra1, hydra2, hydra3), each spitting its own bolts
+- **HOR-1285**: The diagnostics' death line is the page's last death, even from an earlier run
+- **HOR-1287**: Idea: close the report window automatically after sending
+- **HOR-1290**: Bug: after an update only one class could be chosen
+- **HOR-1295**: The Rogue Encampment's chickens and cows: D2's camp map places five chickens and two cows (one beside Akara), and our camp leaves them out
+- **HOR-1298**: Bug: the button to spend five stat points did nothing
+- **HOR-1299**: The Hydra's heads fade in instead of rising as D2's: skills.txt summode S2 plays the rising sheets we load and never draw
+- **HOR-1301**: An item dropped from the camp's inventory screen vanishes (laid on a camp floor that shows no items)
+- **HOR-1302**: fetch-d2 reads a stale d2/files.json from Cloudflare's cache and misses new files (the camp's town/)
+- **HOR-1303**: iPhone: every item's drop animation is decoded at boot and held all run (173 MB of bitmaps)
+- **HOR-1304**: fetch-d2: the live site's d2/files.json lists old sizes, so 948 files fail ("got N bytes, expected M") *(duplicate)*
+- **HOR-1305**: Windows: an update shows nothing while it installs, so a player may open the old app again mid-install
+- **HOR-1306**: Windows: when the installer can't close the app it drops the update silently, and the app doesn't come back
+- **HOR-1307**: A unique weapon's damage line leaves out its per-level damage at the hero's level (Buriza's, Hellslayer's Enhanced Maximum Damage)
+- **HOR-1310**: Idea: keep the Valkyrie at a distance from the hero
+- **HOR-1311**: Under a building's roof the hero stays mostly hidden: D2 lifts the whole roof when she walks in
+- **HOR-1315**: Comply with Blizzard's Legal FAQ: where D2 Survivors goes past what it permits, and the plan
+- **HOR-1316**: Fists of Fire's release by D2's cumulative charges (after HOR-1029) *(dropped)*
+- **HOR-1318**: The pacing check plays a returning player: the continued and AFK arms with a typical save's Charsi ranks (no cap: the user, 21 Oct)
+- **HOR-1319**: AFK heroes outlast monsters on heals D2 gives less: Carrion Vine's 4% a corpse, Life Tap, leech on area damage, Find Potion *(dropped)*
+- **HOR-1320**: Bug: a chest's point reward was labelled with a smaller number after a patch
+- **HOR-1333**: Idea: replay earlier Terror tiers to farm gear without resetting the hero
+- **HOR-1335**: Bug: resetting skills also removed the bonuses gained from chests
+- **HOR-1338**: A kept hero's save stops loading past 2,000 build steps: each chest past a full build writes 6, and nothing trims them
+- **HOR-1340**: An act boss's chest can be taken again and again: Save and Exit after he falls, and CONTINUE starts his act over with him alive
+- **HOR-1341**: A monster missile's own cold deals a third of its fire and lightning: missileEffect skips DAMAGE_PER_D2 for cold
+- **HOR-1342**: Lightning Enchanted lets out 5 charged bolts every 0.6 s; D2's CastLightUniqueMissile fires 8, at most every 10 frames
+- **HOR-1343**: Cold Enchanted's death nova chills for a flat 3 s; D2's coldunique chills for ELen 75 + 25 frames a level
+- **HOR-1346**: Idea: add more meta progression between runs *(duplicate)*
+- **HOR-1352**: Chests give stat points without bound once the build is full, and a kept hero carries them through every tier: 720 points at level 91 against D2's 465
+- **HOR-1360**: Study: what makes Vampire Survivors, BALL x PIT and the bullet heavens great, and what D2 Survivors can take
+- **HOR-1367**: Feature: D2's small, large and grand charms with their own charm window
+- **HOR-1368**: Idea: make it clear whether an ended run can be continued *(dropped)*
+- **HOR-1369**: Idea: an in-game journal explaining experience gems and other mechanics *(dropped)*
+- **HOR-1374**: The Lightning Sorceress's boss damage fell under the ladder's band (0.43× the median) once the next batch's melee and aura buffs came in
+- **HOR-1376**: A respecced skill's banked levels are lost when level-up cards raise it to max first *(dropped)*
+- **HOR-1377**: Balance: only blue and yellow items dropped deep into Terror *(duplicate)*
+- **HOR-1389**: Bug: evolving Holy Bolt into Fist of the Heavens cut its damage sharply
+- **HOR-1393**: Bug: the hero jittered and got stuck on objects in town
+- **HOR-1398**: Bug: the screen randomly went dark while running
+- **HOR-1399**: Bug: the death screen's options could not be confirmed with the keyboard
+- **HOR-1400**: Bug: a shrine was inside a rock and could not be clicked
+- **HOR-1403**: Bug: after an update a high-level hero lost all skills and the controls locked *(duplicate)*
+- **HOR-1405**: Bug: resetting skills kept banished ones banned, leaving the hero unable to rebuild
+- **HOR-1407**: Study D2R's HD graphics in the desktop app when the player's files are Diablo II: Resurrected *(open)*
+- **HOR-1409**: Stop offering a fresh start over the main menu: Options' START OVER covers it
+- **HOR-1413**: Balance: claws, especially unique ones, almost never dropped in Terror *(duplicate)*
+- **HOR-1415**: Bug: a fire demon's breath attack killed a full-life hero in a fraction of a second
+- **HOR-1417**: Bug: a Barbarian's progress was not saved and resumed at a lower level *(duplicate)*
+- **HOR-1428**: In the Rogue Encampment the heroes say they are level 1
+- **HOR-1431**: Bug: stat chests gave a Sorceress no stats *(duplicate)*
+- **HOR-1442**: Bug: chests no longer gave stats *(duplicate)*
+- **HOR-1444**: Bug: no new skill point appeared to spend after the last few levels *(dropped)*
+- **HOR-1448**: Bug: an evolved fire spell's base could not be evolved again along its other path
+- **HOR-1449**: Balance: a corpse explosion dealt enormous cold damage through resistance
+- **HOR-1455**: Phones since .3: black map tiles, missing hero/monster sprites and a dead automap, from HOR-1249's bitmap closing
+- **HOR-1456**: An evolved skill's base taken again is a dead end: no synergy to the evolution, and it can't evolve again *(duplicate)*
+- **HOR-1460**: A Werewolf with Fury stops swinging between Fury's cooldowns and stands waiting
+- **HOR-1463**: Terror's "No Potions in the Belt" leaves the belt looking usable: its potions show as ever
+- **HOR-1464**: Desktop: a mouse side button (M5) mid-run sends the app back to extracting the game files, and it loops *(dropped)*
+- **HOR-1469**: SAVES' export file is named by the day only: a second export the same day overwrites or gets "(1)"
+- **HOR-1470**: Dragon Flight's teleports make a player dizzy: ease the camera after a jump, rather than a toggle that drops the teleport *(dropped)*
+- **HOR-1475**: Experience and Gem shrines feel like nothing: make them worth walking to *(dropped)*
+- **HOR-1482**: Bug: act bosses stopped attacking when the hero stood still
+- **HOR-1485**: A level-up refills life and mana, as D2's does *(dropped)*
+- **HOR-1486**: Bug: the cannot be frozen effect did not work *(duplicate)*
+- **HOR-1487**: A chest gives no stat points and doesn't say why
+- **HOR-1490**: Bug: the Barbarian's Find Potion stopped working after a couple of minutes
+- **HOR-1491**: Idea: give the resistance reward for rescuing Anya in Act V as in D2
+- **HOR-1494**: tools/harness/context-loss.ts: its loss modes fail on batch/next, the base included
+- **HOR-1495**: Blessed Hammer takes all of Concentration; D2 gives it half (needs the user's call: cuts the Hammerdin ~18%) *(dropped)*
+- **HOR-1496**: The Valkyrie's thrusts roll the Amazon's leech, Crushing Blow and on-hit procs; D2's are her own unit's *(duplicate)*
+- **HOR-1501**: Idea: add rare indestructible ethereal items, and later runewords *(dropped)*
+- **HOR-1502**: Holy Freeze's chill ignores Cannot Be Frozen: a Raven Frost hero is still slowed by a unique's aura *(duplicate)*
+- **HOR-1504**: A shrine's spot isn't checked for reach, as chests' and gear's are (reachableSpot, HOR-858) *(dropped)*
+- **HOR-1507**: D2's other NextHit missiles strike the hero every time: Baal Inferno's stream, Chain Lightning, the Death Mauler, a viper's fire cloud
+- **HOR-1510**: Idea: let players start a run on any Terror tier already cleared *(duplicate)*
+- **HOR-1511**: Balance: spending level-ups on skills cost stat points, unlike D2 *(duplicate)*
+- **HOR-1512**: Balance: removing stat points from chests made the endgame nearly impossible *(duplicate)*
+- **HOR-1513**: Idea: restore things to chase with sets, runewords, charms, sockets and cube crafting *(duplicate)*
+- **HOR-1515**: Find what puts a monster at NaN outside Whirlwind (HOR-1468's Druid) *(duplicate)*
+- **HOR-1520**: Balance: Hell felt harder than Terror after the resistance changes *(duplicate)*
+- **HOR-1524**: The Javazon's spear thrusts (Power Strike, Charged Strike, Lightning Strike) are dealt wholly as lightning; D2's thrust is the weapon's physical blow
+- **HOR-1526**: Balance: an early Terror tier was easier than Hell *(duplicate)*
+- **HOR-1528**: Balance: a Terror tier with dangerous modifiers was easier than ordinary Hell *(duplicate)*
+- **HOR-1541**: Balance: a Cold Enchanted death explosion killed a hero from nearly full life *(duplicate)*
+- **HOR-1543**: Bug: Cold Enchanted death explosion damage seemed miscalculated *(duplicate)*
+- **HOR-1554**: Megademons' Inferno fire is below D2's skill-level fire on Normal and fresh Hell, above it on a continued Hell *(dropped)*
+- **HOR-1555**: A shield blocks monster missiles with no physical damage; D2 blocks only those that carry some
+- **HOR-1560**: Tomb Reaver's Reanimate As: a monster the hero slays rises, at its 10%, as a Returned fighting for her (D2 itemeventfunc 31) *(dropped)*
+- **HOR-1561**: Akara's re-draft starts with the rerolls, skips and banishes the last run left, not Charsi's ranks as a new run gets
+- **HOR-1565**: Balance: summons were very weak *(duplicate)*
+- **HOR-1569**: Bug: the desktop app failed to extract the game files partway through
+- **HOR-1587**: Phone held sideways: D2's 800×600 frame at 0.65× leaves finger targets at 19-31 px (split from HOR-1078)
+- **HOR-1592**: Bug: the screen went black a few minutes into a Terror tier *(duplicate)*
+- **HOR-1601**: A Terror hero at tier 18 is set aside as unreadable on a phone (build .3), and play goes on from her Hell clear
+- **HOR-1602**: Linux desktop app (AppImage) for the Steam Deck and Linux players
+- **HOR-1603**: Deferred: A Chameleon hero: any class's look, every class's skills, unlocked by Terror 10 with all seven *(open)*
+- **HOR-1605**: Compare an item with the one worn: D2R's side-by-side tooltip on a held key
+- **HOR-1607**: Balance: summons did very little damage *(dropped)*
+- **HOR-1608**: Balance: the Strafe bow Amazon out-killed every other build many times over *(dropped)*
+- **HOR-1609**: Design: rescue Deckard Cain, then his challenges in the camp, paid in D2's quest rewards
+- **HOR-1618**: Balance: bring back stat rewards in chests, mixed with other rewards *(duplicate)*
+- **HOR-1622**: Balance: Terror dropped much less loot than Hell and skill descriptions read badly *(duplicate)*
+- **HOR-1623**: Design: online co-op for 2-4 friends (deterministic lockstep over WebRTC, invite codes)
+- **HOR-1632**: Cain's quests 1/8: extract Cain, the Search for Cain's objects, D2's quest items, the Quest Log's art and the quest sounds
+- **HOR-1633**: Cain's quests 4/8: the quest engine: the 24 quests, counted runs, credit at the moment, save version 9
+- **HOR-1634**: Cain's quests 2/8: the Search for Cain: Treehead's Scroll, Akara's Key, the Cairn Stones, Tristram and the gibbet
+- **HOR-1635**: Cain's quests 3/8: Deckard Cain in the Rogue Encampment
+- **HOR-1636**: Cain's quests 5/8: D2's quest items as rewards: the handover, the room rule, their use and the gifts
+- **HOR-1637**: Cain's quests 6/8: D2's Quest Log: the panel, the mini panel's button and Q, the quest-complete moment
+- **HOR-1638**: Cain's quests 7/8: measure the rewards: rewarded harness twins, quest completion rates, the threat-side call
+- **HOR-1639**: Cain's quests 8/8: Korean for every new line, in D2R's words
+- **HOR-1641**: Feature: a loot filter for what is picked up, shown or sold by rarity, item type and class
+- **HOR-1642**: Bug: standing near a town vendor drew the vendor behind their tent
+- **HOR-1643**: Balance: Cold Enchanted monsters dealt one-shot damage
+- **HOR-1644**: The website's stable download names are cached by Cloudflare for 4 h: after a release, "Download for Windows" serves the previous build
+- **HOR-1646**: A Barbarian who takes the mastery card can't CONTINUE: his saved run is refused and he starts again from his kept hero (HOR-1102)
+- **HOR-1647**: Co-op 1/19: a simulation RNG for every gameplay draw, cosmetic draws apart, and item run ids from the simulation
+- **HOR-1648**: The chest's stat-point cap counts Charsi's starting points: a hero with his ranks reaches it up to 200 points early (HOR-1487)
+- **HOR-1649**: Co-op 2/19: a fixed 30 Hz simulation tick for solo and party alike, with drawing interpolated between ticks
+- **HOR-1650**: Co-op 3/19: the simulation reads no screen, memory or load timing: a fixed view, timings from a catalog, spawns that never wait on art *(open)*
+- **HOR-1651**: Co-op 4/19: fdlibm as the simulation's math, with a lint against the engine's own in simulation code
+- **HOR-1652**: Co-op 9/19: harden the desktop app: a permission handler, a link allowlist, a CSP, WebRTC's IP policy, main-frame IPC checks
+- **HOR-1653**: Co-op 10/19: a content policy and security headers for the website's game page
+- **HOR-1654**: Co-op 11/19: the signaling service on the VPS, and TURN credentials
+- **HOR-1655**: Co-op 5/19: the device-independence test: one input log on desktop, phone, ultrawide and a lighter start, random art latency, three frame rates
+- **HOR-1656**: Co-op 6/19: several heroes in the simulation, and the player's input as tick-stamped intents (solo through the same queue) *(open)*
+- **HOR-1657**: Co-op 7/19: the lockstep core, and a two-player prototype in two windows on one machine *(open)*
+- **HOR-1658**: Co-op 8/19: the wire's codec, its validation and fuzz test, and the rate and size limits *(open)*
+- **HOR-1659**: Co-op 12/19: the party panel at the camp's waypoint: create and join by code, names, the start, RELAY ONLY, version checks, rejoin *(open)*
+- **HOR-1660**: Co-op 16/19: quick messages and pings, preset and translated, sent as ids (no free-text chat) *(open)*
+- **HOR-1661**: Co-op 17/19: the balance harness's party arm: 2 and 4 bot heroes, the party's AFK gate, and each player's drops against solo *(open)*
+- **HOR-1663**: Ship D2 Survivors 20261021.1
+- **HOR-1664**: Co-op 13/19: four players, host migration, late join and rejoin at an act's start *(open)*
+- **HOR-1665**: Co-op 14/19: the party's rules: level-up hands without pausing, D2's experience split, the leash, death and raising, /players, the portal, the party's pause *(open)*
+- **HOR-1666**: Co-op 15/19: the party's loot: each player's own drops and chests, trading by dropping, gold shared and split *(open)*
+- **HOR-1667**: Co-op 18/19: phones in a party, while phones can play (tied to HOR-497's cut-off) *(dropped)*
+- **HOR-1668**: Co-op 19/19: the co-op beta behind a flag: the smoke gate's two-player step, the takedown switch, the legal page's privacy line *(open)*
+- **HOR-1671**: Bug: no item sounds in the stash or when buying and selling
+- **HOR-1673**: Bug: the game froze in camp when moving to the next Terror tier *(duplicate)*
+- **HOR-1679**: Mercenaries 1/9: extract the four hirelings' looks, portraits, panel art, tables and names
+- **HOR-1680**: Mercenaries 2/9: the Rogue Scout, hired at Kashya, following, fighting, attacked and dying
+- **HOR-1681**: Mercenaries 3/9: the merc's portrait in D2's top-left corner, with its life bar
+- **HOR-1682**: Mercenaries 4/9: his panel on O, with D2's gear slots, requirements and the skill picks
+- **HOR-1683**: Mercenaries 5/9: the Desert Mercenary, his six auras and Jab
+- **HOR-1684**: Mercenaries 6/9: the Iron Wolf, the Sorceress's spells from him, Enchant and the shield
+- **HOR-1685**: Mercenaries 7/9: the Barbarian, Bash to Frenzy, his second sword and Taunt
+- **HOR-1686**: Mercenaries 8/9: balance the four types against each other and the budget
+- **HOR-1687**: Mercenaries 9/9: resurrect him in a run, at an act's smith and Charsi's wares
+- **HOR-1689**: Bug: after a Terror tier the screen froze in town with an error message *(duplicate)*
+- **HOR-1690**: Give the item hand, the paper doll and the gear actions an owner, for the mercenary's paper doll
+- **HOR-1691**: Paladin auras from any source: centred on a unit, lifting the hero within D2's radius, gear's buff auras working
+- **HOR-1704**: Ship D2 Survivors 20261021.2
+- **HOR-1720**: Bug: the hero could not move after returning to camp from higher Terror tiers *(duplicate)*
+- **HOR-1722**: Feature: show the hero's debuffs on screen with the time left on each
+- **HOR-1726**: Bug: froze after clearing a Terror tier and returning to camp *(duplicate)*
+- **HOR-1737**: Bug: froze on returning to camp after Terror until the game was restarted *(duplicate)*
+- **HOR-1762**: Bug: Paladin auras seemed to activate one at a time instead of together *(dropped)*
+- **HOR-1856**: Balance: no drops in a Terror tier and an Amazon dying almost instantly in Hell *(duplicate)*
+- **HOR-1897**: Desktop setup: the extractor's process dies mid-extraction on D2R installs (a lane out of memory, or a native crash), so setup can't finish
+- **HOR-1924**: Bug: the game misbehaved after ending a Terror run *(duplicate)*
+- **HOR-1930**: Bug: the game froze every time on moving to the next Terror tier *(duplicate)*
+- **HOR-1934**: Dying and going back to town crashes the camp: "Cannot read properties of null (reading 'x')" in Pixi (since 20261021.1)
+- **HOR-1945**: Balance: Sorceress damage scaling was far too low, with top spells capped *(dropped)*
+- **HOR-1962**: Bug: a save was corrupted after a Terror tier *(duplicate)*
+- **HOR-1980**: Bug: could not use the stash or portal after a Terror run, and walking stuttered in camp *(duplicate)*
+- **HOR-1985**: Ship D2 Survivors 20261021.3
+- **HOR-1987**: Bug: the hero could not move after a Terror tier *(duplicate)*
+
+## HOR-2000 to HOR-2999
+
+- **HOR-2013**: Balance: most classes could not reach enough resistance to survive elemental damage *(duplicate)*
+- **HOR-2027**: Cain's quests: the camp's quest givers wear D2's yellow "!" over their heads while they have something new
+- **HOR-2028**: Idea: add auto-selling by rarity and slot, or a loot filter *(duplicate)*
+- **HOR-2032**: Cain's quests: Tristram is laid from D2's own map (Tri_Town.ds1), not the Blood Moor's grass
+- **HOR-2033**: Bug: buying Strength past ten ranks from Charsi sharply reduced the damage bonus *(duplicate)*
+- **HOR-2038**: Balance: two Paladin lightning skills did a tiny fraction of melee damage
+- **HOR-2046**: Balance: trap and blade Assassins were very weak and traps landed far away *(dropped)*
+- **HOR-2049**: Cain's quests: H6's and T6's names follow their measured numbers ("Baal in Thirty" is 60 s, "Terror 20" is tier 15)
+- **HOR-2050**: Bug: the game froze on returning to camp from a Terror run *(duplicate)*
+- **HOR-2063**: Desktop extraction from a Battle.net D2R install stops with "CASC: data header doesn't match" (23 reports since 20261021.1)
+- **HOR-2064**: Balance: chests should fill missing skill points before giving stats *(duplicate)*
+- **HOR-2066**: Akara's re-draft of a Nightmare or Hell hero draws in Normal's 6/6 slots, and players say its cards learn the wrong skill (Conviction gives Holy Freeze)
+- **HOR-2068**: The Paladin's Holy Fire, Holy Freeze and Holy Shock pulses ignore their Resist and Salvation synergies
+- **HOR-2069**: An evolution loses its base's "+N to ‹skill›" from gear: Holy Bolt's goes dead under Fist of the Heavens, while Summon Grizzly keeps Raven's
+- **HOR-2070**: Fist of the Heavens' card never says its holy bolts are magic, so Holy Bolt's synergy on them reads as wasted *(dropped)*
+- **HOR-2072**: Charsi's box for an attribute past its 10 ranks shows only the extra ranks' small share, read as the whole bonus dropping
+- **HOR-2077**: Bug: a save would not reload *(duplicate)*
+- **HOR-2079**: Website: an open tab never hears of a new build, so a hotfix doesn't reach players for hours (HOR-1934 kept crashing on .1/.2 tabs after .3)
+- **HOR-2081**: Balance: Sorceress damage was far too low and sustaining life too hard *(duplicate)*
+- **HOR-2084**: Bug: the game behaved strangely after returning from a high Terror tier *(duplicate)*
+- **HOR-2086**: Idea: aim Meteor and other skills at monster groups and tougher enemies
+- **HOR-2090**: Balance: the per-level stat cap made chests feel like they gave nothing *(duplicate)*
+- **HOR-2091**: Balance: monster modifiers made ordinary elites far tougher than act bosses *(dropped)*
+- **HOR-2093**: Idea: add ready-made runeword items that drop from Terror on *(duplicate)*
+- **HOR-2094**: Cain's quests: Treehead backs off unkilled after two minutes, and the Search silently gives no Tree or Scroll
+- **HOR-2097**: Cain's quests: end-to-end fixes: the Tome on the character screen, the "can't carry" line under the Quest Log, Akara's "!" height
+- **HOR-2098**: The monster bar still says "Immune to Fire/Cold/Lightning" after Conviction or Lower Resist has broken the immunity
+- **HOR-2099**: iPhone Chrome: the game draws in 275 of the screen's 393 px, clipped to the left, and can't be moved back
+- **HOR-2100**: Melee heroes stand and stop using skills when many ranged monsters attack from afar (needs a repro) *(dropped)*
+- **HOR-2101**: Design note: add D2's systems without inventory micromanagement (a player's DM on runewords, charms, quests, ubers) *(dropped)*
+- **HOR-2102**: Balance: half of the shrines were useless for a high-level hero *(duplicate)*
+- **HOR-2103**: Mark the XP-gathering Town Portal scroll on the automap, as chests are, so it can be saved for later *(dropped)*
+- **HOR-2104**: Item boxes drop the number from some lines ("to Maximum Cold Resist", Ghoulhide's undead lines)
+- **HOR-2105**: Barbarian's Increased Stamina: a player sees life rise for its first two levels only, then nothing
+- **HOR-2106**: Balance: give life regeneration to the Warmth passive *(dropped)*
+- **HOR-2107**: Windhammer's Twister proc never fires from a Werebear's blows
+- **HOR-2109**: Terror tiers audit: scaling and engagement
+- **HOR-2113**: Mercenaries with Cain: end-to-end fixes: the phone's portrait tap, O over the Quest Log, the merc through Tristram's walls, Kashya's resurrection price
+- **HOR-2114**: Two small mismatches: the Esc menu's CONTINUE level is one above the waypoint's; the phone's top buttons cover the run clock
+- **HOR-2125**: The merc's panel and his portrait show his life on different scales (68 / 136 against 136 / 136)
+- **HOR-2128**: Bug: in Firefox the mouse dragged an image of the game instead of steering
+- **HOR-2133**: Terror's death and cleared screens say what the tier cost and paid
+- **HOR-2134**: Terror: a fast clear opens one to three tiers ahead, by how fast the waves fell
+- **HOR-2135**: Terror records per class: fastest clear by tier and act, the longest streak, the deepest tier with each hard affix *(dropped)*
+- **HOR-2136**: Terror's chase: D2's three keys drop from tier bosses and open the ubers as Terror offers (Lilith, Uber Duriel, Uber Izual, then Uber Tristram and the Hellfire Torch)
+- **HOR-2137**: Terror tiers differ by act: each act's tier brings back its own D2 set piece (the Council, the seals, Baal's waves, the Ancients) at the tier *(dropped)*
+- **HOR-2138**: Terror: a shrine at 3:00 offers one more affix for the rest of the tier, for its pay twice over *(dropped)*
+- **HOR-2139**: The week's Terror trial: one seeded tier for every player, its act and affixes fixed, the best time kept per class *(dropped)*
+- **HOR-2140**: terror-shots.ts opens the landing page, not the game: "the menu never came" unless given --url …/play/ *(dropped)*
+- **HOR-2141**: The pacing check's Terror arms start every class: heroes from the returning player's continued arm, a god-mode one where none killed Hell's Baal *(duplicate)*
+- **HOR-2144**: Website: "Get Diablo II" links to a Battle.net page that no longer exists
+- **HOR-2148**: Bug: a high-level Amazon reverted to level 1 while keeping items *(dropped)*
+- **HOR-2151**: The vendor's wares and the menus' item boxes read per-level lines at level 1
+- **HOR-2152**: The Cow tier can't end for a low-damage hero: the Cow King never weakens, as every act boss does past his grace
+- **HOR-2153**: Terror: each affix pays by how much harder it makes a tier, so the three offers differ in risk and in reward *(dropped)*
+- **HOR-2154**: Terror's step makes monsters tougher, not more dangerous: past tier 10 a tier is slower, not harder (a design call on the curve's shape)
+- **HOR-2155**: A Druid kept hero has 7,300-8,000 life at level 92, 4-7× every other class's: check it against D2
+- **HOR-2156**: Bug: monsters immune to both of a Sorceress's elements piled up and felt wrong *(dropped)*
+- **HOR-2159**: Firefox on WebGPU: a texture destroyed while a shader still binds it stops the render, and the screen goes black *(duplicate)*
+- **HOR-2160**: Gear's Knockback shoves monsters through walls and off the walkable map
+- **HOR-2161**: A Normal Barbarian with only Leap and Taunt deals no damage (Act I, needs a repro)
+- **HOR-2163**: Balance: chests at the level cap should give gold instead of nothing *(duplicate)*
+- **HOR-2164**: Idea: show how many resurrections a run has left
+- **HOR-2165**: Battle Orders and gear's Increase Maximum Life take their share of Increased Stamina's life too, so Stamina's first level gives +45% with BO, not +32% *(duplicate)*
+- **HOR-2167**: Tristram: Act I's monsters that follow into Tristram are drawn after their art is freed (smoke: "the renderer draws a freed texture", fallen1-WL)
+- **HOR-2170**: Deferred: D2's Cube recipes for rares at the camp, paid in gold: upgrade a rare to its exceptional and elite base, reroll a rare *(dropped)*
+- **HOR-2172**: Bug: chests never offered the Paladin bonuses to the aura skill trees
+- **HOR-2173**: Balance: an elemental Druid dealt a fraction of a werebear's damage
+- **HOR-2176**: Bug: Assassin blade skills did not trigger on-striking item effects
+- **HOR-2185**: Balance: chill lasted far too long *(dropped)*
+- **HOR-2190**: Bug: the game kept freezing *(duplicate)*
+- **HOR-2206**: Bug: magic find bought from Charsi did not show on the character screen
+- **HOR-2215**: Consolidate the balance gates around the path to Terror
+- **HOR-2216**: Item boxes print a stat twice when a unique has it twice (Swordback Hold's "Attacker Takes Damage of 5" ×2); D2 sums them into one line
+- **HOR-2217**: Idea: add a button to restart a character without having to die *(dropped)*
+- **HOR-2218**: Ship D2 Survivors 20261022.1
+- **HOR-2222**: Balance: summons were still useless *(duplicate)*
+- **HOR-2224**: Mercenaries hit very low and die in one blow, from Nightmare through Terror
+- **HOR-2227**: Balance: the Druid was too strong
+- **HOR-2230**: A Terror player must replay Hell to free Cain: let the Search for Cain run in a Terror Act I tier
+- **HOR-2231**: Killing Hell's Baal again replaces the Terror hero, even one far stronger
+- **HOR-2240**: Audit how heroes are kept, started, saved and replaced across difficulties and Terror
+- **HOR-2241**: Akara's reset of a kept hero with a saved run is undone: the camp, CONTINUE and her next clear keep the old build
+- **HOR-2242**: A Terror tier run lost to a closed or killed tab counts as a death, though Save and Exit at any moment keeps it free
+- **HOR-2243**: The waypoint's "Ends your saved run" doesn't say what it costs: a saved tier run counts as a death, a continued run's levels go
+- **HOR-2244**: A death in Nightmare or Hell says nothing of the levels lost: the next start is the hero kept at the last Baal, levels lower
+- **HOR-2245**: Kashya prices a resurrection by the saved run's hero, who may be a level-12 Normal replay beside a level-95 Terror hero
+- **HOR-2246**: Book of Skill says "learn skill of your choice", but it takes a skill tree, chosen by clicking a tree's tab twice: players click skills and nothing happens
+- **HOR-2247**: Desktop extraction still stops with "CASC: data header doesn't match" on 20261022.1: every index candidate points at zeroed data
+- **HOR-2248**: Tristram: the red portal opens inside a burnt house's walls, where the hero can't reach it
+- **HOR-2249**: A Barbarian holding a javelin or throwing spear is drawn with a hand axe
+- **HOR-2250**: The merc's panel caps his resistances at 75 and ignores his gear's +Maximum Resist
+- **HOR-2251**: Ship D2 Survivors 20261022.2
+- **HOR-2252**: Bug: max life often dropped as if war cry buffs had stopped, in two acts
+- **HOR-2253**: The Druid's damage and life are far above every other class: find why and bring him into the band
+- **HOR-2255**: The Sorceress feels undertuned: find whether it's her damage, her survivability or both
+- **HOR-2256**: Bug: on phones items could not easily be moved from the inventory to the stash
+- **HOR-2269**: Phones may play held sideways again: drop HOR-1587's turn-upright card, and size the sideways layout's controls for a finger
+- **HOR-2272**: The Barbarian's life at Hell and Terror is 3.5-6× the casters': Battle Orders and Increased Stamina with +skills, check against D2 *(dropped)*
+- **HOR-2273**: The Druid's Summoner (Grizzly, wolves, Spirit of Barbs, vines) clears at 0.13× the median build at Terror 1
+- **HOR-2275**: One hero per class in the save: Save.heroes and Save.retired, version 10, migrating every copy
+- **HOR-2276**: Every waypoint row takes the one hero; CONTINUE restores the act's start; one death rule
+- **HOR-2277**: Akara restarts the hero at level 1, lists the retired heroes and swaps one back in
+- **HOR-2278**: A hero restarted from level 99 glows gold for good, as D2's full set does
+- **HOR-2280**: Cain's "Six Evolutions" quest can't be done by a Paladin: his kit has only 5 evolutions
+- **HOR-2281**: Frozen Armor chills melee attackers where D2's freezes them, and the evolved armors' miss chance ignores +skills
+- **HOR-2284**: The mercenary draws giant and blurry, about 2.5× his size, on phones and desktop
+- **HOR-2287**: Sanctuary repels every monster out of the Paladin's reach (−44% kills in Hell); D2's hits and repels the undead only
+- **HOR-2288**: Paladin: a sixth evolution, Vengeance + Conviction into Rusthandle (D2's Avenger)
+- **HOR-2289**: Paladin: two offensive auras work at once, as D2's own plus a runeword's; a Zealot with one holy aura deals ~30× the Hell boss median (the user's call) *(dropped)*
+- **HOR-2290**: Paladin: Smite + Fanaticism evolves into Alma Negra, the Smiter's horde clear
+- **HOR-2291**: Paladin: Sacrifice + Redemption evolves into Bloodrise, and Redemption gets a job (it heals 3 life a soul)
+- **HOR-2292**: Website with own files older than the game: the Search for Cain's Tree of Inifuss and Cairn Stones draw as placeholders (a green ball, grey boxes), and no re-extraction is asked
+- **HOR-2294**: Bug: the full screen mode had disappeared
+- **HOR-2300**: A player can't use Cain's rewards at all: two Books of Skill and two Horadric Malus sit in the inventory, reading and imbuing do nothing *(duplicate)*
+- **HOR-2301**: Akara's re-draft can show no cards, and the player is stuck on the Level Up screen with no way out
+- **HOR-2302**: Akara's re-draft gives no evolutions: a respecced endgame hero loses every evolved skill until chests come
+- **HOR-2312**: Bug: already evolved skills were offered again *(duplicate)*
+- **HOR-2313**: Idea: ask for confirmation before exiting a run
+- **HOR-2326**: The Cairn Stones vanish as they rise when Rakanishu falls off screen, and on an upright phone even in view
+- **HOR-2327**: The Key or the Scroll in the personal stash tab stalls the Search: the Quest Log says go on, but no stones rise and Akara won't translate
+- **HOR-2328**: The Search for Cain still never plays in a Terror tier: HOR-2230 opened it, but the frame never updates it there
+- **HOR-2329**: Cain's gibbet won't open once Tristram's two minutes are up, and nothing shows it's two screens from the way in
+- **HOR-2333**: Bug: skills already evolved were offered again on Nightmare *(duplicate)*
+- **HOR-2344**: Website: extracting your own files fails since 20261022.1 with "TypeError: Buffer.alloc is not a function" (Tristram's map in the browser)
+- **HOR-2347**: Kashya: hiring a new mercenary of a type the class keeps deletes the old one's gear; the warning only says he leaves
+- **HOR-2348**: Level-up cards: a base offered again beside its evolution doesn't say it's a new skill that evolves again, so players report it as a bug
+- **HOR-2351**: Idea: a reroll button for Gheed's gambling window
+- **HOR-2363**: Balance: widen the pickup range for items
+- **HOR-2373**: Ship D2 Survivors 20261022.3
+- **HOR-2376**: Balance: the Sorceress was very weak *(dropped)*
+- **HOR-2380**: Idea: allow farming an already cleared Terror tier *(duplicate)*
+- **HOR-2383**: AUTO STATS puts a summoner's points in Energy, which his summons don't take (they take Strength)
+- **HOR-2385**: Bug: the hero walked straight at Gheed and could not path around the camp
+- **HOR-2387**: Akara's re-draft and restart are greyed "Not while a run is saved" for players who don't know they have one; the only way out is to die
+- **HOR-2390**: Bug: an item turning damage taken into mana seemed not to work *(dropped)*
+- **HOR-2391**: Akara's menu never opens while she owes a Search for Cain ring and the inventory is full: no re-draft, restart or swap
+- **HOR-2392**: On a phone held upright the Esc menu drops "CONTINUE starts Act N over at level X", so Save and Exit silently costs the act's gains
+- **HOR-2393**: Akara's "Start over" never says it shuts Nightmare, Hell and Terror; afterwards the waypoint greys them with no reason
+- **HOR-2394**: A Terror offer clicked while a tier run is saved plays a different, re-rolled offer, and the Cow tier's Wirt's Leg is used up for a plain tier
+- **HOR-2395**: Add a player-journey step to the smoke gate: real saves, every camp menu, the states that hide traps
+- **HOR-2406**: Bug: the mercenary stayed inactive after restarting a character from level 1
+- **HOR-2407**: Idea: an always-on automap option, full or mini
+- **HOR-2408**: Every −% to an element's resistance can break that immunity, and the Sorceress's three masteries are −% to Enemy Resistance
+- **HOR-2409**: Monsters are too weak for a hero with Charsi's ranks: make them stronger, keep the ranks *(dropped)*
+- **HOR-2410**: Charsi's window: turn a bought ware off and on, for players who want it harder *(dropped)*
+- **HOR-2411**: Charsi's Horadric Malus: players bring it to her and nothing happens; it only zeroes the Imbue's price in her store
+- **HOR-2415**: One Tree in Hell (H4) can never be done by the Assassin or the Druid: none of their trees holds five skills
+- **HOR-2416**: One Tree's Quest Log line reads as "slay Mephisto": say every skill must be of one tree, and show the run's progress
+- **HOR-2418**: Bug: an update deleted the saves
+- **HOR-2423**: Skill tooltip: "-X% to Enemy Poison Resistance", as D2 says it
+- **HOR-2426**: Bug: quest rewards could not be used on mobile, which has no right click
+- **HOR-2432**: Idea: stop or convert experience drops at the level cap
+- **HOR-2435**: Bug: opening the map tabbed out of the game
+- **HOR-2437**: Website extraction failure on Firefox shows only a stack line, never the error
+- **HOR-2441**: Balance: the Summoner boss had monster modifiers it never gets in D2
+- **HOR-2442**: Upright phone: the camp's people's menus are drawn at 0.47× (Kashya's "Hire" is a 17×8 px target, Akara's Start over the same)
+- **HOR-2443**: Touch: lines that name the mouse or a key ("click its tab twice", "Click the + ", "Click or press any key" sideways, "Click to choose", "click to reload"), and no word of the hold that rests a skill
+- **HOR-2444**: Sideways phone: the text is too small to read (hover and item boxes at 0.63×, the inventory hint in font6, the level-up's cards, the Esc menu's "not saved" line, the Safari warning over the logo)
+- **HOR-2445**: Phones: targets under 44 px and the home bar left after HOR-2269 (sideways panels and skill buttons under the home bar, the touch column over the run's rows, no Drop button; upright closes and stash tabs; fields under 16 px)
+- **HOR-2446**: Upright phone: a camp person's overhead line runs off both edges of the screen (Akara's "Thank you for rescuing Deckard Cain. Take this ring.")
+- **HOR-2447**: iPads and Android tablets get the desktop's memory budgets and resolution 2: `PHONE` is a short side of 500 px or less
+- **HOR-2448**: Touch: reading a worn item takes it off (a tap on the paper doll picks it up); a first tap should show its box, as Charsi's wares do
+- **HOR-2451**: Idea: give socketable items fixed bonuses in place of empty sockets *(duplicate)*
+- **HOR-2456**: Tristram on .3: the red portal still opens inside a burnt house's walls after the Search for Cain, and the hero can't reach it
+- **HOR-2464**: Bug: one act's quests were listed under another act's tab *(duplicate)*
+- **HOR-2470**: Android 4 GB phone on .3: waves stop and act bosses never come (Diablo absent in the Chaos Sanctuary), with "Script error." repeating 40-50 times *(duplicate)*
+- **HOR-2471**: Quest Log on touch: tabs I-IV are Normal, Nightmare, Hell and Terror, but read as D2's Acts; their names show only in a mouse's hover
+- **HOR-2476**: Bug: maximum damage modifiers had no effect on rare weapons
+- **HOR-2484**: Balance: the Sorceress suffered because monsters were all immune *(duplicate)*
+- **HOR-2487**: A wereform Druid with no spells turns back to human whenever nothing is in claw reach for 2 s, then stays human 4 s
+- **HOR-2501**: Idea: make automatic potion drinking on pickup optional *(duplicate)*
+- **HOR-2505**: Cleansing shortens poison and chill on the Paladin but not curses (Amplify Damage, Decrepify), as D2's does *(dropped)*
+- **HOR-2509**: Ship D2 Survivors 20261023.1
+- **HOR-2510**: The belt never says a potion walked onto below full life is drunk at once; players read it as a bug
+- **HOR-2512**: Bug: a restarted hero could not climb past their old highest Terror tier
+- **HOR-2513**: Bug: some uniques dropped many times while others never appeared *(dropped)*
+- **HOR-2515**: Bug: the Tristram portal could not be entered
+- **HOR-2517**: Bug: the game froze in camp with a script error
+- **HOR-2520**: Bug: interface position could not be adjusted on tall resolutions
+- **HOR-2524**: Some players get the plain class select and Charsi's plain card instead of D2's menus and store, and nothing says why
+- **HOR-2527**: Terror's end screens: replay the same tier in one click, and no loot lost to the portal
+- **HOR-2530**: Automap: unique drops get a mark of their own, not the rare's dot in the unique monsters' gold
+- **HOR-2537**: Charsi's store drops whatever doesn't fit her 10×10 page: a rich hero's imbue often vanishes
+- **HOR-2543**: Rework the One Tree quests (Nightmare N6, Hell H4): holding only one tree's skills is too hard
+- **HOR-2544**: Charsi wares for the mercenary: his life, resistances or stats
+- **HOR-2547**: The desktop setup sends a report on its own when the extraction stops on D2R's CASC storage
+- **HOR-2548**: Design note: keep rares build-defining as items move toward D2's *(dropped)*
+- **HOR-2549**: Fresh ideas from the survivors and roguelike genre, past D2's own content *(dropped)*
+- **HOR-2552**: Treasure thief: a rare golden monster who flees with loot; catch him for gold and drops with a Magic Find boost
+- **HOR-2558**: The Descent: after a Terror tier's boss, a dark portal leads down three ever-harder depths to a final boss, for a sack you keep only if you get out alive *(open)*
+- **HOR-2563**: Design: the Terror map, a branching path of tiers whose nodes show their act, affixes and reward kind *(dropped)*
+- **HOR-2568**: Ship D2 Survivors 20261023.2
+- **HOR-2576**: Bug: a new Amazon kept starting at a high level *(duplicate)*
+- **HOR-2578**: Quest books still read as broken: a hero with three Books in the inventory "can't use" them, and some refusals say nothing
+- **HOR-2581**: Skill modifiers: 3 options built into every skill, turned on with points from a rare book
+- **HOR-2583**: Damage by skill: each skill's share and DPS, gear's on-hit procs included, on the pause screen and at a run's end
+- **HOR-2587**: Buffs wait for a monster in range: the Barbarian's shouts and the Assassin's buffs aren't kept up before a fight, unlike the Paladin's casts *(dropped)*
+- **HOR-2592**: A click on a tree or a boulder keeps the hero walking into it for good, and a Paladin's Charge and Herald stop until the next click
+- **HOR-2596**: The camp keeps the Cow tier's colour shift after a Cow tier, until the next tier starts
+- **HOR-2600**: Desktop extraction stops at once with "CASC: TVFS directory … isn't local": Steam installs and, on 20261023.3, a Battle.net one
+- **HOR-2601**: Players can't find how to start a class over at level 1: the camp only offers it in Akara's menu
+- **HOR-2602**: Character screen: a resistance's hover doesn't show its total before the cap, nor the elemental absorbs
+- **HOR-2607**: Bug: going back to an earlier difficulty for a quest cost the hero ten levels
+- **HOR-2608**: Charsi's store: her ranks and her stock on pages of their own
+- **HOR-2609**: The mercenary falls in Act I about 3 minutes into nearly every run
+- **HOR-2612**: Balance: the no-damage quest was impossible for melee characters *(dropped)*
+- **HOR-2616**: Idea: add crafting with currency and the Horadric Cube *(duplicate)*
+- **HOR-2618**: Bug: after evolving a war cry, the replaced cries were never offered again *(duplicate)*
+- **HOR-2621**: Bug: a connected flight control pedal made the hero walk nonstop
+- **HOR-2625**: Phones: the tap that opens Charsi's store also buys the ware or rank under the finger
+- **HOR-2626**: Android, build 20261023.2: monsters draw as white placeholder discs again in Act II
+- **HOR-2636**: Bug: could not leave the Act I camp across the bridge *(dropped)*
+- **HOR-2643**: Balance: Act IV was too long, especially its last area *(dropped)*
+- **HOR-2644**: The harness's continued AFK arms with a merc stop at once, "stuck on the level-up screen"
+- **HOR-2645**: Bug: the poison creeper summon did not appear or attack
+- **HOR-2648**: The ladder's merc Hell stage runs out of memory on batch/next *(dropped)*
+- **HOR-2656**: Bug: desktop game file extraction stopped because the disk was full
+- **HOR-2658**: Idea: better level and difficulty selection so failed quests don't force replaying *(duplicate)*
+- **HOR-2660**: Balance: Necromancer summons stopped doing damage and revived monsters behaved wrongly *(dropped)*
+- **HOR-2661**: Bug: traps stopped firing after a second bolt skill was taken and evolved
+- **HOR-2663**: The harness's Terror climb from a career save hangs on the loading screen with a merc
+- **HOR-2673**: Rebuild the balance gate: under ~20 minutes on the Mac, answering the owner's questions for the game as it is now
+- **HOR-2679**: Bug: stat points spent after a respec reset when the run ended *(duplicate)*
+- **HOR-2689**: Ship D2 Survivors 20261023.3
+- **HOR-2699**: Camp: a swap to another hero at the bonfire can leave the screen black for good when her art doesn't load (iPhone)
+- **HOR-2702**: Bug: desktop extraction stopped because a scenery file could not be read
+- **HOR-2703**: Balance: heavy lag, and the Paladin played itself *(duplicate)*
+- **HOR-2706**: Bug: plus-to-all-skills items did not raise the mercenary's aura level
+- **HOR-2715**: Balance: the summoning Necromancer was still far too weak *(dropped)*
+- **HOR-2716**: Leaderboards: runs stored on the VPS, a board in the camp, and a stats page on the website
+- **HOR-2721**: Bug: desktop extraction stopped on a game data file in the monsters step *(duplicate)*
+- **HOR-2725**: Terror push in Node hangs after a cleared tier
+- **HOR-2726**: Bug: the town map showed by default and was drawn wrong
+- **HOR-2728**: Bug: desktop extraction stopped on a missing game data file *(duplicate)*
+- **HOR-2729**: Bug: could not get out of the starting town *(dropped)*
+- **HOR-2731**: Bug: skill books did not work *(duplicate)*
+- **HOR-2735**: Since 20261023.3 a melee mercenary stands idle beside a hero who keeps the horde off her: he only takes on monsters within 80 of her
+- **HOR-2746**: Bug: the mercenary's resistance showed as a long unrounded decimal
+- **HOR-2747**: Bug: desktop extraction stopped on an invalid animation file for scenery
+- **HOR-2760**: Bug: an Assassin would not attack or kick a particular elite wraith *(dropped)*
+- **HOR-2764**: Balance: Charsi's upgrades gave less and cost far more at higher ranks *(dropped)*
+- **HOR-2769**: Bug: could not leave the starting camp *(duplicate)*
+- **HOR-2773**: Bug: the game crashed on an iPhone when evolving into Poison Nova
+- **HOR-2778**: New players still can't find the camp's way out: the waypoint line is gone after 12 s
+- **HOR-2779**: Balance: a Druid could not pass Hell using only one skill tree, blocking a quest *(duplicate)*
+- **HOR-2791**: Balance: Windforce dealt no more damage than weaker bows despite higher max damage *(duplicate)*
+- **HOR-2814**: Bug: a skill shrine was unreachable
+- **HOR-2819**: Balance: the mercenary's magic find should count for the hero *(dropped)*
+- **HOR-2820**: Bug: bonuses from mercenary items bought from Charsi were lost after reloading
+- **HOR-2822**: Desktop setup: a wrong or not-ready folder stops with the wrong advice (Diablo III/IV folder, half-updated D2R, unreadable Linux-mounted drive, .build.info with no build key)
+- **HOR-2823**: Death screen counts a volley from several monsters as "one blow": Damned bolts read as a 2,285 lightning one-shot at 71% resistance
+- **HOR-2826**: Six uniques' chance-to-cast procs roll 1 to 5 levels below D2's: Hellslayer's Fire Ball, Stormrider's and Stormspire's Charged Bolt
+- **HOR-2827**: Rare names use words D2 never does (Sphere, Glare, Road, Mauler) and 25 of its 45 first words
+- **HOR-2828**: A rare weapon with two poison affixes reads a second too long ("over 4 Seconds" where D2 says 3)
+- **HOR-2829**: Monsters' magic and random-element attacks deal nothing: Succubi, Witches, Claw Vipers, Doom Knights, Horror Archers *(dropped)*
+- **HOR-2831**: A monster's poison bite lasts 2-4 s whatever its D2 length: Unravelers and spiders poison 20-60 times less *(dropped)*
+- **HOR-2832**: Spectral Hit uniques add no damage: D2 adds a random element of 66-100% of monlvl damage to every attack *(dropped)*
+- **HOR-2833**: A missile the hero sidesteps still poisons, chills and curses her, and its element rolls to be avoided apart from its blow
+- **HOR-2834**: A champion's and a unique's +damage reaches their elements: ×1.5 and ×1.25 on Gloams', Burning Souls' and Enchanteds' hits
+- **HOR-2835**: On Normal a unique's Enchanted and Mana Burn minions add 0.29 of a blow; D2's add nothing there
+- **HOR-2836**: Act V's Nightmare and Hell monsters take monstats' level, up to 13 below their area's: 1.3-1.4× less life on Nightmare *(dropped)*
+- **HOR-2837**: Achmel the Cursed's Poison Strike is a fixed 18 poison on every difficulty; D2's is 70-380 points over 30-47 s *(dropped)*
+- **HOR-2838**: A monster missile's own damage ignores missiles.txt's HitShift: Sand Maggots' spit deals 6 physical where D2's deals none
+- **HOR-2840**: Phoenix Strike's three synergies raise every part of it, the claw blow included *(dropped)*
+- **HOR-2841**: The Assassin's charge-up releases count gear's +% Damage twice *(dropped)*
+- **HOR-2842**: Molten Boulder, Volcano and Armageddon are all fire: D2's are half, half and a fifth physical
+- **HOR-2843**: Blessed Hammer never gets D2's +50% against undead and demons
+- **HOR-2844**: A weaker poison on a poisoned monster stretches the stronger dose to its own length *(dropped)*
+- **HOR-2845**: Crushing Blow takes twice its share under Amplify Damage and 1.5× under Decrepify *(dropped)*
+- **HOR-2846**: Thorns is multiplied by the Paladin's whole physical power: Might, Concentration, Fanaticism, Strength and gear *(dropped)*
+- **HOR-2847**: Double Throw and Lacerator stack the melee weapon mastery with Throwing Mastery, and multiply it *(dropped)*
+- **HOR-2848**: Mind Blast and Psychic Hammer are all magic: D2's Mind Blast is physical, Psychic Hammer half physical *(dropped)*
+- **HOR-2849**: Static Field's share grows with its level and gear's +skills: D2's is 25% at every level *(dropped)*
+- **HOR-2850**: Meteor's burning ground takes Fire Bolt's and Fire Ball's synergy, not D2's Inferno *(dropped)*
+- **HOR-2851**: A Barbarian's two-handed sword beside a shield or a second weapon keeps its two-hand damage *(dropped)*
+- **HOR-2852**: Revive gives its monsters twice their life where D2's +200% is three times
+- **HOR-2857**: Ignore Target's Defense skips champions, and -% Target Defense is halved on random uniques
+- **HOR-2861**: The gamble's unique pick says D2's rarity but uses HOR-866's softened weights
+- **HOR-2862**: The character screen's Damage and each skill's hover ignore its skill modifier
+- **HOR-2864**: Fanatic champions attack 1.6 times as fast, where D2's Fanatic adds no attack rate
+- **HOR-2865**: Bug: targeted skills failed on monsters right on top of the hero *(duplicate)*
+- **HOR-2866**: Online and leaderboards: a check on how runs are played
+- **HOR-2869**: Healing potions heal D2's points against a life pool twice D2's, with no class share: a half to a quarter of D2's
+- **HOR-2870**: Rewrite the game's player-facing text to docs/writing.md, skills and skill modifiers first
+- **HOR-2873**: Loot filter on 20261024.1: magic items set to SELL still land in the inventory, boss chests' too (3 reports)
+- **HOR-2878**: Bug: the skill book would not let a skill be picked
+- **HOR-2879**: Items dropped late in a long Terror climb vanish on reload: their level passes readItem's 1,000
+- **HOR-2896**: Bug: a level 99 hero's golden look vanished after changing difficulty and back
+- **HOR-2900**: Bug: after a respec only skills could be reassigned, not stats
+- **HOR-2907**: Bug: a modifier was lost when skills were reset
+- **HOR-2908**: Idea: add a hardcore mode *(duplicate)*
+- **HOR-2919**: At the next balance gate, check the audit buffs: the Assassin's push with D2-share potions, and the Paladin's *(dropped)*
+- **HOR-2926**: Let a player make their hero legit again with Akara's re-draft
+- **HOR-2928**: Keep backup copies of the website's save in IndexedDB, restored when localStorage comes back empty
+- **HOR-2929**: Remind website players on every browser to save their progress as a file, not only on Safari
+- **HOR-2934**: D2R art for the whole game, gameplay unchanged: the mock's findings, and the go or no-go *(open)*
+- **HOR-2938**: Turning SEND MY RUNS off deletes the runs waiting to be sent, and waiting runs retry all at once only when a run ends
+- **HOR-2939**: Horadric Codex books can't be sold, dropped or destroyed, and fill the inventory
+- **HOR-2954**: A state-of-the-game balance report, regenerated each patch: which classes and skills trail, and how much to buff them
+- **HOR-2959**: Ship D2 Survivors 20261024.2
+- **HOR-2962**: Why the Sorceress trails, and the buffs that bring her to par (stops before Terror 20; her most-used lightning skills are her weakest)
+- **HOR-2963**: Why the Necromancer trails, and the buffs that bring him to par (no Terror 20 clears; poison and golems weak)
+- **HOR-2964**: Why the Assassin trails in Terror, and the buffs that bring her to par (Shadow Master and Cobra Strike held but near useless)
+- **HOR-2965**: Why the Druid trails, and the buffs that bring him to par (elemental spells weak, Vines likely broken, thins out by Terror 20)
+- **HOR-2969**: Merc skill hovers show the hero's skill text, not what the skill does from him (the Iron Wolf's Enchant, the Desert auras, Inner Sight, Battle Cry, the armors)
+- **HOR-2971**: A Rogue Scout given Cold, Exploding or Freezing Arrow never casts it: her kind defines only Fire Arrow and Inner Sight
+- **HOR-2972**: A hero can end up 5 stat points over D2's for her level: a chest takes the room of a level-up still waiting
+- **HOR-2973**: Bug: auto stats put a Sorceress's points into Vitality instead of Energy *(duplicate)*
+- **HOR-2982**: Bug: used skill books stayed in the inventory and could not be removed
+- **HOR-2987**: Before the batch ships: set items vs the leaderboard service, rollback and save codes (review of batch/next, 24 Oct)
+- **HOR-2988**: Before the batch ships: lost stat points on a level-up, Poison Creeper early life, sentries, the runs queue (review of batch/next, 24 Oct)
+- **HOR-2990**: Bug: a Fanaticism evolution halved the aura near elites and gave nothing back
+- **HOR-2991**: Cues players read as bugs: Holy Freeze slows through Cannot Be Frozen with a chill's tint, and AUTO STATS' hint hides its Vitality share
+- **HOR-2993**: Rares with two +skills prefixes, from before HOR-1020, are marked not legit and refused by the leaderboard
+
+## HOR-3000 to HOR-3999
+
+- **HOR-3004**: Bug: freeze effects did not pause cow animations
+- **HOR-3017**: Bug: passives bought from Charsi were reset after a while *(duplicate)*
+- **HOR-3018**: Ghosts' (Wraith, Specter, Apparition) bodies stand as tall mist columns for 30 s after they die: we lie on DT's last frame, D2 on DD
+- **HOR-3040**: Bug: curses were sometimes not recast on monsters after wearing off
+- **HOR-3041**: Harness: pad.ts and menu-buttons.ts fail on batch/next (REST SKILL's pad binding, the main menu's stones) *(dropped)*
+- **HOR-3046**: Bug: a Necromancer's damage taken to mana did not work *(dropped)*
+- **HOR-3047**: Bug: the Assassin and Druid could not be seen or selected
+- **HOR-3048**: Leaderboard runs carry each skill's modifier, and the run view and statistics show them
+- **HOR-3051**: An item's price level by where it dropped, not by the hero's clock
+- **HOR-3052**: Idea: let a long press on mobile add many stat points at once
+- **HOR-3060**: Verified climbs: the leaderboard counts a Terror tier only when the hero's run chain earned it
+- **HOR-3061**: Bug: the Attract curse did not work on certain rare monsters
+- **HOR-3067**: Terror tiers play as waves of a set count, not a six-minute clock, so the clear time means something
+- **HOR-3074**: A staff's, wand's and orb's Enhanced Damage counts as Attack Damage for attacks, as D2's does (not for spells)
+- **HOR-3079**: Ship D2 Survivors 20261025.1
+- **HOR-3081**: Bug: the charm window could not be closed
+- **HOR-3089**: Bug: desktop extraction stopped on a sound file in an unsupported format
+- **HOR-3090**: Set items drop at about half the uniques' rate, and the loot filter can hide or sell set items and uniques already kept
+- **HOR-3095**: Verified climbs: tier runs in gear from before the update show unverified
+- **HOR-3096**: Wipe the Terror leaderboard as the waves release goes live
+- **HOR-3097**: Every hero's Terror climb starts again at tier 1 with the waves release
+- **HOR-3098**: The leaderboard takes Terror runs only from the waves release on
+- **HOR-3105**: A set item drop picks any set item in reach, as a unique does, so elite set pieces are findable
+- **HOR-3126**: End screens say less, dim the run behind them, and show a tier clear's time against the +1/+2/+3 thresholds
+- **HOR-3128**: Legit heroes still read "Stat points over" after Akara's reset: find the path, and test every stat point path at once
+- **HOR-3135**: Uniques tab: a twin put on its kept place swaps silently, and the twin in hand lands in the inventory or a stash tab, read as lost (5 reports)
+- **HOR-3137**: Charms drop a little more often: about 1.3 a Hell run, from about 1
+- **HOR-3140**: In Terror tiers the Sorceress (×1.4), Assassin (×1.5) and Necromancer (×1.4) are raised to the Barbarian's and Druid's kill rate
+- **HOR-3143**: A unique's or set item's box says whether the Uniques tab already holds one, and the floor's name marks the ones it doesn't
+- **HOR-3151**: Bug: a Druid stopped shapeshifting into the fury form
+- **HOR-3152**: Each leaderboard run carries its damage by source, so skills can be tuned from real play
+- **HOR-3153**: Loot filter: CHARMS overrides MAGIC ITEMS without saying so; add a KEEP action that wins over SELL and HIDDEN
+- **HOR-3154**: Bug: a black box drew in place of the poison creeper in Act V
+- **HOR-3159**: Idea: show set bonuses on items even before the set is complete
+- **HOR-3172**: On 20261025.1 a hero "could not be read" and starts at level 1, items and stash kept
+- **HOR-3173**: Balance: stop adding content that would make uniques obsolete *(dropped)*
+- **HOR-3175**: Discord: the desktop app closes with no message at the end of the first extraction (13/14), from D2R or D2 LoD files; the website's extraction works
+- **HOR-3177**: A mercenary's Required Strength and Dexterity ignore "Requirements -N%": Tyrael's Might asks him 232 Strength, D2 asks 0 (30 uniques and set items)
+- **HOR-3180**: Discord: a standing Paladin's Charge goes on cooldown without moving him, deep in a Terror pack (Catacombs, Terror 41)
+- **HOR-3181**: Corpse Explosion is missing from the Damage hover's "A hit, and a second" list and its total *(dropped)*
+- **HOR-3183**: Discord: Lacerator's Return modifier, the axe goes out and doesn't come back
+- **HOR-3185**: Training ground: a waypoint to the Arreat Summit with 1, 5, 10, 20 or 50 target dummies that never attack, to measure a build's damage
+- **HOR-3187**: Summons' portraits in the top-left corner beside the mercenary's, with a count, as D2's pettype.txt shows them (skeletons, mages, golems, revives, the Druid's beasts, Valkyrie, shadows)
+- **HOR-3188**: A search box on the stash: type a name or a property ("life stolen", "+skills", "fire") and the items that match stand out on every tab
+- **HOR-3189**: Charms on the floor get a mark on the automap, as rare, set and unique gear do
+- **HOR-3192**: Item boxes show each rolled property's range, "[10-30]", while Alt is held (and on the Shift compare)
+- **HOR-3194**: The Shattered Light: ten Worldstone shards found by exploring; with all ten, Tyrael appears after Baal and grants his wings, toggled from the inventory
+- **HOR-3195**: Bug: skills stopped casting partway through a Terror tier *(duplicate)*
+- **HOR-3202**: Bug: damage taken as mana did not seem to work *(duplicate)*
+- **HOR-3206**: Bug: Armageddon meteors fell straight down instead of at D2's angle
+- **HOR-3210**: Damage Taken Goes to Mana reads as broken: here it's cast rate, said only in the mana globe's hover (3 reports)
+- **HOR-3213**: Akara's re-draft gives back Cain's Tomes and Books too; a Token of Absolution becomes a free full re-draft usable anywhere, even mid-run
+- **HOR-3214**: Gamepad: interface parts it can't reach or handle (a held item lands off the cursor and swaps get refused, the stash's Uniques tab, the skill tree's descriptions) *(dropped)*
+- **HOR-3218**: Bug: equipping and removing a ring made black boxes appear for its creepers *(duplicate)*
+- **HOR-3222**: Bug: a charm's magic find, gold find and price bonuses did not apply
+- **HOR-3247**: Bug: a weapon's curse on hit did not affect werewolf monsters *(dropped)*
+- **HOR-3251**: Bug: charm bonuses did not show on the character sheet *(dropped)*
+- **HOR-3258**: Bug: black boxes drew in place of Life Tap effects in Terror *(duplicate)*
+- **HOR-3277**: Bug: charms in another player's leaderboard inventory could not be inspected
+- **HOR-3280**: Bug: desktop extraction stopped on a missing game data file *(duplicate)*
+- **HOR-3282**: Bug: the Druid's Tornado was invisible
+- **HOR-3288**: Rethink the balance gate for the game as it is now (the owner: "the current gate is outdated") *(duplicate)*
+- **HOR-3293**: The Druid's act change and CONTINUE often take 15-19 s in the smoke gate, against 4-6 s for the other classes (live too)
+- **HOR-3298**: Akara's store: healing, antidote and thawing potions for the next run's belt (1,000 gold each), and magic caster weapons
+- **HOR-3304**: Ship D2 Survivors 20261026.1
+- **HOR-3311**: Bug: the boss never appeared because too few monsters remained *(duplicate)*
+- **HOR-3319**: Phones in Terror: the ninth wave never comes in, so the boss never comes (Chaos Sanctuary, 20261026.1)
+- **HOR-3320**: Online and leaderboards: a check on how runs are played
+- **HOR-3326**: Idea: show the stored copy of a unique when depositing another for comparison
+- **HOR-3333**: Bug: the skeleton summon could not be upgraded once its mastery was taken
+- **HOR-3335**: Bug: the automap marked set and unique items the loot filter hid
+- **HOR-3339**: Bug: the loot filter kept set items no better than the copy already collected
+- **HOR-3341**: Bug: an amulet's Iron Golem kept replacing the Necromancer's own Fire Golem
+- **HOR-3349**: Bug: the quest to clear a Terror tier without potions never completed
+- **HOR-3355**: Ship D2 Survivors 20261026.2 (hotfix)
+- **HOR-3356**: Bug: desktop graphics memory grew over an hour and frame rate fell until a resize
+- **HOR-3357**: Weaken at level 20+ cuts monsters' damage by 101%: a Necromancer takes no damage (Discord)
+- **HOR-3360**: Stormlash / Schaefer's Static Field procs plus Spirit Ward's Fade let a low-damage tank climb Terror without end
+- **HOR-3362**: Idea: sort the stash by set so pieces of one set show together
+- **HOR-3370**: Online and leaderboards: a check on how runs are played
+- **HOR-3372**: Balance: the cast and attack speed caps were too low *(duplicate)*
+- **HOR-3375**: Idea: allow reaching the stash or a vendor after Baal without leaving the run
+- **HOR-3378**: Bug: the chain effect on Corpse Explosion seemed not to work or ended too soon
+- **HOR-3379**: Idea: make Space close all open panels as in D2
+- **HOR-3382**: Bring Widowmaker to par: each arrow hunts through fewer monsters
+- **HOR-3383**: In Terror tiers every class but the Amazon deals more, sized from the live boards
+- **HOR-3386**: Idea: add a way to upgrade items *(duplicate)*
+- **HOR-3390**: Bug: black squares appeared when a ring spawned poison creepers *(duplicate)*
+- **HOR-3392**: Bug: gambling offered only two kinds of belt
+- **HOR-3396**: Balance: the Necromancer's curse upgrade choices needed an overhaul *(dropped)*
+- **HOR-3399**: Idea: a modifier click to add several stat points at once *(dropped)*
+- **HOR-3403**: Bug: skills would not target monsters crowding or overlapping the hero
+- **HOR-3404**: Samsung Internet (Adreno 840): the life and mana orbs, items and life bars drawn white or miscoloured
+- **HOR-3408**: Terror waves overlap: the next wave starts at 40% left, the boss still waits for 15%
+- **HOR-3409**: Elites count for more in a Terror wave, so they can't be left standing
+- **HOR-3410**: The Cow tier's "The Cow King approaches" message doesn't show
+- **HOR-3411**: Skills that move the hero aim at packs, not a stray monster
+- **HOR-3412**: Faster Cast Rate: the cap feels too low and stacking past it is wasted. Investigate a D2-style soft cap and propose options
+- **HOR-3413**: Six Evolutions reads as "six in one tree": four reports from players who stayed in one tree. The Quest Log line should say any trees
+- **HOR-3418**: Bug: stamina ran out well before the final boss fights could start
+- **HOR-3421**: Phones clear Terror tiers faster: monsters spawn at a narrower screen's edge, so closer to the hero
+- **HOR-3423**: Idea: show cooldowns on skill hovers, including curses, summons and buffs
+- **HOR-3426**: Idea: compare with collected items, auto-sell duplicates, pickup and toggle options *(dropped)*
+- **HOR-3430**: Bug: monsters backed away at area changes in Terror Act V
+- **HOR-3432**: Idea: add many stat points at once when respecing *(dropped)*
+- **HOR-3433**: Holding one direction stacks every left-behind monster on the hero's path
+- **HOR-3435**: Bug: monsters converted by the Paladin delayed the end boss from appearing
+- **HOR-3437**: Bug: a Druid holding a spear showed no spear on the character
+- **HOR-3442**: A texture freed while still drawn garbles the screen ("addressModeU of null", Amazon's Valkyrie/Decoy), or turns Firefox's WebGPU screen black
+- **HOR-3445**: Bug: charms gave no bonus *(duplicate)*
+- **HOR-3449**: Bug: could not leave the village *(duplicate)*
+- **HOR-3450**: Bug: charms did not add stats in the character window *(duplicate)*
+- **HOR-3453**: Bug: could not leave the camp *(duplicate)*
+- **HOR-3454**: Charms carried in the inventory count for nothing, and nothing says so: players report charms as broken
+- **HOR-3455**: Audit why players skip some skill modifiers, with numbers from the leaderboard and the harness
+- **HOR-3459**: Bug: war cry buffs did not seem to work with Whirlwind *(duplicate)*
+- **HOR-3465**: Bug: a war cry buff disappeared while moving *(duplicate)*
+- **HOR-3467**: Bug: war cry buffs disappeared when hitting monsters up close *(duplicate)*
+- **HOR-3469**: Skills fire with any weapon: bow skills with a knife, axe or maul roll that weapon's Crushing Blow and procs on every arrow *(dropped)*
+- **HOR-3472**: Bug: a charging Paladin stopped attacking because some monsters weren't valid targets *(duplicate)*
+- **HOR-3474**: Bug: the Attract curse failed and was not recast when monsters crowded the hero *(duplicate)*
+- **HOR-3475**: Bug: no curse was recast while monsters overlapped the hero *(duplicate)*
+- **HOR-3477**: Ship D2 Survivors 20261026.3
+- **HOR-3480**: War Banner: the spot Battle Orders works in isn't drawn, so its buff reads as vanishing when the Barbarian moves or whirls away
+- **HOR-3481**: A converted weapon blow resists the weapon's added elements as the wrong element
+- **HOR-3482**: Charge's Trail burns at Charge level 1's damage
+- **HOR-3483**: Salvation's Absorb costs nothing, so Last Stand is never picked
+- **HOR-3484**: The resist auras' Absorb halves the resistance and nets about 3× the element's damage in Terror
+- **HOR-3485**: Leap's Rumble knocks the pack out of its second landing
+- **HOR-3486**: Howl's Echo adds no fear from level 6, and its line describes the echo alone
+- **HOR-3487**: Grim Ward's Martyr Totem scares away the monsters it bursts on
+- **HOR-3488**: Shock Web's Creeping webs drift past their target and leave the pack
+- **HOR-3489**: Chain Lightning's Tether holds the nearest monster and stops when it dies
+- **HOR-3490**: Multiple Shot's and Ice Bolt's Return turn back before the skill's range
+- **HOR-3491**: Cold Arrow's Frostbite gives +5% on chilled monsters, not the designed +40%
+- **HOR-3492**: Spirit of Barbs' Bramble can never beat having no modifier
+- **HOR-3493**: Weaken's Siphon can never beat having no modifier
+- **HOR-3494**: Iron Maiden's Spite reflects missiles after the Necromancer's resistances
+- **HOR-3495**: Blizzard's Mantle casts with no monster near the Sorceress
+- **HOR-3496**: Holy Bolt's Lance finds its hits within the plain radius, not its wider burst
+- **HOR-3497**: Skill modifier lines that undersell or misstate what the option does
+- **HOR-3505**: Bug: a small charm could not be placed below a grand charm
+- **HOR-3506**: Harness: time each Terror run's elites and boss, and measure casters' single-target time by class *(dropped)*
+- **HOR-3515**: Make the under-picked skill modifier options a fair choice beside their siblings
+- **HOR-3516**: Paladin: make 22 under-picked modifier options a fair choice
+- **HOR-3517**: Amazon and Sorceress: make 21 under-picked modifier options a fair choice
+- **HOR-3518**: Assassin: make 13 under-picked modifier options a fair choice
+- **HOR-3519**: Barbarian, Druid and Necromancer: make 13 under-picked modifier options a fair choice
+- **HOR-3520**: Idea: let the leaderboard be viewed by class
+- **HOR-3523**: Hardcore mode: one life a hero, its own save and camp, and its own board (design)
+- **HOR-3525**: Balance: Subject: Balance feedback for [Map Name] (Melee character clear issue)
+- **HOR-3526**: Gear's +skills grow a spell's damage along D2's level brackets, not a straight line
+- **HOR-3529**: Terror's last wave: no chasing stragglers, and "left" only counts down
+- **HOR-3530**: Bug: the map was all black and hard to see *(dropped)*
+- **HOR-3532**: Hardcore 1/6: two saves, nothing shared, no codes
+- **HOR-3533**: Bug: gambled items sold for more than they cost, giving endless gold
+- **HOR-3536**: Strafe's Hail needs a new design to be a fair choice beside Bullseye *(dropped)*
+- **HOR-3537**: Hardcore 2/6: a death is for good, with everything on her
+- **HOR-3538**: Hardcore 3/6: the camp: the Dark Wanderer's switch, the night and the graves of the fallen
+- **HOR-3539**: Hardcore 4/6: graves beside the save
+- **HOR-3540**: Hardcore 5/6: the service sees every run's start and end, holds the dead, and keeps Hardcore's own boards
+- **HOR-3541**: Hardcore 6/6: Hardcore's boards and ladder in the camp's book and on the website
+- **HOR-3546**: Bug: the skill tree button did not work *(dropped)*
+- **HOR-3548**: Bug: the easiest Terror act could be rolled repeatedly *(dropped)*
+- **HOR-3549**: The mercenary's gear auras work, centred on him, as D2's do (Azurewrath's Sanctuary)
+- **HOR-3551**: Attract in a crowd: Lure lays its totem at the monster nearest the Necromancer, so it pulls the pack onto him
+- **HOR-3552**: Gear's skills: each proc rests 5 s, and charges run out for the run
+- **HOR-3565**: iPhone sound: silent with the ring switch on silent, and lost mid-run (entering Tristram, a waypoint taken with a controller)
+- **HOR-3566**: A charm's "+50 poison damage" puts about 400k on the character sheet's DPS
+- **HOR-3570**: Gear charges: CONTINUE refills spent charges, and the item box always shows them full
+- **HOR-3572**: A save carried back and forth between the desktop app and the website doesn't always load (different build numbers)
+- **HOR-3574**: Magic charms' floor names in orange, so they stand out from the other magic items
+- **HOR-3579**: Idea: upgrade uniques and sets with the best rolls from duplicates *(dropped)*
+- **HOR-3580**: Desktop on Windows: a re-extraction stops at renaming d2 to d2-old (EPERM) after HOR-3175's retries
+- **HOR-3581**: Bug: the mercenary's and other auras never reached the Necromancer's summons
+- **HOR-3582**: Ship D2 Survivors 20261026.4
+- **HOR-3585**: Idea: add more items and the Warlock class *(dropped)*
+- **HOR-3588**: Revive's raised monsters hold a phone tier's boss back, as Conversion's did
+- **HOR-3602**: Bug: summon images drew as blocks and revived monsters lost their life bonus *(duplicate)*
+- **HOR-3603**: Bug: monsters swarmed and killed the hero while the skill pick screen was left open *(dropped)*
+- **HOR-3606**: Bug: the Barbarian's Whirlwind animation looked wrong
+- **HOR-3607**: The hero's shadow draws solid black on the Canvas2D renderer (no WebGL)
+- **HOR-3608**: Report: unclear, closed without a finding
+- **HOR-3610**: Bug: a set sword showed much weaker combat numbers than a runeword sword
+- **HOR-3612**: Bug: other skills covered the menu, blocking the change of a form skill
+- **HOR-3621**: REPORT carries the last freed textures' call stacks when "addressModeU of null" fires, so the next report names the cause
+- **HOR-3623**: Bug: graphics looked strange
+- **HOR-3626**: Bug: a passive stopped gaining levels from items after a skill reset
+- **HOR-3640**: Bug: repeated number key presses at level-up drank potions by accident
+- **HOR-3642**: Idea: let the uniques tab search by item stats
+- **HOR-3652**: Bug: stray taps or button presses picked level-up cards by accident
+- **HOR-3658**: Bug: the Act V mercenary's war cry could not be seen working
+- **HOR-3659**: Flaky tests on batch/after: flee.test.ts fails about 1 run in 3 even alone; gearRest, actBossFreeze and skillMods' Shatter fail now and then
+- **HOR-3672**: The camp keeps the lighting on: Act I's daylight, the bonfire and torches glowing on the floor, the hero's own light
+- **HOR-3673**: Terror: a tier can't end, its last monsters unseen or fleeing, so the boss never comes (4 reports, 20261026.4 to 20261028.1)
+- **HOR-3680**: A save code drops a hero whose bank was copied from her run: bankAsStands keeps light, thief and charges, which the strict snapshot read refuses
+- **HOR-3701**: Bug: items dropped in the wrong cell in the inventory and stash on an iPhone browser
+- **HOR-3702**: Ship D2 Survivors 20261027.1
+- **HOR-3706**: Online and leaderboards: a check on how runs are played
+- **HOR-3711**: Gear procs: keep the 5 s rest only on the exploitable skills, revert the rest
+- **HOR-3713**: Right-clicking a charm moves it into the closed Charms window, so it seems to vanish (Gheed's Fortune)
+- **HOR-3727**: The software-rendering hint says "update its driver"; it should say to turn on the browser's hardware acceleration
+- **HOR-3731**: Set item drops in Hell favour pieces on elite bases: Tal Rasha's chest about 20 times as often as her amulet, against D2's weights
+- **HOR-3738**: Phones: the skill tree and panels are covered or cut off on small screens (upright tree tabs under the slot rows, so a Book of Skill can't be used; the loot filter held sideways; an elite's affix rows over the field)
+- **HOR-3743**: Refilling shrine refills life only, not mana or Energy Shield's mana (D2's refills both)
+- **HOR-3760**: Players who don't read English can't find the camp's way out: the waypoint cue is a line of English only (3 zh-TW reports on 20261027.1)
+- **HOR-3769**: Ship D2 Survivors 20261027.2
+- **HOR-3782**: The act's red portal takes the hero on contact, so a step or a tap meant for the floor's loot ends the act and leaves the finds behind
+- **HOR-3794**: The Cow tier's colour cycle has no in-game off switch (3 reports)
+- **HOR-3815**: Phones and tablets since 20261027.2: the stash's Uniques list won't scroll, a swipe picks up an item instead (HOR-3701's touch-action none)
+- **HOR-3821**: The Dark Wanderer walks sideways as he leaves between Softcore and Hardcore: his one east-facing walk is mirrored while he moves south-west
+- **HOR-3824**: Druid spirits: Oak Sage's and Heart of Wolverine's modifiers stop working once they evolve into Spirit of Barbs *(dropped)*
+- **HOR-3828**: Idea: swap a better copy of a unique into the uniques tab in one action *(duplicate)*
+- **HOR-3832**: The life orb turns green while the hero is poisoned, as D2's does
+- **HOR-3851**: Terror runs from builds older than the latest balance release stop counting; old tabs are told to reload
+- **HOR-3852**: Idea: a cube recipe to upgrade item bases *(duplicate)*
+- **HOR-3861**: Wipe the Terror runs older than 20261027.1 as the next release goes out, climbs kept
+- **HOR-3875**: Ship D2 Survivors 20261027.3
+- **HOR-3880**: Player wiki at d2survivors.example/wiki/: the whole game explained in plain words, built from the code
+- **HOR-3881**: Wiki 1: the /wiki/ shell, the page generator, and the Skills and Terror pages from the code
+- **HOR-3882**: Wiki: the release gate (wiki:stale, the ship step, smoke checks) and the artifacts pointing to the wiki
+- **HOR-3883**: Wiki: Getting started, A run, and Your hero (attributes, every stat, damage, afflictions, immunities)
+- **HOR-3884**: Wiki: the classes, every skill's scaling and exceptions, and the skill systems
+- **HOR-3885**: Wiki: items (rarities, drops, every unique and set, charms, stash, loot filter)
+- **HOR-3886**: Wiki: the camp and its people, quests, and mercenaries
+- **HOR-3887**: Wiki: monsters, difficulties and endgame (Nightmare, Hell, Hardcore, leaderboards), and the reference pages
+- **HOR-3890**: Website: monster and hero art fails to load ("no sheet", aborted, Failed to fetch), so monsters are missing or placeholders and waves or act bosses never come
+- **HOR-3892**: Idea: add sockets and runes *(duplicate)*
+- **HOR-3896**: Stash and collection quality of life: put every missing unique, set item and runeword in at once, swap a better twin, clear compare labels, rarity words in the search
+- **HOR-3898**: A Barbarian holding a dagger in each hand is drawn holding two axes
+- **HOR-3901**: Dexterity from Lam Esen's Tome doesn't raise shield block, where Dexterity from points and items does
+- **HOR-3904**: The Amazon's freezes skip an act boss's refreeze wait that every other freeze keeps
+- **HOR-3905**: Rewrite the leaderboard's unranked and standing messages: plain words, no "her" for the hero
+- **HOR-3906**: Online and leaderboards: a check on how runs are played
+- **HOR-3914**: Holy Freeze slows cold-immune monsters, where every other chill skips them
+- **HOR-3915**: '+skills don't raise the non-damage parts of skills that deal damage: the evolved armors' miss chance, Carrion Vine's healing, Solar Creeper's speed-up
+- **HOR-3916**: The Amazon's thrusts and the Barbarian's blows swing at monsters immune to them, and Taunt never calls out a physical immune
+- **HOR-3917**: Cold Arrow's arrows fly 1.1 s where Diablo II's fly 1.6 s: it's missing from D2_ARROW_FRAMES
+- **HOR-3918**: Vengeance is a fire skill here (D2's is cold), and its Salvation synergy line says Fire where it raises all three elements
+- **HOR-3919**: A resist aura from an item or the mercenary at or above the Paladin's own level zeroes the Maximum Resist from his own points
+- **HOR-3920**: Game text and code comments that say what the game no longer does (Weapon Block's claws, speed caps, Damage Taken, Grim Ward, Concentrate, others)
+- **HOR-3923**: Ship D2 Survivors 20261027.4
+- **HOR-3925**: Phones: a tap on the belt while a finger steers drinks nothing
+- **HOR-3928**: Hardcore's red "Hardcore" line shows only in the camp, not during a run *(dropped)*
+- **HOR-3938**: VIDEO OPTIONS' Skill Effects slider fades the hero's restart glow along with her skills
+- **HOR-3958**: Players can collect nearly every unique and set item in a few days, which cuts replayability *(dropped)*
+- **HOR-3966**: Terror Act III: a lone Council Member (Toorc Icefist) heals himself back every 5-8 s, so the last wave can't be cleared; D2's ZakarumHeal never heals the caster
+- **HOR-3968**: The Smith gets a unique's ×12 life where the quest bosses' ×3 was meant: about four times the intended life
+- **HOR-3973**: The new Desert Mercenary's Prayer pick bears no aura from his hire until level 41
+- **HOR-3974**: Korean game text gaps: Charsi's Dexterity rank box and Buy Back's "Sold by" stay English; the Cow Level and Charsi's ranks have two names each
+- **HOR-3978**: Bug: curses on the hero were not drawn over the hero, only in the debuff row
+- **HOR-3981**: Bug: desktop extraction stopped because the game install names no build *(duplicate)*
+
+## HOR-4000 to HOR-4999
+
+- **HOR-4011**: The HUD's clock: many summons' portraits run along the top into the clock and Terror's wave line, and a saved hero's run opens the clock at her whole time (121 min)
+- **HOR-4025**: Gear procs of skills that are passives here do nothing off their class or on the mercenary: Lava Gout's Enchant on a non-Sorceress, Medusa's Gaze's Lower Resist on the merc
+- **HOR-4044**: Death Sentry's corpse blast never grows with gear's +skills
+- **HOR-4051**: The site's header bar: one gold Play button, pages as plain links (Wiki, Ladder, FAQ), Discord and Ko-fi as icons, a menu on phones
+- **HOR-4052**: Review the landing page and the FAQ against today's game: fix what's out of date, wrong or missing
+- **HOR-4054**: Audit every leaderboard refusal rule for runs wrongly refused as not legit
+- **HOR-4056**: Monsters refill their life bar to full and suddenly hit about 10× harder (3 spectres in a Terror last wave; Council Members in Act III)
+- **HOR-4057**: Terror's "monsters left" still goes back up (130 → 150) after HOR-3529
+- **HOR-4058**: Gear procs' 5 s rest: Dracul's Life Tap is weaker than D2's for melee, while Spirit Ward's Fade proc isn't held at all
+- **HOR-4068**: Online and leaderboards: a check on how runs are played
+- **HOR-4071**: Players find Hell drops far more loot than Terror tiers 1-30, against HOR-972's "Terror drops twice Hell's items a minute" *(dropped)*
+- **HOR-4074**: Elemental attack skills (Fire Arrow, Cold Arrow…) roll no on-striking procs and no Life Stolen; Bone Prison's caged archers and casters keep shooting
+- **HOR-4080**: The game, the FAQ and the wiki call the hero "her" outside the leaderboard
+- **HOR-4106**: Leaderboard service throws a bare "Error" on some requests (1-48 an hour, since 27 Oct ~12:00 UTC), and Hardcore heroes get marked offline for good
+- **HOR-4109**: Griswold's Valor's cold absorb rolls 0 (set row has no par): its box reads "+0 Absorbs Cold Damage" and it absorbs nothing
+- **HOR-4117**: Leaderboard on a real database (SQLite), updates with no downtime, and Hardcore calls that never give up
+- **HOR-4126**: Ship D2 Survivors 20261028.1
+- **HOR-4131**: Website: a player's save came back empty after the update corner's reload (28.1, Windows Chrome, not reproduced)
+- **HOR-4132**: Find a player by hero name on the website's leaderboard and in the camp's book
+- **HOR-4136**: Bug: a base skill gave its evolved form only a level 1 synergy
+- **HOR-4138**: Assassin's claw and kick skills skip physical-immune monsters even when a charge's lightning would hurt them, so a Terror wave of them can't be finished
+- **HOR-4139**: Akara's re-draft lets you banish an evolution card, but the ban ends with the re-draft and the run's first chest evolves the skill anyway
+- **HOR-4141**: The desktop app won't update to 20261028.1 for one player, even with the firewall off *(dropped)*
+- **HOR-4145**: Leaderboard statistics crash once one class has about 120k runs in 90 days (a spread overflows the stack); Amazon is at 82k
+- **HOR-4147**: Bug: monsters stopped spawning *(duplicate)*
+- **HOR-4151**: Bug: two skill evolutions showed less damage than the step before
+- **HOR-4161**: Deadly Strike and critical strikes double a hit's elemental damage, spells and summons too; D2's double only an attack's physical damage
+- **HOR-4164**: Casters survive from Normal to Terror: an Energy Shield that lasts, and a Necromancer who can sustain
+- **HOR-4165**: Off-meta skills get a damage share sized from the live boards, so each class has a second build from Nightmare to Terror *(dropped)*
+- **HOR-4166**: Faster Cast Rate past 200 counts at half, up to 250 (the FCR study's option C)
+- **HOR-4167**: Lightning Enchanted causes a third of Hardcore deaths, Rakanishu's bolts 290 at hero level 14-17
+- **HOR-4168**: A continued run's pace sends the hero's career seconds, so the leaderboard's kills a minute reads about 27 for every class
+- **HOR-4173**: An Enchanted, Stone Skin or Mana Burn elite adds its bonus to an element it's already immune to, out of reach of −% to Enemy Resistance
+- **HOR-4185**: Bug: no sound and the pause would not lift *(duplicate)*
+- **HOR-4195**: Casters' damage grows with their gear and skill levels: +skills worth more for spells, more base damage for the skills that fall behind
+- **HOR-4210**: Dragon Flight deals a thirteenth of the Dragon Tail it evolves from in a pack
+- **HOR-4216**: Idea: let stash search find items by rarity such as set *(duplicate)*
+- **HOR-4230**: After a WebGL display loss mid-run the game doesn't come back right: black screen, garbled field or no pause menu (Android and iPhone Chrome, one Mac)
+- **HOR-4233**: Bug: item comparison put the new and collected copies in an inconsistent order *(duplicate)*
+- **HOR-4244**: Ship D2 Survivors 20261028.2
+- **HOR-4246**: The game retries Hardcore check-ins, acts and check-outs until the service answers
+- **HOR-4252**: Bug: sound stopped working and re-extracting did not help *(dropped)*
+- **HOR-4271**: Bug: the mana globe sometimes showed empty when full *(duplicate)*
+- **HOR-4274**: Desktop app since 20261028.2: no runewords drop, and the Uniques tab shows every runeword on one base
+- **HOR-4275**: Phones at a browser zoom below 100% draw the game at half resolution, and players can't find how to undo it *(dropped)*
+- **HOR-4276**: Bug: desktop extraction stopped on an unsupported old game data layout *(duplicate)*
+- **HOR-4281**: Bug: a runeword's life per level line showed zero *(duplicate)*
+- **HOR-4296**: Bug: a runeword's life per level bonus gave nothing at the top level *(duplicate)*
+- **HOR-4304**: Idea: a background colour behind item names *(dropped)*
+- **HOR-4305**: Fortitude's life a level and Leaf's defense a level roll 0: runeword per-level lines with no par
+- **HOR-4306**: Terror tiers 1 to 150 held by one run's worth of impossible damage (cheated runs)
+- **HOR-4307**: Phones on 20261028.2: the hero won't move, or moves only diagonally (Android and iPhone) *(dropped)*
+- **HOR-4318**: Idea: rework sockets so options can be bought from Charsi *(dropped)*
+- **HOR-4320**: Idea: show the actual chance for Find Item *(dropped)*
+- **HOR-4323**: Idea: add the Horadric codex to the loot filter
+- **HOR-4331**: Idea: require a click on the exit portal to avoid leaving by accident *(duplicate)*
+- **HOR-4340**: Bug: two poison skills gave each other only a level 1 synergy
+- **HOR-4341**: Bug: a runeword's enhanced damage was wrong
+- **HOR-4342**: Bug: a runeword did not give life by character level *(duplicate)*
+- **HOR-4345**: Bug: picked up and auto-sold gold was not counted
+- **HOR-4346**: Bug: rejuvenation potions and refilling shrines did not restore mana
+- **HOR-4348**: Bug: a runeword's life bonus was not applied *(duplicate)*
+- **HOR-4352**: Bug: a ring showed zero life on a level 99 hero
+- **HOR-4399**: Bug: held items landed away from the cursor on an old browser with screen scaling
+- **HOR-4414**: Ship D2 Survivors 20261029.1
+- **HOR-4429**: Add the Warlock for players whose files are D2R's
+- **HOR-4432**: Bug: desktop extraction stopped because no runewords could be read
+- **HOR-4434**: Runewords pile onto one or two bases: players see nearly every weapon runeword on a poleaxe
+- **HOR-4437**: Bug: the skill reset rarely offered the plus to a skill tree again
+- **HOR-4450**: Wiki: a Runewords page with every runeword and how they drop
+- **HOR-4451**: A high-end runeword drops on a weak base: the rarer the runeword, the better its base should be
+- **HOR-4454**: Holy Fire, Holy Freeze and Holy Shock from gear or the mercenary only pulse: they add none of their damage to the hero's attacks (Dream's Holy Shock)
+- **HOR-4455**: Idea: give runewords their own loot filter rule so varied bases aren't auto-sold
+- **HOR-4479**: The mercenary's gear procs of Fade, Bone Armor, Cyclone Armor and Slow Missiles cast nothing from him (Treachery on the merc)
+- **HOR-4484**: Bug: a Druid's fire spells dropped a powerful desktop to a few frames a second
+- **HOR-4485**: Bug: the Druid's fire skills caused the severe lag *(duplicate)*
+- **HOR-4486**: Idea: add a full screen switch to options so players can return to a window
+- **HOR-4487**: Online and leaderboards: a check on how runs are played
+- **HOR-4490**: Leaderboard since 20261029.1: desktop players' runs refused as not legit (422), every run for one of them
+- **HOR-4497**: Idea: make the Druid's Hurricane more visible
+- **HOR-4502**: Bug: damage went down with elemental charms in the charm window
+- **HOR-4503**: A mercenary's kills roll their drops with his Magic Find alone and his class: D2 adds the hero's MF and the class stays hers
+- **HOR-4522**: Ship D2 Survivors 20261029.2
+- **HOR-4523**: Bug: the mercenary hiring list ran off screen with many mercenaries
+- **HOR-4537**: Gear's "+X to ‹skill›" gives the hero her own class's skill even when she hasn't learned it, as D2's does (Trang-Oul's Fire Ball on a Sorceress)
+- **HOR-4538**: Werewolf and Werebear from gear turn the hero back at once: Wolfhowl's Barbarian claws but is never a wolf, with none of its life
+- **HOR-4539**: The skills gear casts stand on the skill strip, where the player rests them; gear's Teleport carries a non-Sorceress to the pack
+- **HOR-4544**: Idea: add sockets, runes, jewels and class shapeshift items *(dropped)*
+- **HOR-4598**: The wiki is checked only at release: ask about it in the ticket's commit, and catch rules in code no page covers
+- **HOR-4615**: Website on Android, 20261029.2: the shared stash tabs found empty after a reload or a hero switch (3 reports in an hour)
+- **HOR-4616**: Desktop since 20261029.2: players can't get into the red portal after an act or a Terror tier (2 reports, keyboard steering)
+- **HOR-4617**: Terror: Ghostly champions barely take damage from a physical Barbarian, so the tier stalls (Throne of Destruction, Terror 14) *(open)*
+- **HOR-4631**: Online and leaderboards: a check on how runs are played
+- **HOR-4639**: Bug: the loot filter sold a copy whose only gain was a higher proc or charge level
+- **HOR-4644**: Dual wielding counts each weapon's attack stats for its own hand's blows, as D2 does
+- **HOR-4646**: Idea: show the golden glow near the campfire
+- **HOR-4659**: Ship D2 Survivors 20261029.3
+- **HOR-4663**: Sockets and jewels: a stackable socketing item that drops, jewels in sockets, and caster jewel rows
+- **HOR-4670**: Bug: items showed names instead of art in an iPhone browser
+- **HOR-4672**: Summon portraits push the skill strip under the run timer
+- **HOR-4673**: Hardcore hero marked "Your runs don't rank" (started offline) while Send my runs was always on, 6 runs waiting to be sent
+- **HOR-4692**: Ship D2 Survivors 20261029.4
+- **HOR-4717**: Bug: restarting a difficulty kept or wiped skills unexpectedly after a re-draft
+- **HOR-4727**: Bug: the bottom-left skill could not be changed because the menu covered it
+- **HOR-4730**: Ladder: after a Hardcore hero dies, the save's other heroes' runs go unverified (items) when they wear gear the dead hero found in Terror
+- **HOR-4732**: Bug: the skill effects slider did not dim the light skills cast on the floor
+- **HOR-4733**: Bug: returning from Tristram rebuilt Act I and lost the loot on the floor
+- **HOR-4744**: Bug: worn items' vendor price reduction had no effect
+- **HOR-4760**: Bug: a leaderboard player page showed one fewer run than its count
+- **HOR-4770**: Bug: a super unique kept fleeing and healing so the run could not be finished
+- **HOR-4792**: Another class's oskill on an evolution casts at level 1 whatever its +N: Trang-Oul's +18 Fire Ball, +13 Fire Wall, +10 Meteor are all level 1 on a Barbarian or Necromancer
+- **HOR-4794**: The balance check's heroes play the builds the leaderboard's players play
+- **HOR-4797**: Online and leaderboards: a check on how runs are played
+- **HOR-4800**: The stash's Collect button lies over the three blank sockets and their frames show around it
+- **HOR-4801**: Website run page prints the mercenary's Charsi wares with raw decimals (+104.12326318636997% life)
+- **HOR-4804**: Bug: a Paladin runs after elites alone and leaves the small monsters *(open)*
+- **HOR-4810**: Bug: moved saves flagged real items as not legitimate between game data versions
+- **HOR-4823**: Prototype D2S's horde as a Diablo II 1.14d code mod, measured on Windows
+- **HOR-4824**: Bug: a banished evolution came back after several runs *(duplicate)*
+- **HOR-4831**: A leaderboard harness: a change to the game or the service never refuses or flags a legit player's runs
+- **HOR-4848**: Akara's re-draft frees the modifier on an evolved skill's base, so Revive loses Raise Skeleton's option (3 reports)
+- **HOR-4849**: An evolution banished in Akara's re-draft ends at the next Baal, so the skill evolves anyway (Iron Golem into Fire Golem)
+- **HOR-4876**: Gear's Knockback parts from D2's: push length by direction, chance by size flags, monsters D2 never knocks back
+- **HOR-4878**: Loot filter: CHARMS at PICK UP still lets MAGIC ITEMS' SELL sell a magic charm, and nothing says only KEEP protects it
+- **HOR-4883**: Ship D2 Survivors 20261030.1
+- **HOR-4893**: Idea: play D2's rune drop sound when a runeword drops
+- **HOR-4909**: Bug: the keep better filter overrode the keep setting and sold unique jewelry
+- **HOR-4915**: Light the field as D2 does: braziers, torches, shrines, monsters and uniques light the floor, and each area takes its levels.txt ambient
+- **HOR-4916**: Weather as D2's: rain in Acts I and III, snow in Act V, on D2's storm cycle, with splashes and the rain loop
+- **HOR-4917**: Floor as D2 builds it: one ground per area and lvlsub.txt's stamps (puddles, tree stands, stones, dunes) instead of tile-by-tile noise
+- **HOR-4918**: Act I's dirt paths: D2's paths joining the preset rooms across the field, with its dirt-edge tiles
+- **HOR-4919**: Day and night outdoors on D2's clock and colours, the deepest night no darker than D2's dusk
+- **HOR-4921**: Bug: runewords on class bases lacked the base's built-in class bonuses
+- **HOR-4922**: Dropped runewords show only their runes' lines, none of the runeword's own (Faith, Bone, Spirit)
+- **HOR-4924**: Closing Charsi's window with Esc at an act's end sends the hero through the red portal, though he stands still and away from it
+- **HOR-4925**: Android phone: no way to change a skill's modifier (or evolution) in the skill tree, though desktop can *(dropped)*
+- **HOR-4926**: Phones: a pinch zoom on the level-up cards stays after the pick, the page zoomed until Charsi or the next level-up
+- **HOR-4928**: Worldstone shards are too easy to miss on the field: same shape, a stronger glow or outline
+- **HOR-4931**: Ctrl-click a stat's "+" to spend 5 points (and the pad's X), so a respec doesn't take 400 clicks
+- **HOR-4932**: Energy Shield's mana ignores gear's Regenerate Mana, mana leech and Mana After Each Kill: only Warmth speeds its 120 s refill
+- **HOR-4942**: Class balance is off: Terror's flat class multipliers (up to 3.2×) paper over weak skills, and how high a class climbs follows its survival, not its damage
+- **HOR-4947**: Positional sound as D2's: each sound panned and faded by distance, and full voices keep the nearest and most important
+- **HOR-4948**: The world's sounds as D2's: monster idle sounds, fire and flies near braziers, swarms' hum and the Fallen's flee scream
+- **HOR-4949**: Music and night ambience by area as D2's: the Catacombs', the Tomb's, Kurast's and the other areas' own tracks
+- **HOR-4950**: The hero's footsteps by ground as D2's: dirt, stone, sand, snow and wood
+- **HOR-4951**: Elemental hit effects as D2's: fire, ice, lightning and crushing-blow bursts on monsters that flinch or die, and burning monsters on fire
+- **HOR-4952**: Blood as D2's: monsters bleed short sprays as they're hit, red or green by monstats2, and leave no stains
+- **HOR-4953**: Shattering as D2's: monsters killed while chilled can burst into ice, their corpse kept for the Necromancer
+- **HOR-4954**: Monsters' own deaths as D2's: Undead Fetishes' bones, Doom Knights' fire, will-o'-wisps, frog demons bursting, vultures' feathers
+- **HOR-4955**: A dead monster's drops spread to free spots round its body, as D2's, rather than piling on fixed offsets
+- **HOR-4956**: Preset rooms carry D2's objects: the burning cottage's fires, the Fallen camps' torches and flies, Kurast's hut torches, the mesa's braziers, Act V's swinging heads
+- **HOR-4957**: Critters as D2's: rats scatter from rat nests and small spiders from cocoons and evil urns as they open
+- **HOR-4958**: Chests on the field as D2's: each act's outdoor chests kicked open for their Act N Chest drop
+- **HOR-4959**: Wells as D2's: Act III's and Act V's wells restore half your life and mana and cure poison, freezing and curses
+- **HOR-4970**: Bug: a runeword's war cries were never used by a Druid *(dropped)*
+- **HOR-4975**: Idea: make the boss marker on the map easier to see
+- **HOR-4997**: Bug: a Barbarian stayed in werewolf form after removing the helm
+
+## HOR-5000 to HOR-5999
+
+- **HOR-5011**: Port D2 Survivors to a Diablo II 1.14d code mod, on the owner's Windows PC *(dropped)*
+- **HOR-5017**: Bug: item tooltips covered the character sheet's change preview
+- **HOR-5022**: Sound muted with M stays muted in later sessions and nothing on screen says so: players report "no sound" *(open)*
+- **HOR-5023**: Ship D2 Survivors 20261030.2
+- **HOR-5036**: Bug: the long news section lagged while scrolling
+- **HOR-5037**: Idea: open the inventory with the controller cursor away from equipped gear to avoid selling it
+- **HOR-5041**: Bug: an Amazon casting war cries from a weapon used Barbarian voice sounds
+- **HOR-5051**: Since 20261030.2: a well left behind in the last area draws as a black square once that area's art is freed (Act III jungle and marsh, Act V snowfields)
+- **HOR-5052**: Bug: stone crosses in Act I were generated overlapping in clumps
+- **HOR-5083**: Bug: the monster life bar covered the Terror information on a tablet
+- **HOR-5084**: The harness bot fights melee builds from the horde's edge, so the depth test undercounts melee Paladins and Barbarians
+- **HOR-5085**: Cyclone Armor gives resistance where D2's absorbs elemental damage, and the Druid's casters die 2-5× as often as the median build
+- **HOR-5086**: The Amazon has no survival that keeps up in Terror: the Javazon dies 4× as often as the median build
+- **HOR-5087**: Vengeance auto-casts at the toughest monster in reach, so the Avenger kills at 0.09-0.27× the median build
+- **HOR-5088**: Blade Fury and Poison Nova fall behind as Terror's monsters grow: fixed numbers against life ×6.7 by T60
+- **HOR-5089**: Monsters' blows ignore the hero's Defense: there's no attack rating roll as D2 has
+- **HOR-5103**: Four archetypes on fixed numbers fall to half the median build by T60: Hammerdin, Zealot, Frenzy, Trapsin
+- **HOR-5104**: The Martial Arts Assassin dies 3× the median build once she wades in, and Life Stolen doesn't fix it as it does the Paladin's and the Barbarian's
+- **HOR-5115**: Bug: monsters sometimes drew as circles
+- **HOR-5117**: The Trapsin falls to half the median build by T60: her sentries' bolts are fixed numbers and Death Sentry's corpses take no /players
+- **HOR-5118**: Bug: a unique that is always ethereal in D2 dropped non-ethereal
+- **HOR-5125**: Bug: Trang-Oul's gloves lacked their +25% poison skill damage
+- **HOR-5138**: A Resurrect leaves monster missiles in flight: she dies again as she stands
+- **HOR-5139**: A Resurrect keeps the poison, curses and chill that killed her, so she dies again in seconds
+- **HOR-5141**: After a Resurrect she stands at half life in the same fight: most out-of-band deaths are the ones that follow *(open)*
+- **HOR-5146**: A melee Paladin blocks a fifth of the blows a D2 Zealot does: AUTO STATS and the ladder's hero put nothing in Dexterity *(open)*
+- **HOR-5151**: The Whirlwind Barbarian trails the Frenzy one by its weapon: the Grandfather where Frenzy holds two axes, and Whirlwind does a sixth of its damage *(open)*
+- **HOR-5166**: Bug: unbearable lag with the Sorceress *(duplicate)*
+- **HOR-5167**: The Ancients walk off the Arreat Summit when left unhurt for a minute, so Rite of Passage can't be completed
+- **HOR-5196**: Gear and mercenary auras strike within ~40% of D2's radius: Infinity's Conviction, Dragon's Holy Fire and Dream's Holy Shock barely reach past melee
+- **HOR-5200**: Monsters never attack summons, so skeletons, golems, wolves, shadows and the Valkyrie never take hits off the hero
+- **HOR-5201**: Bone Armor is a small 50% share of any hit, where D2's absorbs physical damage up to its pool
+- **HOR-5212**: The Assassin's shadows have a flat 140-700 life, where D2's take monstats life at her level
+- **HOR-5213**: Fade doesn't shorten the curses on her, as D2's curse resistance does
+- **HOR-5216**: Mind Blast never converts monsters, as D2's does *(open)*
+- **HOR-5220**: The Paladin's own auras and the Desert Mercenary's reach D2's radius
+- **HOR-5223**: Stamina becomes life regeneration: Increased Stamina and every stamina affix on items and charms, where Increased Stamina gave +73% life
+- **HOR-5238**: Bug: the mana globe drew empty while mana was full
+- **HOR-5245**: Terror: the pay climbs with the tier, not the affixes (+3% MF and gold a tier to 40, +2% after, no cap), plus more items a tier
+- **HOR-5249**: Every class's damage skills and synergies against D2's: the builds with low kills, and builds carried by one or two skills
+- **HOR-5250**: The Sorceress and the Amazon die to one elemental missile on ~2,100-2,400 life at depth: a D2 answer that leaves Energy's damage alone
+- **HOR-5255**: The Amazon's, Barbarian's and Paladin's synergies count a level as one D2 point, a fifth of D2's *(open)*
+- **HOR-5256**: The Assassin's charge releases grow with gear's +skills by her claw blow's curve, not D2's skill columns
+- **HOR-5257**: Shock Wave carries Maul's whole weapon blow, where D2's is its own small physical hit: 70% of a deep Druid's damage *(open)*
+- **HOR-5258**: Hydra recharges in 4.2 s where D2's 1.6 s keeps six standing, and Frozen Orb's shards reach half of D2's
+- **HOR-5259**: The Necromancer's golems miss Hell's damage columns, and Corpse Explosion's reach and pace differ from D2's both ways
+- **HOR-5261**: Skills from items give only that skill at the item's level, never our evolved version or its extras (Wisp Projector's +125% Life and every other case)
+- **HOR-5265**: The Sorceress dies with her Energy Shield dry: D2's mana potions, which keep it up, aren't in the game
+- **HOR-5266**: The live wall test plays heroes without Cain's gifts or their mercenary, so it understates their resistances and life
+- **HOR-5268**: The leaderboard record keeps no Cain's gifts: the wall test has to assume every quest's reward
+- **HOR-5271**: Bug: the game was lagging *(duplicate)*
+- **HOR-5272**: Idea: choose pickup or sell for each unique, set and runeword
+- **HOR-5288**: Bug: the portal back from Tristram appeared somewhere unreachable *(dropped)*
+- **HOR-5297**: Monsters drop healing and mana potions as in D2, at a modest rate; Akara sells mana potions
+- **HOR-5308**: Bug: Static Field could kill monsters instead of leaving them at one life
+- **HOR-5311**: Bug: a hero entered the training ground with no skills after a reset
+- **HOR-5317**: Bug: a shop item was untranslated when stat ranges were shown
+- **HOR-5324**: The Paladin kills far slower than his live players: find what costs him beyond the removed multiplier
+- **HOR-5342**: Energy at 2% spell damage a point, and Revive at Diablo II's strength
+- **HOR-5354**: The Assassin's Fists of Fire, Claws of Thunder and Blades of Ice at Phoenix Strike's pace; her Shadow takes her Energy
+- **HOR-5357**: Online and leaderboards: a check on how runs are played
+- **HOR-5391**: Bug: equipping elemental damage charms gave negative damage *(open)*
+- **HOR-5407**: Energy's spell damage by class: the Necromancer 1.5% a point, every other class 1%
+- **HOR-5412**: The second builds at D2's: the Assassin's sentries fire all their shots, Poison Nova reaches D2's 302 px
+- **HOR-5422**: Cold takes each monster as D2's monstats ColdEffect says: chill's slow, freeze and Holy Freeze
+- **HOR-5451**: Bug: sending a charm to the charm stash opened another hero's charms
+- **HOR-5460**: Gear's Spirit of Barbs (Wisp Projector) returns thorns as D2's: 110% at level 7, melee blows only, onto the striker
+- **HOR-5461**: Iron Maiden returns the blow bare, as D2's: no Necromancer magic power on top
+- **HOR-5463**: Bug: with a claw runeword the Assassin's flying kick often failed to launch
+- **HOR-5474**: Bug: desktop extraction stopped with an extractor error code
+- **HOR-5485**: Bug: runs were marked as from an edited save though nothing was edited
+- **HOR-5511**: REPORT form: a contact typed as its hint reads it, "@name (X)", is refused and the report won't send
+- **HOR-5547**: Bug: frame rate fell to about two a second *(duplicate)*
+- **HOR-5551**: Bug: gambling rolled only a couple of unique shields and limited weapon types *(duplicate)*
+- **HOR-5560**: Charms window opened at a vendor (right-click a charm, then H) leaves the store panel over the character and mercenary screens in later runs
+- **HOR-5561**: Gheed's gamble offers only the top base tier the hero's level reaches (all elite late), so normal and exceptional bases and their uniques can't be gambled
+- **HOR-5562**: Review the gamble: can every base, unique and set item be gambled, as in D2?
+- **HOR-5564**: Ship D2 Survivors 20261101.1
+- **HOR-5581**: Since 20261101.1, a Terror tier's ninth wave gains elites faster than they fall, so the boss never comes and the tier times out *(open)*
+- **HOR-5594**: Bug: elemental damage charms lowered damage *(duplicate)*
+- **HOR-5627**: Terror's Magic Find past tier 40: +1% a tier instead of +2%, and review drop rates at deep tiers
+- **HOR-5632**: Bug: a unique axe always came both ethereal and indestructible *(duplicate)*
+- **HOR-5633**: Bug: one bad browser backup record stopped all later backups
+- **HOR-5649**: Bug: potions bought from Akara did not appear in the belt of a continued run
+- **HOR-5654**: After 20261101.1 the Assassin, Sorceress and Druid clear Terror tiers slowest and die most at depth; most of the boards' top-100 gap is tiers carried over *(dropped)*
+- **HOR-5655**: Bug: a fallen Valkyrie did not return until all three had died
+- **HOR-5670**: Weapon swap: a second weapon set, one key toggles which set the autocast uses
+- **HOR-5672**: Options: a KEYBOARD page that shows every key and rebinds it, with W free for weapon swap
+- **HOR-5676**: Gold overflows at deep Terror tiers (billions banked); measure, cut the ramp past tier 40, keep the ranks check true
+- **HOR-5679**: Bug: the Magic Absorb line showed no number
+- **HOR-5682**: Only the Druid and the Assassin can be played: five classes' hero art missing after extraction, and the game blames Lord of Destruction's files
+- **HOR-5694**: Bug: closing the inventory could delete the item held on the cursor
+- **HOR-5702**: Hosted files' end: a page that says so, invites players to their own files, and downloads their save; no game without own files
+- **HOR-5711**: Bug: desktop extraction stopped when one audio file went missing
+- **HOR-5712**: Ship D2 Survivors: the next build (batch/next, 2 Nov)
+- **HOR-5713**: Bug: a banished golem evolution still appeared in a continued Terror run
+- **HOR-5721**: Bug: a gamepad still drove the game while another window had focus
+- **HOR-5729**: Bug: a converted monster lingered unseen and kept being attacked
+- **HOR-5734**: A gear charge's passive (Sanctuary's Slow Missiles) shows nowhere while it runs, so players read it as never cast *(dropped)*
+- **HOR-5756**: Idea: search the collection and the stash together
+- **HOR-5758**: Bug: holding the show items button near the merchant opened the shop by accident
+- **HOR-5775**: Bug: the portal blinked when many Blessed Hammers flew near it
+- **HOR-5776**: Gear can drop inside a well's floor circle, where the hero is kept out and can't pick it up
+- **HOR-5777**: Website on phones: no full-screen switch, so Android's browser bars take part of a landscape screen (only Add to Home Screen gives full screen) *(dropped)*
+- **HOR-5781**: Refused old runs hold a player's new runs back in the leaderboard queue (one had 40 "waiting to be sent", nothing stored since 1 Nov)
+- **HOR-5790**: Terror tiers: the boss waits forever on elites immune to everything the hero can kill with, because Static Field's floored lightning counts as hurting them *(duplicate)*
+- **HOR-5811**: Wisp Projector gives only one of its three spirits: its Oak Sage, Heart of Wolverine and Spirit of Barbs should all apply
+- **HOR-5812**: Bug: swapping weapons while viewing another hero showed the viewer's own gear
+- **HOR-5825**: Bug: the interface drew nearly transparent in one browser
+- **HOR-5829**: Auras from the mercenary show no overlay on the hero, and revived monsters show no aura and keep their own colours *(open)*
+- **HOR-5832**: Percent max life bonuses leave gear's +Life out of their base, where D2 counts it (Battle Orders gives a third of its text)
+- **HOR-5845**: Weapon swap: Call to Arms' Battle Orders lasts 13 s, so it's gone right after swapping back
+- **HOR-5849**: Online and leaderboards: a check on how runs are played
+- **HOR-5851**: Bug: the weapon swap key did nothing with the stash or vendor open
+- **HOR-5875**: Bug: the game was lagging *(duplicate)*
+- **HOR-5878**: Class bases never roll D2's StaffMods (+1-3 to single class skills), so runewords on barb helms have none
+- **HOR-5884**: Item skills: the calls left after HOR-5261 (passive and base-skill "+N" lines at D2's level, and 10 smaller ones)
+- **HOR-5885**: Players who AFK lose a cleared Terror tier's loot when the portal's 90-second backstop takes the hero away *(dropped)*
+- **HOR-5887**: Players find Charsi's Imbue not worth its price: they ask for a unique instead of a rare
+- **HOR-5890**: Bug: art that failed to load at start stayed a placeholder for good
+- **HOR-5891**: Extra pages on the character screen for the stats it doesn't show, as PlugY's are (MF, GF, FCR/FHR breakpoints, resists before the cap)
+- **HOR-5894**: A fan project offers its seven translations (Chinese ×2, Japanese, German, French, Russian, Polish) for the game's Language option, and to keep them updated *(open)*
+- **HOR-5895**: Online and leaderboards: a check on how runs are played
+- **HOR-5902**: Terror's monster hits outgrow D2's defensive caps: release the caps to fixed Terror numbers, the same hero at every tier
+- **HOR-5904**: Bug: the not collected line shared set item green and read as a set bonus
+- **HOR-5909**: Bug: the Cow Level portal was lost when Act I ended
+- **HOR-5910**: Bug: the six evolutions quest was effectively broken for Barbarians
+- **HOR-5930**: The hero's life reads NaN (Life: NaN / 3669) on a bow Amazon whose only leech is Marrowwalk's Life Tap
+- **HOR-5935**: Gear's Fires Explosive Arrows blasts on every hit of every bow skill: D2 changes only the plain attack's arrow (Blood Raven's Charge)
+- **HOR-5936**: Bug: an off-centre flight throttle steered the hero and controllers couldn't be disabled
+- **HOR-5951**: Automation, phase 0: the foundations (control panel, labels, guard tool, a one-screen Now)
+- **HOR-5970**: The leaderboard is Terror only: Normal, Nightmare and Hell runs stop being sent, and the stored ones are deleted
+- **HOR-5971**: Terror runs send gear checkpoints during the run
+- **HOR-5972**: Bug: dropped ethereal items showed no ethereal cue or colour
+- **HOR-5978**: Sorceress's skills stop casting mid-run (Secret Cow Level, Terror 1, desktop) *(open)*
+- **HOR-5980**: Bug: curses triggered by gear seemed never to fire or show
+- **HOR-5986**: Gear's Teleport (Enigma) on a non-Sorceress sits unused for seconds after its cooldown, though packs are in range *(open)*
+- **HOR-5988**: Fortitude's Chilling Armor proc: no buff shows on the hero when struck (Barbarian, 20261102.2) *(open)*
+- **HOR-5992**: Online and leaderboards: a check on how runs are played
+- **HOR-5997**: Bug: the browser game grew choppy until the window was resized *(dropped)*
+
+## HOR-6000 to HOR-6999
+
+- **HOR-6010**: Three ways a legit run never reaches the leaderboard: a long outage spends its tries, Hardcore calls wait after a reload, a death overtakes a held clear
+- **HOR-6012**: Bug: no way back out of the settings screen on a phone
+- **HOR-6013**: A device clock put back a few minutes mid-session leaves the next clear unverified `date`, and every later clear `gap+date`
+- **HOR-6019**: Bug: the phone weapon swap button covered the mercenary portrait and stash
+- **HOR-6025**: Bug: the stash collect button made an equipped weapon disappear
+- **HOR-6026**: Bug: no Terror run could be started after beating Hell
+- **HOR-6031**: Bug: a runeword's Battle Orders raised life but not mana
+- **HOR-6035**: Desktop setup: the extraction stops at Gear on a D2R whose data files are cut short or missing (Korean, 3 reports) *(open)*
+- **HOR-6054**: Online and leaderboards: a check on how runs are played
+- **HOR-6055**: START OVER leaves the leaderboard queue behind: the old save's waiting and refused runs survive the wipe
+- **HOR-6062**: Automation: a backlog sweep station, so the ~150 older player symptoms get proven, built, closed or asked about
+- **HOR-6066**: tests/charge.test.ts fails about 1 run in 3: the Claw Viper's SerpentCharge strike lands no hit
+- **HOR-6069**: Bug: windows stayed small after rotating a phone
+- **HOR-6075**: Bug: the iPhone browser killed the page during long Terror runs
+- **HOR-6100**: Ship D2 Survivors 20261103.1
+- **HOR-6101**: Flaky test: evolutionBanHolds' save-code case fails about 1 run in 15 (its fake world has no treeSkills)
+- **HOR-6103**: Desktop diagnostics: carry the monster catalog's size per act, so a broken extraction shows in a report *(dropped)*
+- **HOR-6104**: batch/next: docs.test and leaderboardChecks fail, two docs point to HOR-5971's changelog fragment, folded by release 20261103.1
+- **HOR-6109**: Bug: frame rate gradually dropped until the window was resized *(duplicate)*
+- **HOR-6117**: The "monsters left" count falls slower than Kills rises, and stays far above what's on screen (Terror) *(open)*
+- **HOR-6121**: Charged Strike's tooltip says 7 bolts but "2 hits a cast": can several bolts strike one boss, as in D2?
+- **HOR-6125**: Wiki: list every jewel affix in Items' "Sockets and jewels" section
+- **HOR-6127**: Gear auras stop at D2 level 20: the same aura from two items (Phoenix + Phoenix, two Dooms) loses what D2 gives past 20
+- **HOR-6129**: Bug: dragging inside the charm window showed green where red was expected
+- **HOR-6135**: Hellfire Torch, Annihilus and the Standard of Heroes as items, with the chase ledger on the leaderboard
+- **HOR-6137**: Replace a socketed jewel with another: put the jewel down on the socket to swap
+- **HOR-6139**: Bug: a bow's Amplify Damage seemed not to work
+- **HOR-6142**: Right-clicking a jewel wears it in a hidden slot: its stats count, and it vanishes on reload
+- **HOR-6143**: Shift-click in the inventory sells even at the stash; a player expected it to go to the Collection (Ctrl-click does) *(open)*
+- **HOR-6144**: Lost item: a Bul-Kathos ring vanished after the Uniques tab took it (desktop, .1) *(open)*
+- **HOR-6148**: Ship D2 Survivors 20261103.2
+- **HOR-6149**: Bug: the Amazon's Decoy was drawn without gear
+- **HOR-6150**: Bug: the Amazon's Decoy received no auras or buffs
+- **HOR-6157**: Keys and organs: the Countess, the Summoner and Nihlathak drop D2's keys in Terror tiers, kept as counts
+- **HOR-6161**: Bug: a ring's summoned spirit raised life but not damage
+- **HOR-6166**: Sorceress can't take Telekinesis; her Hydra spends its time re-summoning without much attack *(open)*
+- **HOR-6174**: Jewels on the floor get an automap mark, as charms do
+- **HOR-6175**: Bug: moving items by touch on Android dropped them wrongly and lost materials
+- **HOR-6176**: Pandemonium offers: a set of the three keys turns a Terror offer into Matron's Den, the Forgotten Sands or the Furnace of Pain
+- **HOR-6177**: Taller stash tabs: more rows on every tab, existing items kept where they lie
+- **HOR-6178**: Bug: every desktop Terror run was rejected by the leaderboard over the build label
+- **HOR-6180**: Idea: upgrade uniques through cube recipes as in D2 *(duplicate)*
+- **HOR-6181**: Bug: a runeword item claimed four sockets but showed none
+- **HOR-6185**: Uber Tristram: a Horn, an Eye and a Brain turn a Terror offer into the three Prime Evils' fight, which drops the Hellfire Torch
+- **HOR-6187**: Bug: hidden magic items' filter still let jewels and charms through
+- **HOR-6202**: Measure the ubers before their release: the key rate, the uber fights and the Hellfire Torch
+- **HOR-6211**: Balance: runewords did not drop on the base types players want *(open)*
+- **HOR-6212**: Bug: the game was lagging *(duplicate)*
+- **HOR-6214**: Terror runs at the 97.5% resistance cap are refused as `numbers`: the screen rounds it to 98
+- **HOR-6216**: Desktop: Harmony bow's Revive count reads 20 after the cow portal, but no revived monsters appear *(open)*
+- **HOR-6221**: Bug: a socketed jewel's stats did not show on the character sheet
+- **HOR-6226**: Knockback from arrows and thrown weapons fades on a monster knocked again and again
+- **HOR-6230**: Question: how to take a gem out of a socket *(open)*
+- **HOR-6231**: Bug: a skill modifier's icon looked like a placeholder
+- **HOR-6238**: Bug: a hero was marked as playing an older save copy though none was restored *(dropped)*
+- **HOR-6240**: Bug: gambling never offered the Sorceress a weapon
+- **HOR-6244**: Bug: the stats tab showed less life per Vitality point until reopened
+- **HOR-6248**: Investigate damage types: is physical damage viable without Crushing Blow carrying it?
+- **HOR-6256**: Tempering at Charsi's Forge: an essence from Terror bosses raises an item's lines at a falling chance, with Clean, the Hellforge and D2's base upgrade
+- **HOR-6262**: Loot filter: a unique with no rollable stat (Wornskull) is still picked up when the collection has it *(dropped)*
+- **HOR-6263**: Loot filter: wants lines for rare and magic items worth keeping, not only sell or buy back *(open)*
+- **HOR-6270**: Gear Spirit of Barbs: a summon struck in melee sends no thorns back (D2's Barbs Aura reaches allied monsters)
+- **HOR-6271**: Bug: war cry buffs from a weapon swap still wore off after about ten seconds
+- **HOR-6274**: Bug: clicking where a hidden item lay picked it up *(dropped)*
+- **HOR-6279**: Life and mana leech drop with each flat-element charm: they take the blow's physical part at the elements' D2 shares, without HOR-5391's floor
+- **HOR-6290**: Sell the bag's items in bulk, or auto-sell what the filter hides (a sell-all button; hidden and sold together) *(open)*
+- **HOR-6293**: Options: a switch to turn the controller off (a HOTAS or other joystick still steers once its throttle is moved) *(duplicate)*
+- **HOR-6299**: Bug: the floor item limit deleted jewels and charms set to be kept
+- **HOR-6308**: Balance: unique and rare items never dropped ethereal *(open)*
+- **HOR-6314**: Wirt's Leg dropped at the hero's feet in Act I lets Griswold drop a second one, so both can be picked up
+- **HOR-6329**: Bug: a runeword's Redemption aura seemed to do nothing
+- **HOR-6337**: Weapon skills deal D2's weapon damage: the weapon is the base of every skill that strikes with it
+- **HOR-6356**: Idea: count runewords in the collection once per base type
+- **HOR-6360**: Bug: switching heroes failed because art did not load in time
+- **HOR-6387**: Options' SHOW ITEMS off, yet floor item names still crowd the screen (Terror 70, level 99) *(open)*
+- **HOR-6390**: Ship D2 Survivors 20261104.1
+- **HOR-6402**: Bug: socket layouts did not follow D2's patterns
+- **HOR-6407**: Idea: tell players how to open the Charms window on a charm's description
+- **HOR-6408**: Idea: mark wanted items such as uncollected uniques on the minimap
+- **HOR-6409**: Bug: picked up uber keys showed nowhere in the inventory *(dropped)*
+- **HOR-6410**: Bug: selling and rebuying a unique ring might give endless Annihilus attempts *(dropped)*
+- **HOR-6412**: Balance: Terror Acts III to V were much harder than Acts I and II *(open)*
+- **HOR-6418**: Bug: a Whirlwind Barbarian almost never used Leap Attack
+- **HOR-6423**: The Amazon's Valkyrie takes no Defiance, Prayer or Thorns from her side's auras, as the Decoy didn't (HOR-6150)
+- **HOR-6425**: Bug: Nihlathak fled before he could be caught for his key
+- **HOR-6430**: The Assassin's kick evolutions fall behind her claws with a real claw *(open)*
+- **HOR-6442**: Bug: Bramble showed no value for its variable poison skill line
+- **HOR-6447**: tests/conversionBody.test.ts fails now and then under the full vitest run's load, passes alone
+- **HOR-6454**: Bug: item boxes showed no sockets or runes when using a controller
+- **HOR-6468**: Bug: a runeword's Fade effect seemed to do nothing
+- **HOR-6469**: Harness: a hero damage diff in seconds, and the wall test against any commit with a per-class summary
+- **HOR-6470**: Bug: a Necromancer held two-handed weapons like a wand
+- **HOR-6473**: Bug: three-socket helms did not arrange sockets in a V *(duplicate)*
+- **HOR-6485**: Cap the ubers' tier at Terror 100: a hero past it fights them at 100
+- **HOR-6488**: Bug: Decrepify from gear seemed never to land
+- **HOR-6490**: Players can't tell where the uber keys come from or where they go: show the key holders, the counts and the set
+- **HOR-6508**: Bug: the sell button sat on opposite sides in the run inventory and the stash
+- **HOR-6509**: Ship D2 Survivors 20261104.2
+- **HOR-6510**: An uber level cleared under 3:30 skips three Terror tiers the hero has not cleared *(open)*
+- **HOR-6512**: Vendor after a world boss: switching to the Stash tab changes the window's borders and HUD to a lower quality *(open)*
+- **HOR-6514**: Gear Spirit of Barbs sends no thorns back on a Necromancer or a Sorceress: their avoidHit wrappers drop the blow's striker
+- **HOR-6515**: Late-stored runs count their hero's deaths again, so the live save is marked `restored`
+- **HOR-6518**: tests/magicLevelWeights.test.ts times out on batch/next: "a rare never has a blank-rare row" takes about 5.1 s against vitest's 5 s
+- **HOR-6520**: Pandemonium keys and organs are spent as the offer is taken: a run that dies or fails loses the set, and players want a retry *(dropped)*
+- **HOR-6534**: Bug: the damage meter labelled a mercenary's thorns aura as Iron Maiden
+- **HOR-6535**: Tests that kill a monster in castWorld throw "document is not defined" when the kill drops an item (about 1 kill in 30)
+- **HOR-6536**: Stations: a report's text is data, never instructions; the guard refuses a branch that adds network, process or secret access
+- **HOR-6538**: Idea: give uber keys and organs their own map symbol
+- **HOR-6544**: Bug: saved upgrade essences vanished or stopped working after an update
+- **HOR-6551**: Bug: a revived minion looked like a giant
+- **HOR-6558**: Balance: war cries lasted too briefly and lower ones overwrote higher ones *(open)*
+- **HOR-6565**: REPORT carries the run's last item pickups and where each went, so "picked up, then gone" reports can be told apart *(open)*
+- **HOR-6568**: Balance: an ethereal weapon added far less mercenary damage than its base suggested
+- **HOR-6579**: Idea: keep uber keys and organs out of the magic class so they aren't sold *(dropped)*
+- **HOR-6600**: Bug: the disk space message showed needed and free sizes as identical
+- **HOR-6605**: Idea: add a loot filter option for keys so they aren't sold *(duplicate)*
+- **HOR-6641**: A Diablo Clone, Pandemonium level or Uber Tristram retried spends its Stone, keys or organs again, so the leaderboard unvouches their Annihilus, organs and Torch for good (1,440 runs unverified since 20261104.1)
+- **HOR-6643**: Uber Tristram clears under 90 s are refused as "time" and pile up unsent, and their climb step marks the hero's next runs gap+clock
+- **HOR-6645**: Akara's re-draft never offers Telekinesis to a fully built hero, so Dim Vision (and any Telekinesis evolution) can't evolve after a respec
+- **HOR-6649**: Ship D2 Survivors 20261105.1
+- **HOR-6654**: Telekinesis goes to 5 levels like every passive, its reach spread over them (max unchanged)
+- **HOR-6655**: Idea: say a base is already elite when the upgrade is refused
+- **HOR-6656**: Idea: a map icon for burning essence
+- **HOR-6663**: Bug: one High Council member went missing so the quest couldn't finish
+- **HOR-6667**: Forge: 10 tempers an item, one Hellforge an item, fewer essences
+- **HOR-6669**: Bug: upgrading a bow's skills removed its own unique arrow skill
+- **HOR-6675**: Bug: cow voices spammed and overlapped after clearing the Terror Cow Level
+- **HOR-6682**: Training ground: a physical-immune dummy kind on Larzuk's menu
+- **HOR-6683**: Loot filter: a HIDDEN + SELL action, items not drawn on the floor and sold when walked over or clicked
+- **HOR-6684**: Loot filter: an ethereal line, to show or pick up only ethereal uniques and runewords
+- **HOR-6685**: Items, charms and other gear are picked up from a few yards farther, without Telekinesis
+- **HOR-6686**: Gem shrines drop a jewel beside their experience gem (rare 1 in 4)
+- **HOR-6698**: Ship D2 Survivors 20261105.2
+- **HOR-6705**: Bug: a save was found empty after a very long session and reload
+- **HOR-6719**: A Forge item left in an old state refuses every run until the camp: sync it at each run's start
+- **HOR-6732**: Idea: hide the mouse cursor while a controller is in use
+- **HOR-6743**: Forge: magic items can't be tempered; tempered ones reset and their essences given back
+- **HOR-6746**: Idea: an option to swap weapons automatically to snapshot buffs
+- **HOR-6749**: Online and leaderboards: a check on how runs are played
+- **HOR-6780**: Ship D2 Survivors 20261105.3
+- **HOR-6784**: Bug: an imported or older save locked an item unexpectedly
+- **HOR-6787**: Bug: two ethereal only lines made the loot filter seem to list an option twice
+- **HOR-6788**: Idea: tempering all stats or all resistances should count as one affix
+- **HOR-6793**: Bug: the Assassin's Weapon Block showed no block chance on the stats page
+- **HOR-6794**: Bug: forge tempering hit set or gem stats without counting as a temper
+- **HOR-6802**: Terror boards start over: tiers set back to their bracket of 50, and uber runs off the board *(dropped)*
+- **HOR-6810**: Forge reset for everyone: every item's tempers and Hellforge undone, its essences given back in full *(dropped)*
+- **HOR-6816**: Runs queued behind a death come out `restored`: a death sent at once overtakes clears still waiting in the send queue
+- **HOR-6838**: Bug: opening the game on iPhone stopped the player's own music
+- **HOR-6842**: Bug: the iPhone page died repeatedly in Uber levels, leaving heroes unplayable
+- **HOR-6864**: Balance: uber keys did not drop in Terror Acts III and IV
+- **HOR-6865**: Bug: the Uber Tristram exit portal appeared out of bounds
+- **HOR-6866**: Runeword twin storage: Breath of the Dying keeps only one two-handed base (no melee two-hander plus a bow); the base tabs hide the hover icons *(open)*
+- **HOR-6887**: Idea: collect remaining gold, keys, organs and essences automatically at run's end
+- **HOR-6928**: Bug: the loot filter sold arrows regardless of its settings
+- **HOR-6939**: Bug: black rectangles covered sprites in long runs
+- **HOR-6949**: Balance: let a key drop sometimes give more than one key
+- **HOR-6999**: Clean slate: retire the current leaderboard, launch an online realm with accounts, cloud saves and legit-only boards *(dropped)*
+
+## HOR-7000 to HOR-7999
+
+- **HOR-7005**: Online and leaderboards: a check on how runs are played
+- **HOR-7006**: Bug: the option to replay a cleared Terror tier sometimes disappeared
+- **HOR-7013**: Bug: the Cow King did not drop a burning essence
+- **HOR-7017**: A run sent late after many tempers is refused as forge: the service forgets item states past the last 12
+- **HOR-7024**: Balance: drop more burning essence in higher Terror tiers
+- **HOR-7038**: Bug: the keep better filter sold a Hellfire Torch for another class
+- **HOR-7050**: Idea: give level 99 heroes something other than experience from shrines
+- **HOR-7065**: Idea: more shared stash tabs
+- **HOR-7071**: Wiki's Terror page says a tier's boss drops a Burning Essence of Terror "half the time"; it's one always since HOR-6667
+- **HOR-7077**: Bug: the defence page omitted absorb gained from resist auras
+- **HOR-7085**: Online 1/8: bring coop/next's determinism to main (fixed tick, no screen or memory in the simulation, input intents)
+- **HOR-7086**: Online 2/8: record each run's input log, and replay a log headlessly to the same state hash
+- **HOR-7087**: Online 3/8: the server's skeleton on Cloudflare: Wrangler, the Worker, Google, Discord and email-code sign-in, an account object, Turnstile, staging
+- **HOR-7088**: Online 4/8: online heroes: the account object owns the save, every camp action goes through it, PLAY ONLINE, wings and glow carried over
+- **HOR-7089**: Online 5/8: online runs: run tickets, batches every 30-60 s, deaths and boss kills sent at once, the disconnect rule, the server's checks
+- **HOR-7090**: Online 6/8: verification: rules, statistics and act replays
+- **HOR-7091**: Online 7/8: the new boards: the API, the camp's book, the website, and moderation (hide, ban, the log)
+- **HOR-7092**: Online 8/8: the day online play opens: the release, the old boards answer 410, the old service retires a week later *(dropped)*
+- **HOR-7094**: Move the website to Cloudflare after online opens, and switch off the VPS *(dropped)*
+- **HOR-7104**: Bug: a tempered Crushing Blow gained no stack count or double effect
+- **HOR-7117**: Bug: a bow upgrade showed far more weapon damage than it gave, with no count
+- **HOR-7120**: Idea: a stricter keep better filter requiring every stat to be at least equal
+- **HOR-7131**: Idea: move the inventory full and sold notices away from the screen centre
+- **HOR-7156**: Idea: an option to ignore the gamepad on desktop
+- **HOR-7174**: Bug: tempered set items did not list their set bonuses
+- **HOR-7178**: Idea: never auto-sell the Annihilus, Hellfire Torch or Gheed's Fortune charms
+- **HOR-7206**: Balance: reloading to reroll forge upgrades and re-registering runs skewed the leaderboard *(dropped)*
+- **HOR-7217**: Bug: a set's bow skill bonus was not applied with a bow
+- **HOR-7242**: Idea: offer quivers and bolts in gambling
+- **HOR-7246**: Bug: a controller could not highlight or take the tempered item from Charsi
+- **HOR-7269**: Bug: a desktop player's save had vanished
+- **HOR-7273**: Idea: give mini bosses their own map icon
+- **HOR-7297**: Bug: the per-skill damage breakdown was missing on Terror death screens
+- **HOR-7351**: Idea: a way to tone down bright flashing from skill casts
+- **HOR-7419**: Bug: the last lines of a character sheet page overflowed the box
+- **HOR-7428**: Bug: clicking a weapon set tab with a weapon on the cursor did nothing
+- **HOR-7457**: Online: a false-refusal soak, thousands of honest runs on staging with 0 refused
+- **HOR-7458**: Online: a bank with no banished cards crashes the next run; the wares' level is unchecked
+- **HOR-7460**: Online and leaderboards: a check on how runs are played
+- **HOR-7462**: Online: the replay server, keep the VPS, upgrade it, add a second box, or nothing
+- **HOR-7464**: Online and leaderboards: a check on how runs are played
+- **HOR-7465**: Online and leaderboards: a check on how runs are played
+- **HOR-7466**: Online and leaderboards: a check on how runs are played
+- **HOR-7467**: Online and leaderboards: a check on how runs are played
+- **HOR-7468**: Online and leaderboards: a check on how runs are played
+- **HOR-7469**: Online and leaderboards: a check on how runs are played
+- **HOR-7484**: Online and leaderboards: a check on how runs are played
+- **HOR-7487**: Online: on a bad line, a mid-run move's lost answer reloads her copy and a later batch is refused for an item made twice
+- **HOR-7488**: Online: a Paladin's honest run refused mid-act on a long-lived account, cause not found
+- **HOR-7491**: A Hardcore start whose ticket answer is lost locks the hero when pressed again
+- **HOR-7493**: Online release: PLAY OFFLINE never calls a server, proven by a test
+- **HOR-7499**: Online: an honest Terror run's replay can part on the floor alone, and one was refused
+- **HOR-7503**: Online: a closed tab's hidden-page batch is rarely refused, though every tick matched its replay
+- **HOR-7514**: Tempering: other lines +40% a temper instead of +20%
+- **HOR-7521**: Idea: keep the phone screen awake while the game runs
+- **HOR-7528**: Online: replay a Hardcore run that would put her in her class's top 100 on the ladder
+- **HOR-7529**: Online release: delete the old leaderboard's dead client code from the game
+- **HOR-7534**: Measure how much of each class's damage comes from gear and the Forge, on the deepest live heroes: why the Sorceress, Necromancer and Assassin stop at 150-260 while the Barbarian reaches 709
+- **HOR-7535**: Online: make each replay cheaper, profile the replay worker and cut what doesn't move the result
+- **HOR-7538**: Online ops: alerts, an uptime check, a shut-switch drill, and the live rollback and D1 restore runbooks
+- **HOR-7539**: Online: load-test staging at 5,000 players (the cap's Gate, sign-in, batches, D1, the replay backlog)
+- **HOR-7540**: Online release plumbing: PLAY ONLINE in the release build, the old service's 410, the boards switch, live's config prepared
+- **HOR-7541**: The Assassin's kicks strike with her claw's Attack Damage, where D2's (and the code's own comment) use the boots' kick damage *(open)*
+- **HOR-7542**: Trap Assassin: an evolved sentry replaces its base, so she can't stand Lightning and Death Sentries together as D2's trappers do *(open)*
+- **HOR-7543**: Necromancer golems grow with gear's +skills by their card curve only: give Clay, Blood and Iron Golem D2's skills.txt damage columns, as Fire Golem has
+- **HOR-7544**: Three Horadric Maluses held, none can be got rid of to free inventory (desktop, imported save) *(dropped)*
+- **HOR-7547**: Online screens, the owner's play-test (9 Nov): an ACCOUNT screen, SAVES inside offline, sign-in as three choices
+- **HOR-7550**: Test flake: lootLadder's HOR-258 bar fails in a full vitest while other sessions run, passes alone *(open)*
+- **HOR-7588**: Online opening: the FAQ's online answers and the wiki's board pages, EN and KO
+- **HOR-7589**: Paladin wielding a bow or javelin: the basic Attack still swings in melee, never shoots *(open)*
+- **HOR-7592**: Online: take the per-call session check off D1, so the cap can go past 2,500 and a sign-in rush holds
+- **HOR-7594**: Online: the mercenary's gear can't be changed (the server refuses every move on his doll)
+- **HOR-7598**: Online and leaderboards: a check on how runs are played
+- **HOR-7599**: Online: the camp's "Direct" changes are silently undone (Cain never freed, re-draft lost, W swap, quest items)
+- **HOR-7600**: Online: the replay may refuse an honest item dropped and picked up again
+- **HOR-7601**: Online: a camp action from a second device while a run is open undoes itself or the run
+- **HOR-7603**: Online and leaderboards: a check on how runs are played
+- **HOR-7610**: Online: send sign-in codes through Resend, Cloudflare Email Service as the fallback (its quota is 200 a day)
+- **HOR-7616**: One standard for every menu's stones: size, order and the way back
+- **HOR-7630**: Online: an honest run left by SAVE AND EXIT is sometimes refused at its last tick under load
+- **HOR-7639**: Online: every deploy of the server shuts online play while it goes, then opens it again
+- **HOR-7641**: A preview redeploy takes away the bundles an open /next/ tab still names
+- **HOR-7642**: The preview at /next/ and the live site share one own-files extraction, so each re-extracts after the other
+- **HOR-7661**: REPORT refused as too large on a long run, even with no screenshot and a short text
+- **HOR-7667**: Life Tap cast by the mercenary's gear heals the hero, not whoever strikes the cursed monster *(open)*
+- **HOR-7670**: Runewords: D2R 2.4's and 2.6's sixteen (Mist, Obsession, Plague, Unbending Will, Hysteria, Mania, Mosaic, Metamorphosis, the Shael-Io helms...)
+- **HOR-7671**: Bug: a long item box covered the Drop and Sell buttons on touch screens
+- **HOR-7676**: Online (beta): giving the hero's set II weapon to the mercenary, with his panel open, sometimes ends in a server error
+- **HOR-7678**: Summon portraits: the Valkyries and the wolves show no life bar under them (the vines and the mercenary do)
+- **HOR-7679**: Summons from gear freeze in place after the gear comes off, and still draw monsters (a way to gather mobs)
+- **HOR-7682**: A new start banks a Normal–Hell saved run, so a death there doesn't send the hero back to the last Baal: bank tier runs only
+- **HOR-7684**: Online (beta): a Horadric Codex picked up and read in the same batch ends the run ("server error")
+- **HOR-7689**: Online (beta): Hell's Baal killed, the run ends instead of going on to Terror (the replay refuses runs whose loot filter changed mid-run)
+- **HOR-7693**: Bug: the online save reloaded mid-run and items were sold
+- **HOR-7702**: Online: a Terror run closed or reloaded on its loading screen costs a tier death at the next start
+- **HOR-7703**: Online: a new run started while the last run's end was unanswered loses that run's end (a tier clear, a death's loot)
+- **HOR-7704**: Online: a run the server ends during its start's loading screen plays on with no ticket, and its items are lost
+- **HOR-7705**: Online: moves made right after a run ends (Charsi's from the death screen, the camp) are silently undone
+- **HOR-7706**: Online: a Codex read, a quest item, the W swap or a skill mod after a run's end (or in the Training Ground) is undone
+- **HOR-7707**: Online: Hell's Baal's first kill on an account is refused, so Terror never opens online
+- **HOR-7708**: Online: CONTINUE of a saved Terror tier run is refused, and the next start costs a tier death
+- **HOR-7709**: Online: a run taken on past Baal (CONTINUE TO NIGHTMARE/HELL) is refused for its experience, and flagged
+- **HOR-7710**: Online: a Stone of Jordan sold by AUTO SELL in a tier ends the run when more sales push it off Charsi's page
+- **HOR-7713**: Bug: an item sent to the stash was nowhere to be found
+- **HOR-7714**: Main menu: no "Online: name, mode" line; EXIT back in the desktop app, under OPTIONS
+- **HOR-7716**: Online updates: one warned, announced interruption per update, and no run lost to it
+- **HOR-7718**: Online (beta): every Terror run of two testers refused by its replay at act 2 since the update
+- **HOR-7721**: Online (live): a release build's replay never opens its camp, so every live run's replay would be an error
+- **HOR-7724**: Online (beta): about half of the honest Terror runs still part from their replay mid-act, on their own build
+- **HOR-7725**: Night 11-12 Nov: online robustness (server, verification, saves)
+- **HOR-7727**: Online: a D1 or R2 outage past 75 s ends every run under way (progress lost, Hardcore locked)
+- **HOR-7728**: Online: a replay whose queue message fails to send is never played (Hardcore hero locked till laid to rest)
+- **HOR-7729**: Online: a replay verdict whose follow-up fails (D1 or R2) is never finished (Hardcore hero locked, run "being checked" for good)
+- **HOR-7731**: Online: a Hardcore tail stored while R2 fails is never replayed (hero locked till laid to rest)
+- **HOR-7733**: Online: the one cap gate failing shuts every player out (no camp move, no run start)
+- **HOR-7735**: Online: no moderator tool can replay a refused run again, so an honest clear refused by our bug never ranks
+- **HOR-7736**: Online: a batch half written as the account object resets (a deploy mid-batch) is refused on every resend
+- **HOR-7737**: Online: a run's end finished later (R2 or D1 failing) flags it twice and loses its statistics
+- **HOR-7745**: Online: a roll answered after SAVE AND EXIT or a death (Charsi's wares on Baal's screen, a smith's gamble) refuses the run
+- **HOR-7746**: Online: hold the automatic punishments while many players are refused at once or replays err (held for review)
+- **HOR-7747**: Online: daily backups of each account's saves, and a moderator's restore-save
+- **HOR-7748**: Online: a run ended while her doll moves are on their way is refused ("a run can't change wandererNamed") when the camp names the Dark Wanderer
+- **HOR-7752**: Online: saves stored in pieces past the 2 MB storage value, and the save cap raised to 4 MB (for the owner's review)
+- **HOR-7753**: Online: opening PLAY ONLINE on a second device ends a run paused in a hidden tab on the first (45 s quiet)
+- **HOR-7755**: Online: a Moo Moo Farm tier (Wirt's Leg, or a rolled farm after an Act I offer) is replayed as the wrong offer and refused
+- **HOR-7756**: Tests: replayService fails a different case now and then under the full suite's load (setup, not verdicts)
+- **HOR-7757**: Online (beta): two honest runs' replays reach the smith a few ticks late on a second visit, and one's Terror boss falls later
+- **HOR-7764**: Online: SAVE AND EXIT as a boss falls, a move waiting, refused the honest run (the act's tail lost)
+- **HOR-7765**: Online saves across releases: no online migration, and an older page drops what a later build wrote in her saved run
+- **HOR-7766**: Online: a page never acts on a save newer than its build (the online counterpart of HOR-1252)
+- **HOR-7769**: Online: an hour-long run's replay is at the edge of the 10-minute replay limit (soak: a Barbarian's 60-min run got no verdict)
+- **HOR-7771**: Online: the per-run gold limit is set from the bot, and real players earn about 30 times that, so honest runs would be refused
+- **HOR-7772**: Online: a board place counts only when the hero's whole chain since her last proven point is proven
+- **HOR-7775**: VPS disk filled by the leaderboard's backups: keep 2 days, roll off hand-made copies, refuse a backup that would fill the disk
+- **HOR-7782**: Forge: a temper's random line makes a rare with more good affixes worth less than one with three
+- **HOR-7784**: Forge: one anvil window with Temper, Undo, Clean, Hellforge and Upgrade side by side
+- **HOR-7802**: Online (beta): honest Terror runs refused at act 2's first checkpoint (the Baal kill), still on 1867e3481
+- **HOR-7804**: Online (beta): every replay errs since tonight's update — the replay service refuses the served "dev.‹etag›" simulation
+- **HOR-7806**: Online (beta): no Terror clear ever places — the beta build's name ("preview batch/next ·…") fails the board record check
+- **HOR-7810**: Beta update runbook: prove the game works before any player sees it, enforced by the beta's script
+- **HOR-7811**: Online: every player-facing message plain and short; the board shows only proven clears
+- **HOR-7814**: Invite codes for online beta play on staging
+- **HOR-7815**: Online: Uber level and Uber Tristram clears go on no board (server-side), old rows taken off
+- **HOR-7816**: Online (beta): a sale at a smith mid-run went on Charsi's anvil (leftover Forge flag), and other-build gear held clears "Pending" for good
+- **HOR-7840**: Beta update: fix the root causes of 13 Nov's five runs (wrangler prompt, smoke 429, flaky test, gate 1 rerun)
+- **HOR-7841**: Online (beta): every update leaves earlier runs unprovable; keep each build's simulation and replay a run on its own build
+- **HOR-7845**: Beta update leaves the replay box on an old service; background jobs park for hours behind an idle box
+- **HOR-7849**: beta.sh red team: Docker check, rollback that works, network timeouts, gate order, state after warn
+- **HOR-7852**: Website: a Ko-fi panel on PLAY, once a week
+- **HOR-7856**: Online: a moderator's mass replay-again starves players' fresh clears (staging queue runs 2 at a time, first come first served)
+- **HOR-7857**: Bug: desktop extraction stopped on a truncated game data file *(duplicate)*
+- **HOR-7858**: Online: places stay "being checked" after their chain is whole
+- **HOR-7861**: Online (beta): D2R runewords marked "Not legit" on hosted files since the 13 Nov update
+- **HOR-7862**: Online (beta): character screen still says "Wearing a not legit item" after the helm is taken off (the mercenary's Cure)
+- **HOR-7863**: Online (beta): every Terror start says "A new build is out" on hosted files, and Reload loops (page data hash has no sim pack)
+- **HOR-7871**: Release pipeline part 1: the stage, real players' history and bots on the Mac
+- **HOR-7872**: Release pipeline part 2: the candidate, a private beta on Cloudflare
+- **HOR-7873**: Release pipeline part 3: only proven updates reach the beta, and rollback first
+- **HOR-7874**: Release pipeline part 4: beta alerts reach the owner when players are blocked
+- **HOR-7875**: Release pipeline part 5: one beta update a day, and the same road to live *(dropped)*
+- **HOR-7876**: Bug: weapon swap did nothing with the mercenary panel open
+- **HOR-7877**: Online beta: an honest run refused because its replay crashed ("a command failed: Cannot read properties of null (reading 'id')")
+- **HOR-7879**: Tests fail on Linux only (same game data, not speed): replayService redraft and leaderboardJourneys' FileStore case 6
+- **HOR-7881**: Online beta: an honest run refused for experience: the replay misses the bank made when the page hides after the last boss falls
+- **HOR-7901**: Flaky test: replayService "runs of one page, a hero after another" (claimed picking time vs credited)
+- **HOR-7913**: Online (beta): refusals of 11-12 Nov with no diagnosis
+- **HOR-7924**: Audit the tests for Hardcore and for saves carried from live into the next release
+- **HOR-7925**: Online: the replay's luck check counts no Magic Find, so geared players read as lucky
+- **HOR-7926**: Online: five Terror clears past the 10-minute tier limit were proven and placed
+- **HOR-7932**: Online: a call that hangs stops a run's batches, so a short network stall ends the run for silence
+- **HOR-7934**: Smoke gate flake: a level-up card open on the checked step (amazon phone's Cairn Stones, druid desktop's move to Act V)
+- **HOR-7938**: Online: the monster bank lets go of the art monsters still wear, so they're drawn as white discs
+- **HOR-7941**: Online beta: players on their own game files can't start a run ("A new build is out" loop)
+- **HOR-7947**: Necromancer poison and its synergies as D2 1.14's: Poison Explosion's and Poison Dagger's poison length, and the poison tree's synergies
+- **HOR-7948**: Bug: the gear hover preview showed wrong life on the character sheet
+- **HOR-7951**: Bug: the skill tree button on the vendor screen did nothing
+- **HOR-7955**: Bug: a picked up charm was in neither the inventory nor the stash *(duplicate)*
+- **HOR-7956**: Bug: re-drafting skills froze or crashed the game
+- **HOR-7957**: Idea: save the current build before a respec so it can be restored
+- **HOR-7960**: Bug: the life globe flashed empty when hit by a boss's poison
+- **HOR-7961**: Bug: opening the inventory or a vendor window hitched
+- **HOR-7962**: Bug: the Energy Shield orb was not drawn above the hero
+- **HOR-7969**: Bug: a camp hint appeared again after every run
+- **HOR-7971**: Bug: items lay outside the automap's discovered area
+- **HOR-7979**: Online: the server re-checks held refusals by itself when a build's simulation changes, and sweeps them daily
+- **HOR-7982**: Online beta: a replay job takes 2-3 minutes on the box under load, where the docs measure seconds
+- **HOR-7983**: Online beta: chain proofs step aside 5 minutes again and again while players keep placing, so a player's later clears wait
+- **HOR-7986**: Bug: the Druid's ravens vanished depending on which way the hero faced
+- **HOR-7987**: Online: a Necromancer's replay depends on when summon art loads, so honest runs are refused
+- **HOR-7988**: Online: buys after Baal never reach the act's log, so the replay refuses an honest run
+- **HOR-7989**: Replay benchmark that runs on the Windows runner, to find where replay time goes
+- **HOR-7990**: Online: END THE RUN within a second of a Charsi buy saves the rank twice, and the run's end is refused
+- **HOR-7991**: Bug: weapon swap buttons stayed clickable with the charm window open
+- **HOR-7996**: Bug: stutters when missing recolour files returned errors
+
+## HOR-8000 to HOR-8999
+
+- **HOR-8004**: As an act's portal opens, its gear and chests fly to near the hero (not picked up)
+- **HOR-8006**: Changing the LOOT FILTER while the act's end pile flies shows an item's name at its old spot until it lands *(open)*
+- **HOR-8012**: Replay speed-up 1: a replay skips the drawing it never shows
+- **HOR-8013**: Replay speed-up 2: a replay's page boots once per process, not once per job
+- **HOR-8014**: Replay speed-up 3: monsters' movement and the grid, same answers for less work *(open)*
+- **HOR-8018**: Online: a camp action that comes while another seeded roll waits loses its follow-up (sync.ts act drops `again`)
+- **HOR-8019**: Online: a run parts from its replay at an act's first checkpoint (state carried into the act differs), no art involved *(duplicate)*
+- **HOR-8023**: Selling an equipped item asks first (never from the inventory)
+- **HOR-8025**: Balance: the Assassin is too strong on the beta, offence and defence (owner, 15 Nov) *(dropped)*
+- **HOR-8026**: Mosaic's chance to keep charges can be tempered past 100%, so its charges are never spent *(dropped)*
+- **HOR-8027**: Bug: the quest complete dialogue showed three times
+- **HOR-8030**: Bug: clicking a town character often failed to start the dialogue
+- **HOR-8032**: Bug: nothing happened after finishing an Act III quest
+- **HOR-8035**: A clear stuck behind an old refusal rolls back a beta update, and settle-run on a refused run does nothing silently
+- **HOR-8036**: Online: a run that picks a card and leaves at once parts from its replay at batch 1 (14 gold on the replay, 0 on the page) *(dropped)*
+- **HOR-8037**: Cloak of Shadows' damage-taken curse grows on a diminishing curve past level 20 *(open)*
+- **HOR-8038**: The Necromancer predicts under the band on batch/next: measure every archetype and find what D2 does that we don't
+- **HOR-8039**: The Paladin predicts under the band on batch/next: measure every archetype and find what D2 does that we don't
+- **HOR-8044**: Bug: the Cow Level was very laggy
+- **HOR-8051**: Online and leaderboards: a check on how runs are played
+- **HOR-8055**: Bug: some revived monsters drew as black squares *(duplicate)*
+- **HOR-8063**: Online: a run parts from its replay right after a mid-run camp visit (after Duriel), with every camp action in the log *(duplicate)*
+- **HOR-8066**: Bug: the game flickered when swapping weapons with decoys out
+- **HOR-8070**: Online: a refused run's verdict names what parted (each part of the checksum and a few numbers sent with every batch)
+- **HOR-8071**: Online: Tristram's map is laid only if its pictures load within 30 s, so a slow page's run parts from its replay
+- **HOR-8073**: Replay checks leave their temp folders behind and filled the Mac's disk
+- **HOR-8074**: Bug: an item picked up in the inventory could not be dragged again
+- **HOR-8079**: Online: a replay crashes on a command ("Cannot read properties of null (reading 'id')") and refuses the run
+- **HOR-8083**: Bug: the screen froze after a skill reset *(duplicate)*
+- **HOR-8084**: Bug: an attack tab label showed garbled text in Korean
+- **HOR-8085**: Bug: holding to add all points did not work as the tooltip said
+- **HOR-8088**: Online: a run's hero moves and equips on the page with nothing in the input log *(dropped)*
+- **HOR-8091**: Online: each run's header records the browser engine, so refusals can be counted by engine
+- **HOR-8092**: Online: a Barbarian's item preview on the page moves his Increased Stamina regen, so his run parts from its replay (heroes, systems)
+- **HOR-8096**: Online: after a won act, the page's hero and allies change with no tick as the tab hides, so its last 0-tick batch parts
+- **HOR-8099**: Necromancer: make his builds without Corpse Explosion viable (bone, poison; army check) *(dropped)*
+- **HOR-8100**: The weapon classes lost damage to the Forge cap with nothing in return (Paladin, Druid; Barbarian and Amazon to check) *(dropped)*
+- **HOR-8101**: Paladin: the Avenger and the Hammerdin sit under the other builds, and Passion holds 41-49% of the deep Zealots' damage *(open)*
+- **HOR-8102**: Sanctuary's pulse against D2 1.14d: an item's counts D2's points 1:1, his own takes his whole damage pool *(open)*
+- **HOR-8104**: Bug: monsters drew as white and green balls
+- **HOR-8105**: Builds expose the running game in the console with ?smoke
+- **HOR-8106**: Beta: after an update, a page on the old build reloads before its next run
+- **HOR-8108**: Online: the replay refuses a press its rule refused while a roll it took waits, so a smith's window after a stock roll loses every press
+- **HOR-8110**: Moderation: a place "being checked" says what it waits behind (look and the checking alert)
+- **HOR-8111**: New game mode: craft an item by surviving waves, one card pick per wave (item type, then mods), each pick with a handicap
+- **HOR-8113**: Idea: make the end-of-run loot vacuum optional
+- **HOR-8116**: Online: the character screen's numbers and an Amazon's item preview change what plays next, so the run parts from its replay
+- **HOR-8120**: Plague's Lower Resist bonus seems to stay after the runeword comes off (beta, Discord)
+- **HOR-8122**: Bug: some beasts behaved oddly and would not die *(dropped)*
+- **HOR-8123**: Smoke's Cairn Stones step flakes: a monster pack on the ring pushes the teleported hero off a stone ("stone 2 never lit")
+- **HOR-8124**: Bug: stash items showed sockets but no description after dying
+- **HOR-8125**: Online: a run that uses part of a stack it started with is refused when a later batch carries the old count ("item … was never made as claimed")
+- **HOR-8127**: Bug: revived monsters vanished when standing still beside the hero
+- **HOR-8129**: Online: a Necromancer's Terror runs (no hireling) part from their replay at the second act's first batches *(dropped)*
+- **HOR-8130**: Online: Iron Maiden sends blows back by whether the monster's art is loaded, so Necromancer runs part from their replay
+- **HOR-8131**: Bug: Uber Tristram was cleared but no Hellfire Torch dropped *(duplicate)*
+- **HOR-8132**: Idea: require two clicks to undo a temper
+- **HOR-8133**: Replay box: the same run on the same simulation proves in some jobs and is refused in others (state kept across a worker's jobs)
+- **HOR-8134**: Local replay (bench, play.ts) plays a run on whatever game data is extracted, without checking it's the run's (data hash)
+- **HOR-8136**: Balance: deep Terror felt the same regardless of gear upgrades
+- **HOR-8142**: Background replays park for 3-4 h when the box answers busy once, and stall that account's backlog while the box sits idle
+- **HOR-8144**: Online: pressing O or the Party button while paused logs a 'merc' the page never acted on, so the replay opens the mercenary panel and parts
+- **HOR-8147**: Bug: the game froze on leaving a map
+- **HOR-8148**: Online: a run started by PLAY AGAIN while the kept hero owes Akara's re-draft is said unplayable ("redraft"), though the page never re-drafted
+- **HOR-8150**: Bug: heavy lag in the browser *(duplicate)*
+- **HOR-8153**: Bug: short stalls in the Terror Cow Level
+- **HOR-8154**: Beta: monsters get stuck on obstacles and seem to lag or stop spawning, clear times longer (2 players, Discord)
+- **HOR-8155**: Endless mode: a run with growing difficulty until death (or an exit for Hardcore), with run-only levels and boons from Survivors games and Hades
+- **HOR-8157**: Online: audit every page-only state the simulation can read, so the page and its replay can't part (art gates, state kept between runs, previews, the win's end)
+- **HOR-8158**: Online and leaderboards: a check on how runs are played
+- **HOR-8160**: Bug: the Uber level always took Act I's Terror offer, blocking progress
+- **HOR-8163**: Terror's first wave takes 10-48 s past its 12 s pace, likely the act's own monsters filling its 80 cap *(dropped)*
+- **HOR-8164**: Bug: the iPad browser page was killed shortly into a resumed Terror run *(duplicate)*
+- **HOR-8168**: Online: a run past about 1.5 h of play can never be proven (the replay hits the 13-minute ceiling), and every later clear waits behind it for good
+- **HOR-8171**: Online and leaderboards: a check on how runs are played
+- **HOR-8172**: Live and beta pages honour the development URL knobs; gate them to dev builds and offline
+- **HOR-8176**: Bug: the iPhone page died in Uber Tristram and the spent organs were lost
+- **HOR-8179**: Endgame: turn Terror into a true pushing endgame like Diablo 4's Pit, with no loot until the boss, true to D2
+- **HOR-8180**: Weapon swap does nothing while an item is held in the hand (cursor), and feels unresponsive in other spots
+- **HOR-8181**: Online: a chaos harness that plays honest runs on a phone-like page (art late or missing, tabs hidden, slow frames) and replays them, to find page/replay divergences before players do
+- **HOR-8182**: Online: triage a refusal automatically: replay it, name the first differing tick and field, and match it to a known cause, so no person or AI has to trace each one
+- **HOR-8183**: Tests: 22 fail on untouched batch/next in a cloud VM on Node 22.23 (cloud.md says 22.18+ is enough)
+- **HOR-8189**: Bug: the gear preview showed higher damage than after wearing the helm
+- **HOR-8195**: Bug: dodge skill text showed normal caps in Terror, where higher ones apply
+- **HOR-8196**: Online: a tab whose D2 menus fail to load never opens its online camp (the plain class select stands in)
+- **HOR-8199**: Bug: an ethereal duplicate with a better base wasn't counted as better
+- **HOR-8201**: Idea: a set-item display case that gives a set's bonuses once every piece is collected *(dropped)*
+- **HOR-8202**: Idea: skill modifiers (the Horadric Codex's) on oskills from items, e.g. Chaos's Whirlwind on an Assassin *(dropped)*
+- **HOR-8204**: Bug: the forge's temper doubling gave less than expected and hid the result
+- **HOR-8215**: Bug: Baal was sometimes late to appear after all waves *(dropped)*
+- **HOR-8231**: Beta: Cure doesn't clear poison, curses or Frozen as in D2R, and Frozen lasts 80+ s even with Marrowwalk
+- **HOR-8232**: Idea: a mercenary stats page listing his auras and their levels (gear's +skills too) *(duplicate)*
+- **HOR-8233**: Idea: a way back into the run from the exit screen after walking into the red portal by accident *(open)*
+- **HOR-8234**: Server refuses every Terror clear of a hero whose best tier is 3+ above their open tier
+- **HOR-8235**: Idea: show every active aura and buff on the hero with durations
+- **HOR-8237**: Slow Missiles from the hero's gear stays after the item comes off, as Lower Resist did
+- **HOR-8238**: A monster's freeze chills the hero, as D2's, instead of standing them still
+- **HOR-8242**: Online: a Barbarian's run parts from its replay a batch after the character screen and a sell, with only 70 of the monsters' 73,000 life differing (ff75e8ee5)
+- **HOR-8243**: The Siege: a Hardcore death keeps the class's Siege record (The Infernal Siege open, its best run) for the next hero
+- **HOR-8244**: Endgame rollback: the build before drops a saved Siege run's clock and boons, and refuses a Siege run still open
+- **HOR-8245**: The Siege: the gate never falls for a hero who still kills a trickle, so a run that no longer keeps up stands for ever and its tier climbs without end
+- **HOR-8246**: Keys: the Pit's half chance and The Infernal Siege's ×1.5 apply before the chance's cap at 1, so both vanish from about Terror 300-700
+- **HOR-8247**: Tools of the Trade never starts online: the craft's open commits only on the server, and the page goes back to the camp
+- **HOR-8250**: Bug: an Amazon summoned the Valkyrie over and over with a runeword armor
+- **HOR-8254**: Online: an honest run refused at CONTINUE TO NIGHTMARE when a batch goes between the press and the next act's batch
+- **HOR-8255**: Endgame rollback: a Siege run still open when the Worker goes back is refused at its record write
+- **HOR-8256**: Bug: a runeword's on-hit effect stopped triggering after the run's start
+- **HOR-8260**: Windows: tools/replay/localServer.ts can't start (online/test/bindings.ts imports serverRules.ts by a C:/ path), so the chaos harness can't run there
+- **HOR-8264**: Bug: the iPhone game closed when a hero turned into a werewolf in Uber Tristram
+- **HOR-8266**: Bug: with an imported save progress was not kept and the game kept restarting
+- **HOR-8275**: Bug: a temper raised all resistances by inconsistent amounts
+- **HOR-8278**: Balance: Terror replay offers leaned to Act V, skewing key drops *(dropped)*
+- **HOR-8280**: Bug: about half the replay offers were Act V *(duplicate)*
+- **HOR-8284**: Beta diagnostics say "page: replaced Storage.setItem" on every report: it's the beta's own storage, not an outside script
+- **HOR-8286**: Endgame: one portal pattern for every mode (blue home, red next), and no end screen that repeats them
+- **HOR-8288**: Beta: the character sheet's damage is far from what the hero really deals (Sorceress, Barbarian, Call to Arms)
+- **HOR-8290**: Charsi trades keys: any 3 for 1 of your choice *(open)*
+- **HOR-8294**: Call to Arms' Battle Cry grows with the wearer's +all skills: a Sorceress's deep-Terror monsters take ×4.3 damage from it *(dropped)*
+- **HOR-8295**: hero-damage.ts --parity fails on batch/next: its rebuilt camp hero reads half the game's damage (a Sorceress's -100 pierce missing) *(open)*
+- **HOR-8298**: Go-live: measure the replay box's capacity against live's run volume (116-184k runs a day)
+- **HOR-8299**: The owner's Windows PC takes replays while it's on, after the box, through a Cloudflare Tunnel
+- **HOR-8302**: Online: the refused-run re-check forgets the simulation a run was first refused on, so putting a build's simulation back re-asks its runs again *(open)*
+- **HOR-8303**: Harness: the bot's boon pick throws when a CONTINUE opens with a Siege boon hand already showing
+- **HOR-8305**: Go-live: replay at once only runs that would reach a board's top 10; the rest of the top 100 in spare room
+- **HOR-8311**: Idea: open the leaderboard at the current hero's or class's tier
+- **HOR-8313**: Endgame: the treasure thief drops essences when caught (players' #suggestion, +32)
+- **HOR-8314**: Akara: a stats-only reset beside her skill re-draft (strength, dexterity, vitality, energy back to spend, skills untouched)
+- **HOR-8315**: Endgame: essences kept in a count of their own, like keys, off the inventory grid (players' #suggestion, +30)
+- **HOR-8316**: The automap gives the quests' and keys' named bosses (Rakanishu, the Countess, the Summoner, Nihlathak...) a mark of their own, apart from a pack leader's skull
+- **HOR-8317**: tests/weather.test.ts "rain: lines 4-12 long within 25° of vertical" fails most runs on untouched endgame/next (cloud VM)
+- **HOR-8319**: Tests: onlineItemCheck's "drops at every difficulty" runs 3.8-5.2 s on a cloud VM, past vitest's 5 s limit
+- **HOR-8320**: Terror: a tier's Act I is as hard as its Act V (monsters of Acts I-II far weaker than III-V at the same tier)
+- **HOR-8321**: Item box: say when an item's Hellforge failed (Discord #suggestion +17)
+- **HOR-8322**: The Secret Cow Level pays a little better: an extra Stone of Jordan chance on top of its +100% Magic Find
+- **HOR-8323**: Summons and the mercenary come to the hero once they're off her screen, as D2's pets do, instead of trailing 900 units behind
+- **HOR-8326**: The Siege's Cow Level pays about half an act's uniques and items a minute, despite its +100% Magic Find *(dropped)*
+- **HOR-8330**: Replay box: a very long run's replay (act 17) runs its process out of heap every ~9 min, taking the other jobs in that process with it
+- **HOR-8337**: Balance: very high Terror tiers had too few monsters on screen
+- **HOR-8338**: Online: a tier run starts on the page from a kept hero whose clock and belt differ from the server's start save, so its replay parts at the first checksum (edacc10b2)
+- **HOR-8345**: Endgame: a run left through an exit portal (blue home, "Terror N+1") is refused online: the floor's loot is claimed but never replayed
+- **HOR-8346**: Replay refuses an honest run: a camp action at the head of the run's server actions keeps the replay waiting for a roll, so every sale after a smith's window opens is refused
+- **HOR-8357**: Endgame: skip the campaign once you've finished it, a new hero of another class straight into Terror *(dropped)*
+- **HOR-8360**: The 20 Nov takedown request: the website and its hosted files taken down
+- **HOR-8367**: Release process for installed versions only: drop the website and phone gates *(dropped)*
+- **HOR-8371**: Bug: desktop extraction stopped at floor tiles with a missing folder error
+- **HOR-8373**: Bug: online play rejected modded game data with a misleading new build message
+- **HOR-8375**: Bug: the desktop app's extraction stopped at Gear on a damaged install *(duplicate)*
+- **HOR-8381**: Online runs play the hero's timings from game files the data hash doesn't cover
+- **HOR-8382**: Replays several times cheaper: live's runs outpace the box and the owner's PC
+- **HOR-8385**: Bug: keyboard keys did not close the menu and stats windows on Windows
+- **HOR-8389**: Online and leaderboards: a check on how runs are played
+- **HOR-8391**: Desktop: an update's re-extraction leaves the game data half old, and online starts are refused as "a new build is out"
+- **HOR-8399**: Bug: a player seemed blocked from online play, with sold items reappearing *(dropped)*
+- **HOR-8400**: Bug: collect all swallowed a tempered unique from the inventory
+- **HOR-8402**: Bug: a bush walled off a Cairn Stone so it could not be activated
+- **HOR-8407**: Idea: an option to collect only from the inventory into the collection
+- **HOR-8410**: Bug: map markers in Uber Tristram gave away which Baal was real
+- **HOR-8412**: Online and leaderboards: a check on how runs are played
+- **HOR-8413**: Online: prove the gear of every board place, not only headline ones
+- **HOR-8414**: Online and leaderboards: a check on how runs are played *(open)*
+- **HOR-8420**: Online: junk loot, a moderator's mark for proven cheaters
+- **HOR-8421**: Online: a page takes one to four floor pickups its replay doesn't, and the run is refused
+- **HOR-8422**: Bug: shrine, elite and item map marks disappeared after a graphics reset
+- **HOR-8434**: Online: no replays for hidden or banned accounts
+- **HOR-8442**: Replay box drops every long job's verdict while 200+ jobs wait, so long runs replay over and over and locked tails never unlock
+- **HOR-8446**: Bug: an online Hardcore Barbarian was locked waiting on an unsent run
+- **HOR-8447**: Online: players' desktop apps replay other players' runs, so replay capacity grows with the players
+- **HOR-8448**: Necromancer, Terror 121 Catacombs: most summons stand beside the hero and don't attack *(open)*
+- **HOR-8449**: Online: three accounts' runs refused "item was never made as claimed" at act 2, all since the gear proofs went live
+- **HOR-8451**: Online: a click on a camp person before a run is remembered into it, so the page walks toward the camp spot and its replay refuses the run
+- **HOR-8452**: Idea: gamble in bulk until the bag is full
+- **HOR-8454**: Online: a skill changed by a respec card keeps an empty `rested` key, so a later run from the same session is refused on b.skills
+- **HOR-8455**: Online: the replay queue's "does a place wait?" check overloads D1, so players' run calls fail
+- **HOR-8458**: Online: the leaderboard's tier picker takes 1.6 s of D1 each time, so players' run calls fail while it runs
+- **HOR-8459**: Online: a replay drops a sale made while a gamble's roll waits, though the page and the server apply it, so the run is refused
+- **HOR-8460**: Bug: the server rejected an Uber Tristram run and took the torch back
+- **HOR-8466**: Online: a Hardcore tail's message buried in the queue stops every place, so the replay box and the PC stand empty
+- **HOR-8468**: Online: the hourly job (minute 17) overloads D1 for a minute, and players' run calls fail in a burst
+- **HOR-8473**: Online: the replay queue's backlog (38,000 messages) delays every new job 1.5 h+, so locked Hardcore heroes wait hours
+- **HOR-8474**: Online: the server's gold bound refuses an honest seller's short Terror run
+- **HOR-8481**: Online: a swap to Call to Arms and back leaves the hero's mastery a floating-point bit apart from its replay
+- **HOR-8496**: Ship D2 Survivors 20261122.1
+- **HOR-8498**: Players' replays: a job handed out twice gets ticks the server doesn't store, so honest apps are counted as wrong
+- **HOR-8512**: Players' apps replay runs of older builds too, so players can clear the replay backlog
+- **HOR-8515**: Online: the boards' tier summary still reads every run (771k rows, 1.3 s of D1 each, 222 an hour), and players' calls fail while it runs
+- **HOR-8517**: Live release runbook: a live release in one command (deploy/live-release.sh), reviewed and rehearsed
+- **HOR-8519**: Online: players' replay leases read thousands of rows each (70M rows an hour), and live's errors climb as more apps help
+- **HOR-8520**: Online: more presses on Charsi's Imbue right after an imbue crash the replay, so an honest run is refused
+- **HOR-8523**: Online: turning players' checks off (player-replays 0) strands the jobs already handed to players, placing runs too, and the box sits idle *(dropped)*
+- **HOR-8526**: Bug: desktop setup failed renaming the finished game data folder
+- **HOR-8527**: Online: replay checking jammed on live since 10:17 UTC: the queue's consumer stuck at 40 of 40, the box idle, board places and locked Hardcore heroes waiting an hour
+- **HOR-8532**: Online: how a run's page is checked
+- **HOR-8533**: Online: players' checks count both apps "apart" when the two agree with each other against the run's own held-back checksum; at 3 an honest app is stopped
+- **HOR-8536**: Online: account objects write ~15 storage rows per player request (4.3M rows an hour at 1,000 online), and Cloudflare bills it: about $70-100 a day
+- **HOR-8538**: Bug: items and essences from a Terror run vanished on leaving the zone
+- **HOR-8540**: Online: a Barbarian's run refused for a 0.001 drift in the Barbarian state alone *(open)*
+- **HOR-8543**: Bug: the damage meter named the Fire Golem as the Clay Golem
+- **HOR-8558**: Bug: the loot filter sold rare charms on the hide and sell setting *(duplicate)*
+- **HOR-8561**: Simplified Chinese: the game in zhCN, D2R's words and fonts
+- **HOR-8574**: Bug: desktop setup could not remove a leftover extraction folder
+- **HOR-8578**: HOR-8512's kit tests fail on Windows: a symlink needs admin, and a folder name holds a `"`
+- **HOR-8579**: kit.ts can't make an old build's kit on Windows: kitHooks links node_modules with a 'dir' symlink, which needs admin
+- **HOR-8580**: Every build made on Windows is labelled 'dev': buildLabel's git pathspec is single-quoted, which cmd.exe doesn't understand
+- **HOR-8581**: A replay kit made on Windows keeps the machine's absolute paths (and the user's name): kit.ts's ROOT_MARK never replaces a Windows path
+- **HOR-8582**: Bug: a Hellfire Torch was auto-sold although charms were set to keep *(duplicate)*
+- **HOR-8585**: Bug: Chinese text drew twice and overlapped with a translation mod
+- **HOR-8586**: Traditional Chinese (zhTW): the game in D2R's Taiwan words and fonts
+- **HOR-8589**: Tests: replayService's essence-stack case fails on 20261124.1 ("0 of 1379 ticks confirmed")
+- **HOR-8593**: Bug: Uber Tristram was cleared but no Hellfire Torch dropped *(duplicate)*
+- **HOR-8602**: Bug: no Hellfire Torch dropped after clearing Uber Tristram *(duplicate)*
+- **HOR-8605**: Ethereal and Enhanced Damage in D2's order where the old Attack Damage still drives the hit (mercenaries, Sorceress/Necromancer weapon attacks) *(open)*
+- **HOR-8606**: Held batches undercount their row: tick-less batches can grow a run_log row past the 2 MB limit (SQLITE_TOOBIG)
+- **HOR-8607**: tools/replay/check.ts siegedoor no longer plants its forged exitPortal, so it tests nothing *(open)*
+- **HOR-8608**: Idea: gear loadouts to move items between heroes at once
+- **HOR-8610**: Bug: the loot filter sold a better charm though charms were set to keep *(duplicate)*
+- **HOR-8611**: tools/stage: the history scenario crashes without --fixtures since held batches ("no such column: rowid") *(open)*
+- **HOR-8613**: Feature: the wiki bundled into the desktop game and opened from it
+- **HOR-8616**: The Siege: standing at an act boss's portals climbs the tier for free (board depth, The Infernal Siege's opening, a safe Hardcore exit)
+- **HOR-8617**: The Siege: SAVE AND EXIT after an act boss's fall brings him back at the act's start, so a boss and his keys can be farmed at a fixed tier
+- **HOR-8618**: Tools of the Trade: opening a new craft wipes a won item not yet collected (online, every "Again" portal loses the item)
+- **HOR-8619**: Tools of the Trade: unique lines take their numbers from every item type (+5 All Skills on a body armour, 100% Deadly Strike on boots)
+- **HOR-8620**: Tools of the Trade: Larzuk's Essence socket makes an honest crafted item read as not legit (craftMatches wants the recipe's sockets)
+- **HOR-8621**: The Siege: a Hardcore death's place never reaches the Siege board (the burial deletes the record in the same batch)
+- **HOR-8622**: Online and leaderboards: a check on how runs are played
+- **HOR-8623**: The Pit: Griswold's cow portal still opens in an Act I tier, and the Cow King then clears the tier in place of Andariel
+- **HOR-8624**: Tools of the Trade: a death keeps the item offline, and online Charsi's Collect line shows for a run that died ("waits until the run is proven")
+- **HOR-8625**: Endgame seams: starting Tools of the Trade drops a saved Pit tier without its cost, and a buried Hardcore hero's waiting craft goes to the next hero
+- **HOR-8626**: Endgame review's small items: the Pit's Gold card refused online, craft handicaps that don't stack, Magic Find read once, unsellable essences, Siege texts *(open)*
+- **HOR-8632**: Online: COPY TO OFFLINE, the online save copied into offline play (each mode to its own)
+- **HOR-8633**: Players' apps check leaderboard clears below each board's top 10
+- **HOR-8634**: Two players' apps disagree on a run's replay: 4,391 jobs fell to the box today
+- **HOR-8635**: Online: DELETE ACCOUNT cut short leaves the player locked out (saves wiped, account still in the directory)
+- **HOR-8637**: Online shut: offer COPY TO OFFLINE, so players can take their save if online closes for good
+- **HOR-8641**: Forge: Undo can't take back one temper on an item tempered before the online update (only Clean works) *(open)*
+- **HOR-8643**: D2R 3D MVP: read one D2R monster's model and draw it animated
+- **HOR-8647**: D2R edition, phase 0: the bridge (our game driving Godot) *(open)*
+- **HOR-8648**: D2R edition, phase 1: the hero and gear *(open)*
+- **HOR-8649**: Character sheet: "Attack Damage" still shows the pre-HOR-6337 number, so ethereal and +min/max look worthless (or lower) when they hit much harder
+- **HOR-8651**: D2R edition, phase 2: levels in D2R's ground, props and rooms *(open)*
+- **HOR-8656**: Weapon recipe step B: gear's and auras' elements on weapon skills as D2's, flat (now 6–23% of D2's, shrinking as physical grows)
+- **HOR-8664**: Class balance: lift the six classes behind the Barbarian to his depth, with no Barbarian nerf
+- **HOR-8666**: Idea: transparency sliders for summons, mercenary and skills
+- **HOR-8669**: Rework the skills and passives players skip (26 Nov review): six changes
+- **HOR-8670**: Training ground: dummies that can't be killed, and a Terror tier setting for them, to measure damage
+- **HOR-8671**: Stash: the mouse wheel scrolls through the stash tabs
+- **HOR-8672**: Summon rule: a summon's blows grow with its summoner, never the Terror tier
+- **HOR-8673**: Bug: one damaged game data index file stopped the whole extraction
+- **HOR-8677**: Online: CAN'T CONNECT offers SIGN OUT when the server answered, so a broken session can't lock a player in
+- **HOR-8678**: Stash: the Standard of Heroes gets a place on the Uniques tab, so its extra copies auto-sell like any collected item
+- **HOR-8679**: Mercenary: two ring slots and an amulet slot on his panel, beside D2's four
+- **HOR-8680**: Mercenaries: give the Rogue, Iron Wolf and Barbarian a percent-based role deep in Terror (measure first)
+- **HOR-8682**: Endgame screens: overlapping portal labels, the craft picks in a browser font, the crafted name white, flat lava pools
+- **HOR-8683**: Bug: a lagging click tempered twice and wasted many essences
+- **HOR-8688**: Replay check's update case fails: a page never hears the server's shut, so its run ends in silence and locks
+- **HOR-8689**: Idea: open the leaderboard at the current class's highest tier *(duplicate)*
+- **HOR-8691**: d2survivors.example back as a small site: wiki, leaderboard, Discord, Ko-fi, downloads
+- **HOR-8692**: Desktop app: WIKI opens the website's wiki in the browser; the in-app wiki window removed *(open)*
+- **HOR-8700**: The Siege: a stash chest at each act boss's fall, to put loot away mid-run
+- **HOR-8702**: Bug: a hero with a quest item was rarely offered Act V in Terror
+- **HOR-8706**: Online: runs refused at batch 1 for "a run can't raise codexDry that way" (4 in 72 h): the Codex's bad-luck count rose by 2 since the server's start save
+- **HOR-8709**: Windows beta app: play batch/next online on the beta server, from a copy of the live save *(dropped)*
+- **HOR-8710**: Online: an honest run refused with "no gear screen to press close on" / "no town screen to press leave on": a camp screen left open logs its close into the next run
+- **HOR-8711**: Online: runs refused at act 2's end for gold alone (the page ~3,300 short), likely an AUTO SELL decision the page and its replay make differently (21 refusals, 11 accounts) *(open)*
+- **HOR-8713**: Desktop: no Mac app for Intel Macs (the Mac build is Apple Silicon only); a player upgraded a 2015 iMac to macOS 13 for nothing
+- **HOR-8715**: Bug: overlapping Grim Ward totems scattered monsters and cut damage
+- **HOR-8716**: Charsi's anvil keeps the last item after her window closes, so a temper can land on a stashed item the player thought they'd swapped out
+- **HOR-8726**: The Siege: boons come half as fast, and their screen lists the boons held in place of the hero's skill tree
+- **HOR-8727**: Endgame on players' replays: the Pit, the Siege and Tools of the Trade checked by players' apps, every craft run replayed
+- **HOR-8728**: The Infernal Siege opens by clearing Terror 300 in the Pit, not by surviving 25 minutes of The Siege
+- **HOR-8734**: Online: a Terror replay's act-1 hero counts Charsi's ranks past the maximum as whole ranks, its act-2 hero doesn't *(open)*
+- **HOR-8735**: The Pit and The Siege say what a fast clear needs and why it opened what it did; the camp says the run's result after the blue portal
+- **HOR-8738**: Endgame portals: loot under the cursor wins the click, and a portal asks a second click to go through
+- **HOR-8740**: Endgame QoL: what each mode needs said at the moment it matters (Siege countdown, gate warning, boons mid-run, Pit rules, craft handicaps, unlocks, waypoint progress, Charsi)
+- **HOR-8742**: Online replays: old jobs lifted to 900 by the hourly sweep play before fresh top-10 places (897-899), which wait up to 2 h at peak *(open)*
+- **HOR-8743**: Offline, the character screen no longer says "This hero's runs don't rank · Save edited outside the game": offline play has no leaderboard
+- **HOR-8746**: The Siege: a golden chest with sparks, now and then from an elite or boss, offers one boon to take or leave
+- **HOR-8750**: Website leaderboard: what each class's top 20 players use, with links to their runs
+- **HOR-8751**: Wiki Terror page: which affix walls each damage type, from the game's affix table
+- **HOR-8756**: The Siege: boon skills of another class draw as a white orb (Guided Arrow, Whirlwind, Battle Orders, Battle Command), and a gear skill's hover counts arrows at its +skills
+- **HOR-8759**: Tools of the Trade: Charsi's "Collect your crafted item" freezes the game online, and the item stays with her after a restart
+- **HOR-8761**: A gear-cast skill's hover gives the skill's base numbers, not what it does for this hero
+- **HOR-8762**: A fallen mercenary gets up on his own after 30 seconds, his portrait filling as he comes back (no resurrect needed)
+- **HOR-8766**: The Siege's boons: a caster is no longer offered weapon skills (a Sorceress's skill cards were 1 caster to 6 melee)
+- **HOR-8773**: Summons on D2's curve: the Necromancer's skeletons, mages and revives grow in number with +skills as Raise Skeleton's, sharing the same total damage (the Druid stays at D2's counts)
+- **HOR-8775**: Desktop app: PLAY ONLINE now and then shows a short Ko-fi ask (solo dev, servers cost money)
+- **HOR-8778**: Online: the hourly replay sweep holds shard 0 for ~2.5 minutes every hour (players feel lag)
+- **HOR-8781**: Attack Damage's hover still says it raises the elements your gear adds (wrong since HOR-8656)
+- **HOR-8785**: Tests: replayService's HOR-7676 case refuses with a checksum mismatch (s.curses) under load, passes alone *(open)*
+- **HOR-8788**: The Siege: PLAY AGAIN after a death or the gate's fall starts the next run wearing the last run's boons, and its replay refuses it
+- **HOR-8790**: Online: gloves worn mid-run change the hero's stats on the page but not in the replay *(open)*
+- **HOR-8791**: Forge: a Hellforged Skin of the Vipermagi shows an odd split (All Skills ×19, FCR ×1), where a god tier should leave every line even *(open)*
+- **HOR-8794**: Idea: show which weapon set is active on screen
+- **HOR-8803**: Online: an Amazon's Terror clears stay "Pending" on the You tab for days *(dropped)*
+- **HOR-8805**: Tools of the Trade: the red handicaps read as the item's own stats (in the item box and on each card)
+- **HOR-8808**: Tools of the Trade: the blue portal after The Smith can stand in a lava pool, and Esc still says the item will be lost after he falls
+- **HOR-8811**: Replays: crafted items from Charsi at once, players' apps check Terror boards' top 10, second app in 1-2 minutes
+- **HOR-8813**: Tools of the Trade: the 4th card can't be picked (the step is read as card 0-2, four are dealt)
+- **HOR-8814**: Bug: after a special level ended nothing could be picked up or left through *(duplicate)*
+- **HOR-8816**: Bug: stuck and unable to click the blue portal *(duplicate)*
+- **HOR-8818**: Aura/skill added elements shrink as the weapon grows (withElements rides old/whole): ethereal weapon and damage charms lower a high +skills hero's damage
+- **HOR-8820**: Online: a run of 120,000+ actions never settles (Math.min(...gaps) overflows the stack), retried every minute
+- **HOR-8821**: Remove The Siege's leaderboard: boards only for the Terror tiers and Hardcore's ladder
+- **HOR-8824**: Idea: skill hover tooltips in the Siege mode
+- **HOR-8829**: Players' replays: a job whose lease was given up or lapsed goes back to players' apps, not the box
+- **HOR-8837**: Online: a Pit clear whose act fits in one batch is refused: the replay job gives the act's exitPortal tail to the act before
+- **HOR-8838**: Bug: could not leave the crafting level after finishing it *(duplicate)*
+- **HOR-8839**: Online: one replay verdict settles a whole proven chain in one call, holding the account 10-30 s
+- **HOR-8842**: Website: say "Diablo" and "Blizzard" as little as possible
+- **HOR-8847**: Tools of the Trade: rings and amulets as bases, six lines like the rest
+- **HOR-8848**: Wiki: Tools of the Trade lists every line each base can be dealt, at each tier
+- **HOR-8849**: Online: refused clears jump on release day *(open)*
+- **HOR-8850**: Tools of the Trade: an honest craft win is refused (the page's end checksum is 1-2 ticks past The Smith's fall), and its item taken back
+- **HOR-8852**: Terror drops loot again, and The Siege drops essences: play whichever mode you like
+- **HOR-8856**: The Siege: an Auto-pick toggle on the run's first boon pick, for idle play
+- **HOR-8857**: Bug: a special level broke on completion, with no collecting or exit
+- **HOR-8860**: update-live.sh reads the box's shard count from the unit's comment (says 4, live runs 6)
+- **HOR-8872**: Tools of the Trade gives a different item than the one crafted since 22:03 (new server's base pool vs players' 20261130.2 apps)
+- **HOR-8873**: Replay box: the replay service runs out of memory about every 3 hours since 30 Nov and restarts itself
+- **HOR-8875**: Bug: the gold gained popup repeated and overlapped at the stash or vendor
+- **HOR-8877**: Desktop: a big save from the website's save page is refused as "too long to be a save code" (1,000,000-character cap)
+- **HOR-8883**: Live: every REPLAY TERROR run from a 20261130.3 app is refused at its batch (server still holds replays to the Pit's no-loot bounds)
+- **HOR-8907**: Bug: the online name rejection did not state the naming rule
+- **HOR-8913**: Live box disk full: the nightly backup copies all 52 GB of live data before compressing it (1 Dec 05:40, server errors)
+- **HOR-8921**: Online: since the 30 Nov release, a win whose mercenary's picks stand past level 99 keeps no board record (8,334 wins, 611 accounts)
+- **HOR-8926**: Online: how a run's page is checked
+- **HOR-8928**: Tools of the Trade: two different single-skill lines can share one item (+Blizzard and +Glacial Spike)
+- **HOR-8929**: Online: runs refused "locked" send players back to camp on 20261130.x
+- **HOR-8930**: Online: REPLAY runs refused "586560 experience in 0.0 minutes" at batch 2 (two accounts, Hardcore and Softcore)
+- **HOR-8931**: Online: runs refused "N gold in N minutes" by the server's gold bound (REPLAY 29-30 Nov; a Barbarian's Tools of the Trade 6 Dec, every other run)
+- **HOR-8933**: Online: give back the board places lost to HOR-8921 (243 accounts have a won tier above their board place) *(duplicate)*
+- **HOR-8934**: Online: restore the board places lost to HOR-8921 (243 accounts show a lower place than they won)
+- **HOR-8935**: Gamble: Barbarian helms and Druid pelts are offered, so those classes can gamble their head slot
+- **HOR-8936**: Key dungeons (Matron's Den, Forgotten Sands, Furnace of Pain): play them in any order, so an early death can't strand two organs
+- **HOR-8937**: The Siege: a skill's hover description on the boon pick screen
+- **HOR-8938**: Keys can be traded for Burning Essences once a hero's torch is done (a use for spare keys) *(open)*
+- **HOR-8939**: Tools of the Trade boots vanished after being put in Charsi's Forge (Linux, Steam Deck; Discord, 30 Nov)
+- **HOR-8942**: Tools of the Trade: a Barbarian's Find Item drops gear in the craft run, and what lies on the floor when The Smith falls can't be picked up
+- **HOR-8944**: Bug: the shard quest did not complete after killing Baal in Terror
+- **HOR-8946**: Replay box: the jobs waiting on its disk have no cap (8,812 waiting, 7.5 GB, +1 GB an hour)
+- **HOR-8949**: Bug: gamepad item placement landed one cell off
+- **HOR-8953**: Terror exits: a trade window opens on the page with nothing logged, so the run is refused
+- **HOR-8959**: Bug: idle summons crowded the hero, jittered and hid them
+- **HOR-8963**: Tools of the Trade: quivers (Arrows, Bolts) are never offered as a base
+- **HOR-8967**: Bug: end-of-run portals only registered clicks above them
+- **HOR-8969**: Tools of the Trade pick screen: the title "Wave 1 of 7" draws garbled, like "WIAWEII IOF 7" *(open)*
+- **HOR-8970**: Tools of the Trade pick screen: the hint "Reroll spends Charged Essences, Raise Festering Essences" draws over the skill tree's top-right corner *(open)*
+- **HOR-8972**: Bug: an armor's bonus to Evade did nothing
+- **HOR-8977**: Online: won runs wait for their board place for hours (placing ~800 and creeping up, the box's long jobs ~18 h behind)
+- **HOR-8980**: Bug: the Rogue mercenary never seemed to cast Inner Sight
+- **HOR-8981**: Release gate: an automated online run of each mode against the new server, replacing the owner's hand-played runs
+- **HOR-8989**: Class channels, 2 Dec: design calls for the owner *(open)*
+- **HOR-8990**: Dream's Holy Shock still loses damage with an ethereal weapon, flat damage or a damage charm after HOR-8818
+- **HOR-8992**: Tempering Metamorphosis' Mark of the Bear changes neither its duration nor its damage reduction
+- **HOR-8993**: The Sorceress's first Frost Armor reads a dodge chance over 100%, with no cap *(open)*
+- **HOR-8994**: Mind Blast's Lure pulls monsters to where it lands and its knockback scatters them
+- **HOR-8995**: Blinded monsters scatter: have them walk toward the hero, as Howl's and Terror's do now
+- **HOR-8996**: The Siege: monsters stuck off screen keep the next wave from coming, and the run is lost on time
+- **HOR-8997**: The Siege's Auto-pick: the run ends while the hero is still walking to find monsters
+- **HOR-8999**: Tools of the Trade: say which lines can't share an item, so players stop rerolling for one that can't come
+
+## HOR-9000 to HOR-9999
+
+- **HOR-9000**: Tools of the Trade's base cards: rings and amulets are rare for a Barbarian, and an Amazon keeps getting javelins
+- **HOR-9001**: Tools of the Trade: crafted gloves can't roll knockback or slow, so Cleglaw's set stays mandatory *(open)*
+- **HOR-9002**: Endgame feedback: Tools of the Trade *(open)*
+- **HOR-9006**: Endgame feedback: items, skills and what the game explains *(open)*
+- **HOR-9007**: Leaderboard: the II button doesn't show a hero's second weapon set
+- **HOR-9009**: Loot filter: a way to filter jewels
+- **HOR-9010**: Demon Limb's Enchant and Metamorphosis' Mark of the Bear show no buff icon, so players can't tell they fired
+- **HOR-9011**: Gear loadouts put the saved set back about every 10 seconds, even after a restart
+- **HOR-9013**: Show the level of an aura or skill an item grants, with the hero's +skills counted
+- **HOR-9014**: Some lines roll higher on magic or rare items than on uniques, and the wiki's unique leech maximum is off
+- **HOR-9015**: Owner call: soften losing an item to a failed Hellforge, now that crafted items cost hundreds of essences
+- **HOR-9016**: Damage reduction cap reads 50% in town and 75% in Terror, and the wiki says 50%
+- **HOR-9019**: Owner call: Possessed champions take no Battle Cry or curse (as D2) and are now the main wall in The Siege and deep Terror
+- **HOR-9020**: Owner call: crafted items may be too strong and too easy (uniques "can be deleted"), and their lines roll fixed values *(open)*
+- **HOR-9021**: Owner call: a leaderboard for The Siege *(dropped)*
+- **HOR-9023**: Tools of the Trade: summoning The Smith at once yields more essence an hour than finishing the waves
+- **HOR-9024**: Tools of the Trade: sockets and Cannot Be Frozen use up a line but add no temper cap
+- **HOR-9025**: Tools of the Trade online: each new craft run needs a walk back to Charsi, where offline has a re-enter portal
+- **HOR-9026**: The Siege: players lose to the gate without seeing it coming, and "the field stood full for a minute" reads as a bug
+- **HOR-9027**: The Siege: when the gate falls, the loot on the ground is lost as on a death *(open)*
+- **HOR-9028**: The Siege's Auto-pick takes Teleport, a boon idle players don't want
+- **HOR-9030**: Clearing the Cow Level inside The Siege doesn't complete its quest
+- **HOR-9031**: Since loot came back to Terror, players ask what The Siege is for: give each mode its own reward *(open)*
+- **HOR-9033**: The Forge's Undo is easy to miss, so players Clean a bad temper and waste essence
+- **HOR-9034**: Online: Tools of the Trade runs refused because the run steps a tick where the replay stands at a level-up *(open)*
+- **HOR-9037**: Bug: Tristram looked broken after finishing the Siege mode *(duplicate)*
+- **HOR-9040**: With a holy aura, a bigger weapon base still lowers the hit at high +skills
+- **HOR-9043**: Tools of the Trade: a second "Griswold Joins The Smith" handicap card costs nothing (smiths take the max, not a stack to Hephasto) *(open)*
+- **HOR-9044**: Idea for The Siege: portals that offer a next-floor modifier with a reward, plus optional challenge goals *(open)*
+- **HOR-9048**: Bug: the hero disappeared after the Siege without dying *(dropped)*
+- **HOR-9049**: Hardcore: an online hero who dies leaves no grave ("fell with no hero id"), likely because the save from the server has no hero id
+- **HOR-9052**: Online: players' apps carry the validation (more load and the right to settle what our machines settle today), so the server needs no replays of its own
+- **HOR-9054**: Website leaderboard opens on a Ladder tab: each class's top players ranked, one click away
+- **HOR-9056**: Ship D2 Survivors 20261203.1
+- **HOR-9058**: Balance: bonuses to Glacial Spike also raising Blizzard was questioned
+- **HOR-9061**: Forge since 20261203.1: the anvil's buttons look lit but ignore presses for half a second after each temper, so players press several times
+- **HOR-9064**: Release: every live release raises MIN_BUILD to its own build once its installers are out *(open)*
+- **HOR-9065**: Larzuk's Essence lifted off its count mid-run isn't logged, so a run that sockets an item mid-run is refused
+- **HOR-9068**: Uber Tristram's end: the Town Portal and a red portal can open on the same spot (Tristram's walls)
+- **HOR-9069**: Bug: a Siege run led into a mixed Tristram and Act II map
+- **HOR-9071**: The luck flag fires on half of all Siege runs: they're measured against one Terror tier's odds
+- **HOR-9072**: Online: a replay mismatch with no sign of cheating freezes every later board place of the account
+- **HOR-9075**: Bug: ethereal items were not drawn see-through in vendor lists
+- **HOR-9080**: Release: online's hold during a release much shorter (only the swaps inside it)
+- **HOR-9082**: Ship D2 Survivors 20261204.1
+- **HOR-9083**: Since 20261204.1, the server refuses honest Pandemonium runs: "a run can't change pandemoniumDone" (35 runs, 20 accounts in 75 min)
+- **HOR-9085**: Christmas event: snow, a tree, Krampus, the Stolen Presents and the red cap
+- **HOR-9086**: Christmas: the event's dates, on by itself 6 Dec to 1 Jan
+- **HOR-9087**: Christmas: snow and a decorated tree in the Rogue Encampment
+- **HOR-9088**: Christmas: Krampus, a red Goatman who drops presents in runs
+- **HOR-9089**: Christmas: the Stolen Presents quest and Krampus's Horns
+- **HOR-9090**: Christmas: a present a day at the tree
+- **HOR-9092**: Players' replays: build 20261130.3's kit parts on 72% of its runs (its own app: 9%) *(open)*
+- **HOR-9096**: Players' replays: 1,744 open jobs lost their only lease and can never be played, holding players' places (474 accounts)
+- **HOR-9098**: Forge: Undo and Clean wait half a second like Temper, slowing every temper loop
+- **HOR-9100**: Server dial to pause taking crafted items back after replay refusals
+- **HOR-9101**: Christmas: the Frost Grump, a fifth hireling (a Frozen Horror in green)
+- **HOR-9102**: Players' replays: let players' apps take the top-10 place jobs the box grabs first (the owner's 4 Dec)
+- **HOR-9107**: Online: no replays, leases or board places for another app's runs
+- **HOR-9108**: Online: how a run's page is checked
+- **HOR-9111**: Bug: a weapon's Battle Orders replaced the Barbarian's own stronger cry
+- **HOR-9112**: Online: how a run's page is checked
+- **HOR-9113**: Strip escape codes from player text in the moderation tools, and harden the app's permissions
+- **HOR-9118**: Christmas: a saved run can't forge Krampus's presents or the Horns drop online
+- **HOR-9127**: Players' replays: most leases never reach the app since 02:00 UTC 5 Dec, and their jobs fall to the box ("its app asked again")
+- **HOR-9128**: Players' replays: give the jobs the box took for a lost lease back to players
+- **HOR-9129**: Desktop app: a lease ask that waits 60 s, retries in 60 s, and names the leases the app holds
+- **HOR-9130**: Replays view: count crafts apart from places in "placing" *(open)*
+- **HOR-9131**: Players' replays: a job two apps parted alike on is not offered to players again after two days *(open)*
+- **HOR-9133**: Server: each replay verdict reads every proven act (the 2 Dec state index is picked over the run's key), slowing every request
+- **HOR-9137**: Bug: summons cast from a swap weapon stayed or went invisible after swapping back
+- **HOR-9140**: Ship D2 Survivors 20261205.1
+- **HOR-9141**: Crafted helms with an All Skills line read "Not legit" since 20261205.1
+- **HOR-9147**: Online update: a countdown line on every screen, from the announcement until online opens again
+- **HOR-9148**: Bug: the map glitched after entering Tristram during the Siege *(duplicate)*
+- **HOR-9151**: Desktop setup screen dead on load since 20261205.1: "__BUILD__ is not defined" (new installs can't start)
+- **HOR-9153**: Online update hold during Tools of the Trade loses the crafted item and the essences (3 players, 5 Dec)
+- **HOR-9155**: Forge on 20261205.2: tempers' saves differ from the server's and reload, so buttons lag and essences seem eaten (2 players, 5 Dec)
+- **HOR-9158**: Ship D2 Survivors 20261205.3
+- **HOR-9160**: Big numbers in game text run past millions: use k/M/B/T and thousands separators everywhere a player reads a number
+- **HOR-9161**: Paladin shield's automagic Enhanced Damage shows grey in the Forge but takes tempers
+- **HOR-9162**: Crushing Blow's wiki and tooltip say a flat share, but past T100 it shrinks with the tier
+- **HOR-9163**: The Faster Cast Rate tooltip says the excess "does nothing now", wrong for weapon skills
+- **HOR-9165**: Bug: the Necromancer's lure curse did not pull elite monsters
+- **HOR-9166**: Bug: no controller button opened the Charms window on a handheld PC
+- **HOR-9167**: Players' replays: one hung account object stalls every lease (a busy object ends the ask), verdicts down ~85% since 02:20 UTC 6 Dec
+- **HOR-9174**: Accounts stuck for hours: an account's turn waits for good on a call out
+- **HOR-9175**: The Hammerdin's spells take gear's +% skill damage as the casters' do, so his hammers grow at depth
+- **HOR-9177**: Krampus's Horns: Holy Freeze aura and +3 to Blizzard; a new merc helm, Krampus's Mask, for the next 12 presents
+- **HOR-9178**: Bring the repo's CCX33 units and docs to the AX42 now the CCX33 is deleted
+- **HOR-9179**: Idea: let a hireling wield two weapons
+- **HOR-9182**: Lightning Mastery and Cold Mastery multiply their own trees as Enchant multiplies fire, so the Sorceress has a second archetype at depth
+- **HOR-9184**: Krampus's Lash: a Frost Grump weapon with Infinity's Conviction, for twelve more presents
+- **HOR-9188**: Krampus's Hide: a Frost Grump body armour with a Lower Resist curse, for twelve more presents
+- **HOR-9192**: The Sorceress's Chain Lightning jumps more with her level, as D2's does
+- **HOR-9193**: A hireling's gear Lower Resist curses an area, as D2's does
+- **HOR-9196**: Online test "an honest craft" fails on a rare seed: a crafted item's All Skills reads 1 against 2
+- **HOR-9198**: Bug: an enhanced maximum damage bonus on bolts showed no number
+- **HOR-9199**: Bug: a crafted item was lost because the inventory was full
+- **HOR-9203**: Concentration multiplies the Paladin's hammers and Fist of the Heavens, 8% more a level
+- **HOR-9204**: Christmas: a letter to Diablo, one chosen wish per save once all 48 presents are back
+- **HOR-9205**: A Stone of Jordan that called the Diablo Clone can't be bought back
+- **HOR-9209**: Bug: a jewel spawned after the crafting level ended could not be picked up
+- **HOR-9215**: Ship D2 Survivors 20261207.1
+- **HOR-9216**: Release: the staged run leaves staging without the build's simulation, so the modes gate fails every mode on build_old *(open)*
+- **HOR-9217**: Online: honest Barbarian runs refused "N gold in N minutes" outside Tools of the Trade (Terror, Replay Terror, Normal-Hell continues), replay-proven
+- **HOR-9219**: The mana orb's number skipped HOR-9160's format (20359 next to life's 18.46k)
+- **HOR-9222**: Forge: quick temper — set a target for each line and an essence budget, the server tempers until reached in one call *(open)*
+- **HOR-9224**: Forge: a long "Raised:" line wraps over the essence count and Undo cost below it (Korean, Krampus's Hide)
+- **HOR-9228**: Online Hardcore: a run start whose answer the page never got still locks the hero with no tail
+- **HOR-9229**: Bug: the game stayed paused after switching windows until restarted
+- **HOR-9230**: Rings and amulet sit off-centre in their sockets (mercenary panel and inventory)
+- **HOR-9234**: Desktop app: a Font option in the menu bar, to change the font the game draws its text in
+- **HOR-9237**: Stand-in and player fonts: letters carry marks from their neighbours ("Poisan", dashes over o, k, w)
+- **HOR-9238**: Necromancer: give Poison and Bone a mastery as Skeleton Mastery is the summons' (options for the owner)
+- **HOR-9239**: live-heroes.ts --dps reads kills a second ×2-3 high: it sums the run's running kill count
+- **HOR-9240**: The "Terror N+1" portal always plays the lowest act of the three offers, so it never plays Act IV or Act V
+- **HOR-9242**: Your own class's "+N to ‹skill›" gear takes the damage synergies from your learned points, as D2's does
+- **HOR-9246**: Bug: a failed forge upgrade blocked the item from being upgraded again *(duplicate)*
+- **HOR-9247**: Hellforge: players read the red "Hellforge Failed" line as bricked for good, and a doubled item Cleaned can't be Hellforged again (no regression on 20261207.1)
+- **HOR-9260**: Bug: the portal could not be entered *(duplicate)*
+- **HOR-9265**: Online: batch saves slow through the day; claimsOf reads every run_log row of the account
+- **HOR-9266**: Replay refusals: the page picks up floor potions beyond the replay's 192 pull radius (standing summoner craft runs) *(dropped)*
+- **HOR-9267**: Replay refusals: the claims judge miscounts a stacked essence claimed by two runs ("never made as claimed") *(dropped)*
+- **HOR-9268**: Replay tools: a finer drift trail (per-part sums every 10 ticks over an act's first 150)
+- **HOR-9269**: Bug: the crafting upgrade menu could not be navigated with a controller
+- **HOR-9271**: Siege boon card shows Faster Cast Rate as "+24.7499999999996602%" (float not rounded)
+- **HOR-9272**: Bug: the crafting upgrade tooltip overlapped the damage monitor
+- **HOR-9278**: A crafted item taken off Charsi's Buy Back comes back into the stash when given back, so it can be sold twice
+- **HOR-9279**: Intel Mac desktop (Iris Pro 6200, 4K iMac): stutter, see-through hero and NPCs, corner map turns black
+- **HOR-9281**: Live box disk grows about 9.4 GB a day: choose what to trim
+- **HOR-9283**: Flaky test: lootLadder "HOR-258: Hell's Act I over Nightmare's Act V" compares sampled means with a strict ›, so it fails now and then
+- **HOR-9287**: Bug: could not start a new run because the hero's last run was still pending *(duplicate)*
+- **HOR-9289**: Ship D2 Survivors 20261209.1
+- **HOR-9290**: Release script: put the outgoing build's replay kit on live, and refuse to finish while any live build lacks one
+- **HOR-9293**: AUTO SWAP: at least 1 s between swaps, so set II's casts don't make it swap over and over
+- **HOR-9296**: Your own class's "+N to ‹skill›" line counts as having the skill: shown in the tree, its modifier works, no 5 s rest
+- **HOR-9297**: Online disk: every replay verdict copies the hero's whole Pandemonium key hoard (marks), so each run costs more as the hoard grows
+- **HOR-9299**: Live: bursts of 10–18 s run batches and 30 s player-job timeouts, with shard 0's /health failing, since ~13:40 on 9 Dec
+- **HOR-9300**: Replay refusals: a gear screen open into the run refuses any press but close ("no gear screen to press sell / collectAll / equip on"), ~690 runs, 15 accounts in 6 days *(open)*
+- **HOR-9308**: The old runs' backlog: players' apps clear the ~105k launch-week runs no app can take today *(open)*
+- **HOR-9319**: Ship D2 Survivors 20261210.1
+- **HOR-9320**: Bug: long loading then an error saying the hero was waiting *(duplicate)*
+- **HOR-9324**: Bug: a white haze covered Terror zones until cleared *(duplicate)*
+- **HOR-9327**: Bug: a gear-granted Assassin skill did not light up in the skill tree
+- **HOR-9330**: Idea: exclude a single item from the collection's keep setting
+- **HOR-9332**: Bug: graphics looked smeared around an Assassin using a cloak skill *(duplicate)*
+- **HOR-9334**: Bug: a white haze came from a static field bonus on a crafted orb *(duplicate)*
+- **HOR-9338**: Bug: an item's Grim Ward had no cooldown and piled totems
+- **HOR-9343**: Honest runs refused "stats N claimed, M replayed" when a hero spends banked stat points in the camp before the run's end batch lands
+- **HOR-9344**: Players' apps name the wrong checksum at a won run's held-back last batch, so honest runs get "apps-against" rows and fall to the box
+- **HOR-9349**: live-release.sh step 1 runs a stale release-live worktree's old script when --worktree isn't given
+- **HOR-9367**: Online: places stay Pending for good behind gear runs no replay reaches (stuck spare-room gear checks, re-draft starts)
+- **HOR-9379**: Idea: remove the dark circles drawn by Cloak of Shadows
+- **HOR-9386**: Outage 13 Dec: the AX42 powered off for 5 h 45 min — auto power-on watchdog and faster settling after a reboot
+- **HOR-9391**: Shard 0's slowest D1 reads: the tier picker, the top 20, the moderation alert, the replays view, the board reads
+- **HOR-9399**: Live server lost HOR-9367 in the HOR-9391 update: restore it and re-check re-draft gear rows
+- **HOR-9400**: update-live.sh refuses a build missing a commit that was live
+- **HOR-9403**: Make each replay cost less CPU on the replay box
+- **HOR-9404**: Ownership notice in every build, and the online server for our own app alone *(open)*
+- **HOR-9409**: Refuse work for copies before it runs, with counters by route
+- **HOR-9412**: Windows desktop: RESTART TO UPDATE can loop, or a download stays "downloading" for good
+- **HOR-9413**: Online server gives a long-standing account a fresh save when its storage has no save row
+- **HOR-9414**: Four crafted resistance lines in a row merge into one "All Resistances" temper line, so the item takes far more tempers than allowed
+- **HOR-9415**: Decide: should one Enhanced Damage line that sums a runeword's ED and its base's automagic ED temper as one line (Phoenix)
+- **HOR-9416**: Magic Arrow's Ricochet: the sheet shows 2.4× damage, but with Pierce it deals less than no option
+- **HOR-9417**: Assassin: Claws of Thunder sometimes spikes far above everything else (a dummy read ~1e24), unexplained
+- **HOR-9418**: AUTO SWAP leaves the hero on weapon set II for good when a run ends mid-swap
+- **HOR-9419**: The Rogue barely shoots while the hero keeps moving, so Inner Sight rarely comes
+- **HOR-9420**: Decide: should a Necromancer's curses keep holding Terror's last-wave elites away from him
+- **HOR-9421**: Decide where the privacy notice lives now that the plain site has no privacy page *(open)*
+- **HOR-9422**: Damage meter keeps the run's peak DPS
+- **HOR-9423**: Clickable weapon-swap button in a run
+- **HOR-9424**: Tools of the Trade can craft Knockback on gloves
+- **HOR-9425**: Buff Assassin traps (fire traps' damage, blade synergies)
+- **HOR-9426**: The Act I Rogue can wear a quiver (arrows) in her off hand
+- **HOR-9428**: Loot filter: HIDDEN items are never picked up, even by a click; HIDE AND SELL is the line for their gold
+- **HOR-9429**: Loot filter: review its UI and UX now that it has more lines and per-item choices
+- **HOR-9430**: Keep the replay queue moving without the owner's PC: players' apps first, the box last
+- **HOR-9431**: Tools of the Trade: The Smith's button shows his Festering Essence odds for the waves ended *(dropped)*
+- **HOR-9432**: Training ground: "Keep result" on the damage meter to compare gear A against B
+- **HOR-9434**: Desktop updater: a cancelled stalled download logs an unhandled CancellationError *(open)*
+- **HOR-9436**: Ship D2 Survivors 20261214.1
+- **HOR-9437**: Replay box: the timing line names the replay's build *(open)*
+- **HOR-9438**: Buff row jumps up and down when a debuff comes and goes: keep the buffs still, debuffs over them
+- **HOR-9440**: Shard 0 froze 71–86 s on 14 Dec: keep the boards' totals by triggers, index the last broad reads, guard every query plan in tests
+- **HOR-9443**: Bug: an online hero was stuck waiting and stopped saving after a Terror run
+- **HOR-9445**: Online camp: a loot filter change still sends the whole filter, so fast KEEP/SELL clicks with a long list can be refused as too big *(open)*
+- **HOR-9450**: Online: how a run's page is checked
+- **HOR-9451**: Bug: a Hardcore Assassin was unplayable, waiting on a last run *(duplicate)*
+- **HOR-9453**: Online: a hidden, banned or junk-loot player sees their standing and why, and can appeal
+- **HOR-9455**: Krampus's gifts drop for a hero who finished the Stolen Presents, and for everyone once the event ends
+- **HOR-9458**: D2R's other new items: 4 uniques, Bane's Garments and the Sunder Charms for everyone, the Warlock's 4 skill uniques D2R-only
+- **HOR-9459**: Bug: ranked runs below one tier left no leaderboard record
+- **HOR-9462**: Desktop 20261214.1: after quitting and coming back hours later, the save has rolled back and items are gone (imported save, Amazon Terror 169) *(open)*
+- **HOR-9465**: Class rework: every skill and passive of all 8 classes fits a survivors game, and the build system around them *(open)*
+- **HOR-9466**: Barbarian: a stunned monster can't be pulled by Grim Ward's Lure (holdStunned pins it after the ward moves it) *(open)*
+- **HOR-9467**: Barbarian: Increased Stamina's card levels 3-5 add nothing (whole-percent curve: 0%, 1%, 1%, 1%, 1%) *(open)*
+- **HOR-9468**: Warlock: Blade Warp teleports him into the thickest pack whatever the player steers (no HOR-136 steering check) *(open)*
+- **HOR-9471**: Bug: gear's chance to cast Lower Resist never cursed monsters
+- **HOR-9473**: Bug: real charms were flagged not legitimate after a release
+- **HOR-9478**: Ship D2 Survivors 20261216.2
+- **HOR-9480**: Hellfire Torch can roll the Warlock's skills in a game with D2R's Warlock
+- **HOR-9484**: Data hash: keep hirelings' sound names out of it, so a sound mod doesn't lock players out of online on each release
+- **HOR-9488**: Steam D2R extracts without the Warlock: Steam's TVFS drops path separators, our static reader doesn't repair them
+- **HOR-9495**: Bug: Wraithstep boots showed no bonus to Warlock skills
+- **HOR-9496**: Website not updated since 20261216.1: the site audit refuses the leaderboard's script (d2url.ts's `files?.webp` reads as an image file)
+- **HOR-9497**: Ship D2 Survivors 20261217.1
+- **HOR-9498**: Bug: Sunder Charms seemed to do nothing on immune monsters
+- **HOR-9501**: Bug: the Warlock could bind Uber Tristram's bosses to fight for them
+- **HOR-9503**: batch/next 6ff18d208: 15 tests fail in a cloud checkout (craft rolls, tablesCache, claimsRead) *(open)*
+- **HOR-9507**: Ship D2 Survivors 20261217.2
+- **HOR-9508**: Balance: the order in which sunder and resist lowering apply was disputed *(duplicate)*
+- **HOR-9511**: Idea: add the Warlock to the leaderboards
+- **HOR-9513**: Bug: no Warlock appeared after installing the remastered game, with no notice
+- **HOR-9518**: Monster hover bar shows its resistances
+- **HOR-9522**: Bug: an online player's account email seemed to have been deleted
+- **HOR-9524**: Bug: a Warlock runeword skill made the screen flicker on every cast
+- **HOR-9525**: Bug: a sold ring in a campaign did not summon the Diablo Clone in Terror
+- **HOR-9536**: Online: 29 Nov runs on 20261125.1 are refused as the box replays the old backlog today (about half of a day's refused accounts) *(open)*
+- **HOR-9537**: Online: honest runs refused because the server credits a Burning Essence stack above what the replay made ("item … was never made as claimed") *(open)*
+- **HOR-9540**: Resistances stay lowered after taking a Sunder Charm out of the Charms window (20261217.2) *(open)*
+- **HOR-9544**: Bug: gear-granted Warlock passives showed as not learned
+- **HOR-9552**: Live's R2 run logs: 1.06 TB and growing ~45 GB a day; keep unproven never-placed logs 30 days, gzip new logs
+- **HOR-9554**: Ship D2 Survivors 20261219.1
+- **HOR-9560**: Bug: a quick second click on undo temper was not registered
+- **HOR-9561**: Bug: the Uber Tristram boss ran away from a Necromancer
+- **HOR-9571**: REPORT: send each gear skill's charge state and the active weapon set *(open)*
+- **HOR-9578**: Character screen: "From your gear" leaves out a passive's chance to cast (Krampus's Hide's level 15 Lower Resist, Venom, Fade) *(open)*
+- **HOR-9620**: Online: current-build (20261219.1) runs refused mid-act on floor-item drift (pickups sent vs replayed differ by one) *(open)*
+- **HOR-9710**: Online: how a run's page is checked
+- **HOR-9720**: Ship D2 Survivors 20261222.1
+- **HOR-9721**: Online: the server's item limit refuses honest Barbarian runs at high Terror tiers
+- **HOR-9725**: Online: the server's gold limit refuses honest new heroes on deep accounts
+- **HOR-9748**: Online: how a run's page is checked
+- **HOR-9749**: Close online play and keep saves available to copy offline
+- **HOR-9770**: Ship D2 Survivors 20261224.1

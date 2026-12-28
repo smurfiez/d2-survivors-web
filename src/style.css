@@ -1,0 +1,5943 @@
+/* The HTML text is D2's own Exocet, built at load from the player's install (webFont.ts); Cinzel (SIL Open Font
+   License), carved capitals in its spirit, stands in until then and without D2's files. The canvas screens draw
+   D2's bitmap fonts as they are. */
+@import '@fontsource/cinzel/latin-400.css';
+
+:root {
+  --title-font: 'D2 Exocet', 'Cinzel', 'D2R Kodia', 'D2 Hangul', 'D2R Hanzi Title', 'Microsoft YaHei', 'PingFang SC', 'Palatino Linotype', Palatino, Georgia, serif;
+  /* Diablo II item colours */
+  --unique: #c7b377;
+  /* D2's set green (HOR-174): a set item's name, its green bonuses and its pieces worn. */
+  --set: #00ff00;
+  /* D2's purple, which no item box uses (orange is a tempered line's, HOR-6256): "Not in your collection" (HOR-5904). */
+  --collect: #ae00ff;
+  --refused: #ff4d4d;
+  --magic: #6969ff;
+  --rare: #ffff64;
+  /* D2's crafted orange (ui.ts orange): a crafted item's name (HOR-8320) and a tempered line (HOR-6256). */
+  --crafted: #ffa800;
+  --normal: #ffffff;
+  --frame: #5a4a2a;
+  --panel: #0d0b08;
+  font-family: var(--title-font);
+  color: #d8d0c0;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+}
+
+#stage,
+#stage canvas {
+  position: fixed;
+  inset: 0;
+  display: block;
+}
+
+/* Mouse and touch drive the hero (D2 click-to-move), so the page mustn't scroll or zoom under a drag. */
+#stage canvas {
+  touch-action: none;
+  /* Nor drag the canvas as an image (HOR-2128: Firefox did, instead of steering); input.ts stops dragstart too. */
+  -webkit-user-drag: none;
+  user-select: none;
+}
+
+.unique,
+.runeword {
+  color: var(--unique);
+}
+.set {
+  color: var(--set);
+}
+/* "Not in your collection" on an item box (uniquesTab.ts collectionTone), not a set item's green (HOR-5904). */
+.collect {
+  color: var(--collect);
+}
+.magic {
+  color: var(--magic);
+}
+.rare {
+  color: var(--rare);
+}
+.crafted,
+.tempered {
+  color: var(--crafted);
+}
+.normal {
+  color: var(--normal);
+}
+
+#hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  text-shadow: 0 1px 2px #000;
+}
+
+#build {
+  position: absolute;
+  top: calc(12px + env(safe-area-inset-top));
+  left: calc(16px + env(safe-area-inset-left));
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+#passives {
+  margin-top: 8px;
+}
+
+#clock {
+  font-family: var(--title-font);
+  position: absolute;
+  top: calc(12px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 28px;
+  color: var(--unique);
+  white-space: nowrap;
+}
+
+/* A Terror tier's last minute before its time limit (HOR-3409, tierClock.ts), in D2's red text. */
+#clock.late {
+  color: #ff4d4d;
+}
+
+/* The run at the top right, a row each as D2's automap text (HOR-1025): the area, the act and the difficulty, the
+   kills, a Terror tier's affixes in a magic mod's blue (HOR-548), the gold found. */
+#run-info {
+  position: absolute;
+  top: calc(14px + env(safe-area-inset-top));
+  right: calc(16px + env(safe-area-inset-right));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: 13px;
+  line-height: 1.35;
+  text-align: right;
+  white-space: nowrap;
+}
+
+#area {
+  color: var(--unique);
+}
+
+#tier-affixes {
+  white-space: pre-line;
+  color: var(--magic);
+}
+
+#area:empty,
+#tier-wave:empty,
+#revives:empty,
+#tier-affixes:empty {
+  display: none;
+}
+
+#gold {
+  font-size: 15px;
+  color: var(--unique);
+}
+
+#boss {
+  position: absolute;
+  top: calc(74px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  /* Half a phone's width keeps it clear of the touch buttons in the corner. */
+  width: min(360px, 50vw);
+  text-align: center;
+}
+
+#boss.hidden {
+  display: none;
+}
+
+#boss-name {
+  font-family: var(--title-font);
+  margin-bottom: 3px;
+  font-size: 15px;
+  color: var(--unique);
+}
+
+#boss-bar {
+  height: 8px;
+  border: 1px solid var(--frame);
+  background: #200;
+}
+
+#boss-fill {
+  height: 100%;
+  background: #b01818;
+}
+
+/* A champion's name in blue, as D2 names them; a unique's stays gold. */
+#boss.champion #boss-name {
+  color: var(--magic);
+}
+
+/* Its enchantments under the bar, as D2 lists them. */
+#boss-mods {
+  margin-top: 3px;
+  font-size: 13px;
+  color: var(--normal);
+  white-space: pre-line;
+}
+
+#boss-mods:empty {
+  display: none;
+}
+
+/*
+ * Banners, a chest's haul and overhead messages (src/game/notices.ts, HOR-156): one column whose box is all the room
+ * they get, so none draws over another. The newest sits at its foot, just above the hero's head, and pushes the older
+ * ones up, dimmed; what no longer fits drops off the top. Under the act's title card while it shows (.under-card,
+ * placed by notices.ts), the column hangs from the card's last line instead.
+ */
+#notices {
+  position: absolute;
+  top: 16%;
+  left: 0;
+  right: 0;
+  height: 22%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 3px;
+  pointer-events: none;
+  text-align: center;
+  overflow: visible;
+}
+
+#notices.under-card {
+  justify-content: flex-start;
+  height: 14%;
+}
+
+/* The act boss is down (HOR-198): its portal opens where it fell, by the hero, and its loot lies around it. The column
+   keeps clear of both (notices.ts clearOf): it hangs from its top, under the monster bar, or while they lie above the
+   hero, from under the hero's feet. */
+#notices.from-top,
+#notices.under-hero {
+  justify-content: flex-start;
+}
+
+#notices.under-hero {
+  top: 58%;
+}
+
+.notice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  transition: opacity 0.4s;
+}
+
+.notice.entering {
+  animation: notice-in 0.3s ease-out;
+}
+
+.notice.older {
+  opacity: 0.9;
+}
+
+.notice.oldest {
+  opacity: 0.7;
+}
+
+.notice.gone {
+  opacity: 0;
+}
+
+@keyframes notice-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* Without D2's fonts: the old CSS banner. */
+.notice .line {
+  font-family: var(--title-font);
+  font-size: 22px;
+  line-height: 1.15;
+  color: var(--normal);
+}
+
+.notice .line.unique,
+.notice .line.runeword { color: var(--unique); font-size: 26px; }
+.notice .line.rare { color: var(--rare); }
+.notice .line.set { color: var(--set); }
+.notice .line.magic { color: var(--magic); }
+.notice .line.overhead { color: #fff; }
+
+.notice .line.small,
+.notice .line.overhead {
+  font-family: inherit;
+  font-size: 15px;
+  text-shadow: 1px 1px 0 #000;
+}
+
+.notice canvas.line {
+  display: block;
+  image-rendering: pixelated;
+}
+
+/*
+ * The run's bookkeeping (HOR-7131, hud.ts note): what was sold and a full inventory, small, in the corner over the mana
+ * globe's readout, the newest at the foot. The centre column keeps to what the fight needs. Upright on a phone, it
+ * stands over the debuff row, which holds the mana readout's corner there.
+ */
+#asides {
+  position: absolute;
+  right: 12px;
+  bottom: calc(600px - 470px);
+  width: 40%;
+  max-height: 18%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-end;
+  gap: 2px;
+  pointer-events: none;
+  text-align: right;
+  overflow: visible;
+}
+
+#asides .notice {
+  align-items: flex-end;
+}
+
+#life {
+  position: absolute;
+  left: calc(16px + env(safe-area-inset-left));
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  border: 3px solid var(--frame);
+  background: #1a0505;
+  overflow: hidden;
+  box-shadow: inset 0 0 12px #000;
+}
+
+#life-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 100%;
+  background: radial-gradient(circle at 40% 30%, #ff5a46, #8a0b0b 60%, #4a0000);
+}
+
+#life-fill.poisoned {
+  background: radial-gradient(circle at 40% 30%, #6aff5a, #148a0b 60%, #054a00);
+}
+
+#life-text {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  color: #fff;
+}
+
+#xp {
+  position: absolute;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(480px, 50vw);
+  height: 7px;
+  border: 1px solid var(--frame);
+  background: #111;
+}
+
+#xp-fill {
+  height: 100%;
+  width: 0;
+  background: linear-gradient(#e8d9a0, #9c8442);
+}
+
+/* A tablet held sideways (HOR-1078): the touch buttons' column (128 px, 12 px in from the edge) stands over the frame's
+   top right, so the run's rows end left of it, in the frame's pixels; a phone's frame ends short of the column. */
+@media (pointer: coarse) {
+  html:not(.portrait) .d2ui #run-info {
+    right: max(8px, calc(400px - (50vw - 148px - env(safe-area-inset-right)) / var(--ui-scale, 1)));
+  }
+}
+
+/* Touch screens (HOR-86): the controls keys give elsewhere, and the page held still under the fingers. */
+@media not all and (pointer: coarse) {
+  .touch-only {
+    display: none !important;
+  }
+}
+
+@media (pointer: coarse) {
+  .mouse-only {
+    display: none !important;
+  }
+
+  html,
+  body {
+    overscroll-behavior: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* No double-tap zoom on the screens and their buttons. */
+  body,
+  .overlay,
+  button {
+    touch-action: manipulation;
+  }
+
+  /* No pinch zoom on the level-up's cards either (HOR-4926): the run under them takes no pinch (#stage canvas), so a
+     zoom there stayed after the pick until another screen came up, and for good at level 99. They still pan. */
+  #level-up,
+  #level-up * {
+    touch-action: pan-x pan-y;
+  }
+
+  textarea,
+  input {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
+  /* The plain HUD gives way to a screen opened over it, which may fill a phone to its top. */
+  body:not(.d2ui):has(.overlay:not(.hidden)) #hud {
+    visibility: hidden;
+  }
+
+  /* The touch buttons too: each screen has its own way out. */
+  body:has(.overlay:not(.hidden)) #touch {
+    visibility: hidden;
+  }
+
+  /* The plain character screen starts below its Close button. */
+  #character {
+    padding-top: calc(64px + env(safe-area-inset-top));
+  }
+}
+
+#touch {
+  position: fixed;
+  top: calc(44px + env(safe-area-inset-top));
+  right: calc(12px + env(safe-area-inset-right));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.no-run #touch,
+.frontend-open #touch {
+  visibility: hidden;
+}
+
+/* The Rogue Encampment between runs (HOR-1129): its name at the top right, and none of a run's clock, kills or build;
+   in Hardcore's camp, "Hardcore" under its name (HOR-3538). */
+.in-camp #clock,
+.in-camp #build,
+.in-camp #boss,
+.in-camp:not(.hardcore-camp) #run-info > #act,
+.in-camp #run-info > #kills,
+.in-camp #run-info > #tier-wave,
+.in-camp #run-info > #revives,
+.in-camp #run-info > #tier-affixes,
+.in-camp #run-info > #shrine-buffs,
+.in-camp #run-info > #gold {
+  display: none;
+}
+
+#touch button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--unique);
+  background: rgb(13 11 8 / 0.75);
+  border: 2px solid var(--frame);
+}
+
+/* The first gear a new player could wear (HOR-413): the Character button pulses gold a few times, once a save. */
+#touch button.hinted {
+  animation: hint-pulse 1.2s ease-in-out 5;
+}
+
+@keyframes hint-pulse {
+  50% {
+    color: var(--unique);
+    filter: brightness(1.5) drop-shadow(0 0 6px var(--unique));
+  }
+}
+
+/* The automap's button stays lit while the map is up (automap.ts, HOR-336). */
+#touch button[aria-pressed='true'] {
+  border-color: var(--unique);
+}
+
+.d2ui #touch button[aria-pressed='true'] {
+  color: var(--unique);
+}
+
+/* The character screen's way out, above its panels and clear of the notch. */
+#char-close {
+  position: fixed;
+  top: calc(8px + env(safe-area-inset-top));
+  right: calc(8px + env(safe-area-inset-right));
+  z-index: 1;
+  min-height: 44px;
+}
+
+/* Portrait's Drop button (HOR-214, character.ts): in a run, while an item is in hand, under the inventory panel in the
+   hint line's place and clear of the control panel. A refusal in the hint line takes its place back for a moment. */
+#drop-held {
+  display: none;
+}
+
+/* Portrait's Sell button (HOR-393): at Charsi's, where nothing drops, the same in the Drop button's place, while an item
+   is in hand on the inventory's or the stash's tab. Her refusal (Wirt's Leg) takes its place back for a moment too. */
+#sell-held {
+  display: none;
+}
+
+html.portrait body.holding #character:not([data-tab='store'], [data-tab='gamble']) #sell-held.can-sell {
+  display: block;
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + var(--pt-ctrl-h, 104px) + 4px);
+  z-index: 1;
+  width: 208px;
+  min-height: 44px;
+  transform: translateX(-50%);
+}
+
+html.portrait body.holding #character:has(#sell-held.can-sell) #inventory-panel .hint:not(.refused) {
+  visibility: hidden;
+}
+
+html.portrait body.holding #character:has(.hint.refused) #sell-held {
+  display: none !important;
+}
+
+/* The Sell button held sideways on a touch screen (HOR-692): an iPad in landscape, Charsi's store beside the inventory.
+   character.ts placeSellButton lays it over the inventory panel's hint box, which gives way to it meanwhile. */
+@media (pointer: coarse) {
+  html:not(.portrait) body.holding #character #sell-held.can-sell {
+    display: block;
+    position: fixed;
+    z-index: 1;
+  }
+
+  html:not(.portrait) body.holding #character:has(#sell-held.can-sell) #inventory-panel .hint:not(.refused) {
+    visibility: hidden;
+  }
+
+  html:not(.portrait) body.holding #character:has(.hint.refused) #sell-held {
+    display: none !important;
+  }
+}
+
+html.portrait body.holding #character.can-drop #drop-held {
+  display: block;
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + var(--pt-ctrl-h, 104px) + 4px);
+  z-index: 1;
+  width: 208px;
+  min-height: 44px;
+  transform: translateX(-50%);
+}
+
+html.portrait body.holding #character.can-drop #inventory-panel .hint:not(.refused) {
+  visibility: hidden;
+}
+
+html.portrait body.holding #character.can-drop:has(.hint.refused) #drop-held {
+  display: none;
+}
+
+/* In a run on a phone (HOR-1266) an item in hand can be dropped or sold, as a mouse's Shift-click sells it: Drop and
+   Sell share the hint line's place, side by side, each half its width. */
+html.portrait body.holding #character.can-drop:has(#sell-held.can-sell) #drop-held,
+html.portrait body.holding #character.can-drop #sell-held.can-sell {
+  width: 102px;
+}
+
+html.portrait body.holding #character.can-drop:has(#sell-held.can-sell) #drop-held {
+  transform: translateX(calc(-100% - 2px));
+}
+
+html.portrait body.holding #character.can-drop #sell-held.can-sell {
+  transform: translateX(2px);
+}
+
+/* Portrait's Stash or Inventory button (HOR-2256, character.ts): with the stash open, while an item is in hand, in the
+   Sell button's place, on the inventory's tab and the stash's; beside Sell at Charsi's, each half the width. Not with
+   a Drop to show (Wirt's Leg between runs), nor while a refusal holds the hint line. */
+#move-held {
+  display: none;
+}
+
+html.portrait body.holding #character.stashing:not([data-tab='store'], [data-tab='gamble'], .can-drop) #move-held.can-move {
+  display: block;
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + var(--pt-ctrl-h, 104px) + 4px);
+  z-index: 1;
+  width: 208px;
+  min-height: 44px;
+  transform: translateX(-50%);
+}
+
+html.portrait body.holding #character.stashing:not(.can-drop):has(#move-held.can-move) #inventory-panel .hint:not(.refused) {
+  visibility: hidden;
+}
+
+html.portrait body.holding #character:has(.hint.refused) #move-held {
+  display: none !important;
+}
+
+/* Sell on the right, as beside Drop in a run, so a thumb finds it in one place (HOR-6508). */
+html.portrait body.holding #character.stashing:not(.stash-only, .can-drop):has(#move-held.can-move) #sell-held.can-sell {
+  width: 102px;
+  transform: translateX(2px);
+}
+
+html.portrait body.holding #character.stashing:not(.stash-only, .can-drop):has(#sell-held.can-sell) #move-held.can-move {
+  width: 102px;
+  transform: translateX(calc(-100% - 2px));
+}
+
+/* The thumbstick under a steering finger (input.ts): its base ring, and the knob toward the finger. */
+#stick {
+  position: fixed;
+  width: 88px;
+  height: 88px;
+  margin: -44px 0 0 -44px;
+  border: 2px solid rgb(199 179 119 / 0.35);
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.2);
+  pointer-events: none;
+}
+
+#stick.hidden {
+  display: none;
+}
+
+#stick > div {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 36px;
+  height: 36px;
+  margin: -18px 0 0 -18px;
+  border-radius: 50%;
+  background: rgb(199 179 119 / 0.45);
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom))
+    calc(16px + env(safe-area-inset-left));
+  background: rgb(0 0 0 / 0.65);
+  text-align: center;
+  overflow-y: auto;
+}
+
+/* Centred while the screen fits, scrolled from its top once it doesn't (justify-content: center would cut the top off). */
+.overlay::before,
+.overlay::after {
+  content: '';
+  flex: 1 0 0;
+}
+
+.overlay.hidden {
+  display: none;
+}
+
+.overlay h2 {
+  font-family: var(--title-font);
+  margin: 0;
+  font-size: 32px;
+  font-weight: normal;
+  color: var(--unique);
+}
+
+.overlay h2.death {
+  color: #c83a2a;
+}
+
+.hint {
+  margin: 0;
+  font-size: 13px;
+  opacity: 0.7;
+}
+
+/* The hint line turned refusal: gear the class can't use. */
+#character .hint.refused {
+  color: var(--refused);
+  opacity: 1;
+}
+
+/* With the pad in use its strip says what each button does here, so the mouse's (or a finger's) hint gives way; a
+   refusal still shows (HOR-1079). */
+body.pad-mode #character .hint:not(.refused) {
+  visibility: hidden;
+}
+
+.overlay button {
+  font: inherit;
+  color: inherit;
+  background: var(--panel);
+  border: 2px solid var(--frame);
+  padding: 8px 16px;
+  cursor: pointer;
+}
+
+.overlay button:hover:not(:disabled) {
+  border-color: var(--unique);
+}
+
+.overlay button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+#choices,
+#wares {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  max-width: 760px;
+}
+
+.choice,
+.ware {
+  width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.overlay .choice,
+.overlay .ware {
+  padding: 14px 12px;
+}
+
+#level-up.banishing .choice {
+  border-color: #c83a2a;
+}
+
+/* The level-up's grace (HOR-3652, keyRoute.ts CardGrace): the cards and their buttons take nothing for 1.2 s, and fade
+   in over it, so the wait shows. */
+#level-up.grace #choices,
+#level-up.grace .actions {
+  animation: card-grace 1.2s ease-in;
+}
+
+@keyframes card-grace {
+  from {
+    opacity: 0.25;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.choice .key {
+  font-size: 12px;
+  opacity: 0.5;
+}
+
+.choice strong,
+.ware strong {
+  font-size: 18px;
+  font-weight: normal;
+}
+
+/* What a gamble turned out to be (HOR-173), on a row of its own over the plain card's gamble. */
+.revealed-row {
+  flex-basis: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+.ware.revealed {
+  border: 2px solid var(--unique);
+  background: var(--panel);
+}
+
+/* Gear for sale (HOR-123): D2's item box, its mods in blue, what the class can't use in red. */
+.ware-gear .mod {
+  color: var(--magic);
+}
+
+.ware-gear .refused {
+  color: var(--refused);
+}
+
+.ware-gear .inert {
+  color: #8a8a8a;
+}
+
+.choice em,
+.ware em {
+  font-size: 12px;
+  font-style: normal;
+  opacity: 0.7;
+}
+
+.choice .evolves {
+  font-size: 12px;
+  color: var(--unique);
+}
+
+/* What an evolution waits for (HOR-167): white once met, red until then, as D2's requirements. */
+.choice .evolves .met {
+  color: var(--normal);
+}
+
+.choice .evolves .missing {
+  color: var(--refused);
+}
+
+/* What holding a skill costs (SkillDef.caveat, HOR-498), in red. */
+.choice .caveat {
+  font-size: 12px;
+  color: var(--refused);
+}
+
+/* D2's synergies (HOR-121), in the green its skill descriptions give them. */
+.choice .synergy {
+  font-size: 12px;
+  color: #3cb043;
+}
+
+/* A card that readies an evolution (HOR-352): gold, as the evolutions are. */
+#level-up:not(.banishing) .choice.evolves {
+  border-color: var(--unique);
+}
+
+/* The level-up screen's slots (HOR-352): six skills and six passives, filled and empty, over the cards. The plain
+   screen's are a pip a slot after "Skills 3/6"; D2Hud draws the icons. */
+#level-up-slots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+
+#level-up-slots:empty {
+  display: none;
+}
+
+#level-up-slots .slots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 13px;
+}
+
+#level-up-slots .pip {
+  width: 9px;
+  height: 9px;
+  border: 1px solid currentColor;
+  opacity: 0.6;
+}
+
+#level-up-slots .pip:first-of-type {
+  margin-left: 4px;
+}
+
+#level-up-slots .pip.held {
+  background: currentColor;
+  opacity: 1;
+}
+
+#level-up-slots.complete .pip {
+  border-color: var(--unique);
+}
+
+/* Why the offer is attributes (HOR-352): what waits on the character's level, or the build complete in gold. */
+#level-up-why {
+  margin: 0;
+  font-size: 14px;
+}
+
+#level-up-why.complete {
+  color: var(--unique);
+}
+
+/* The plain pause card's menu (HOR-97): a column of buttons, and the volumes behind Options. */
+.pause-menu {
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 240px;
+}
+
+.pause-options {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+  min-width: 260px;
+}
+
+.pause-menu.hidden,
+.pause-options.hidden,
+#pause-saved.hidden {
+  display: none;
+}
+
+/* What Save and Exit keeps (HOR-529): CONTINUE starts the saved act over. */
+#pause-saved {
+  max-width: 320px;
+  margin: 4px 0 0;
+  color: var(--unique);
+  font-size: 14px;
+  text-align: center;
+}
+
+.pause-options label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+.pause-options input[type='range'] {
+  width: 160px;
+  accent-color: var(--unique);
+}
+
+#game-over-text {
+  max-width: 520px;
+}
+
+#game-over-text .line {
+  display: block;
+}
+
+#game-over-text .gap {
+  margin-top: 0.6em;
+}
+
+/* A victory's result (HOR-3126): "Cleared in 4:12". */
+#game-over-text .big {
+  font-size: 1.6em;
+  margin-bottom: 0.2em;
+}
+
+/* Character screen: stats beside a D2-style paper doll and inventory grid. */
+#character-panels {
+  --cell: 30px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.panel {
+  background: var(--panel);
+  border: 2px solid var(--frame);
+  padding: 14px;
+}
+
+#char-stats {
+  min-width: 240px;
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+#char-stats .row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+#char-stats .label {
+  opacity: 0.7;
+}
+
+/* Without D2's art, a "+" after each attribute while stat points are unspent (HOR-389). */
+#char-stats .stat-plus {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--frame);
+  background: #3a1410;
+  color: #e8dcc0;
+  font: inherit;
+  line-height: 1;
+}
+
+#char-stats .row.points {
+  color: #e8dcc0;
+}
+
+/* HOR-222, without D2's art: a previewed item's value beside a stat's, and its item box's lines, green up and red down. */
+#char-stats .then {
+  display: inline;
+  margin-left: 6px;
+}
+
+#char-stats .better,
+#tooltip .better,
+.worn-box .better {
+  color: #4fd04f;
+}
+
+#char-stats .worse,
+#tooltip .worse,
+.worn-box .worse {
+  color: #e05050;
+}
+
+#paperdoll,
+#inventory {
+  display: grid;
+  gap: 2px;
+  width: max-content;
+  margin: 0 auto;
+}
+
+#paperdoll {
+  grid-template-columns: repeat(8, var(--cell));
+  grid-template-rows: repeat(7, var(--cell));
+  margin-bottom: 14px;
+}
+
+#inventory {
+  grid-template-columns: repeat(10, var(--cell));
+  grid-template-rows: repeat(4, var(--cell));
+  margin-bottom: 10px;
+}
+
+.slot {
+  display: flex;
+  border: 1px solid #3a3020;
+  background: #15110b;
+}
+
+.slot-label {
+  margin: auto;
+  font-size: 10px;
+  opacity: 0.35;
+}
+
+/* Tyrael's wings' button (HOR-3194, character.ts wingsButton): their first frame, lit while worn, dim while not. */
+.wings-button {
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+/* The wings' middle, their roots either side of the hero: twice the socket's width, its edges cut off. */
+.wings-button .wings-look {
+  flex: none;
+  width: 200%;
+  background-position: 0 0;
+  background-repeat: no-repeat;
+  mix-blend-mode: screen;
+  opacity: 0.45;
+  filter: grayscale(1) brightness(0.75);
+  pointer-events: none;
+}
+
+.wings-button.lit .wings-look {
+  opacity: 1;
+  filter: drop-shadow(0 0 3px rgba(200, 214, 255, 0.8));
+}
+
+.wings-button:not(.lit) {
+  border-color: #2a2418;
+}
+
+.wings-button.lit {
+  border-color: #8a7a4a;
+  box-shadow: inset 0 0 6px rgba(200, 214, 255, 0.35);
+}
+
+.cell {
+  border: 1px solid #2a2418;
+  background: #100d08;
+}
+
+.item {
+  z-index: 1;
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 2px;
+  overflow: hidden;
+  border: 1px solid;
+  font-size: 10px;
+  line-height: 1.1;
+  text-align: center;
+  cursor: pointer;
+}
+
+/* Icons keep D2's 28 px per cell, even where a paper-doll slot's border leaves a pixel less. */
+.item.art {
+  padding: 0;
+  overflow: visible;
+}
+
+/* A worn item's picture bigger than its slot (a ring's 28 px in its 23 × 24 socket, a helm's 56 in a slot 51 high)
+   stays centred on it, as D2 draws a worn item and as a smaller picture already is (HOR-9230): the tile keeps the
+   slot's size and its one track the tile's, so the picture runs over every side alike. A track grown to the picture
+   started at the slot's corner, and hung a ring 5 px right and 4 px down of its socket. */
+.slot > .item.art {
+  min-width: 0;
+  min-height: 0;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+
+.item img {
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.item.magic {
+  background: rgb(60 60 160 / 0.3);
+}
+.item.rare {
+  background: rgb(160 160 40 / 0.22);
+}
+.item.unique,
+.item.runeword {
+  background: rgb(150 120 50 / 0.3);
+}
+.item.set {
+  background: rgb(40 150 40 / 0.3);
+}
+/* Gear the class can't use, reddened like D2's. */
+.item.unusable {
+  background: rgb(170 20 20 / 0.45);
+}
+/* A stack's count (HOR-4663, character.ts showStack), small in its icon's corner, in D2's white. */
+.item {
+  position: relative;
+}
+.stack-count {
+  position: absolute;
+  right: 1px;
+  bottom: 0;
+  font-size: 10px;
+  line-height: 1;
+  color: #e8e8e8;
+  text-shadow: 1px 1px 0 #000;
+  pointer-events: none;
+}
+
+/*
+ * An item's sockets (HOR-4663, character.ts showSockets), over its art while it's under the mouse, as D2 draws them:
+ * D2's faint empty socket, or a jewel's picture in a filled one, a cell each, each at its place (items.ts socketSpots,
+ * HOR-6402) in the item's cells, centred in the tile. The pad's cursor marks the item it's on `pad-over` (padFocus.ts),
+ * since :hover follows only a real mouse (HOR-6454).
+ */
+.item .sockets {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--socket-w, 1) * var(--cell, 29px));
+  height: calc(var(--socket-h, 1) * var(--cell, 29px));
+  transform: translate(-50%, -50%);
+  display: none;
+  pointer-events: none;
+}
+.item:hover .sockets,
+.item.pad-over .sockets {
+  display: grid;
+}
+.item .socket {
+  position: absolute;
+  left: calc(var(--socket-x, 0) * var(--cell, 29px));
+  top: calc(var(--socket-y, 0) * var(--cell, 29px));
+  display: grid;
+  place-items: center;
+  width: var(--cell, 29px);
+  height: var(--cell, 29px);
+}
+.item .socket.empty img {
+  opacity: 0.6;
+}
+
+/* An item no play gives (HOR-2926, saveCheck.ts itemFault): a red border in D2's red, wherever it lies. */
+.item.not-legit {
+  outline: 1px solid var(--refused);
+  outline-offset: -1px;
+}
+
+#tooltip,
+.worn-box {
+  position: fixed;
+  z-index: 10;
+  max-width: 300px;
+  padding: 8px 12px;
+  background: rgb(0 0 0 / 0.9);
+  font-size: 14px;
+  line-height: 1.45;
+  text-align: center;
+  pointer-events: none;
+  transform: translate(-50%, -100%);
+}
+
+#tooltip.below,
+.worn-box.below {
+  transform: translate(-50%, 0);
+}
+
+#tooltip.hidden,
+.worn-box.hidden {
+  display: none;
+}
+
+/* A line with what it could roll after it, "[10-30]" in grey (HOR-3192): side by side, centred as the box's lines are. */
+#tooltip .ranged,
+.worn-box .ranged {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+}
+
+#tooltip .mod,
+.worn-box .mod {
+  color: var(--magic);
+}
+
+#tooltip .implicit,
+.worn-box .implicit {
+  color: var(--normal);
+}
+
+/* A set item's green bonuses and its pieces worn; its set's name and bonuses are gold (.unique). */
+#tooltip .set,
+.worn-box .set {
+  color: var(--set);
+}
+
+/* A unique's D2 property that does nothing in this game. */
+#tooltip .inert,
+.worn-box .inert {
+  color: #8a8a8a;
+}
+
+/* What keeps the class from using an item, in red like D2's unmet requirements. */
+#tooltip .unusable,
+.worn-box .unusable {
+  color: var(--refused);
+}
+
+#tooltip .hint,
+.worn-box .equipped {
+  color: #8a8a8a;
+}
+
+/* A side box's heading, "Equipped" or "In your collection", and a Swap's twin's, where it lies (HOR-3896): ruled off
+   from the item's lines, so a phone's stacked boxes read as whose each is, never as one of its lines. */
+#tooltip .heading,
+.worn-box .equipped {
+  margin-bottom: 4px;
+  padding-bottom: 2px;
+  border-bottom: 1px solid #4a4030;
+}
+
+/* A finger taps a box's "Tap to compare" (HOR-1605, character.ts), over its box's `pointer-events: none`: its reach
+   a finger's, the line laid out as it was. */
+html #tooltip .tap-compare,
+html #hoverbox .tap-compare {
+  margin: -12px -16px;
+  padding: 12px 16px;
+  pointer-events: auto;
+}
+
+/* A finger's box on a kept card's tag (HOR-9429, character.ts keepTag): FILTER · KEEP · SELL in a row, each word a
+   finger's reach of its own. */
+html #tooltip .uq-choices {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  margin: 6px 0;
+}
+html #tooltip .uq-choices .tap-compare {
+  margin: 0;
+  padding: 10px 12px;
+}
+
+#tooltip .price,
+.worn-box .price {
+  margin-top: 4px;
+  font-size: 12px;
+  opacity: 0.6;
+}
+
+/*
+ * D2's own interface, when tools/extract.ts has written public/d2/ui (d2hud.ts adds .d2ui to the body). The HUD,
+ * the control panel and the panel screens become 800×600 frames in D2's own pixel coordinates, scaled to the
+ * window like the game view; the --d2-* images are set from ui.json.
+ */
+:root {
+  --ui-scale: 1;
+}
+
+#ctrlpnl,
+#hoverbox {
+  display: none;
+}
+
+.d2ui #hud,
+.d2ui .frame,
+.d2ui #character-panels {
+  position: fixed;
+  inset: auto;
+  left: 50%;
+  bottom: 0;
+  width: 800px;
+  height: 600px;
+  transform: translateX(-50%) scale(var(--ui-scale));
+  transform-origin: 50% 100%;
+  image-rendering: pixelated;
+}
+
+.d2-text {
+  display: block;
+  image-rendering: pixelated;
+}
+
+.d2ui #life,
+.d2ui #xp,
+.d2ui #skills,
+.d2ui #passives {
+  display: none;
+}
+
+.d2ui #build {
+  top: 6px;
+  left: 6px;
+}
+
+/* The mercenary's portrait in D2's very corner (HOR-1681, mercPortrait.ts): his 46×41 portrait over D2's 46×4 party life
+   bar, the build strip sliding right by its width (52 frame pixels). Dimmed before he joins, dark while he's fallen. */
+#merc {
+  display: none;
+}
+
+.d2ui #merc {
+  display: block;
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 46px;
+  height: 45px;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.d2ui #merc.hidden {
+  display: none;
+}
+
+.d2ui #merc .merc-face {
+  width: 46px;
+  height: 41px;
+  background: #000 no-repeat 0 0;
+}
+
+.d2ui #merc .merc-face.plain {
+  box-shadow: inset 0 0 0 1px #5a4a32;
+}
+
+.d2ui #merc .merc-bar {
+  position: relative;
+  width: 46px;
+  height: 4px;
+  background: #000 no-repeat 0 0;
+}
+
+.d2ui #merc .merc-fill {
+  position: absolute;
+  left: 1px;
+  top: 1px;
+  height: 2px;
+}
+
+/* Dimmed while he waits for his hire level, his "Joins at level 15" under it at full strength (HOR-2406). */
+.d2ui #merc.waiting .merc-face,
+.d2ui #merc.waiting .merc-bar {
+  opacity: 0.45;
+  filter: grayscale(1);
+}
+
+.d2ui #merc .merc-joins {
+  width: 56px;
+  margin-top: 2px;
+  text-align: left;
+  pointer-events: none;
+}
+
+.d2ui #merc.dead .merc-face {
+  filter: brightness(0.25);
+}
+
+/* Fallen in a run (HOR-8762): his face lights up again from the bottom as he comes back, the dark share over it falling
+   as a skill button's recharge shutter does (.skill-button .shutter). */
+.d2ui #merc .merc-face {
+  position: relative;
+}
+
+.d2ui #merc .merc-veil {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 0;
+  background: rgb(0 0 0 / 0.75);
+  pointer-events: none;
+}
+
+.d2ui #merc.dead.coming .merc-face {
+  filter: grayscale(0.6);
+}
+
+.d2ui.has-merc #build {
+  left: 58px;
+}
+
+/* The summons' portraits after his (HOR-3187, petPortraits.ts), a row of D2's 46×41 icons, the many's count on theirs, a
+   party life bar under each single one; the build strip slides right past them too. They wrap at --pet-cols a row, 52
+   a step down as across, clear of the clock (HOR-4672, d2hud.ts cornerLayout). A phone held upright keeps his corner to
+   him: theirs aren't drawn there. */
+#pets {
+  display: none;
+}
+
+.d2ui #pets {
+  display: grid;
+  grid-template-columns: repeat(var(--pet-cols, 5), 46px);
+  grid-auto-rows: 45px;
+  gap: 7px 6px;
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  pointer-events: none;
+}
+
+.d2ui.has-merc #pets {
+  left: 58px;
+}
+
+.d2ui #pets.hidden,
+html.portrait .d2ui #pets {
+  display: none;
+}
+
+.d2ui #pets .pet-face {
+  position: relative;
+  width: 46px;
+  height: 41px;
+  background: #000 no-repeat 0 0;
+}
+
+.d2ui #pets .pet-count {
+  position: absolute;
+  right: 2px;
+  bottom: 1px;
+}
+
+.d2ui #pets .pet-bar {
+  position: relative;
+  width: 46px;
+  height: 4px;
+  background: #000 no-repeat 0 0;
+}
+
+.d2ui #pets .pet-fill {
+  position: absolute;
+  left: 1px;
+  top: 1px;
+  height: 2px;
+}
+
+.d2ui.has-pets #build {
+  left: calc(6px + var(--pets) * 52px);
+}
+
+.d2ui.has-merc.has-pets #build {
+  left: calc(58px + var(--pets) * 52px);
+}
+
+/* Where beside them it would reach the clock, the strip goes under the portraits at the corner's edge (HOR-4672,
+   d2hud.ts cornerLayout sets --strip-top). */
+html:not(.portrait) .d2ui.strip-under #build {
+  left: 6px;
+  top: var(--strip-top);
+}
+
+/* Half-size icons of the build, the in-run reminder of what you have: its skill slots over its passive slots, the
+   empty ones too (HOR-352). */
+.d2ui #build .strip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  zoom: 0.5;
+}
+
+.d2ui #build .strip .slot-row {
+  gap: 2px;
+}
+
+/* The strip's slots take the mouse (HOR-373): a hover box, and a right-click to rest a skill. */
+.d2ui #build .strip .slot {
+  pointer-events: auto;
+}
+
+/* A continued run's 10 slots (HOR-375): two rows of five, clear of the act's line at the top's middle. */
+.d2ui #build .strip .slot-row.wide {
+  display: grid;
+  grid-template-columns: repeat(5, auto);
+  justify-content: start;
+}
+
+html.portrait .d2ui #build .strip .slot-row.wide {
+  display: flex;
+}
+
+.d2ui #clock {
+  top: 6px;
+}
+
+.d2ui #run-info {
+  top: 8px;
+  right: 8px;
+  line-height: 0;
+}
+
+/* The damage a second under the gold (HOR-2583, d2hud.ts damageRows): its total, and with DETAILED a row a source under
+   it, each name at the left and its number at the right. */
+#dps:empty {
+  display: none;
+}
+
+.d2ui #run-info > #dps {
+  display: grid;
+  grid-template-columns: auto auto;
+  column-gap: 6px;
+}
+
+.d2ui #dps > .dps-row {
+  display: contents;
+}
+
+.d2ui #dps > .dps-row > :last-child {
+  justify-self: end;
+}
+
+/* A tap on the clock steps through it on a touch screen (hud.ts bindClockTap). */
+.d2ui #clock.tap {
+  pointer-events: auto;
+}
+
+/* A row each, right-aligned (d2hud.ts prints them in D2's small font); the affixes' rows one under the other. */
+.d2ui #run-info > div,
+.d2ui #tier-affixes {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+/* Below a Terror tier's longest rows (three affixes), the notices start lower. */
+.d2ui #hud.has-affixes #notices {
+  top: 112px;
+}
+
+/* A column centred on the screen: the bar sized to the name (d2hud.ts, HOR-1055) and the enchantments under it run past
+   its sides evenly. */
+.d2ui #boss {
+  top: 54px;
+  width: 200px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.d2ui #boss.hidden {
+  display: none;
+}
+
+.d2ui #boss-name {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: center;
+  margin-bottom: -15px;
+  padding-top: 1px;
+}
+
+/* The monster's kind and enchantments in D2's font, centred under the bar like the name over it, its immunities on a
+   line under them (d2hud.ts monsterLines, HOR-1154). */
+.d2ui #boss-mods {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+
+/* The immunities wrap between one and the next, never inside one (Game.exe's ", " between them); the resistances
+   under them likewise, within the same width (HOR-9518). */
+.d2ui #boss-mods .boss-immunities,
+.d2ui #boss-mods .boss-resists {
+  width: max-content;
+  row-gap: 1px;
+}
+
+.d2ui #boss-bar {
+  height: 16px;
+  border: 1px solid #3a3020;
+  background: rgb(0 0 0 / 0.7);
+}
+
+.d2ui #boss-fill {
+  background: #6a0a0a;
+}
+
+/* In D2's frame: between the elite's bar (top 54) and the hero's head (the hero stands at 300, some 70 tall). */
+.d2ui #notices {
+  top: 92px;
+  height: 130px;
+}
+
+/* Under the act card, which reaches down to the hero's head: over the hero for the card's few seconds. */
+.d2ui #notices.under-card {
+  height: 112px;
+}
+
+/* Under the hero's feet (it stands at 300) and over the globes' readouts. */
+.d2ui #notices.under-hero {
+  top: 330px;
+}
+
+/* A desktop window taller than D2's 4:3 (HOR-2520): the frame keeps to the bottom at the window's width, and the height
+   past it is world (--ui-tall, in the frame's pixels: d2hud.ts setScale). What D2 keeps along the screen's top goes up
+   by all of it, to the window's top; the notices over the hero's head by half, as she stands in the window's middle.
+   In a 1080×1824 window the clock, the run's rows and the elite's bar sat halfway down, under the hero. */
+html:not(.portrait) .d2ui :is(#build, #merc, #pets, #clock, #run-info, #boss) {
+  translate: 0 calc(-1 * var(--ui-tall, 0px));
+}
+html:not(.portrait) .d2ui #notices {
+  translate: 0 calc(-0.5 * var(--ui-tall, 0px));
+}
+
+/* The Quest Log covers the left half (80 to 400): the column stands in the right half, as D2 moves the hero's view
+   over when a left panel opens, so the hero's "I can't carry anymore." at Cain's talk is read whole (HOR-2097). */
+html:not(.portrait) .d2ui:has(#quest-log:not(.hidden)) #notices {
+  left: 400px;
+}
+
+/* The control panel along the bottom, over every screen like D2's. */
+.d2ui #ctrlpnl {
+  display: block;
+  z-index: 6;
+  pointer-events: none;
+}
+
+#ctrlpnl .art {
+  position: absolute;
+  left: 0;
+  top: 496px;
+  width: 800px;
+  height: 104px;
+  background: var(--d2-ctrlpnl);
+}
+
+#ctrlpnl .globe {
+  position: absolute;
+  width: 80px;
+  height: 80px;
+  pointer-events: auto;
+}
+
+#ctrlpnl .globe .fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-position: bottom;
+  background-repeat: no-repeat;
+}
+
+#d2-life {
+  left: 30px;
+  top: 507px;
+}
+
+#d2-life .fill {
+  background-image: var(--d2-life);
+}
+
+/* D2's poisoned globe (hlthmana.dc6's third frame) while she is poisoned (HOR-3832); the red one tinted green where the
+   extraction predates it. */
+#d2-life .fill.poisoned {
+  background-image: var(--d2-life-poison);
+}
+
+html.no-life-poison #d2-life .fill.poisoned {
+  filter: hue-rotate(110deg) saturate(0.8);
+}
+
+#d2-mana {
+  left: 690px;
+  top: 508px;
+}
+
+/* Always full (HOR-540): skills here never run out of mana. Experience is the bar's. */
+#d2-mana .fill {
+  height: 100%;
+  background-image: var(--d2-mana);
+}
+
+#ctrlpnl .glass {
+  position: absolute;
+  width: 82px;
+  height: 88px;
+}
+
+#life-glass {
+  left: 28px;
+  top: 507px;
+  background: var(--d2-life-glass);
+}
+
+#mana-glass {
+  left: 691px;
+  top: 504px;
+  background: var(--d2-mana-glass);
+}
+
+#ctrlpnl .globe-label {
+  position: absolute;
+  top: 482px;
+}
+
+#ctrlpnl.covered .globe-label,
+.d2ui #hud.covered {
+  display: none;
+}
+
+#life-label {
+  left: 12px;
+}
+
+/* The debuff row over the life globe's readout (HOR-1722, d2hud.ts debuffs): half-size D2 skill icons, the longest
+   first, each with its seconds under it, the hover naming it. Over the buff row while that holds any (HOR-9438). */
+#debuffs {
+  position: absolute;
+  left: 12px;
+  bottom: calc(600px - 478px);
+  display: flex;
+  gap: 4px;
+  align-items: flex-end;
+}
+
+#debuffs .debuff {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: auto;
+}
+
+#debuffs .debuff > .skill-icon {
+  zoom: 0.5;
+  /* A thin dark red edge: what monsters put on the hero, apart from the buff row's good effects (HOR-8235). */
+  box-shadow: inset 0 0 0 2px rgba(150, 20, 10, 0.9);
+}
+
+/* Over the buff row while that holds any (HOR-9438): the buffs stay put as debuffs, short-lived, come and go. */
+#buffs:not(:empty) ~ #debuffs {
+  bottom: calc(600px - 478px + 44px);
+}
+
+#ctrlpnl.covered #debuffs {
+  display: none;
+}
+
+/* The buff row (HOR-9010, HOR-8235, d2hud.ts buffs): the good effects on the hero (heroBuffs.ts), drawn as the debuff
+   row, in the row's place by the life globe always; the debuff row stands over it while it holds any (HOR-9438). */
+#buffs {
+  position: absolute;
+  left: 12px;
+  bottom: calc(600px - 478px);
+  display: flex;
+  gap: 4px;
+  align-items: flex-end;
+}
+
+
+
+#buffs .debuff {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: auto;
+}
+
+#buffs .debuff {
+  position: relative;
+}
+
+#buffs .debuff > .skill-icon {
+  zoom: 0.5;
+}
+
+/* Under each icon, one line's room whether it holds the seconds or not, so every icon stands at the same height. */
+#buffs .debuff-seconds {
+  min-height: 16px;
+}
+
+/* A timed buff's bar under its icon (HOR-8235): D2's gold, draining from the most seconds it has had, until its last
+   10 seconds print instead. */
+#buffs .buff-drain {
+  display: none;
+  position: absolute;
+  top: 26px;
+  left: 2px;
+  right: 2px;
+  height: 2px;
+  background: rgba(0, 0, 0, 0.7);
+}
+
+#buffs .draining > .buff-drain {
+  display: block;
+}
+
+#buffs .buff-fill {
+  height: 100%;
+  background: rgb(199, 179, 119);
+}
+
+/* A shrine's state overlay (shrines.ts): its sheet's first frame, its height filling the icon, on black as D2 adds it. */
+#buffs .buff-shrine {
+  background-color: #000;
+  background-size: auto 100%;
+  background-position: -1px 0;
+  image-rendering: auto;
+}
+
+/* Akara's potion: its belt picture centred in the icon. */
+#buffs .buff-potion {
+  background-color: rgba(0, 0, 0, 0.6);
+  background-size: 75% auto;
+  background-position: center;
+}
+
+/* The "+N" past the row's cap: a box an icon's size, its hover listing the rest. */
+#buffs .buff-more-box {
+  box-sizing: border-box;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 2px;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.7);
+  box-shadow: inset 0 0 0 1px rgb(110, 95, 60);
+}
+
+#ctrlpnl.covered #buffs {
+  display: none;
+}
+
+#mana-label {
+  right: 12px;
+}
+
+#ctrlpnl .bar {
+  position: absolute;
+  pointer-events: auto;
+}
+
+#ctrlpnl .bar .fill {
+  height: 100%;
+}
+
+/* XP bar and, below it, the stamina bar, which here drains toward the act boss. */
+#d2-xp {
+  left: 256px;
+  top: 560px;
+  width: 120px;
+  height: 4px;
+}
+
+#d2-xp .fill {
+  background: linear-gradient(#e0d090, #8c7434);
+}
+
+/*
+ * The Siege's run level (HOR-8155, d2hud.ts boons): D2 has no third bar, so it lies on the stone between the experience
+ * bar's frame (its foot at y 564) and the stamina bar's (570), as thin as D2's hireling life bar: two rows of the
+ * palette's black trough under the experience bar's 120 columns, filled in D2's magic blue as the kills come.
+ */
+#d2-boons {
+  left: 256px;
+  top: 566px;
+  width: 120px;
+  height: 2px;
+  background: #040404;
+}
+
+#d2-boons .fill {
+  background: linear-gradient(#8c8cfc, #4040c0);
+}
+
+/* Shown in a run of The Siege alone (d2hud.ts update). */
+#d2-boons:not(.shown) {
+  display: none;
+}
+
+/*
+ * D2 1.14 has no art for the stamina bar's fill (HOR-421): it fills the panel's trough with a rectangle of one palette
+ * colour at its draw mode 2, 75% over the stone, 102×18 from (273, 573). The colour is the palette's nearest to
+ * (244, 192, 76), and to pure red with under 25 of its 102 pixels left (d2hud.ts STAMINA_BAR). Its blue, under a
+ * stamina potion or shrine, has nothing to show here.
+ */
+#d2-stamina {
+  left: 273px;
+  top: 573px;
+  width: 102px;
+  height: 18px;
+}
+
+#d2-stamina .fill {
+  background: #f4c04c;
+  opacity: 0.75;
+}
+
+#d2-stamina.low .fill {
+  background: #fc2c00;
+}
+
+#ctrlpnl .skill-button {
+  position: absolute;
+  top: 552px;
+  width: 48px;
+  height: 48px;
+  pointer-events: auto;
+}
+
+#skill-left {
+  left: 117px;
+}
+
+#skill-right {
+  left: 635px;
+}
+
+.skill-button .shutter {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  background: rgb(0 0 0 / 0.55);
+}
+
+/* D2's red level-up button in the New Skill socket, pulsing while a level is waiting. */
+#level-button {
+  position: absolute;
+  left: 563px;
+  top: 561px;
+  width: 30px;
+  height: 30px;
+  background: var(--d2-level-button);
+  animation: level-pulse 0.8s ease-in-out infinite alternate;
+}
+
+/* D2's New Stats button in the left socket while stat points are unspent (HOR-389): it opens the character screen. */
+#stats-button {
+  position: absolute;
+  left: 207px;
+  top: 561px;
+  width: 30px;
+  height: 30px;
+  background: var(--d2-level-button);
+  animation: level-pulse 0.8s ease-in-out infinite alternate;
+  pointer-events: auto;
+  cursor: inherit;
+}
+
+@keyframes level-pulse {
+  from {
+    filter: brightness(0.65);
+  }
+  to {
+    filter: brightness(1.5);
+  }
+}
+
+/* D2's mini panel (HOR-198) and the arrow button in the control panel's middle socket that opens it: each button its
+   DC6 frame, the pressed one while held. The row's buttons with no screen here are greyed out. */
+#mini-panel {
+  position: absolute;
+  background-repeat: no-repeat;
+  pointer-events: auto;
+}
+
+#ctrlpnl .d2-button {
+  position: absolute;
+  padding: 0;
+  border: none;
+  background: var(--up) no-repeat;
+  pointer-events: auto;
+  cursor: inherit;
+}
+
+#ctrlpnl button.d2-button:active,
+#ctrlpnl .d2-button.pressed {
+  background-image: var(--down);
+}
+
+#mini-panel .unused {
+  filter: grayscale(1) brightness(0.45);
+}
+
+#mini-panel.under-screen {
+  display: none;
+}
+
+/* D2's belt (HOR-142): each column's bottom potion in its slot, and how many it holds when there's more than one. */
+#ctrlpnl .belt-slot {
+  position: absolute;
+  pointer-events: auto;
+}
+
+#ctrlpnl .belt-icon {
+  position: absolute;
+  left: 1px;
+  top: 1px;
+  width: 28px;
+  height: 28px;
+  background-repeat: no-repeat;
+  background-position: center;
+}
+
+#ctrlpnl .belt-count {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+}
+
+/* Shut by a Terror tier's No Potions in the Belt (HOR-1463): greyed, as D2 greys what can't be used. */
+#ctrlpnl .belt-slot.shut .belt-icon {
+  filter: grayscale(1) brightness(0.55);
+}
+
+/* A finger gets a bigger target over each slot: up over the stone above it and across the hairline between slots. */
+@media (pointer: coarse) {
+  #ctrlpnl .belt-slot::after {
+    content: '';
+    position: absolute;
+    inset: -12px -1px -2px 0;
+  }
+}
+
+#ctrlpnl .hidden,
+#hoverbox.hidden {
+  display: none;
+}
+
+/* The skill popup over the right skill button, like choosing a skill in D2: skills, and passives above them. */
+#skill-popup {
+  position: absolute;
+  right: 117px;
+  bottom: 52px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  pointer-events: auto;
+}
+
+.slot-row {
+  display: flex;
+  gap: 1px;
+}
+
+.skill-icon {
+  width: 48px;
+  height: 48px;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+
+.item-icon {
+  background-position: center;
+  background-color: rgb(0 0 0 / 0.5);
+}
+
+/* Two-cell inventory pictures (boots, gloves) shrink to the box. */
+.item-icon.large {
+  background-size: contain;
+  image-rendering: auto;
+}
+
+/* An evolution (HOR-1256): its icon framed in D2's unique gold, the colour its name is, wherever a skill's icon is
+   drawn (d2hud.ts icon). Five wear their base's D2 icon, and a base can be held again beside its evolution (HOR-1073).
+   Inside the icon's edge between dark lines, under the shutter, the level and the rest mark. The rows at under half
+   size (the strip, the level-up's slots) draw it twice as thick: as wide on screen as on a full-size icon. */
+.skill-icon.evolved {
+  --evolved-line: 1px;
+  box-shadow:
+    inset 0 0 0 var(--evolved-line) rgb(0 0 0 / 0.85),
+    inset 0 0 0 calc(3 * var(--evolved-line)) var(--unique),
+    inset 0 0 0 calc(4 * var(--evolved-line)) rgb(0 0 0 / 0.7);
+}
+
+.d2ui #build .strip .skill-icon.evolved,
+.d2ui #level-up-slots .skill-icon.evolved {
+  --evolved-line: 2px;
+}
+
+.slot {
+  position: relative;
+}
+
+.slot .level {
+  position: absolute;
+  right: 2px;
+  bottom: 1px;
+}
+
+/* A held skill's catalyst (HOR-354): the passive's icon small in the top-left corner, dark until the build holds it. */
+.slot .catalyst {
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  zoom: 0.42;
+  box-shadow: 0 0 0 3px rgb(0 0 0 / 0.85);
+  pointer-events: none;
+}
+
+.slot .catalyst.missing {
+  filter: grayscale(1) brightness(0.45);
+}
+
+/* A rested skill (HOR-373): its icon dimmed and greyed, as D2 shows a skill it won't cast, and one small mark, two
+   pale bars in the top-right corner (the level and the catalyst keep theirs). No words. */
+.slot.rested > .skill-icon,
+.skill-button.rested > .skill-icon {
+  filter: grayscale(0.85) brightness(0.42);
+}
+
+.rest-mark {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 11px;
+  height: 13px;
+  pointer-events: none;
+}
+
+.rest-mark::before,
+.rest-mark::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  width: 4px;
+  height: 13px;
+  background: rgb(218 206 176);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.9);
+}
+
+.rest-mark::before {
+  left: 0;
+}
+
+.rest-mark::after {
+  right: 0;
+}
+
+/* The build's rows on one grid (HOR-4539): a held skill's or passive's slot is its 48 px icon alone, as an empty one is
+   48 px with its frame, so the rows' columns line up; its 1 px border had made it 50. */
+.slot-row > .slot:not(.empty-slot) {
+  border: 0;
+}
+
+/* The row of what her gear casts (HOR-4539) on the same columns as the skill row (d2hud.ts gearRow sets --cols, its slot
+   count), wrapping at its width, so a gear skill stands under a skill or a passive however few there are and whichever
+   way the popup aligns. */
+.slot-row.gear-row {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 6), 48px);
+  justify-content: start;
+}
+
+/* Where a continued run's ten go in two rows of five, five too. Upright, the strip's rows stand in one line of ten,
+   and so does this one (flex, below). */
+.d2ui #build .strip .slot-row.gear-row.wide,
+html.portrait #skill-popup .slot-row.gear-row.wide {
+  grid-template-columns: repeat(5, 48px);
+}
+
+/* A skill her gear casts on its own (HOR-4539): a thin edge in D2's magic blue, an item's colour, as a skill a chest
+   will evolve wears one in gold (.slot.ready). Laid over the icon, as an outline is painted under a rested one's
+   dimmed icon (its filter). */
+.slot.from-gear::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 0 var(--gear-edge, 1px) var(--magic);
+  pointer-events: none;
+}
+
+/* At the strip's half size twice as thick, as wide on screen as on a full-size slot (as .skill-icon.evolved's). */
+.d2ui #build .strip .slot.from-gear {
+  --gear-edge: 2px;
+}
+
+/* A held skill's slot takes a right-click, and a finger's long press without the browser's callout (HOR-373). */
+.slot {
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+/* A free slot (HOR-352): an empty socket, dark and edged as D2's inventory cells are. */
+.empty-slot {
+  width: 48px;
+  height: 48px;
+  background: rgb(0 0 0 / 0.55);
+  box-shadow: inset 0 0 0 2px rgb(110 96 70 / 0.7);
+}
+
+/* D2's hover box: black, centred lines. Dark enough that the bright stone of the panels under it doesn't show through
+   the words (a player report: hard to read over the character screen). */
+.d2ui #hoverbox,
+.d2ui #tooltip,
+.d2ui .worn-box {
+  position: fixed;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  max-width: none;
+  padding: 4px 6px;
+  background: rgb(0 0 0 / 0.9);
+  pointer-events: none;
+  transform: translate(-50%, -100%) scale(var(--ui-scale));
+  transform-origin: 50% 100%;
+}
+
+/* A Siege boon card's box (HOR-8824, d2hud.ts holdHover): solid black, as it lies over the boons' panel's text or the
+   other cards, which showed through the 0.9. */
+.d2ui #hoverbox.solid {
+  background: rgb(0 0 0);
+}
+
+.d2ui #hoverbox.below,
+.d2ui #tooltip.below,
+.d2ui .worn-box.below {
+  transform: translate(-50%, 0) scale(var(--ui-scale));
+  transform-origin: 50% 0;
+}
+
+.d2ui #hoverbox.hidden,
+.d2ui #tooltip.hidden,
+.d2ui .worn-box.hidden {
+  display: none;
+}
+
+.d2ui #tooltip .price,
+.d2ui .worn-box .price {
+  margin-top: 4px;
+  opacity: 1;
+}
+
+/* Overlay buttons on D2's panel button. */
+.d2ui .actions button,
+.d2ui #touch button,
+.d2ui #char-close,
+.d2ui #drop-held,
+.d2ui #sell-held,
+.d2ui #move-held {
+  min-width: 128px;
+  height: 35px;
+  padding: 0 14px;
+  border: none;
+  background: var(--d2-button) center / 100% 100%;
+  font-family: var(--title-font);
+  font-size: 12px;
+  color: #fff;
+  text-shadow: 1px 1px 0 #000;
+  cursor: inherit;
+}
+
+.d2ui .actions button:hover:not(:disabled),
+.d2ui #touch button:hover,
+.d2ui #char-close:hover {
+  color: var(--unique);
+}
+
+.d2ui .actions button:active:not(:disabled),
+.d2ui #touch button:active,
+.d2ui #char-close:active,
+.d2ui #drop-held:active,
+.d2ui #sell-held:active,
+.d2ui #move-held:active {
+  background-image: var(--d2-button-down);
+}
+
+/* Asked once (HOR-214): held down in gold until the second tap drops the item, or another tap takes it back. */
+.d2ui #drop-held.asked {
+  background-image: var(--d2-button-down);
+  color: var(--unique);
+}
+
+.d2ui .overlay button,
+.d2ui .item {
+  cursor: inherit;
+}
+
+.d2ui .choice,
+.d2ui .ware {
+  border: none;
+  background: rgb(0 0 0 / 0.78);
+}
+
+/* Level-up: the choices as D2 hover boxes on the left, the class's skill tree on the right. */
+.d2ui #level-up {
+  padding: 0;
+  background: rgb(0 0 0 / 0.3);
+}
+
+/* The column runs from near the top of the 800×600 frame down to the control panel (its art starts at 496): the
+   cards scroll inside it if they ever outgrow it, so the actions under them stay above the panel. */
+.d2ui #level-up .choose {
+  position: absolute;
+  left: 16px;
+  top: 14px;
+  width: 372px;
+  max-height: calc(496px - 14px - 4px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Three long cards take the title's place (d2hud.ts fitChoices, HOR-188). */
+.d2ui #level-up.untitled h2 {
+  display: none;
+}
+
+.d2ui #level-up .hint {
+  font-size: 11px;
+  opacity: 0.85;
+  text-shadow: 1px 1px 0 #000;
+}
+
+.d2ui #choices {
+  flex: 0 1 auto;
+  min-height: 0;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  gap: 4px;
+  width: 100%;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #7a6a3a transparent;
+}
+
+.d2ui #level-up .actions {
+  gap: 4px;
+}
+
+.d2ui #level-up .actions button {
+  min-width: 118px;
+  padding: 0 6px;
+  font-size: 11px;
+}
+
+/* The Siege's Auto-pick (HOR-8856) shows on the run's first boon hand and while it's on, never on a hero's own level-up:
+   no rule hides a .hidden element on its own here, so its own does, over every layout's button rules. */
+#level-up .actions #autopick.hidden {
+  display: none;
+}
+
+.d2-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  background: rgb(0 0 0 / 0.78);
+  color: inherit;
+  font: inherit;
+  cursor: inherit;
+}
+
+/* Tighter than .overlay button's padding, so three cards and the actions fit above the control panel. */
+.d2ui #level-up .d2-choice {
+  padding: 3px 8px;
+}
+
+.d2-choice:hover {
+  border-color: #7a6a3a;
+}
+
+#level-up.banishing .d2-choice {
+  border-color: #c83a2a;
+}
+
+#level-up:not(.banishing) .d2-choice.evolves {
+  border-color: var(--unique);
+}
+
+/* The slots over the cards (HOR-352) take the hint's line: it says what a click does only while banishing, and the
+   slots give way to it then. Icons at under half size, a count in blue and yellow either side. */
+.d2ui #level-up:not(.banishing) .hint,
+.d2ui #level-up.banishing #level-up-slots {
+  display: none;
+}
+
+.d2ui #level-up-slots {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+.d2ui #level-up-slots .slot-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Under half size, and smaller with Nightmare's and Hell's slots, so both counts stay in the column (d2hud.ts sets
+   --slot-zoom from cardLayout.ts slotBarZoom, HOR-1080). */
+.d2ui #level-up-slots .slot-row {
+  gap: 2px;
+  zoom: var(--slot-zoom, 0.45);
+}
+
+/* Lit once the build is full: each row framed in gold as one, as a gold edge on an icon is an evolution's (HOR-1256). */
+.d2ui #level-up-slots.complete .slot-row {
+  outline: 3px solid var(--unique);
+  outline-offset: 1px;
+}
+
+.d2-choice .key {
+  flex: none;
+  width: 10px;
+}
+
+.d2-choice .skill-icon {
+  flex: none;
+}
+
+/* The rest of the card's width, whatever its lines: d2hud.ts wraps them to it (fitChoices, HOR-188). */
+.d2-choice .lines {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+/* A line in several colours, an evolution's needs (HOR-167): wraps between its parts, centred as D2's lines are. */
+.d2-parts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 2px 4px;
+}
+
+/* A skill a chest will evolve (HOR-167): a gold edge on its icon, its level in gold. */
+.slot.ready,
+.tree-slot.ready {
+  outline: 1px solid var(--unique);
+  outline-offset: -1px;
+}
+
+.d2ui .border-left,
+.d2ui .border-right {
+  position: absolute;
+  top: 0;
+  width: 401px;
+  height: 558px;
+  pointer-events: none;
+}
+
+.d2ui .border-left {
+  left: 0;
+  background: var(--d2-border-left);
+}
+
+.d2ui .border-right {
+  left: 399px;
+  background: var(--d2-border-right);
+}
+
+/* D2's skill tree on T between level-ups (HOR-1091), read-only: the tree on the right half of the 800 × 600 frame, as
+   D2's panel opens, over the field held still. The rest of the frame lets the control panel and the build's slots
+   (the popup) take the pointer. */
+#skill-tree {
+  display: none;
+}
+
+.d2ui #skill-tree:not(.hidden) {
+  display: block;
+}
+
+.d2ui #skill-tree .frame {
+  z-index: 5;
+  pointer-events: none;
+}
+
+.d2ui #skill-tree .tree,
+.d2ui #skill-tree .panel-close {
+  pointer-events: auto;
+}
+
+/* On a wide screen the popup's rows, the build's slots, go over the left skill button, clear of the tree's last row. */
+html:not(.portrait) body:has(#skill-tree:not(.hidden)) #skill-popup {
+  right: auto;
+  left: 117px;
+  align-items: flex-start;
+}
+
+/* A continued run's 7 to 10 (HOR-375) there in two rows, half in each (d2hud.ts rowNode's --half): one row of ten
+   reached under the tree's last row, where its top skills and their modifiers are (HOR-2581), and one of eight still
+   covered its first two skills' lower half and the modifier box a low skill opens, so they couldn't be picked
+   (HOR-4727). Six end at x 410, clear of the tree's first column (415). The gear's row wraps with them. */
+html:not(.portrait) body:has(#skill-tree:not(.hidden)) #skill-popup .slot-row.long {
+  display: grid;
+  grid-template-columns: repeat(var(--half), auto);
+}
+
+html:not(.portrait) body:has(#skill-tree:not(.hidden)) #skill-popup .slot-row.gear-row.long {
+  grid-template-columns: repeat(var(--half), 48px);
+}
+
+.tree {
+  position: absolute;
+  left: 400px;
+  top: 60px;
+  width: 320px;
+  height: 432px;
+}
+
+.tree-tabs,
+.tree-back {
+  position: absolute;
+  inset: 0;
+}
+
+/* The Siege's boon screen (HOR-8726): the boons held, in the skill tree's place and size, on D2's black text box, since
+   a boon is no skill of the hero's (d2hud.ts renderHeldBoons). The hero's own level-ups keep the tree. */
+.boons-held {
+  display: none;
+}
+
+.d2ui #level-up.boons .tree {
+  display: none;
+}
+
+.d2ui #level-up.boons .boons-held {
+  position: absolute;
+  left: 400px;
+  top: 60px;
+  width: 320px;
+  height: 432px;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #7a6a3a transparent;
+  background: rgb(0 0 0 / 0.82);
+}
+
+.boons-held .boons-head {
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin-bottom: 4px;
+}
+
+/* Five 48 px icons a row, as D2's skill buttons; each one's hover box says what it is. */
+.boons-held .boon-grid {
+  align-self: center;
+  display: grid;
+  grid-template-columns: repeat(5, 48px);
+  gap: 8px;
+}
+
+.boons-held .boon-cell {
+  width: 48px;
+  height: 48px;
+}
+
+.boons-held .boon-cell:hover {
+  filter: brightness(1.3);
+}
+
+.tree-tab {
+  position: absolute;
+  left: 232px;
+  width: 84px;
+  height: 106px;
+  display: grid;
+  place-items: center;
+}
+
+.tree-tab:not(.open):hover {
+  filter: brightness(1.4);
+}
+
+.tree-points {
+  position: absolute;
+  left: 250px;
+  top: 59px;
+  width: 52px;
+  height: 27px;
+  display: grid;
+  place-items: center;
+}
+
+.tree-slot {
+  position: absolute;
+  width: 48px;
+  height: 48px;
+}
+
+/* Skill modifiers (HOR-2581): the hero's points in the frame round her level, above it, where D2 says "Skill Choices
+   Remaining"; a gold corner on a skill with one on; and a skill's options in D2's hover box over the tree. */
+.mod-points {
+  position: absolute;
+  left: 236px;
+  top: 5px;
+  width: 80px;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  pointer-events: auto;
+}
+
+/* The points free in a box like her level's below it: that box's own pixels of the tabs' art (its frame at 247,56). */
+.mod-box {
+  width: 58px;
+  height: 33px;
+  display: grid;
+  place-items: center;
+  background: #000 no-repeat -247px -56px;
+}
+
+.tree-slot.modded::after {
+  content: '';
+  position: absolute;
+  right: -2px;
+  top: -2px;
+  width: 10px;
+  height: 10px;
+  background: var(--unique);
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
+}
+
+/* A leaderboard run's tree (HOR-3048): the option she ran with, its name under the icon in the small gold font. */
+.tree-slot .mod-tag {
+  position: absolute;
+  left: -10px;
+  top: 49px;
+  width: 68px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+/* On a dark band, as D2 backs its small text, so it reads over the tree's stone and arrows. */
+.tree-slot .mod-tag > * {
+  padding: 1px 2px;
+  background: rgb(0 0 0 / 0.78);
+}
+
+/* An ethereal item's art, see-through as D2 draws it (HOR-5972, character.ts --item-alpha): a grid's tile, the hand, and
+   a kept item's card on the stash's Uniques tab. Its sockets stay whole. */
+.item > img,
+.hand > img,
+.item .uq-art > img {
+  opacity: var(--item-alpha, 1);
+}
+
+/* The Horadric Codex (HOR-2581): the Book of Skill's icon, reddened, as its art is tinted on the floor. */
+.item.codex > * {
+  filter: sepia(0.6) hue-rotate(-30deg) saturate(2.4) brightness(0.95);
+}
+
+/* A phone, sideways or upright: a skill's options at 1× over the middle of the screen, not at the tree's 0.6× nor under
+   the build's slot rows upright (d2hud.ts modsLayer, HOR-3612). Only the box takes taps. */
+.d2ui #mod-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.d2ui #mod-layer.hidden {
+  display: none;
+}
+
+.d2ui #mod-layer .mod-chooser {
+  position: static;
+  pointer-events: auto;
+}
+
+.mod-chooser {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 6px;
+  background: rgb(0 0 0 / 0.92);
+  outline: 1px solid rgb(199 179 119 / 0.5);
+}
+
+.mod-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  width: 100%;
+  padding: 3px 0;
+  border-top: 1px solid rgb(255 255 255 / 0.12);
+  cursor: pointer;
+}
+
+.mod-option:not(.locked):hover {
+  background: rgb(199 179 119 / 0.12);
+}
+
+.mod-option.on {
+  background: rgb(199 179 119 / 0.18);
+}
+
+.mod-option.locked {
+  cursor: default;
+}
+
+.tree-slot.unlearned .skill-icon {
+  opacity: 0.6;
+}
+
+.tree-slot .level {
+  position: absolute;
+  left: 50px;
+  top: 36px;
+  width: 14px;
+  display: flex;
+  justify-content: center;
+}
+
+.tree-slot.offer {
+  outline: 2px solid var(--unique);
+  animation: offer-glow 0.8s ease-in-out infinite alternate;
+}
+
+#level-up.banishing .tree-slot.offer {
+  outline-color: #c83a2a;
+}
+
+/* A banished skill or passive (HOR-4139): a red X over its icon, corner to corner, as D2 marks in red what can't be
+   used; thick, and edged in black, so it reads over any icon and on a phone. */
+.tree-slot .banish-x {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.tree-slot .banish-x::before,
+.tree-slot .banish-x::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 64px;
+  margin: -32px 0 0 -3px;
+  background: #c83a2a;
+  box-shadow: 0 0 0 1px #000;
+  transform: rotate(45deg);
+}
+
+.tree-slot .banish-x::after {
+  transform: rotate(-45deg);
+}
+
+@keyframes offer-glow {
+  from {
+    outline-color: rgb(199 179 119 / 0.35);
+  }
+}
+
+/* Character screen: D2's stats panel and inventory panel inside the 800×600 border frames. */
+.d2ui #character {
+  padding: 0;
+  background: none;
+}
+
+.d2ui #character-panels {
+  display: block;
+}
+
+.d2ui #character-panels .panel {
+  position: absolute;
+  top: 60px;
+  width: 320px;
+  height: 432px;
+  padding: 0;
+  border: none;
+}
+
+.d2ui #character-panels #char-stats {
+  left: 80px;
+  min-width: 0;
+  background: var(--d2-stats);
+}
+
+.d2ui #character-panels #inventory-panel {
+  left: 400px;
+  background: var(--d2-inventory);
+}
+
+/* The mercenary's panel (HOR-1682): D2's NpcInv in the stats' place, his four slots at Hireling2's rectangles (placed
+   by d2hud.ts), his picks in the bottom band and his pool over them in the camp. Only with his panel open. */
+#merc-panel,
+#character.merc #char-stats {
+  display: none;
+}
+
+#character.merc #merc-panel {
+  display: block;
+}
+
+/* Each hero's Charms window (HOR-1367, the owner's design): her 8×4 grid (HOR-9458). On the plain screen it sits between the
+   paper doll and the inventory's grid. On D2's panels, open, it takes the paper doll's place on the inventory panel,
+   the part above the grid (320 × 252 from its top), the grid under it whole; the gear comes back as it shuts. The
+   Quest Log's strip and stone and the inventory's cells are cut round its grid in d2hud.ts (CHARM_PIECES). Its
+   button on the frame's ornament or H opens and shuts it. */
+#charm-panel {
+  display: none;
+}
+
+#character.has-charms:not(.merc) #charm-panel {
+  display: block;
+}
+
+#charms {
+  display: grid;
+  gap: 2px;
+  width: max-content;
+  margin: 0 auto 10px;
+  /* Eight columns, as itemGrid.ts CHARMS (HOR-9458: five before). */
+  grid-template-columns: repeat(8, var(--cell));
+  /* Four rows, as itemGrid.ts CHARMS: three left the bottom row off the grid's box, so nothing went down there (HOR-3505). */
+  grid-template-rows: repeat(4, var(--cell));
+}
+
+.d2ui #character.has-charms:not(.charms) #charm-panel {
+  display: none;
+}
+
+.d2ui #character.charms #charm-panel {
+  display: block;
+}
+
+/* Its gear hidden while it's open, so nothing under it takes the pointer, a pad's focus or a held item. The hands' I / II
+   tabs too, which sit over the window (HOR-7991: they stood on its strip and still swapped weapons); W still swaps. */
+.d2ui #character.charms #paperdoll,
+.d2ui #character.charms .weapon-tab {
+  visibility: hidden;
+}
+
+.d2ui #inventory-panel #charm-panel {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 320px;
+  height: 252px;
+  z-index: 1;
+}
+
+.d2ui #charms {
+  position: absolute;
+  gap: 0;
+  margin: 0;
+}
+
+.d2ui #charm-panel .charm-frame {
+  position: absolute;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+
+.d2ui #charm-panel .charm-frame.pane {
+  background-image: var(--d2-charms, var(--d2-store));
+}
+
+.d2ui #charm-panel .charm-frame.inventory {
+  background-image: var(--d2-inventory);
+}
+
+/* Its button (d2hud.ts CHARMS_BUTTON): D2's Small Charm (invch1, the UI part's charm icon) in a ring's socket, set in
+   the cross-shaped ornament halfway down the frame's right side; upright on a phone, where the frame isn't drawn, in
+   the inventory's corner beside the gold. Pressed while held, lit gold while the window is open. Not beside his panel,
+   the stash or a vendor's. */
+/* The inventory's I / II tabs over each hand's slot (HOR-5670, d2hud.ts buildWeaponTabs): buttons over the art's own
+   pixels, which draw set I lit. While set II is on, its tabs are brightened and set I's dimmed. On a leaderboard
+   hero's screen they show her two sets, nothing of the player's moving (HOR-9007). A trade window's (the stash's, a vendor's) and those beside her
+   mercenary's panel are pressed as anywhere: D2 swaps there (HOR-5851, HOR-7876). */
+.d2ui #inventory-panel .weapon-tab {
+  position: absolute;
+  z-index: 2;
+  padding: 0;
+  border: none;
+  background-color: transparent;
+  background-image: var(--d2-inventory);
+  background-repeat: no-repeat;
+  cursor: inherit;
+}
+
+.d2ui #inventory-panel.second-set .weapon-tab[data-set='1'] {
+  filter: brightness(0.55);
+}
+
+.d2ui #inventory-panel.second-set .weapon-tab[data-set='2'] {
+  filter: brightness(1.9);
+}
+
+/* A leaderboard hero's set II where her run carries none (HOR-9007, d2hud.ts weaponTabs): greyed, and nothing to press. */
+.d2ui #inventory-panel .weapon-tab.none {
+  filter: grayscale(1) brightness(0.45);
+  pointer-events: none;
+}
+
+/* The control panel's I / II (HOR-8794, d2hud.ts HUD_TABS): the same two tabs of the inventory's art over the left skill
+   button, lit as the inventory's are, shown with a mouse while set II holds something; its hover names the set and
+   the key, and a click swaps as W does (HOR-9423), dimmed while held as the touch toggle is. Gone while a screen covers
+   the panel, as the globes' readouts are, and on a touch screen, whose I / II toggle (#touch-swap) shows the set and
+   swaps. */
+#ctrlpnl #hud-tabs {
+  position: absolute;
+  display: flex;
+  pointer-events: auto;
+}
+
+#ctrlpnl #hud-tabs.hidden,
+#ctrlpnl.covered #hud-tabs {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  #ctrlpnl #hud-tabs {
+    display: none;
+  }
+}
+
+#ctrlpnl #hud-tabs.pressed {
+  filter: brightness(0.8);
+}
+
+#hud-tabs .hud-tab {
+  width: 34px;
+  height: 21px;
+  background-image: var(--d2-inventory);
+  background-repeat: no-repeat;
+}
+
+#hud-tabs.second-set .hud-tab[data-set='1'] {
+  filter: brightness(0.55);
+}
+
+#hud-tabs.second-set .hud-tab[data-set='2'] {
+  filter: brightness(1.9);
+}
+
+.d2ui #character .charms-button {
+  display: none;
+  position: absolute;
+  z-index: 2;
+  padding: 0;
+  border: none;
+  background-color: transparent;
+  background-image: var(--d2-inventory);
+  background-repeat: no-repeat;
+  cursor: inherit;
+}
+
+.d2ui #character .charms-button::after {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 5px;
+  width: 24px;
+  height: 24px;
+  background: var(--icon) center / 24px 24px no-repeat;
+}
+
+html:not(.portrait) .d2ui #character.has-charms:not(.merc):not(.trading) .charms-button.on-frame,
+html.portrait .d2ui #character.has-charms:not(.merc):not(.trading) .charms-button.under-belt {
+  display: block;
+}
+
+/* A leaderboard run's hero's skill tree in her inventory's place (HOR-2716): no window to open there. */
+html:not(.portrait) .d2ui #character.inspecting[data-tab='tree'] .charms-button.on-frame {
+  display: none;
+}
+
+.d2ui #character .charms-button.pressed::after {
+  transform: translate(-1px, 1px);
+}
+
+.d2ui #character .charms-button.open::after {
+  filter: brightness(1.25) drop-shadow(0 0 2px rgb(199 179 119)) drop-shadow(0 0 2px rgb(199 179 119));
+}
+
+#merc-doll {
+  display: grid;
+  gap: 2px;
+  width: max-content;
+  margin: 0 auto;
+  grid-template-columns: repeat(8, var(--cell));
+  grid-template-rows: repeat(7, var(--cell));
+}
+
+.d2ui #character-panels #merc-panel {
+  left: 80px;
+  background: var(--d2-npcinv);
+}
+
+.d2ui #merc-doll {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: auto;
+  margin: 0;
+  pointer-events: none;
+}
+
+.d2ui #merc-doll .slot {
+  position: absolute;
+  border: none;
+  background: none;
+  pointer-events: auto;
+}
+
+/* His amulet's and rings' sockets (HOR-8679, d2hud.ts jewelSockets): D2's hireling panel draws none, so each is the
+   hero's own, cropped from inventory.png as the Charms button's ring socket is, under his doll's slot. */
+.d2ui #merc-panel .jewel-socket {
+  position: absolute;
+  background-image: var(--d2-inventory);
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+
+.d2ui #merc-doll .slot.fits {
+  background: rgb(0 128 0 / 0.45);
+}
+
+.d2ui #merc-doll .slot.blocked {
+  background: rgb(160 0 0 / 0.5);
+}
+
+.d2ui .merc-pick,
+.d2ui .merc-pool-icon {
+  position: absolute;
+}
+
+.d2ui .merc-pick.choosable,
+.d2ui .merc-pool-icon:not(.refused) {
+  cursor: pointer;
+}
+
+.d2ui .merc-pick.open {
+  outline: 1px solid #c7b377;
+}
+
+/* His pool over the pick (HOR-1682): the skill icons on D2's black, the one held framed in gold, the ones the pick
+   can't take (the other pick, a second aura) darkened. */
+.d2ui .merc-pool {
+  position: absolute;
+  z-index: 2;
+  background: rgb(0 0 0 / 0.85);
+  box-shadow: 0 0 0 1px #6e5e3e;
+}
+
+.d2ui .merc-pool-icon .skill-icon {
+  zoom: calc(40 / 48);
+}
+
+.d2ui .merc-pool-icon.held {
+  outline: 1px solid #c7b377;
+}
+
+.d2ui .merc-pool-icon.refused {
+  opacity: 0.4;
+}
+
+.d2ui .box {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* The run's gold arriving in the bank (HOR-411): "+N" rises over the inventory's gold box and fades. */
+.d2ui #gold-arrives {
+  pointer-events: none;
+  opacity: 0;
+  animation: gold-arrives 2.2s ease-out 0.5s forwards;
+}
+
+@keyframes gold-arrives {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  15% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+
+/* A label wrapped in two lines of font6, overlapping its empty top and bottom rows to fit a 19px box. */
+.d2ui .box.two-lines {
+  flex-direction: column;
+}
+
+.d2ui .box.two-lines > * + * {
+  margin-top: -3px;
+}
+
+.d2ui .box.labelled {
+  flex-direction: column;
+  gap: 3px;
+}
+
+.d2ui #paperdoll {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: auto;
+  margin: 0;
+}
+
+.d2ui #paperdoll .slot {
+  position: absolute;
+  border: none;
+  background: none;
+}
+
+.d2ui .slot-label {
+  display: none;
+}
+
+/* On D2's panel the wings' socket is drawn as D2 draws one: dark, a thin bronze rim, lit from within while worn. */
+.d2ui #paperdoll .wings-button {
+  display: flex;
+  border: 1px solid #7a6638;
+  background: rgba(0, 0, 0, 0.6);
+  box-sizing: border-box;
+}
+
+.d2ui #paperdoll .wings-button.lit {
+  border-color: #c8a860;
+  background: rgba(30, 34, 52, 0.65);
+}
+
+.d2ui #inventory {
+  position: absolute;
+  gap: 0;
+  margin: 0;
+  grid-template-columns: repeat(10, var(--cell));
+  grid-template-rows: repeat(4, var(--cell));
+}
+
+.d2ui .cell {
+  border: none;
+  background: none;
+}
+
+.d2ui .item {
+  border: none;
+  font-size: 7px;
+  background: rgb(30 50 140 / 0.35);
+}
+
+.d2ui .item.magic {
+  background: rgb(60 60 200 / 0.35);
+}
+
+.d2ui .item.rare {
+  background: rgb(160 160 40 / 0.3);
+}
+
+.d2ui .item.unique,
+.d2ui .item.runeword {
+  background: rgb(150 120 50 / 0.35);
+}
+
+.d2ui .item.set {
+  background: rgb(40 150 40 / 0.35);
+}
+
+.d2ui .item.unusable {
+  background: rgb(160 0 0 / 0.5);
+}
+
+.d2ui .item.not-legit {
+  outline: 2px solid var(--refused);
+  outline-offset: -2px;
+}
+
+/* The hand (HOR-181): the item in it, drawn over everything where the pointer is in place of D2's gauntlet, which
+   hides while it holds something. */
+.hand {
+  position: fixed;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  font-size: 10px;
+  line-height: 1.1;
+  text-align: center;
+}
+
+.hand:not(.art) {
+  border: 1px solid;
+  background: rgb(30 50 140 / 0.6);
+}
+
+.hand.hidden {
+  display: none;
+}
+
+/* A finger on an item drags it (HOR-3701, character.ts DRAG_PX): the browser mustn't take the move for a pan. */
+#character .item {
+  touch-action: none;
+}
+
+/* So does a finger anywhere on the panels with an item in hand (HOR-8074): pressed on an empty cell, the screen's
+   scroll took the move and cancelled it, and the item tapped up stayed where it was. The Uniques list still scrolls:
+   it's a scroll of its own, which the panels' none doesn't reach. */
+body.holding #character-panels {
+  touch-action: none;
+}
+
+/* ...but in a list that scrolls, the Uniques tab's, an upright swipe is the browser's to scroll (HOR-3815). */
+#stash .uq-list .item {
+  touch-action: pan-y;
+}
+
+.hand img {
+  image-rendering: pixelated;
+}
+
+body.holding,
+body.holding * {
+  cursor: none !important;
+}
+
+/* The pad in use (padPrompts.ts setInputMode, HOR-6732): no mouse pointer over the game. A real move of the mouse
+   takes the keys back (padControl.ts toKeys), and the pointer with them. */
+body.pad-mode,
+body.pad-mode * {
+  cursor: none !important;
+}
+
+/* D2's tint under the item in hand: green on the cells it would go down on, red where it won't. Under the items, as
+   D2 draws it; the one item it would swap for lights up instead. */
+.footprint {
+  z-index: 0;
+  pointer-events: none;
+  background: rgb(0 128 0 / 0.45);
+}
+
+.footprint.blocked {
+  background: rgb(160 0 0 / 0.5);
+}
+
+.footprint.hidden {
+  display: none;
+}
+
+.item.swap,
+.d2ui .item.swap {
+  background: rgb(0 150 0 / 0.55);
+}
+
+/* The paper doll's slot under the item in hand: green if it goes on there, red if the hero can't use it. */
+.slot.fits,
+.d2ui #paperdoll .slot.fits {
+  background: rgb(0 128 0 / 0.45);
+}
+
+.slot.blocked,
+.d2ui #paperdoll .slot.blocked {
+  background: rgb(160 0 0 / 0.5);
+}
+
+.d2ui #inventory-panel .hint {
+  position: absolute;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 1;
+}
+
+.legal {
+  max-width: 520px;
+  margin: 8px 0 0;
+  font-size: 11px;
+  opacity: 0.45;
+}
+
+/* Charsi's trade window (HOR-88): her store panel (d2screens.ts) in the stats panel's place beside the inventory, and
+   her gamble's (HOR-173) the same panel again. */
+#store-panel.hidden,
+#gamble-panel.hidden {
+  display: none;
+}
+
+/* Clicks and Shift-clicks on wares and gear never select the panels' text. */
+.d2ui #character {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.d2ui #character.trading #char-stats {
+  display: none;
+}
+
+.d2ui #character-panels #store-panel,
+.d2ui #character-panels #gamble-panel {
+  left: 80px;
+  background: var(--d2-store);
+}
+
+.store-grid {
+  position: absolute;
+  width: 290px;
+  height: 290px;
+}
+
+.d2ui .ware-item {
+  position: absolute;
+  display: grid;
+  place-items: center;
+}
+
+/* Bought out: Charsi has no more of it. */
+.ware-item.maxed img {
+  filter: grayscale(1) brightness(0.55);
+}
+
+.ware-rank {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  pointer-events: none;
+}
+
+/* Her store's two pages (HOR-261): her wares and Buy Back, a tab each on the store's strip, with the stone under it
+   down to the grid as a finger's target. A thin gold line parts the two labels in the strip. */
+.d2ui #character .store-page {
+  position: absolute;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: inherit;
+}
+
+.d2ui #character .store-page + .store-page .box {
+  box-shadow: inset 1px 0 0 #6b5a35;
+}
+
+.d2ui #character .store-button,
+.d2ui #skill-tree .store-button,
+.d2ui #waypoint .store-button,
+.d2ui #leaderboard .store-button,
+.d2ui #quest-log .store-button {
+  position: absolute;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  background: var(--up) no-repeat;
+  cursor: inherit;
+}
+
+.d2ui #character .store-button:active,
+.d2ui #character .store-button.pressed,
+.d2ui #skill-tree .store-button:active,
+.d2ui #skill-tree .store-button.pressed,
+.d2ui #waypoint .store-button:active,
+.d2ui #waypoint .store-button.pressed,
+.d2ui #leaderboard .store-button:active,
+.d2ui #leaderboard .store-button.pressed,
+.d2ui #quest-log .store-button:active,
+.d2ui #quest-log .store-button.pressed {
+  background-image: var(--down);
+}
+
+/*
+ * The stats panel's extra pages (HOR-5891), as PlugY's on D2's page: the Quest Log's text box (its panel art, the
+ * Charms window's, --d2-charms) over D2's boxes, its lines a label at the left and a value at the right.
+ */
+.d2ui #character .stat-page {
+  position: absolute;
+}
+
+.d2ui #character .stat-page-box {
+  position: absolute;
+  background-color: #141414;
+  background-image: var(--d2-charms);
+  background-repeat: no-repeat;
+}
+
+.d2ui #character .stat-page-title {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.d2ui #character .stat-page-line {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  display: flex;
+  align-items: center;
+}
+
+.d2ui #character .stat-page-line.pair {
+  justify-content: space-between;
+  gap: 6px;
+}
+
+/* An attribute's "+" while stat points are unspent (HOR-389): level.dc6's 30px button. */
+.d2ui #character .store-button.stat-plus {
+  width: 30px;
+  height: 30px;
+}
+
+/* How many are left, in a value box like the panel's own. */
+.d2ui #char-stats .points-value {
+  background: #000;
+  box-shadow: inset 0 0 0 1px #8c7a4c;
+}
+
+/* D2's medium stone button with a label (d2hud.ts textButton): New Run on Charsi's stone after a run (HOR-198). */
+.d2ui #character .d2-text-button {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: none;
+  background: var(--d2-button) center / 100% 100%;
+  cursor: inherit;
+}
+
+.d2ui #character .d2-text-button:active,
+.d2ui #character .d2-text-button.pressed {
+  background-image: var(--d2-button-down);
+}
+
+/* A line that can't be paid for (HOR-1687's Resurrect), greyed as D2 greys one. */
+.d2ui #character .d2-text-button.greyed,
+.d2ui #character .forge-panel .store-button.greyed {
+  filter: grayscale(1) brightness(0.55);
+}
+
+/* As D2's: the label nudged down and left while the button is held. */
+.d2ui #character .d2-text-button.pressed canvas {
+  transform: translate(-2px, 2px);
+}
+
+/*
+ * Charsi's Forge (HOR-6256, d2screens.ts renderForge): D2's anvil (menu\\upgrade.dc6) over the camp, where her store
+ * panel would be, as D2's Imbue opens it beside the inventory: no store panel behind it. What Temper's chance is and the
+ * essences over it, centred, as D2 writes what its anvil takes.
+ */
+.d2ui #character.forging #character-panels #store-panel {
+  background: none;
+}
+
+/* As D2's: the inventory's panel alone is framed; the anvil stands in the world (the owner, 4 Nov). */
+html:not(.portrait) .d2ui #character.forging .border-left {
+  display: none;
+}
+
+.d2ui .forge-panel {
+  position: absolute;
+  background: var(--d2-anvil) no-repeat;
+}
+
+/* An extraction before the anvil's art: a dark box in its place. */
+.d2ui .forge-panel.no-art {
+  background: #0d0b08;
+  box-shadow: inset 0 0 0 1px #6b5a35;
+}
+
+.d2ui .forge-slot {
+  position: absolute;
+}
+
+/* On the anvil as D2 draws it there: its picture alone, without the grids' backdrop of its rarity (the owner, 4 Nov). */
+.d2ui .forge-panel .item.forge-item {
+  cursor: pointer;
+  background: none;
+}
+
+.d2ui .forge-text,
+.d2ui #store-panel .forge-info {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+}
+/* Their gaps are set by the code (d2screens.ts FORGE_TEXT_GAP, FORGE_UNDER_GAP), which places the word under the rows
+   by them (HOR-9224): the rows over the anvil 1px apart (HOR-7784: its four lines closer), the word's grey line 4px. */
+
+/* Over the anvil (HOR-7784): Temper's chance and the item's tempers against its cap, side by side. */
+.d2ui .forge-text .forge-row {
+  display: flex;
+  gap: 14px;
+  justify-content: center;
+}
+
+/* A service the Forge doesn't take the item for, or the essences don't pay: dimmed well past D2's grey stone. */
+.d2ui #character .forge-panel .greyed {
+  opacity: 0.45;
+}
+
+/* The item on the anvil, where it lies (the paper doll, the inventory): faded, as it shows on the anvil. */
+.d2ui #character.forging .item.on-anvil {
+  opacity: 0.35;
+}
+
+/* A panel's close button without buysellbtn.dc6 (an older extraction): an X on a dark square in its socket. */
+.d2ui #character .panel-close.no-art,
+.d2ui #skill-tree .panel-close.no-art {
+  display: grid;
+  place-items: center;
+  background: #0d0b08;
+  box-shadow: inset 0 0 0 1px #6b5a35;
+  font: 26px/1 var(--title-font);
+  color: #c7b377;
+}
+
+.d2ui #character .panel-close.no-art:active,
+.d2ui #character .panel-close.no-art.pressed,
+.d2ui #skill-tree .panel-close.no-art:active,
+.d2ui #skill-tree .panel-close.no-art.pressed {
+  background: #000;
+  color: #fff;
+}
+
+/* The menu's Charsi's (HOR-129): her upgrades alone, no hero's paper doll or bag, the gold on the store panel. */
+#town-inventory.hidden,
+#town-gamble.hidden,
+#town-again.hidden,
+.d2ui #character.store-only #char-stats,
+.d2ui #character.store-only #inventory-panel,
+.d2ui #character.store-only .border-right,
+.d2ui #character.store-only .pt-tabs {
+  display: none;
+}
+
+html:not(.portrait) .d2ui #character.store-only #character-panels #store-panel {
+  left: 240px;
+}
+
+html:not(.portrait) .d2ui #character.store-only .border-left {
+  left: 160px;
+}
+
+.d2ui .store-gold {
+  justify-content: flex-start;
+  gap: 4px;
+}
+
+/* The stash (HOR-145, HOR-405): its 10-wide tabs on D2's store panel in the store's place, whose grid art has the
+   cells. Without the D2 interface it sits under the inventory on the plain character screen, its tabs as buttons.
+   Its rows (items.ts STASH_ROWS, HOR-6177), and how much taller than D2's panel they draw it (d2hud.ts STASH_MORE): two
+   rows of 29 px past the store's 10. tests/tallStash.test.ts holds both to the code. */
+:root {
+  --stash-rows: 12;
+  --stash-more: 58px;
+}
+
+#stash-panel.hidden {
+  display: none;
+}
+
+#stash {
+  display: grid;
+  gap: 2px;
+  width: max-content;
+  margin: 0 auto;
+  grid-template-columns: repeat(10, var(--cell));
+  grid-template-rows: repeat(var(--stash-rows), var(--cell));
+}
+
+#stash-tabs {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+#stash-tabs button.open {
+  color: var(--unique);
+}
+
+/* The gear sets' buttons without D2's panel art (HOR-8608, character.ts plainGearSets): an empty one dimmed. */
+#stash-tabs button.gear-set.empty {
+  opacity: 0.6;
+}
+
+/* The panel as tall as its rows, its foot level with the inventory's and its top as much higher (d2hud.ts STASH_MORE):
+   D2's store panel to the grid's 10th row, then two of its rows again (the 8th and 9th, their stone and gold frame
+   with them), then its foot under the grid, all from the one buysell.dc6. */
+.d2ui #character-panels #stash-panel {
+  left: 80px;
+  top: calc(60px - var(--stash-more));
+  height: calc(432px + var(--stash-more));
+  /* Over D2's frame (.border-left), whose top band it reaches into. */
+  z-index: 1;
+  isolation: isolate;
+  background: var(--d2-store) 0 0 no-repeat;
+}
+
+.d2ui #character-panels #stash-panel::before,
+.d2ui #character-panels #stash-panel::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: 0;
+  width: 320px;
+  background: var(--d2-store) no-repeat;
+  pointer-events: none;
+}
+
+.d2ui #character-panels #stash-panel::before {
+  top: 353px;
+  height: var(--stash-more);
+  background-position: 0 -266px;
+}
+
+.d2ui #character-panels #stash-panel::after {
+  top: calc(353px + var(--stash-more));
+  height: 79px;
+  background-position: 0 -353px;
+}
+
+.d2ui #stash {
+  position: absolute;
+  gap: 0;
+  margin: 0;
+}
+
+.d2ui #stash-tabs {
+  position: absolute;
+  inset: 0;
+  display: block;
+  margin: 0;
+  pointer-events: none;
+}
+
+/* A tab: a stone in a gold frame, as the paper doll's I and II (inventory.dc6): the open one raised and lit on the
+   grid's frame, the others sunk, lower and darker. The stone is buysellbtn.dc6's blank button, its bevel kept at the
+   edges as it stretches. */
+.d2ui #character .stash-tab {
+  position: absolute;
+  padding: 0;
+  border: 3px solid transparent;
+  border-image: var(--d2-blank-down) 3 fill / 3px stretch;
+  box-shadow: 0 0 0 1px #6e5e3e;
+  pointer-events: auto;
+  cursor: inherit;
+}
+
+.d2ui #character .stash-tab:not(.open) {
+  margin-top: 5px;
+  height: 25px !important;
+}
+
+.d2ui #character .stash-tab.open {
+  border-image-source: var(--d2-blank);
+  box-shadow: 0 0 0 1px #b49c64;
+}
+
+.d2ui #character .stash-tab .box {
+  inset: 0;
+}
+
+.d2ui #character .stash-blank {
+  position: absolute;
+  background: var(--d2-blank) no-repeat;
+}
+
+/* The Collect button (HOR-3896, d2hud.ts stashTabs): over the blank sockets it lies across, taking presses where the
+   tabs' strip lets them through. D2's medium button cooled to the grey of the close button's stone beside it
+   (HOR-4800): buysellbtn.dc6's own blank, 32 px across, smears drawn out to 136. A greyed one is greyed as any. */
+.d2ui #character .stash-collect {
+  z-index: 1;
+  pointer-events: auto;
+  filter: saturate(0.5) brightness(0.8);
+}
+
+/* The gear sets' buttons (HOR-8608, d2hud.ts gearSetButtons): three small stones on the stash's stone left of Collect,
+   each in a socket's gold frame as Collect's (.stash-collect-frame), in the same cooled grey, taking presses where the
+   tabs' strip lets them through. An empty one is greyed as any. */
+.d2ui #character .gear-set {
+  z-index: 1;
+  pointer-events: auto;
+  filter: saturate(0.5) brightness(0.8);
+}
+
+/* The keys in the inventory's corner right of the gold (HOR-6490, d2hud.ts inventoryKeys): D2's key art at ¾, a stack's
+   white count in each one's corner, dark while none is held; its hover box (a tap, the pad's focus) says the rest. A
+   line on the hint, a refusal or a trade window's how-to, takes the corner back while it's there (hud.ts setCharHint),
+   and so does the Sell button sideways. Upright on a phone too, the Charms button under the doll's belt there. */
+.d2ui #inventory-panel .inv-keys {
+  position: absolute;
+  z-index: 1;
+  pointer-events: auto;
+}
+.d2ui #inventory-panel .inv-keys.hidden,
+html:not(.portrait) .d2ui #character.hinted #inventory-panel .inv-keys,
+html:not(.portrait) body.holding #character:has(#sell-held.can-sell) #inventory-panel .inv-keys {
+  display: none;
+}
+.d2ui #inventory-panel .inv-key {
+  position: absolute;
+}
+.d2ui #inventory-panel .inv-key img {
+  display: block;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+.d2ui #inventory-panel .inv-key.none img {
+  filter: brightness(0.35);
+}
+.d2ui #inventory-panel .inv-key .stack-count {
+  right: -4px;
+}
+/* The essences' counts beside the keys (HOR-8315, d2hud.ts inventoryKeys): a 2×2 block of 21px pictures, each count
+   inside its own cell, where the keys' sit past their art's margin. */
+.d2ui #inventory-panel .inv-keys-box {
+  position: absolute;
+}
+.d2ui #inventory-panel .inv-essence .stack-count {
+  right: 0;
+}
+/* In a hover box: a gap between its parts, and a row of pictures with their counts (the keys' box's organs). */
+.d2-gap {
+  height: 8px;
+}
+.d2-icons {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.d2-icons img {
+  image-rendering: pixelated;
+}
+
+/* Its socket (HOR-4800): one gold line round the three sockets' holes, the gold of each one's, and outside it their
+   2 px bevel, lit above and right, dark left and below, drawn on across the stone between them; not greyed with the
+   button. */
+.d2ui #character .stash-collect-frame {
+  position: absolute;
+  z-index: 1;
+  box-sizing: border-box;
+  border: 2px solid;
+  border-color: #848484 #747474 #141414 #141414;
+  box-shadow: inset 0 0 0 1px #a08c5c;
+  pointer-events: none;
+}
+
+/* The Uniques tab (HOR-846): two rows of category stones, as the stash's own tabs, a heading, then a list of cards,
+   three across, each a D2 item box (the level-up cards' black) naming its unique over its art, scrolling, all in the
+   grid's room. */
+#stash.uniques {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 290px;
+  height: calc(290px + var(--stash-more));
+  background: #050403;
+}
+
+/* Under it D2's popup panel's dark face (frontend/popup.png, 340×224: a 6 px gold frame, the face down to its OK slot
+   at 175), drawn out to the grid's room as the game's notes draw it out (frontend/betaNote.ts drawPanel), and lit a
+   little so its creases show; black without it. */
+#stash.uniques::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--d2-popup, none) no-repeat;
+  /* Its face, 169 px from the frame's 6 to the slot's 175, as tall as the grid's room; its width as it was. */
+  background-size: 300.6px calc((290px + var(--stash-more)) * 224 / 169);
+  background-position: -5.3px calc((290px + var(--stash-more)) * -6 / 169);
+  filter: brightness(1.9);
+  pointer-events: none;
+}
+
+#stash.uniques > * {
+  position: relative;
+}
+
+/* Two rows of 13: the slots, the weapons' kinds, the charms and the runewords' stone (HOR-180). */
+#stash .uq-categories {
+  display: grid;
+  grid-template-columns: repeat(13, 1fr);
+  gap: 1px;
+}
+
+/* A category: an item's art on the stash tabs' stone, sunk and darker, raised and lit while it's shown; a gold line
+   along its foot as long as the share of it kept, and a gold frame once all of it is. */
+#stash .uq-category {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 24px;
+  padding: 0 0 2px;
+  border: 2px solid transparent;
+  border-image: var(--d2-blank-down, none) 3 fill / 2px stretch;
+  background: #0d0b08;
+  cursor: inherit;
+}
+
+#stash .uq-category img {
+  filter: brightness(0.75);
+}
+
+#stash .uq-category:hover img,
+#stash .uq-category.lit img {
+  filter: none;
+}
+
+#stash .uq-category.lit {
+  border-image-source: var(--d2-blank, none);
+  box-shadow: 0 0 0 1px #c7b377;
+}
+
+#stash .uq-category.done {
+  box-shadow: inset 0 0 0 1px #c7b377;
+}
+
+#stash .uq-category.lit.done {
+  box-shadow:
+    0 0 0 1px #c7b377,
+    inset 0 0 0 1px #c7b377;
+}
+
+/* The category the unique in hand goes in. */
+#stash .uq-category.target {
+  box-shadow: 0 0 0 1px #3c3;
+}
+
+#stash .uq-share {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  background: #c7b377;
+}
+
+#stash .uq-category img,
+#stash .uq-slot img {
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+/* The heading: the category and its count on the left, All, Kept and Missing on the right. */
+#stash .uq-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 14px;
+  padding: 0 2px;
+}
+
+#stash .uq-title,
+#stash .uq-show {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 9px/1 var(--title-font);
+  color: #c7b377;
+}
+
+/* The toggles keep their room; a long category name gives way. */
+#stash .uq-title {
+  min-width: 0;
+  overflow: hidden;
+}
+
+#stash .uq-show {
+  flex: none;
+  gap: 4px;
+}
+
+#stash .uq-show button {
+  padding: 0 1px;
+  border: none;
+  background: none;
+  color: #6a6a6a;
+  font: inherit;
+  cursor: inherit;
+}
+
+#stash .uq-show button.on {
+  color: #fff;
+}
+
+#stash .uq-list {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-auto-rows: 100px;
+  gap: 4px;
+  min-height: 0;
+  padding-right: 3px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #5a4a2a #050403;
+}
+
+/* No unique to put down, or a twin of one kept (HOR-3135): the list in D2's red. */
+#stash .uq-list.refuse {
+  background: rgb(170 20 20 / 0.2);
+}
+
+/* A unique whose card is in another category: the list in green, and no card under the hand lit as if it'd swap. */
+#stash .uq-list.accept {
+  background: rgb(0 150 0 / 0.12);
+}
+
+body.holding #stash .item.uq-slot:hover {
+  border-color: transparent;
+}
+
+/* A card: a D2 item box, black, its unique's name over its art; kept, tinted as a unique in the inventory is. A thin
+   gold edge under the pointer, as the level-up cards'. */
+#stash .item.uq-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 2px 2px;
+  overflow: hidden;
+  border: 1px solid transparent;
+  background: rgb(0 0 0 / 0.55);
+}
+
+#stash .item.uq-slot.kept {
+  background: rgb(150 120 50 / 0.24);
+}
+
+#stash .item.uq-slot:hover {
+  border-color: #7a6a3a;
+}
+
+#stash .item.uq-slot.kept.unusable {
+  background: rgb(170 20 20 / 0.35);
+}
+
+#stash .uq-name {
+  flex: none;
+  display: grid;
+  place-items: center;
+  font: 8px/1.1 var(--title-font);
+  color: #c7b377;
+  text-align: center;
+}
+
+#stash .uq-slot.missing .uq-name {
+  color: #6a6a6a;
+}
+
+#stash .uq-art {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+}
+
+#stash .uq-slot.missing .uq-art img {
+  filter: grayscale(1) brightness(0.36);
+}
+
+/* Under the item in hand: its card green where it's free. */
+#stash .item.uq-slot.fits {
+  background: rgb(0 150 0 / 0.3);
+}
+
+/* A kept card's Swap (HOR-3896, character.ts swapTag): a twin rolling better is carried or stashed. Green, as a set
+   item's name, in the card's bottom-right corner over its art, clear of its name, its own press. */
+#stash .item.uq-slot {
+  position: relative;
+}
+
+#stash .uq-swap {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  display: grid;
+  place-items: center;
+  min-width: 26px;
+  height: 14px;
+  padding: 0 3px;
+  border: 1px solid #1e7a1e;
+  background: rgb(0 0 0 / 0.8);
+  font: 8px/1 var(--title-font);
+  color: var(--set);
+  cursor: inherit;
+}
+
+#stash .uq-swap:hover {
+  border-color: var(--set);
+}
+
+/* A kept card's KEEP or SELL (HOR-5272, HOR-9330, character.ts keepTag): the LOOT FILTER keeps or sells every copy of
+   it found. In the card's bottom-left corner, Swap's twin, grey while its line decides and white once on, as the tab's All, Kept and Missing. */
+#stash .uq-keep {
+  position: absolute;
+  left: 1px;
+  bottom: 1px;
+  display: grid;
+  place-items: center;
+  min-width: 26px;
+  height: 14px;
+  padding: 0 3px;
+  border: 1px solid #3a3a3a;
+  background: rgb(0 0 0 / 0.8);
+  font: 8px/1 var(--title-font);
+  color: #6a6a6a;
+  cursor: inherit;
+}
+
+#stash .uq-keep.on {
+  border-color: #c7b377;
+  color: #fff;
+}
+
+/* At SELL (HOR-9330): every twin sold, in D2's red. */
+#stash .uq-keep.sell {
+  border-color: #8a2a2a;
+  color: #d04040;
+}
+
+#stash .uq-keep:hover {
+  border-color: #7a6a3a;
+}
+
+/* A runeword's kinds of base (HOR-6356, character.ts baseRow): a pip each along the card's foot, gold where one is kept,
+   as the stones' gold line; and, while the mouse is on the card, a row of D2 cells over its art, a kept one's item in
+   each it keeps, tinted as the card, and the others empty. A touch screen has no hover: its row stays, and the pips
+   go. Over a Swap, the row stands clear of it. */
+#stash .uq-pips {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 2px;
+  display: flex;
+  gap: 2px;
+  pointer-events: none;
+}
+
+#stash .uq-pip {
+  flex: 1;
+  height: 2px;
+  background: #2e2618;
+}
+
+#stash .uq-pip.kept {
+  background: #c7b377;
+}
+
+#stash .uq-bases {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 6px;
+  display: none;
+  justify-content: center;
+  gap: 2px;
+}
+
+#stash .item.uq-slot:hover .uq-bases {
+  display: flex;
+}
+
+#stash .item.uq-slot:hover .uq-pips {
+  display: none;
+}
+
+#stash .item.uq-slot:has(.uq-swap) .uq-bases,
+#stash .item.uq-slot:has(.uq-keep) .uq-bases {
+  bottom: 17px;
+}
+
+#stash .uq-bases .uq-base {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid #5a4a2a;
+  background: rgb(0 0 0 / 0.85);
+}
+
+#stash .uq-bases .item.uq-base {
+  background:
+    linear-gradient(rgb(150 120 50 / 0.3), rgb(150 120 50 / 0.3)),
+    rgb(0 0 0 / 0.85);
+}
+
+#stash .uq-bases .uq-base:hover {
+  border-color: #c7b377;
+}
+
+#stash .uq-bases .uq-base.empty {
+  border-color: #2e2618;
+}
+
+@media (pointer: coarse) {
+  #stash .uq-bases {
+    display: flex;
+  }
+
+  #stash .uq-pips {
+    display: none;
+  }
+}
+
+/* The unique just put in. */
+#stash .item.uq-slot.flash {
+  animation: uq-flash 0.9s ease-out;
+}
+
+@keyframes uq-flash {
+  from {
+    border-color: #c7b377;
+    background: rgb(199 179 119 / 0.45);
+  }
+}
+
+#stash .uq-none {
+  grid-column: 1 / -1;
+  display: grid;
+  place-items: center;
+  padding-top: 30px;
+  font: 10px var(--title-font);
+  color: #6a6a6a;
+}
+
+/* Its search in the note's box under the list, and how many it keeps on the stone beside the sockets. */
+.uq-search.hidden {
+  display: none;
+}
+
+/* The stash's own search (HOR-3188): what it doesn't find dimmed, as D2R greys what a vendor won't take; a tab holding
+   a match has a gold mark at its corner. */
+#stash .item.dim {
+  opacity: 0.25;
+  filter: grayscale(1);
+}
+
+button[data-stash-tab] {
+  position: relative;
+}
+
+[data-stash-tab].search-match::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #c7b377;
+  pointer-events: none;
+}
+
+.uq-search {
+  height: 20px;
+  padding: 0 4px;
+  border: 1px solid #5a4a2a;
+  background: #0b0b0b;
+  color: #c7b377;
+  font: 11px/18px var(--title-font);
+  outline: none;
+}
+
+.uq-search::placeholder {
+  color: #5f5a4c;
+}
+
+.uq-search:focus {
+  border-color: #8a7a52;
+}
+
+.d2ui #stash-panel .uq-search {
+  position: absolute;
+  z-index: 1;
+  left: 16px;
+  top: calc(357px + var(--stash-more));
+  width: 186px;
+  height: 20px;
+}
+
+/* iOS Safari zooms the page into a field whose text is under 16 px as it takes focus (HOR-2445): 16 px, drawn at 11's size. */
+@media (pointer: coarse) {
+  .d2ui #stash-panel .uq-search {
+    width: 266px;
+    height: 29px;
+    font-size: 16px;
+    line-height: 27px;
+    transform: scale(0.7);
+    transform-origin: 0 0;
+  }
+}
+
+/* A finger's reach on the stones and the heading's toggles, which D2's art packs too close for 44 px: as far as it goes
+   without reaching a neighbour. */
+html.portrait .d2ui #stash .uq-show button {
+  padding: 3px 3px;
+}
+
+/* On a wide screen the gamble or the stash takes the store's place while its tab is open, and the three tabs sit on
+   the stone above. */
+html:not(.portrait) .d2ui #character:not([data-tab='stash']) #stash-panel,
+html:not(.portrait) .d2ui #character:not([data-tab='gamble']) #gamble-panel,
+html:not(.portrait) .d2ui #character[data-tab='stash'] #store-panel,
+html:not(.portrait) .d2ui #character[data-tab='gamble'] #store-panel {
+  display: none;
+}
+
+/* Charsi's tabs on the stash's dark strip (HOR-6177), where its taller panel reaches over the stone they sat on above
+   the store (37 px): there on every tab, so none moves under the pointer, and the stash's name under them goes. */
+html:not(.portrait) .d2ui #character.stashing:not(.stash-only) #stash-panel .stash-title {
+  visibility: hidden;
+}
+
+html:not(.portrait) .d2ui #character.stashing .pt-tabs {
+  position: absolute;
+  /* Over the stash panel, itself over D2's frame. */
+  z-index: 2;
+  left: 80px;
+  top: calc(64px - var(--stash-more));
+  width: 320px;
+  height: 22px;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+html:not(.portrait) .d2ui #character.stashing .pt-tabs [data-tab='stats'],
+html:not(.portrait) .d2ui #character.stashing .pt-tabs [data-tab='merc'],
+html:not(.portrait) .d2ui #character.stashing .pt-tabs [data-tab='inventory'] {
+  display: none;
+}
+
+html:not(.portrait) .d2ui #character.stashing .pt-tabs button {
+  width: 96px;
+  padding: 0;
+  border: none;
+  background: var(--d2-button) center / 100% 100%;
+  font-family: var(--title-font);
+  font-size: 13px;
+  color: #9a917f;
+  text-shadow: 1px 1px 0 #000;
+  cursor: inherit;
+}
+
+html:not(.portrait) .d2ui #character.stashing .pt-tabs button.open,
+html:not(.portrait) .d2ui #character.stashing:not([data-tab='stash']):not([data-tab='gamble']) .pt-tabs [data-tab='store'] {
+  background-image: var(--d2-button-down);
+  color: var(--unique);
+}
+
+/* A person's menu in the camp (HOR-1127, npcMenu.ts): D2's lines over the one clicked, the hovered one in gold; drawn
+   smaller when it can't fit the screen (--npc-fit, hud.ts showNpcMenu, HOR-4523). */
+#npc-menu {
+  position: fixed;
+  z-index: 40;
+  transform: translate(-50%, -100%) scale(calc(var(--ui-scale, 1) * var(--npc-fit, 1)));
+  transform-origin: 50% 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  background: rgb(0 0 0 / 0.75);
+  image-rendering: pixelated;
+}
+
+#npc-menu.hidden {
+  display: none;
+}
+
+/* The Christmas tree's menus (HOR-9204, the owner: "these options need a bit of vertical spacing"). */
+#npc-menu.spaced {
+  gap: 12px;
+  padding: 10px 14px;
+}
+
+/* A menu's heading (HOR-9204, npcMenu.ts): the letter to Diablo's words over its wishes, read, not taken. */
+#npc-menu .npc-heading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin-bottom: 4px;
+}
+
+#npc-menu .npc-line {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 1px 4px;
+  border: none;
+  background: none;
+  cursor: inherit;
+}
+
+#npc-menu .npc-gold,
+#npc-menu .npc-line:not(.disabled):hover .npc-white,
+#npc-menu .npc-line:not(.disabled):focus-visible .npc-white {
+  display: none;
+}
+
+#npc-menu .npc-line:not(.disabled):hover .npc-gold,
+#npc-menu .npc-line:not(.disabled):focus-visible .npc-gold {
+  display: block;
+}
+
+/* The camp's waypoint (HOR-1131, waypointPanel.ts): D2's waypoint panel where its left panels go, over the camp. */
+#waypoint {
+  padding: 0;
+  background: none;
+  pointer-events: none;
+}
+
+.d2ui #waypoint-panels {
+  position: fixed;
+  left: 50%;
+  bottom: 0;
+  width: 800px;
+  height: 600px;
+  transform: translateX(-50%) scale(var(--ui-scale));
+  transform-origin: 50% 100%;
+  image-rendering: pixelated;
+}
+
+.d2ui #waypoint-panel {
+  position: absolute;
+  left: 80px;
+  top: 60px;
+  width: 320px;
+  height: 432px;
+  background: no-repeat;
+  pointer-events: auto;
+}
+
+.d2ui #waypoint .wp-tab,
+.d2ui #waypoint .wp-row {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none no-repeat;
+  cursor: inherit;
+}
+
+.d2ui #waypoint .wp-icon {
+  position: absolute;
+  width: 30px;
+  height: 30px;
+  background: no-repeat;
+}
+
+.d2ui #waypoint .wp-label,
+.d2ui #waypoint .wp-line {
+  position: absolute;
+}
+
+.d2ui #waypoint .wp-label {
+  top: 3px;
+}
+
+.d2ui #waypoint .wp-row.one-line .wp-label {
+  top: 9px;
+}
+
+.d2ui #waypoint .wp-line {
+  top: 21px;
+}
+
+/* The replay panel's tabs (HOR-1333, waypointPanel.ts tabButton): Act I's numeral patched over with the tab's own stone,
+   the group's name ("41-49") over it. */
+.d2ui #waypoint .wp-tab-patch {
+  position: absolute;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+
+.d2ui #waypoint .wp-tab-name {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+/* Its page arrows (buysellbtn's), greyed where there's no page that way. */
+.d2ui #waypoint .page-arrow.greyed {
+  opacity: 0.45;
+}
+
+/* A finger's reach on a phone held upright: 44 px round the arrows' 32. */
+html.portrait .d2ui #waypoint .page-arrow::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+
+/* A phone held upright: the panel alone in the middle, at the side panels' scale. */
+html.portrait .d2ui #waypoint-panels {
+  left: 50%;
+  top: 45%;
+  bottom: auto;
+  width: 320px;
+  height: 432px;
+  transform: translate(-50%, -50%) scale(var(--pt-panel));
+  transform-origin: 50% 50%;
+}
+
+html.portrait .d2ui #waypoint-panel {
+  left: 0;
+  top: 0;
+}
+
+/* The leaderboard (HOR-2716, leaderboardPanel.ts): D2's ladder window widened, in the middle of the 800 × 600 frame over
+   the camp, its size set by the panel (leaderboardArt.ts WIDE, NARROW); its art a canvas under the rest. */
+#leaderboard {
+  padding: 0;
+  background: none;
+  pointer-events: none;
+}
+
+.d2ui #leaderboard-panels {
+  position: fixed;
+  left: 50%;
+  bottom: 0;
+  width: 800px;
+  height: 600px;
+  transform: translateX(-50%) scale(var(--ui-scale));
+  transform-origin: 50% 100%;
+  image-rendering: pixelated;
+}
+
+.d2ui #leaderboard-panel {
+  position: absolute;
+  left: 60px;
+  top: 56px;
+  padding: 0;
+  border: none;
+  background: none;
+  pointer-events: auto;
+}
+
+.d2ui #leaderboard .lb-back {
+  position: absolute;
+  inset: 0;
+  image-rendering: pixelated;
+}
+
+.d2ui #leaderboard .lb-cell {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.d2ui #leaderboard .lb-cell.left {
+  justify-content: flex-start;
+}
+
+.d2ui #leaderboard .lb-cell.center {
+  justify-content: center;
+}
+
+.d2ui #leaderboard .lb-cell.right {
+  justify-content: flex-end;
+}
+
+.d2ui #leaderboard .lb-cell canvas {
+  flex: none;
+}
+
+.d2ui #leaderboard .lb-headings {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Its tabs: D2's ladder tab, the open one opening into the table. */
+.d2ui #leaderboard .lb-tab {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  padding: 0 0 3px;
+  margin: 0;
+  border: none;
+  background: none no-repeat;
+  cursor: inherit;
+}
+
+.d2ui #leaderboard .lb-tab:not(.open):hover {
+  filter: brightness(1.3);
+}
+
+/* The Hardcore ladder's filter (HOR-3541): D2's medium stone button, as the character screen's. */
+.d2ui #leaderboard .d2-text-button {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: none;
+  background: var(--d2-button) center / 100% 100%;
+  cursor: inherit;
+}
+
+.d2ui #leaderboard .d2-text-button:active,
+.d2ui #leaderboard .d2-text-button.pressed {
+  background-image: var(--d2-button-down);
+}
+
+.d2ui #leaderboard .d2-text-button.pressed canvas {
+  transform: translate(-2px, 2px);
+}
+
+/* Terror's tiers: buysellbtn's blank stone, the tier shown raised and lit, the others sunk. */
+.d2ui #leaderboard .lb-tier {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 3px solid transparent;
+  border-image: var(--d2-blank-down) 3 fill / 3px stretch;
+  box-shadow: 0 0 0 1px #6e5e3e;
+  cursor: inherit;
+}
+
+.d2ui #leaderboard .lb-tier.open {
+  border-image-source: var(--d2-blank);
+}
+
+.d2ui #leaderboard .lb-tier.greyed {
+  opacity: 0.5;
+}
+
+.d2ui #leaderboard .page-arrow.greyed {
+  opacity: 0.45;
+}
+
+/* A row across the table: lit faintly under the pointer, as it opens the run. */
+.d2ui #leaderboard .lb-row {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: inherit;
+}
+
+.d2ui #leaderboard .lb-row:not(.shut):hover {
+  background: rgba(199, 179, 119, 0.08);
+}
+
+.d2ui #leaderboard .lb-row.shut {
+  cursor: default;
+}
+
+.d2ui #leaderboard .lb-row + .lb-row::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  top: 0;
+  border-top: 1px solid rgba(110, 94, 62, 0.35);
+}
+
+/* Her build: D2's 48 px skill icons at half their size, on the row. */
+.d2ui #leaderboard .lb-skill {
+  position: absolute;
+  overflow: hidden;
+}
+
+.d2ui #leaderboard .lb-skill .skill-icon {
+  width: 48px;
+  height: 48px;
+  transform: scale(0.5);
+  transform-origin: 0 0;
+}
+
+.d2ui #leaderboard .lb-mark {
+  pointer-events: auto;
+}
+
+.d2ui #leaderboard .lb-naming .lb-name {
+  position: absolute;
+  left: 40px;
+  top: 22px;
+  width: 200px;
+  height: 18px;
+  padding: 0 4px;
+  border: 1px solid #5a4a2a;
+  background: #0b0b0b;
+  color: #c7b377;
+  font: 14px/18px serif;
+  outline: none;
+}
+
+.d2ui #leaderboard .lb-naming .lb-why {
+  position: absolute;
+  left: 40px;
+  top: 42px;
+}
+
+/* On a wide screen the field goes where the setting's value is, beside its name. */
+.d2ui #leaderboard .lb-naming.inline .lb-name {
+  left: 250px;
+  top: 4px;
+}
+
+.d2ui #leaderboard .lb-naming.inline .lb-why {
+  left: 250px;
+  top: 28px;
+}
+
+/* A phone held upright: the narrow window alone in the middle, as large as the screen lets it (--lb-fit). */
+html.portrait .d2ui #leaderboard-panels {
+  left: 50%;
+  top: calc((100% - var(--pt-ctrl-h, 0px)) / 2);
+  bottom: auto;
+  width: 360px;
+  height: 574px;
+  transform: translate(-50%, -50%) scale(var(--lb-fit, var(--pt-panel)));
+  transform-origin: 50% 50%;
+}
+
+html.portrait .d2ui #leaderboard-panel {
+  left: 0;
+  top: 0;
+}
+
+/* A finger's reach on a phone held upright: 44 px round the arrows' and the close's 32. */
+html.portrait .d2ui #leaderboard .store-button::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+
+/* A run's hero inspected (HOR-2716, d2hud.ts inspectBuild): her marks in red on the stats panel's stone under Energy. */
+.d2ui #char-stats .lb-marks {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  pointer-events: none;
+}
+
+/* Her skill tree (HOR-2716, d2hud.ts inspectBuild): her class's tree in the inventory's place, behind the inventory's
+   Skill Tree button (portrait: its tab; T and I), only on her screen. Its tab never shows on the hero's own screen: on
+   a wide screen a trade window's tabs showed it beside Charsi, Gamble and Stash, and it did nothing (HOR-7951). */
+.d2ui #character-panels #lb-tree {
+  display: none;
+}
+
+html:not(.portrait) .d2ui #character-panels #lb-tree {
+  left: 400px;
+}
+
+.d2ui #character.inspecting[data-tab='tree'] #lb-tree {
+  display: block;
+}
+
+html:not(.portrait) .d2ui #character.inspecting[data-tab='tree'] #inventory-panel,
+html.portrait .d2ui #character[data-tab='tree'] #char-stats,
+html.portrait .d2ui #character[data-tab='tree'] #merc-panel,
+html.portrait .d2ui #character[data-tab='tree'] #inventory-panel,
+#character:not(.inspecting) .lb-tree-tab,
+.d2ui #character:not(.inspecting) .pt-tabs [data-tab='tree'] {
+  display: none;
+}
+
+/* Her mercenary (HOR-2716): the inventory's Mercenary button beside Skill Tree while her screen shows and the run
+   carries him; his panel in her stats' place, his portrait over his weapon's slot. */
+#character:not(.lb-merc) .lb-merc-tab,
+#character.merc .lb-merc-tab {
+  display: none;
+}
+
+.d2ui .merc-face {
+  position: absolute;
+  background: center / 100% 100% no-repeat;
+  pointer-events: none;
+}
+
+/* Nothing of hers to pick up, equip or sell: the inventory's hint goes. */
+#character.inspecting #inventory-panel .hint {
+  visibility: hidden;
+}
+
+/* D2's Quest Log (HOR-1637, questLogPanel.ts): its panel where the left panels go, as the waypoint's, over the run or
+   the camp; its tabs along the top, the quests' icons in their sockets, the picked quest under them. */
+#quest-log {
+  padding: 0;
+  background: none;
+  pointer-events: none;
+}
+
+.d2ui #quest-log-panels {
+  position: fixed;
+  left: 50%;
+  bottom: 0;
+  width: 800px;
+  height: 600px;
+  transform: translateX(-50%) scale(var(--ui-scale));
+  transform-origin: 50% 100%;
+  image-rendering: pixelated;
+}
+
+.d2ui #quest-log-panel {
+  position: absolute;
+  left: 80px;
+  top: 60px;
+  width: 320px;
+  height: 432px;
+  background: no-repeat;
+  pointer-events: auto;
+}
+
+.d2ui #quest-log .ql-tab,
+.d2ui #quest-log .ql-quest {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none no-repeat;
+  cursor: inherit;
+}
+
+.d2ui #quest-log .ql-icon {
+  position: absolute;
+  background-repeat: no-repeat;
+}
+
+/* A reward just handed over: D2's completing, once, from lit through fire to done. */
+.d2ui #quest-log .ql-icon.completing {
+  animation-name: quest-completing;
+  animation-timing-function: steps(24, end);
+  animation-fill-mode: forwards;
+}
+
+@keyframes quest-completing {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: var(--completing-to) 0;
+  }
+}
+
+.d2ui #quest-log .ql-name,
+.d2ui #quest-log .ql-tier,
+.d2ui #quest-log .ql-text {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.d2ui #quest-log .ql-text {
+  justify-content: flex-start;
+  gap: 10px;
+  padding-top: 6px;
+  box-sizing: border-box;
+}
+
+/* A phone held upright: the panel alone in the middle, at the side panels' scale, as the waypoint's. */
+html.portrait .d2ui #quest-log-panels {
+  left: 50%;
+  top: 45%;
+  bottom: auto;
+  width: 320px;
+  height: 432px;
+  transform: translate(-50%, -50%) scale(var(--pt-panel));
+  transform-origin: 50% 50%;
+}
+
+html.portrait .d2ui #quest-log-panel {
+  left: 0;
+  top: 0;
+}
+
+/* A quest just completed in a run (HOR-1637): the mini panel's Quest Log button flashes, its arrow too while the panel
+   is shut, and the touch button, till the log is opened. */
+#ctrlpnl .d2-button.flashing {
+  animation: quest-flash 0.8s steps(1) infinite;
+}
+
+@keyframes quest-flash {
+  50% {
+    background-image: var(--down);
+    filter: brightness(1.7);
+  }
+}
+
+#touch button.flashing {
+  animation: hint-pulse 1.2s ease-in-out infinite;
+}
+
+#touch button.hidden {
+  display: none;
+}
+
+/* Weapon swap's I / II on a touch screen (HOR-5670): the inventory's tab art at twice its size, the set worn's (set II's
+   brightened, as the inventory's tabs), last in the touch buttons' column. Shown once set II holds something. */
+.d2ui #touch #touch-swap {
+  min-width: 0;
+  width: 68px;
+  height: 42px;
+  padding: 0;
+  background: var(--d2-inventory) no-repeat;
+  background-size: 640px 864px;
+  background-position: -32px -46px;
+  image-rendering: pixelated;
+  font-size: 0;
+  color: transparent;
+}
+
+.d2ui #touch #touch-swap.second {
+  background-position: -100px -46px;
+  filter: brightness(1.9);
+}
+
+.d2ui #touch #touch-swap:active {
+  background-image: var(--d2-inventory);
+  filter: brightness(0.8);
+}
+
+/* The camp's stash chest (HOR-1130): the stash alone beside the inventory, with no tabs to Charsi's store or gamble. */
+html:not(.portrait) .d2ui #character.stash-only .pt-tabs,
+html.portrait .d2ui #character.stash-only .pt-tabs [data-tab='store'],
+html.portrait .d2ui #character.stash-only .pt-tabs [data-tab='gamble'],
+html.portrait body.holding #character.stash-only #sell-held.can-sell {
+  display: none;
+}
+
+/* Between runs (the menu and the campfire) nothing of the last run shows behind Charsi's. */
+.d2ui.no-run #character {
+  background: #000;
+}
+
+/* The hero Charsi's trade window is open for (HOR-129), over its paper doll: on the bare stone between the border's
+   filigree and the panel, above the border art. */
+#trade-title {
+  display: none;
+}
+
+.d2ui #character.titled #trade-title {
+  position: absolute;
+  z-index: 1;
+  left: 400px;
+  top: 36px;
+  width: 320px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+/* The control panel's pieces (d2hud.ts buildControlPanel): each spans the whole 800×600 frame, so together they lay
+   out as the one panel, and the art is drawn once, by the left piece. The portrait layout below moves them apart. */
+#ctrlpnl .ctrl-group {
+  position: absolute;
+  inset: 0;
+}
+
+html:not(.portrait) #ctrlpnl .ctrl-group:not(#ctrl-left) > .art {
+  display: none;
+}
+
+/* The portrait layout's tabs and the bars' finger-sized target: none elsewhere. */
+.pt-tabs,
+#bars-target {
+  display: none;
+}
+
+/*
+ * Portrait phones (HOR-91), gated on html.portrait (portrait.ts: an upright screen with a finger for a pointer):
+ * D2's interface split up to fit a narrow screen instead of the 800×600 frame shrunk to its width. d2hud.ts sets the
+ * --pt-* sizes. Desktop windows, however narrow, and phones held sideways keep the frame above.
+ *
+ * The control panel splits at D2's own seams: the life globe and left skill button in the bottom-left corner, the
+ * right skill button and mana globe in the bottom-right, the New Skill socket between them and the XP and
+ * stamina bars over it. Each piece is the whole frame, scaled from its bottom-left corner and clipped to its part.
+ */
+/* Portrait's control panel has no middle socket for the mini panel's arrow: its Pause and Character buttons stand in. */
+html.portrait #mini-toggle,
+html.portrait #mini-panel {
+  display: none;
+}
+
+html.portrait .d2ui #ctrlpnl {
+  inset: 0;
+  width: auto;
+  height: auto;
+  transform: none;
+}
+
+html.portrait #ctrlpnl .ctrl-group {
+  inset: auto;
+  left: env(safe-area-inset-left);
+  bottom: env(safe-area-inset-bottom);
+  width: 800px;
+  height: 600px;
+  transform-origin: 0 100%;
+}
+
+html.portrait #ctrlpnl #ctrl-left {
+  transform: scale(var(--pt-s));
+  clip-path: inset(496px 635px 0 0);
+}
+
+html.portrait #ctrlpnl #ctrl-right {
+  transform: translateX(var(--pt-right-x)) scale(var(--pt-s));
+  clip-path: inset(496px 0 0 635px);
+}
+
+html.portrait #ctrlpnl #ctrl-mid {
+  transform: translateX(var(--pt-mid-x)) scale(var(--pt-s));
+  clip-path: var(--pt-mid-clip);
+}
+
+html.portrait #ctrlpnl #ctrl-bars {
+  bottom: calc(env(safe-area-inset-bottom) + var(--pt-bars-y));
+  transform: translateX(var(--pt-bars-x)) scale(var(--pt-bars-s));
+  clip-path: inset(552px 412px 0 245px);
+}
+
+/* The belt's plaque over the bars, at their scale (d2hud.ts setPortraitScale). */
+html.portrait #ctrlpnl #ctrl-belt,
+html.portrait #ctrlpnl #belt-slots {
+  bottom: calc(env(safe-area-inset-bottom) + var(--pt-belt-y));
+  transform: translateX(var(--pt-belt-x)) scale(var(--pt-belt-s));
+}
+
+html.portrait #ctrlpnl #ctrl-belt {
+  clip-path: inset(556px 251px 3px 418px);
+}
+
+/* Off while a screen or the skill popup is up: the belt only drinks in play, and the taller panels reach down to it. */
+html.portrait #ctrlpnl.covered #ctrl-belt,
+html.portrait #ctrlpnl.covered #belt-slots {
+  display: none;
+}
+
+
+/* The XP and stamina bars are 4px and 20px tall: one target over both, under the skill buttons it touches. */
+html.portrait #ctrlpnl #d2-xp,
+html.portrait #ctrlpnl #d2-boons,
+html.portrait #ctrlpnl #d2-stamina {
+  pointer-events: none;
+}
+
+html.portrait #bars-target {
+  display: block;
+  position: absolute;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + var(--pt-bars-y) - 4px);
+  width: calc(143px * var(--pt-bars-s));
+  height: max(48px, calc(56px * var(--pt-bars-s)));
+  transform: translateX(-50%);
+  pointer-events: auto;
+}
+
+/* Under a screen (the character screen, Charsi's) a stray tap below the panels doesn't put the bars' box over it. */
+html.portrait #ctrlpnl.covered #bars-target {
+  pointer-events: none;
+}
+
+/* The New Skill button opens the skill tree's tab, with a finger-sized target around it. */
+html.portrait #level-button {
+  pointer-events: auto;
+}
+
+html.portrait #level-button::after,
+html.portrait #stats-button::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+
+/* Portrait shows only the New Skill socket of the middle piece: New Stats takes it in play (HOR-389), as New Skill
+   shows only over the level-up screen. */
+html.portrait #stats-button {
+  left: 563px;
+}
+
+/* The globes' readouts over the corners, at 1×. */
+html.portrait #ctrlpnl .globe-label {
+  top: auto;
+  bottom: calc(env(safe-area-inset-bottom) + var(--pt-over-belt) + 4px);
+}
+
+html.portrait #life-label {
+  left: calc(8px + env(safe-area-inset-left));
+}
+
+html.portrait #mana-label {
+  right: calc(8px + env(safe-area-inset-right));
+}
+
+/* Upright, the build strip holds the life globe's corner: the debuff row stands over the mana readout, the longest
+   nearest the corner (HOR-1722). */
+html.portrait #debuffs {
+  left: auto;
+  right: calc(8px + env(safe-area-inset-right));
+  bottom: calc(env(safe-area-inset-bottom) + var(--pt-over-belt) + 26px);
+  flex-direction: row-reverse;
+}
+
+html.portrait #buffs {
+  left: auto;
+  right: calc(8px + env(safe-area-inset-right));
+  bottom: calc(env(safe-area-inset-bottom) + var(--pt-over-belt) + 26px);
+  flex-direction: row-reverse;
+}
+
+html.portrait #buffs:not(:empty) ~ #debuffs {
+  bottom: calc(env(safe-area-inset-bottom) + var(--pt-over-belt) + 70px);
+}
+
+html.portrait #skill-popup {
+  right: calc(8px + env(safe-area-inset-right));
+  bottom: calc(env(safe-area-inset-bottom) + var(--pt-over-belt) + 8px);
+}
+
+/* A continued run's 10 (HOR-375) in two rows of five upright too: one row of ten, 509 px, ran past a 375 px phone's left
+   edge and hid her first three skills and passives, the skill tree's slots to rest (HOR-2581, tried on a phone). */
+html.portrait #skill-popup .slot-row.wide {
+  display: grid;
+  grid-template-columns: repeat(5, auto);
+  justify-content: end;
+}
+
+/* Its four rows a little smaller, so they stand clear of the skill tree's last row and close socket above them. */
+html.portrait #skill-popup:has(.slot-row.wide) {
+  zoom: 0.84;
+}
+
+/* The top HUD at 1× under the notch: Pause and Character in the corners, the clock between them, then the act line,
+   the gold and the monster bar. The build strip goes to the bottom left (HOR-355). */
+html.portrait .d2ui #hud {
+  inset: 0;
+  width: auto;
+  height: auto;
+  transform: none;
+}
+
+/* The build's slots in play (HOR-355): the strip's two rows small over the life readout, bottom left, clear of the
+   clock, the act line and the elite's bar. Touches go through it to the thumbstick; the skill popup, the same rows at
+   full size with their hover boxes, takes its place while open. */
+html.portrait .d2ui #build {
+  top: auto;
+  left: calc(8px + env(safe-area-inset-left));
+  bottom: calc(env(safe-area-inset-bottom) + var(--pt-over-belt) + 26px);
+}
+
+html.portrait .d2ui #build,
+html.portrait .d2ui #build *,
+html.portrait .d2ui #build .strip .slot {
+  pointer-events: none;
+}
+
+html.portrait .d2ui #build .strip {
+  zoom: 0.45;
+}
+
+html.portrait body.d2ui:has(#skill-popup:not(.hidden)) #build {
+  display: none;
+}
+
+/* The run's clock under the touch buttons' row (HOR-2114), which takes the top's whole width at a finger's size: in the
+   middle, between the gold and the run's rows, above the elite's bar. */
+html.portrait .d2ui #clock {
+  top: calc(env(safe-area-inset-top) + 54px);
+}
+
+/* A Terror tier's clock with its limit, "3:06 / 10:00", ran into the run's rows on its right (HOR-8682's review). */
+html.portrait .d2ui #clock.limited {
+  zoom: 0.7;
+}
+
+/* The run's rows at the top right under the Character button (HOR-1025), the gold at the top left under Pause. The
+   elite's bar and the notices start below the rows (d2hud.ts sets --info-bottom, a Terror tier's affixes being more). */
+html.portrait .d2ui #run-info {
+  top: calc(env(safe-area-inset-top) + 56px);
+  right: calc(8px + env(safe-area-inset-right));
+}
+
+html.portrait .d2ui #gold {
+  position: fixed;
+  top: calc(env(safe-area-inset-top) + 56px);
+  left: calc(8px + env(safe-area-inset-left));
+}
+
+html.portrait .d2ui #boss {
+  top: max(calc(env(safe-area-inset-top) + 106px), calc(var(--info-bottom, 0px) + 8px));
+  width: min(320px, calc(100% - 32px));
+}
+
+/* While an elite's bar shows, a Terror tier's affix rows fold away and the bar takes their place (HOR-3738, d2hud.ts
+   runRows' --info-bare): under five of them its bar and lines reached the hero's head on a 360 px phone. */
+html.portrait .d2ui #hud:has(#boss:not(.hidden)) #tier-affixes {
+  display: none;
+}
+
+html.portrait .d2ui #hud:has(#boss:not(.hidden)) #boss {
+  top: max(calc(env(safe-area-inset-top) + 106px), calc(var(--info-bare, var(--info-bottom, 0px)) + 8px));
+}
+
+/* Upright, the portrait at the left edge under the gold, at 1×: a finger's target (HOR-1681). An elite's bar, centred
+   under the act line, keeps clear of it. */
+html.portrait .d2ui #merc {
+  position: fixed;
+  top: calc(env(safe-area-inset-top) + 80px);
+  left: calc(8px + env(safe-area-inset-left));
+}
+
+html.portrait .d2ui.has-merc #build {
+  left: calc(8px + env(safe-area-inset-left));
+}
+
+html.portrait body.d2ui.has-merc #boss {
+  width: min(320px, calc(100% - 2 * (62px + env(safe-area-inset-left))));
+}
+
+html.portrait .d2ui #hud.has-affixes #notices {
+  top: max(calc(env(safe-area-inset-top) + 160px), calc(var(--info-bottom, 0px) + 62px));
+}
+
+/* Portrait: under the elite's bar, down to just above the hero's head at the middle of the screen. */
+html.portrait #asides {
+  right: calc(8px + env(safe-area-inset-right));
+  bottom: calc(env(safe-area-inset-bottom) + var(--pt-over-belt) + 72px);
+  width: 70%;
+  max-height: 12%;
+}
+
+html.portrait .d2ui #notices {
+  top: max(calc(env(safe-area-inset-top) + 160px), calc(var(--info-bottom, 0px) + 62px));
+  bottom: calc(50% + 64px);
+  height: auto;
+}
+
+html.portrait .d2ui #notices.under-card {
+  bottom: auto;
+  height: 96px;
+}
+
+html.portrait .d2ui #notices.under-hero {
+  top: calc(50% + 40px);
+  bottom: auto;
+  height: 130px;
+}
+
+html.portrait .d2ui #notices canvas {
+  max-width: calc(100vw - 16px);
+}
+
+/* Held upright the Quest Log covers the middle, side to side (top 45%, 432 tall at --pt-panel): the column stands
+   under it, so the hero's line at Cain's talk is read (HOR-2097). */
+html.portrait .d2ui:has(#quest-log:not(.hidden)) #notices {
+  top: calc(45% + 216px * var(--pt-panel, 1) + 6px);
+  bottom: auto;
+  height: 130px;
+  justify-content: flex-start;
+}
+
+html.portrait #touch {
+  top: calc(env(safe-area-inset-top) + 6px);
+  left: calc(8px + env(safe-area-inset-left));
+  right: calc(8px + env(safe-area-inset-right));
+  flex-direction: row;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+html.portrait #touch button {
+  pointer-events: auto;
+}
+
+/* D2's buttons at a finger's size, their labels at least font16's height. */
+html.portrait .d2ui #touch button,
+html.portrait .d2ui #char-close,
+html.portrait .d2ui #drop-held,
+html.portrait .d2ui #sell-held,
+html.portrait .d2ui .pt-tabs button,
+html.portrait .d2ui #level-up .actions button {
+  min-width: 0;
+  height: 44px;
+  padding: 0 6px;
+  font-size: 14px;
+}
+
+/* Four across a phone's width in a run (Pause, Automap, Quests, Character, HOR-1637). */
+html.portrait .d2ui #touch button {
+  width: min(104px, calc((100vw - 40px - env(safe-area-inset-left) - env(safe-area-inset-right)) / 4));
+}
+
+/* Weapon swap's toggle held upright (HOR-5670): at the right edge under the run's rows (HOR-6019, the owner's option
+   (c): under Pause at the top left it covered the gold and the mercenary's portrait), at an elite's bar's height, as
+   the rows grow (d2hud.ts sets --info-bottom on #touch too). The notices start 54 px under that, below it; the elite's
+   bar and its lines, centred, keep clear of its column while it shows (d2hud.ts SWAP_COLUMN, portraitModsWidth). */
+html.portrait .d2ui #touch #touch-swap {
+  position: fixed;
+  top: max(calc(env(safe-area-inset-top) + 106px), calc(var(--info-bottom, 0px) + 8px));
+  right: calc(8px + env(safe-area-inset-right));
+  left: auto;
+  width: 68px;
+}
+
+html.portrait body.d2ui:has(#touch-swap:not(.hidden)) #boss {
+  width: min(320px, calc(100% - 2 * (84px + env(safe-area-inset-right))));
+}
+
+html.portrait .d2ui #char-close {
+  width: 96px;
+}
+
+html.portrait .d2ui .pt-tabs {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  flex: none;
+}
+
+html.portrait .d2ui .pt-tabs button {
+  flex: 0 1 132px;
+  border: none;
+  background: var(--d2-button) center / 100% 100%;
+  font-family: var(--title-font);
+  color: #9a917f;
+  text-shadow: 1px 1px 0 #000;
+  cursor: inherit;
+}
+
+html.portrait .d2ui .pt-tabs button.open {
+  background-image: var(--d2-button-down);
+  color: var(--unique);
+}
+
+/* Level-up: the choices, or the class's skill tree behind its tab, above the control panel. */
+html.portrait .d2ui #level-up .frame {
+  inset: 0 0 auto;
+  width: auto;
+  height: calc(100% - var(--pt-ctrl-h) - env(safe-area-inset-bottom));
+  transform: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: calc(env(safe-area-inset-top) + 8px) calc(8px + env(safe-area-inset-right)) 8px calc(8px + env(safe-area-inset-left));
+}
+
+/* Three cards too tall for the room above the control panel (an iPhone SE's longest offers, d2hud.ts fitChoices):
+   the screen takes the panel's place, and the panel steps aside till a card is picked (HOR-214). */
+html.portrait .d2ui #level-up.tall .frame {
+  height: calc(100% - env(safe-area-inset-bottom));
+}
+
+html.portrait body:has(#level-up.tall:not(.hidden)) #ctrlpnl {
+  visibility: hidden;
+}
+
+html.portrait .d2ui #level-up .pt-tabs {
+  align-self: stretch;
+}
+
+html.portrait .d2ui #level-up .choose {
+  position: static;
+  width: 100%;
+  max-width: 440px;
+  max-height: none;
+  flex: 0 1 auto;
+  min-height: 0;
+  gap: 8px;
+}
+
+html.portrait .d2ui #level-up .hint {
+  font-size: 14px;
+}
+
+/* Both slot rows and their counts across a 360-wide phone; Nightmare's 8/8 and Hell's 10/10 on two lines, each row
+   with its count (HOR-1080). */
+html.portrait .d2ui #level-up-slots {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+
+html.portrait .d2ui #level-up-slots .slot-row {
+  zoom: 0.42;
+}
+
+html.portrait .d2ui #level-up .d2-choice {
+  padding: 6px 8px;
+}
+
+html.portrait .d2ui #level-up .actions {
+  flex-wrap: nowrap;
+  width: 100%;
+  gap: 6px;
+}
+
+html.portrait .d2ui #level-up .actions button {
+  flex: 1 1 0;
+}
+
+html.portrait .d2ui #level-up .border-right {
+  display: none;
+}
+
+html.portrait .d2ui #level-up .tree {
+  position: relative;
+  left: auto;
+  top: auto;
+  flex: none;
+  zoom: var(--pt-panel);
+}
+
+/* Portrait: the tree above the control panel at the panels' scale, its close in the page's socket as on a wide screen. */
+html.portrait .d2ui #skill-tree .frame {
+  inset: 0 0 auto;
+  width: auto;
+  height: calc(100% - var(--pt-ctrl-h) - env(safe-area-inset-bottom));
+  transform: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: calc(env(safe-area-inset-top) + 8px) calc(8px + env(safe-area-inset-right)) 8px calc(8px + env(safe-area-inset-left));
+}
+
+html.portrait .d2ui #skill-tree .border-right {
+  display: none;
+}
+
+html.portrait .d2ui #skill-tree .tree {
+  position: relative;
+  left: auto;
+  top: auto;
+  flex: none;
+  /* Shrunk to the room above the build's slot rows, so they never cover its tabs (HOR-3738, d2hud.ts fitTree). */
+  zoom: var(--pt-tree, var(--pt-panel));
+}
+
+html.portrait .d2ui #level-up[data-tab='choose'] .tree,
+html.portrait .d2ui #level-up[data-tab='tree'] .choose {
+  display: none;
+}
+
+html.portrait .d2ui #level-up.boons .boons-held {
+  position: relative;
+  left: auto;
+  top: auto;
+  flex: none;
+  zoom: var(--pt-panel);
+}
+
+html.portrait .d2ui #level-up.boons[data-tab='choose'] .boons-held {
+  display: none;
+}
+
+/* The character screen and Charsi's trade window: one 320×432 panel at a time, as wide as the phone allows, a tab
+   each, with the inventory's hint under its panel in font16. */
+html.portrait .d2ui #character-panels {
+  inset: 0 0 auto;
+  width: auto;
+  height: calc(100% - var(--pt-ctrl-h) - env(safe-area-inset-bottom));
+  transform: none;
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 8px;
+  padding: calc(env(safe-area-inset-top) + 8px) calc(4px + env(safe-area-inset-right)) 8px calc(4px + env(safe-area-inset-left));
+}
+
+html.portrait .d2ui #character-panels .pt-tabs {
+  align-self: stretch;
+  justify-content: flex-start;
+  /* Clear of the Close button in the top-right corner. */
+  padding: 0 108px 0 4px;
+}
+
+html.portrait .d2ui #character-panels .panel,
+html.portrait .d2ui #character-panels #char-stats,
+html.portrait .d2ui #character-panels #merc-panel,
+html.portrait .d2ui #character-panels #store-panel,
+html.portrait .d2ui #character-panels #gamble-panel,
+html.portrait .d2ui #character-panels #inventory-panel {
+  position: relative;
+  left: auto;
+  top: auto;
+  flex: none;
+  zoom: var(--pt-panel);
+}
+
+html.portrait .d2ui #character-panels .border-left,
+html.portrait .d2ui #character-panels .border-right,
+html.portrait .d2ui #character:not(.trading) .pt-tabs [data-tab='store'],
+html.portrait .d2ui #character.trading .pt-tabs [data-tab='stats'],
+html.portrait .d2ui #character[data-tab='inventory'] #char-stats,
+html.portrait .d2ui #character[data-tab='inventory'] #store-panel,
+html.portrait .d2ui #character[data-tab='stats'] #inventory-panel,
+html.portrait .d2ui #character[data-tab='stats'] #store-panel,
+html.portrait .d2ui #character[data-tab='store'] #inventory-panel,
+html.portrait .d2ui #character[data-tab='store'] #char-stats {
+  display: none;
+}
+
+html.portrait .d2ui #character-panels #inventory-panel {
+  margin-bottom: 44px;
+}
+
+/* His panel's tabs (HOR-1682): Mercenary | Inventory, one panel at a time, an item in hand crossing between them. On a
+   leaderboard run's hero with her mercenary (HOR-2716, .lb-merc): Character | Mercenary | Inventory | Skill Tree. */
+html.portrait .d2ui #character:not(.merc):not(.lb-merc) .pt-tabs [data-tab='merc'],
+html.portrait .d2ui #character.merc:not(.lb-merc) .pt-tabs [data-tab='stats'],
+html.portrait .d2ui #character.merc .pt-tabs [data-tab='store'],
+html.portrait .d2ui #character.merc .pt-tabs [data-tab='gamble'],
+html.portrait .d2ui #character.merc .pt-tabs [data-tab='stash'],
+html.portrait .d2ui #character.merc[data-tab='inventory'] #merc-panel,
+html.portrait .d2ui #character[data-tab='merc'] #inventory-panel,
+html.portrait .d2ui #character[data-tab='merc'] #char-stats {
+  display: none;
+}
+
+/* Her gamble's tab (HOR-173), in Charsi's trade window only: its panel alone, as her store's. */
+html.portrait .d2ui #character:not(.stashing) .pt-tabs [data-tab='gamble'],
+html.portrait .d2ui #character:not([data-tab='gamble']) #gamble-panel,
+html.portrait .d2ui #character[data-tab='gamble'] #store-panel,
+html.portrait .d2ui #character[data-tab='gamble'] #char-stats,
+html.portrait .d2ui #character[data-tab='gamble'] #inventory-panel {
+  display: none;
+}
+
+/* The stash's tab (HOR-145), in Charsi's trade window only: the stash over the hero's inventory grid, the inventory
+   panel cut down to its grid (STASH_INVENTORY_TOP in d2hud.ts), so items can be tapped across. Both shrink to fit. */
+html.portrait .d2ui #character:not(.stashing) .pt-tabs [data-tab='stash'],
+html.portrait .d2ui #character:not([data-tab='stash']) #stash-panel,
+html.portrait .d2ui #character[data-tab='stash'] #store-panel,
+html.portrait .d2ui #character[data-tab='stash'] #char-stats,
+html.portrait .d2ui #character[data-tab='stash'] #paperdoll {
+  display: none;
+}
+
+/* Four tabs beside Close: a smaller label, and each button as wide as its own, so INVENTORY fits its button. A
+   leaderboard run's hero with her mercenary has four too (HOR-2716). */
+html.portrait .d2ui #character.stashing .pt-tabs,
+html.portrait .d2ui #character.lb-merc .pt-tabs {
+  gap: 4px;
+}
+
+html.portrait .d2ui #character.stashing .pt-tabs button,
+html.portrait .d2ui #character.lb-merc .pt-tabs button {
+  flex: 1 1 auto;
+  padding: 0 2px;
+  font-size: 12px;
+}
+
+/* Close a size down beside them, so the four tabs' labels have room to read (HOR-214). */
+html.portrait .d2ui #character.stashing #char-close,
+html.portrait .d2ui #character.lb-merc #char-close {
+  width: 76px;
+}
+
+html.portrait .d2ui #character.stashing #character-panels .pt-tabs,
+html.portrait .d2ui #character.lb-merc #character-panels .pt-tabs {
+  padding-right: 88px;
+}
+
+html.portrait .d2ui #character-panels #stash-panel {
+  position: relative;
+  left: auto;
+  top: auto;
+  flex: none;
+}
+
+html.portrait .d2ui #character.titled[data-tab='stash'] #character-panels .panel {
+  zoom: var(--pt-panel-stash);
+}
+
+html.portrait .d2ui #character[data-tab='stash'] #character-panels #inventory-panel {
+  height: 187px;
+  background-position: 0 -245px;
+}
+
+html.portrait .d2ui #character[data-tab='stash'] #inventory-panel > * {
+  translate: 0 -245px;
+}
+
+/* Its I / II tabs go with the hands' slots they sit over (HOR-6019): lifted with the grid, they stood in the stash's
+   own grid. The window's Inventory tab has them, the paperdoll with them. */
+html.portrait .d2ui #character[data-tab='stash'] #inventory-panel .weapon-tab {
+  display: none;
+}
+
+/* The menu's Charsi's has no tabs: their row stays clear for the Close button. */
+html.portrait .d2ui #character.store-only #character-panels {
+  padding-top: calc(env(safe-area-inset-top) + 60px);
+}
+
+/* The hero's class between the tabs and the panel, which shrinks to make room (d2hud.ts --pt-panel-titled). */
+html.portrait .d2ui #character.titled #trade-title {
+  position: static;
+  width: auto;
+  height: 26px;
+  flex: none;
+}
+
+html.portrait .d2ui #character.titled #character-panels .panel {
+  zoom: var(--pt-panel-titled);
+}
+
+html.portrait .d2ui #inventory-panel .hint {
+  left: 2px !important;
+  top: 436px !important;
+  width: 316px !important;
+  height: auto !important;
+}
+
+html.portrait .d2ui #char-close {
+  top: calc(8px + env(safe-area-inset-top));
+}
+
+/* The rings' and amulet's 24px sockets: their items take taps from a few pixels around, painted at socket size. */
+html.portrait .d2ui #paperdoll [data-slot^='ring'] .item,
+html.portrait .d2ui #paperdoll [data-slot='amulet'] .item {
+  margin: -7px;
+  padding: 7px;
+  background-clip: content-box;
+}
+
+/* A finger-sized target around the store's 32px buttons (their sockets are 52px apart), and New Run's beside them. */
+html.portrait .d2ui #character .store-button::after,
+html.portrait .d2ui #character .d2-text-button::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+
+/* The stash's tabs, 19 px tall upright (HOR-2445): they reach 20 px up over its title bar, never down onto the grid,
+   nor sideways, where the six numbered shared tabs (HOR-7065) stand 1 px apart. */
+html.portrait .d2ui #character .stash-tab::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: -20px 0 0;
+}
+
+/* The waypoint's, the Quest Log's and the skill tree's close sockets (HOR-2445): 44 px targets round their 32 px art,
+   which the side panels' scale left at 37 px with no reach. */
+html.portrait .d2ui #waypoint .store-button::after,
+html.portrait .d2ui #quest-log .store-button::after,
+html.portrait .d2ui #skill-tree .panel-close::after {
+  content: '';
+  position: absolute;
+  inset: calc((32px - 44px / var(--pt-panel, 1)) / 2);
+}
+
+/* Under the front end's menus over a run (pause, death, victory; HOR-214) the control panel stays, dimmed as D2's; the
+   HUD's lines, the globes' readouts and the belt go, so the menu's title and notice don't print through them. */
+html.portrait body.frontend-over-run #hud,
+html.portrait body.frontend-over-run #ctrlpnl .globe-label,
+html.portrait body.frontend-over-run #ctrlpnl #ctrl-belt,
+html.portrait body.frontend-over-run #ctrlpnl #belt-slots,
+html.portrait body.frontend-over-run #skill-popup {
+  visibility: hidden;
+}
+
+/* Hover boxes at 1× (font16 at its own size), placed by d2hud.ts and character.ts inside the screen. */
+html.portrait .d2ui #hoverbox,
+html.portrait .d2ui #tooltip,
+html.portrait .d2ui .worn-box {
+  transform: translate(-50%, -100%);
+}
+
+html.portrait .d2ui #hoverbox.below,
+html.portrait .d2ui #tooltip.below,
+html.portrait .d2ui .worn-box.below {
+  transform: translate(-50%, 0);
+}
+
+/* The pad's focus over the HTML screens (HOR-511, padFocus.ts): D2R's gold frame round what A presses. */
+#pad-focus {
+  position: fixed;
+  z-index: 70;
+  box-sizing: border-box;
+  border: 2px solid #e8c860;
+  border-radius: 2px;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.8),
+    0 0 8px 1px rgb(232 200 96 / 0.6);
+  pointer-events: none;
+  transition:
+    left 70ms linear,
+    top 70ms linear,
+    width 70ms linear,
+    height 70ms linear;
+}
+
+#pad-focus.hidden,
+#pad-prompts.hidden {
+  display: none;
+}
+
+/* What the pad's buttons do on the screen up (padPrompts.ts), while the pad is the one in use. */
+#pad-prompts {
+  position: fixed;
+  z-index: 70;
+  left: 50%;
+  top: calc(6px + env(safe-area-inset-top));
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 14px;
+  max-width: calc(100vw - 24px);
+  padding: 4px 12px;
+  border: 1px solid rgb(199 179 119 / 0.35);
+  background: rgb(0 0 0 / 0.75);
+  color: #c7b377;
+  font: 13px/22px var(--title-font, serif);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+/* The level-up's "Level Up" is under the top centre (HOR-1079): its strip goes over the skill tree's frame, the
+   middle of the 800×600 frame's right half. */
+html:not(.portrait) #pad-prompts[data-layer='level-up'] {
+  left: calc(50% + 200px * var(--ui-scale, 1));
+  width: max-content;
+}
+
+/* A portrait phone's top has the panels' tabs and Close: the strip goes to the foot. */
+html.portrait #pad-prompts {
+  top: auto;
+  bottom: calc(6px + env(safe-area-inset-bottom));
+}
+
+.pad-prompt {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.pad-glyph,
+.pad-glyph svg {
+  display: block;
+}
+
+/* The held skill the pad has picked to rest (HOR-373), on the strip and the skill list. */
+.slot.pad-picked {
+  outline: 2px solid #e8c860;
+  outline-offset: 0;
+  box-shadow: 0 0 8px 1px rgb(232 200 96 / 0.7);
+}
+
+/*
+ * Phones held sideways (HOR-2269), gated on html.sideways-phone (portrait.ts: landscape, a finger, at most 500 px
+ * tall). They keep the frame above, which their height shrinks to about 0.65×; what a finger presses gets at least
+ * 44 px where D2's art leaves room, as portrait's (HOR-214). d2hud.ts sets --sp-ctrl and --sp-panel
+ * (sidewaysScales). Tablets held sideways and desktops never match.
+ */
+/* The control panel as wide as the screen between its notches, up to 1×: its skill buttons 44 px or more. */
+html.sideways-phone .d2ui #ctrlpnl {
+  bottom: env(safe-area-inset-bottom);
+  transform: translateX(-50%) scale(var(--sp-ctrl, var(--ui-scale)));
+}
+
+/* The belt's slots reach up over the stone (and a little past it) to 44 px tall; their width is the belt's. */
+html.sideways-phone #ctrlpnl .belt-slot::after {
+  top: calc(32px - 44px / var(--sp-ctrl, 1));
+}
+
+/* The mini panel's arrow, New Skill and New Stats: targets around their small art, short of the bars, the belt and
+   the mini panel's row (y 520-546). */
+html.sideways-phone #mini-toggle::after,
+html.sideways-phone #level-button::after,
+html.sideways-phone #stats-button::after {
+  content: '';
+  position: absolute;
+}
+
+html.sideways-phone #mini-toggle::after {
+  inset: -16px -11px -14px -14px;
+}
+
+html.sideways-phone #level-button::after,
+html.sideways-phone #stats-button::after {
+  inset: calc((30px - 44px / var(--sp-ctrl, 1)) / 2);
+}
+
+html.sideways-phone #level-button {
+  pointer-events: auto;
+}
+
+/* The side panels as tall as the screen, from the trade tabs' stone to the panels' foot (d2hud.ts
+   SIDEWAYS_PANEL_TOP): D2's frame round them runs off the screen's edges, and the control panel steps aside. */
+html.sideways-phone .d2ui #character-panels,
+html.sideways-phone .d2ui #waypoint-panels,
+html.sideways-phone .d2ui #leaderboard-panels,
+html.sideways-phone .d2ui #quest-log-panels {
+  top: env(safe-area-inset-top);
+  bottom: auto;
+  transform: translateX(-50%) scale(var(--sp-panel, var(--ui-scale))) translateY(-28px);
+  transform-origin: 50% 0;
+}
+
+/* With the stash open, from its taller panel's top, Charsi's tabs on its strip (d2hud.ts SIDEWAYS_STASH_TOP, HOR-6177). */
+html.sideways-phone .d2ui #character.stashing #character-panels {
+  transform: translateX(-50%) scale(var(--sp-panel-stash, var(--ui-scale))) translateY(calc(var(--stash-more) - 60px));
+}
+
+html.sideways-phone body:has(#character:not(.hidden), #waypoint:not(.hidden), #leaderboard:not(.hidden), #quest-log:not(.hidden)) #ctrlpnl {
+  display: none;
+}
+
+/* Close in the corner, short of the panels. */
+html.sideways-phone .d2ui #char-close {
+  min-width: 88px;
+  right: calc(4px + env(safe-area-inset-right));
+}
+
+/* The panels' small buttons (close sockets, stat points, the store's, the waypoint's and Quest Log's): 44 px targets
+   round their 32 px art; the store's sockets are 52 px apart. */
+html.sideways-phone .d2ui #character .store-button::after,
+html.sideways-phone .d2ui #character .d2-text-button::after,
+html.sideways-phone .d2ui #waypoint .store-button::after,
+html.sideways-phone .d2ui #leaderboard .store-button::after,
+html.sideways-phone .d2ui #quest-log .store-button::after,
+html.sideways-phone .d2ui #skill-tree .panel-close::after {
+  content: '';
+  position: absolute;
+  inset: calc((32px - 44px / var(--sp-panel, 1)) / 2);
+}
+
+/* New Run is wide already: taller only, leaving its neighbour's reach alone. */
+html.sideways-phone .d2ui #character .d2-text-button::after {
+  inset-inline: 0;
+}
+
+/* The waypoint's and Quest Log's tabs along the panel's top reach up over the stone above it. */
+html.sideways-phone .d2ui #waypoint .wp-tab::after,
+html.sideways-phone .d2ui #quest-log .ql-tab::after {
+  content: '';
+  position: absolute;
+  inset: -22px 0 0;
+}
+
+/* The rings' and amulet's 24 px sockets, as portrait's. */
+html.sideways-phone .d2ui #paperdoll [data-slot^='ring'] .item,
+html.sideways-phone .d2ui #paperdoll [data-slot='amulet'] .item {
+  margin: -7px;
+  padding: 7px;
+  background-clip: content-box;
+}
+
+/* Charsi's tabs reach up over the stone above them. */
+html.sideways-phone .d2ui #character.stashing .pt-tabs button {
+  position: relative;
+}
+
+html.sideways-phone .d2ui #character.stashing .pt-tabs button::after {
+  content: '';
+  position: absolute;
+  inset: -9px -4px -3px;
+}
+
+/* The stash's page tabs reach up over the panel's heading, never down over the grid. */
+html.sideways-phone .d2ui #character .stash-tab::after {
+  content: '';
+  position: absolute;
+  inset: -26px 0 0;
+}
+
+/* The hover and item boxes at 1×, placed as upright's (HOR-2444): at the frame's 0.63× their lines were 6-8 px. */
+html.sideways-phone .d2ui #hoverbox,
+html.sideways-phone .d2ui #tooltip,
+html.sideways-phone .d2ui .worn-box {
+  transform: translate(-50%, -100%);
+}
+
+html.sideways-phone .d2ui #hoverbox.below,
+html.sideways-phone .d2ui #tooltip.below,
+html.sideways-phone .d2ui .worn-box.below {
+  transform: translate(-50%, 0);
+}
+
+/* The level-up's cards at about the side panels' size (HOR-2444): at the frame's 0.63× their lines were about 8 px.
+   The column grows from its top right out over the frame's left margin, and down where the control panel steps aside
+   while it's open, as it does for the side panels; at most 1.28× the frame's, which the screen's height holds. */
+html.sideways-phone body:has(#level-up:not(.hidden)) #ctrlpnl {
+  display: none;
+}
+
+html.sideways-phone .d2ui #level-up .choose {
+  --sp-cards: min(calc(var(--sp-panel, 1) / var(--ui-scale, 1)), 1.28);
+  transform: scale(var(--sp-cards));
+  transform-origin: 100% 0;
+  max-height: calc((600px - 14px - 4px) / var(--sp-cards));
+}
+
+/* The level-up's Reroll, Skip and Banish, 44 px tall in the frame's shrunk pixels. */
+html.sideways-phone .d2ui #level-up .actions button {
+  height: calc(44px / var(--ui-scale, 1));
+}
+
+/* A person's lines in the camp, 44 px each. */
+html.sideways-phone #npc-menu {
+  gap: 0;
+}
+
+/* Held upright (HOR-2442) the frame's --ui-scale is 0.47, which drew Kashya's Hire 17×8 px: the menu takes the side
+   panels' scale instead, with the sideways lines' 44 px. */
+html.portrait #npc-menu {
+  gap: 0;
+  transform: translate(-50%, -100%) scale(calc(var(--pt-panel, 1) * var(--npc-fit, 1)));
+}
+
+html.portrait #npc-menu .npc-line {
+  align-self: stretch;
+  justify-content: center;
+  min-width: calc(88px / var(--pt-panel, 1));
+  min-height: calc(44px / var(--pt-panel, 1));
+}
+
+html.sideways-phone #npc-menu .npc-line {
+  align-self: stretch;
+  justify-content: center;
+  min-width: calc(88px / var(--ui-scale, 1));
+  min-height: calc(44px / var(--ui-scale, 1));
+}
+
+/* The touch buttons' column from the top, clear of the bigger mana globe on a 360 px phone. */
+html.sideways-phone #touch {
+  top: calc(8px + env(safe-area-inset-top));
+  gap: 6px;
+}
+
+/* The merc's portrait, 46×45 of the frame's pixels (about 29 px at 0.63×): a 44 px target round it (HOR-2445), but
+   none to its right, where the build's strip starts. */
+html.sideways-phone .d2ui #merc::after {
+  content: '';
+  position: absolute;
+  inset: calc((45px - 44px / var(--ui-scale, 1)) / 2);
+  right: 0;
+  left: calc(46px - 44px / var(--ui-scale, 1));
+}
+
+/* The run's rows end well left of that column (HOR-2445): 8 px from it, "Act I - Normal" and the gold ran under Pause. */
+html.sideways-phone .d2ui #run-info {
+  right: max(8px, calc(400px - (50vw - 172px - env(safe-area-inset-right)) / var(--ui-scale, 1)));
+}
+
+/* A Book of Skill's line over the build's rows while its tree is chosen (HOR-2578), the HUD's notices being under the
+   tree's frame: what to do in gold, why a tab wasn't taken in red. */
+#skill-popup .tree-ask {
+  max-width: 280px;
+  margin-bottom: 4px;
+  text-align: right;
+}

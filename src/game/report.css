@@ -1,0 +1,177 @@
+/* REPORT (report.ts, HOR-510): over the Esc menu, the death and victory screens and Options, in Transfer Save's
+   panel and D2's colours. */
+#report {
+  z-index: 60;
+  background: rgb(0 0 0 / 0.8);
+}
+
+#report .report-view {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  width: min(560px, 100%);
+  padding: 16px 20px;
+  background: var(--panel);
+  border: 2px solid var(--frame);
+  text-align: left;
+}
+
+#report h2,
+#report .hint {
+  text-align: center;
+}
+
+#report .kinds {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
+
+#report .kinds button {
+  flex: 1;
+  max-width: 140px;
+}
+
+#report .kinds button.chosen {
+  color: var(--unique);
+  border-color: var(--unique);
+}
+
+/* What the player types in a plain face, any language's letters: Exocet has no lowercase. */
+#report textarea,
+#report input[type='text'] {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  font: 14px/1.4 system-ui, sans-serif;
+  color: #d8d0c0;
+  background: #000;
+  border: 1px solid var(--frame);
+}
+
+#report textarea {
+  resize: vertical;
+  min-height: 7em;
+}
+
+#report textarea:focus,
+#report input[type='text']:focus {
+  outline: none;
+  border-color: var(--unique);
+}
+
+#report textarea::placeholder,
+#report input::placeholder {
+  color: #6a6458;
+}
+
+#report .count {
+  margin: -4px 0 0;
+  font-size: 12px;
+  text-align: right;
+  opacity: 0.6;
+}
+
+#report .shot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+#report .shot.hidden {
+  display: none;
+}
+
+#report .shot img {
+  width: 120px;
+  height: auto;
+  border: 1px solid var(--frame);
+  image-rendering: pixelated;
+}
+
+#report .shot input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--unique);
+}
+
+#report details {
+  font-size: 14px;
+}
+
+#report summary {
+  cursor: pointer;
+  color: var(--unique);
+}
+
+#report pre {
+  max-height: 180px;
+  overflow: auto;
+  margin: 6px 0 0;
+  padding: 6px 8px;
+  font: 11px/1.35 ui-monospace, Menlo, Consolas, monospace;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: #a89f8c;
+  background: #000;
+  border: 1px solid var(--frame);
+}
+
+#report .message {
+  margin: 0;
+  min-height: 1.4em;
+  font-size: 14px;
+  text-align: center;
+}
+
+#report .message.error {
+  color: var(--refused);
+}
+
+#report .message.done {
+  color: var(--unique);
+}
+
+/* Portrait (a phone): finger-sized buttons, a shorter text box, the thumbnail smaller. */
+html.portrait #report {
+  padding-top: calc(8px + env(safe-area-inset-top));
+  padding-bottom: calc(8px + env(safe-area-inset-bottom));
+}
+
+html.portrait #report .report-view {
+  gap: 6px;
+  padding: 12px 12px;
+}
+
+html.portrait #report h2 {
+  font-size: 26px;
+}
+
+html.portrait #report button {
+  min-height: 44px;
+}
+
+html.portrait #report textarea {
+  min-height: 5.5em;
+  /* 16px: iOS zooms into a smaller text box as it's focused. */
+  font-size: 16px;
+}
+
+html.portrait #report input[type='text'] {
+  font-size: 16px;
+}
+
+html.portrait #report .shot img {
+  width: 90px;
+}
+
+/* iOS Safari zooms the page into a field whose text is under 16 px as it takes focus (HOR-2445). */
+@media (pointer: coarse) {
+  #report textarea,
+  #report input[type='text'] {
+    font-size: 16px;
+  }
+}

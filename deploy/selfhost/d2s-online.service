@@ -1,0 +1,37 @@
+# The online server on the box (HOR-8536, deploy/selfhost.md) as /etc/systemd/system/d2s-online.service: the image of
+# deploy/selfhost/Dockerfile, its state in the volume folder /var/lib/d2s-online, its secrets in /etc/d2s-online.env
+# (root, 600; mounted read-only, never in the image). Host networking: it listens on 127.0.0.1:8799 for Caddy alone, and
+# reaches the replay service at 127.0.0.1:8791 with no hop.
+# The box's split with the replays (deploy/selfhost.md, "Sharing the box"): since 6 Dec the server gets cores 0-4
+# whole, Linux's CPUs 0-4 and 8-12 (--cpuset-cpus), and live's replays cores 5-7 (deploy/d2s-replay-ax42.service), so
+# no replay shares a core with a shard; players' own apps do most of the proving (the owner, 6 Dec). (3-5 Dec: cores
+# 0-2, the replays 3-7; on the CCX33, 25 Nov-3 Dec: vCPUs 0-5, the replays 6-7.) One workerd process runs its JavaScript
+# on one thread, so the server runs --shards 11: eleven workerd processes (online/src/shards.ts), shard 0 with D1, the gate,
+# the queue and the crons on 127.0.0.1:8799, shards 1-10 with the account objects on 8800-8809 (Caddy sends players to
+# those, deploy/selfhost/Caddyfile.online). With 3 player shards each was CPU-full at ~900 players; with 5, 55-75% of a
+# thread plus its SQLite writes at ~800 (6 Dec, saves taking seconds); with 8, 57-82% at ~856 that noon (saves 10-50 s); with 10 since (8810 is beta's, so 11 shards is live's most). Memory: 12 GB at most. The shard count is this one flag and Caddy's upstreams: change it only with the
+# server stopped and tools/selfhost/reshard.ts --shards N run first (tools/selfhost/update-live.sh --reshard N does all
+# three); --shards 1 is the one process on 8799.
+[Unit]
+Description=D2 Survivors online server (Miniflare, its own state)
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStartPre=-/usr/bin/docker rm -f d2s-online
+ExecStart=/usr/bin/docker run --rm --name d2s-online --init \
+  --network host \
+  --volume /var/lib/d2s-online:/data \
+  --volume /etc/d2s-online.env:/run/d2s-online.env:ro \
+  --cpuset-cpus 0-4,8-12 --cpu-shares 8192 --memory 12g --memory-swap 12g --pids-limit 512 \
+  --security-opt no-new-privileges --cap-drop ALL \
+  --log-driver journald \
+  d2s-online:current --shards 11
+ExecStop=/usr/bin/docker stop --time 20 d2s-online
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

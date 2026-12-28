@@ -1,0 +1,21 @@
+{
+  // The desktop app's own check (npx tsc -p desktop): Electron's main process, preload, setup screen and build
+  // scripts. esbuild compiles them (desktop/build.ts); this only type-checks. With them, the website's own-files
+  // import (tools/web, HOR-491): its workers run the same extractors, and its build is esbuild's too.
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node", "vite/client"],
+    "strict": true,
+    "noEmit": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "allowImportingTsExtensions": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "skipLibCheck": true
+  },
+  "include": ["*.ts", "setup/*.ts", "../tools/web/**/*.ts"]
+}

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>D2 Survivors</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="512x512" href="../icon-512.png" />
+    <meta name="theme-color" content="#060403" />
+    <link rel="canonical" href="https://d2survivors.example/play/setup.html" />
+    <!--site:head-->
+    <!-- A page of the site (HOR-730): the site's header bar and footer (src/landing/chrome.ts, setup-chrome.ts), and the
+         landing's stone, gold and type over the ember look (src/landing/setup-look.css). Only the look: the setup's
+         text and buttons are setup.ts's. -->
+    <link rel="stylesheet" href="/src/landing/setup-look.css" />
+  </head>
+  <body class="landing-look">
+    <!--site:bar-->
+    <!-- The website's setup (src/game/ownFiles/setup.ts, HOR-491), in the desktop app's looks (desktop/setup): the
+         ember look, our own art only, until D2's front end has been read from the player's install; the D2 look then
+         draws over all of it, on the game's front-end canvas. -->
+    <canvas id="embers"></canvas>
+    <div class="stage">
+      <main>
+        <header>
+          <img class="icon" src="/src/landing/logo.webp" width="120" height="120" alt="" />
+          <h1 class="wordmark">D2 Survivors</h1>
+        </header>
+        <section class="page" aria-live="polite">
+          <h2 id="heading"></h2>
+          <div id="lines"></div>
+          <div id="progress" hidden>
+            <div class="track"><div id="fill"></div></div>
+            <p id="caption"></p>
+          </div>
+          <div id="actions"></div>
+        </section>
+      </main>
+    </div>
+    <!--site:footer-->
+    <script type="module" src="/src/game/ownFiles/setup.ts"></script>
+    <script type="module" src="/src/landing/setup-chrome.ts"></script>
+  </body>
+</html>

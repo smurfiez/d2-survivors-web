@@ -1,0 +1,43 @@
+import { act1 } from './act1.ts';
+import { act2 } from './act2.ts';
+import { act3 } from './act3.ts';
+import { act4 } from './act4.ts';
+import { act5 } from './act5.ts';
+import { COW_LEVEL } from './cows.ts';
+import type { ActDef, StageDef } from './types.ts';
+
+export type { ActDef, Phase, StageDef, StageEvent } from './types.ts';
+export { COW_LEVEL };
+
+/** Seconds of waves in each act before its boss arrives. */
+export const ACT_LENGTH = 6 * 60;
+
+/** Seconds between champion packs, in every act on Normal (more often on Nightmare and Hell: stage.ts stageEvents). */
+export const CHAMPION_EVERY = 90;
+
+/** One continuous run, Act I to Baal. */
+export const ACTS: ActDef[] = [act1, act2, act3, act4, act5];
+
+// A champion pack every 90 s of each act (and of the Secret Cow Level), unless something else happens at that moment.
+for (const act of [...ACTS, COW_LEVEL]) {
+  for (let at = CHAMPION_EVERY; at < (act.length ?? ACT_LENGTH); at += CHAMPION_EVERY) {
+    if (!act.events.some((e) => e.at === at)) act.events.push({ at, type: 'champion' });
+  }
+  act.events.sort((a, b) => a.at - b.at);
+}
+
+/** What the run is playing: its act, or the Secret Cow Level on the way out of it (HOR-215). */
+export function stageOf(world: { act: number; farm?: boolean }): StageDef {
+  return world.farm ? COW_LEVEL : ACTS[world.act];
+}
+
+/** The phase playing `actTime` seconds into the act. */
+export function phaseAt(act: StageDef, actTime: number) {
+  const minute = actTime / 60;
+  return act.phases.find((p) => minute < p.until) ?? act.phases[act.phases.length - 1];
+}
+
+/** The D2 area the act is in at `actTime`, for the HUD. */
+export function zoneAt(act: StageDef, actTime: number) {
+  return phaseAt(act, actTime).zone ?? act.zone;
+}

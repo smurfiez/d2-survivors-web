@@ -1,0 +1,11 @@
+/* The active shrine state and its countdown: the run summary's last row, under the gold (shrines.ts, HOR-1248). */
+#shrine-buffs {
+  font-size: 14px;
+  line-height: 1.35;
+  text-align: right;
+  white-space: nowrap;
+}
+
+#shrine-buffs:empty {
+  display: none;
+}

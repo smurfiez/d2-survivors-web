@@ -1,0 +1,35 @@
+# The online API on the box (HOR-8536, deploy/selfhost.md "The switch"), added to the box's /etc/caddy/Caddyfile beside
+# deploy/Caddyfile.replay's sites. api.d2survivors.example stays behind Cloudflare's proxy (orange cloud: DDoS, TLS for
+# players, the free plan): Cloudflare reaches this origin over HTTPS with Full (strict), on Cloudflare's free Origin CA
+# certificate (15 years, /etc/caddy/origin.pem and origin-key.pem, made in the dashboard), and proves it's Cloudflare
+# by Authenticated Origin Pulls (its client certificate, /etc/caddy/cloudflare-aop.pem from Cloudflare's docs): nobody
+# else gets a TLS session here, so CF-Connecting-IP (the network address the limits, bans and HMACs key on) can't be
+# forged by calling the box directly.
+api.d2survivors.example {
+	tls /etc/caddy/origin.pem /etc/caddy/origin-key.pem {
+		# Caddy 2.6 (the box's Ubuntu package); from 2.8 the same is `trust_pool file /etc/caddy/cloudflare-aop.pem`.
+		client_auth {
+			mode require_and_verify
+			trusted_ca_cert_file /etc/caddy/cloudflare-aop.pem
+		}
+	}
+	request_body {
+		max_size 64MB
+	}
+	# The shards' own calls to each other (online/src/shards.ts) never come from outside.
+	handle /__shard/* {
+		respond 404
+	}
+	# Cloudflare's CF-Connecting-IP goes through as it came (Caddy passes request headers on). The server runs as
+	# eleven processes (serve.mjs --shards 11, deploy/selfhost/d2s-online.service): players go to shards 1-10, which hold
+	# the account objects; shard 0 (127.0.0.1:8799, D1, the gate, the queue, the crons) takes none. One upstream per
+	# player shard, 8800 up: tools/selfhost/update-live.sh --reshard N rewrites this line. With --shards 1,
+	# 127.0.0.1:8799 alone.
+	reverse_proxy 127.0.0.1:8800 127.0.0.1:8801 127.0.0.1:8802 127.0.0.1:8803 127.0.0.1:8804 127.0.0.1:8805 127.0.0.1:8806 127.0.0.1:8807 127.0.0.1:8808 127.0.0.1:8809 {
+		lb_policy least_conn
+		lb_try_duration 5s
+		transport http {
+			response_header_timeout 95s
+		}
+	}
+}

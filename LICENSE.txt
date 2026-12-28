@@ -1,0 +1,95 @@
+Required Notice: D2 Survivors, copyright (c) 2026 framara, its original author. https://github.com/framara
+
+Licensed under the D2 Survivors Community Licence 1.0: fork it, change it and play it freely; let framara know when you release your own version; never make money from it. The full terms are in LICENSE.txt.
+
+This covers D2 Survivors' own code only. Third-party libraries and Diablo II's content belong to their owners.
+
+---
+
+# D2 Survivors Community Licence 1.0
+
+## Acceptance
+
+In order to get any licence under these terms, you must agree to them as both strict obligations and conditions to all your licences.
+
+## What You May Do
+
+The licensor grants you a copyright licence to do all of this with the software, for any noncommercial purpose:
+
+- read it, copy it and fork it, in public or in private;
+- change it, and make new works based on it;
+- publish the source code of your version, as a public fork does;
+- run it for yourself and for people you know;
+- release your own version for the public to play;
+- send changes to the licensor's repository.
+
+## Let the Licensor Know
+
+When you offer the software, or anything based on it, for the public to play, you must tell the licensor, no later than the day it becomes public. That means a build anyone can download, a website that runs it, or a server anyone can join.
+
+To tell them, open an issue in the licensor's repository. If there is no repository to open it in, write to the licensor through https://github.com/framara. Say what you are releasing, who is behind it and where people will find it. A nickname is enough.
+
+You do not need permission or an answer. One message covers the project and its later updates.
+
+## Credit
+
+You must ensure that anyone who gets a copy of any part of the software from you also gets a copy of these terms, as well as copies of any plain-text lines beginning with `Required Notice:` that the licensor provided with the software.
+
+Anything you release or publish from the software must also say, where its players and readers will see it, that it is based on D2 Survivors by framara, with a link to https://github.com/framara. A game says it on its title, credits or about screen. A repository or a website says it on its first page.
+
+You may not suggest that the licensor made, runs or approves your version.
+
+## No Money
+
+A purpose is noncommercial if nobody makes money from it or plans to. You may not:
+
+- sell the software, anything based on it, or access to either;
+- charge a subscription, or sell anything inside the game;
+- show adverts in it, or take sponsorship for it;
+- tie it to a token, a coin or any other thing that is traded.
+
+You may take donations only if the licensor has agreed to it in writing, and only to pay what the project costs to run. Silence is not agreement here. A donation may not buy anything in the game.
+
+## Other People's Work
+
+These terms give no right to Diablo II's names, art, sound, text or data, which belong to Blizzard Entertainment, Inc. Third-party libraries and fonts keep their own licences. You answer for your own use of them.
+
+## Changes You Send
+
+If you send a change to the licensor's repository, you license it to everyone under these terms. You also agree that what the licensor decides about donations covers it too.
+
+## Patent Licence
+
+The licensor grants you a patent licence for the software that covers patent claims the licensor can license, or becomes able to license, that you would infringe by using the software as these terms allow.
+
+## Patent Defence
+
+If you make any written claim that the software infringes or contributes to infringement of any patent, your patent licence for the software granted under these terms ends immediately. If your company makes such a claim, your patent licence ends immediately for work on behalf of your company.
+
+## Fair Use
+
+You may have "fair use" rights for the software under the law. These terms do not limit them.
+
+## No Other Rights
+
+These terms do not allow you to sublicense or transfer any of your licences to anyone else, or prevent the licensor from granting licences to anyone else. These terms do not imply any other licences.
+
+## Violations
+
+The first time you are notified in writing that you have violated any of these terms, or done anything with the software not covered by your licences, your licences can nonetheless continue if you come into full compliance with these terms, and take practical steps to correct past violations, within 32 days of receiving notice. Otherwise, all your licences end immediately.
+
+## No Liability
+
+***As far as the law allows, the software comes as is, without any warranty or condition, and the licensor will not be liable to you for any damages arising out of these terms or the use or nature of the software, under any kind of legal claim.***
+
+## Definitions
+
+The **licensor** is framara, who wrote the original D2 Survivors. The **software** is D2 Survivors' own source code and documentation, which the licensor makes available under these terms.
+
+**You** refers to the individual or entity agreeing to these terms.
+
+**Your company** is any legal entity, sole proprietorship, or other kind of organisation that you work for, plus all organisations that have control over, are under the control of, or are under common control with that organisation. **Control** means ownership of substantially all the assets of an entity, or the power to direct its management and policies by vote, contract, or otherwise. Control can be direct or indirect.
+
+**Your licences** are all the licences granted to you for the software under these terms.
+
+**Use** means anything you do with the software requiring one of your licences.

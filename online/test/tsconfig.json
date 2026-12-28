@@ -1,0 +1,9 @@
+{
+  // The online server's tests and smoke script (npx tsc -p online/test): Node's types beside Cloudflare's, since the
+  // tests run the Worker in Node (fakes.ts).
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "types": ["@cloudflare/workers-types", "node"]
+  },
+  "include": [".", "../smoke.ts", "../maintenance.ts"]
+}
