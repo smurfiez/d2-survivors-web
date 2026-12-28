@@ -1,5 +1,5 @@
 // The plain website's pages (HOR-8691), written by tools/site/build.ts: the front page (the downloads, Discord and
-// Ko-fi), the leaderboard's page, the bar and footer every page shares, and the wiki's pages (src/wiki/render.ts) made
+// Reddit), the leaderboard's page, the bar and footer every page shares, and the wiki's pages (src/wiki/render.ts) made
 // plain: the site's own bar and theme, no picture, no font file, nothing of the hosted game. After the takedown of 20 Nov
 // (HOR-8360, docs/takedown.md) the site holds only what is the project's own: its text, its CSS and its scripts.
 // `audit` is the build's last word: it refuses any page or file that would bring back an image, a font, a sound, the
@@ -14,7 +14,7 @@ export interface Both {
 }
 
 export const DISCORD = 'https://discord.gg/YOUR-INVITE';
-export const KOFI = 'https://tips.example/your-name';
+export const KOFI = 'https://www.reddit.com/r/diablo2survivors/';
 
 /** The installers under their fixed names, beside the desktop app's update feeds (deploy/Caddyfile.d2survivors). */
 export const DOWNLOADS = [
@@ -46,7 +46,7 @@ const T = {
   download: { en: 'Download', ko: '다운로드' },
   notes: { en: 'Patch notes', ko: '패치 노트' },
   discord: { en: 'Discord', ko: 'Discord' },
-  kofi: { en: 'Ko-fi', ko: 'Ko-fi' },
+  kofi: { en: 'Reddit', ko: 'Reddit' },
   // Every page's notice names no one (HOR-8842: the marks as few times as the site can say them); the front page's
   // `fanFull` keeps the trademark notice, once.
   fan: {
@@ -73,7 +73,7 @@ const T = {
 /** The language buttons: site.ts keeps the choice in the game's own key, so a player's language carries over. */
 const LANG = `<div class="lang" role="group" aria-label="Language"><button type="button" data-lang="en" aria-pressed="true">EN</button><button type="button" data-lang="ko" aria-pressed="false">한국어</button></div>`;
 
-/** The bar: home, the wiki, the leaderboard, the downloads, Discord, Ko-fi and the language. `up` leads to the site's root. */
+/** The bar: home, the wiki, the leaderboard, the downloads, Discord, Reddit and the language. `up` leads to the site's root. */
 export function bar(up: string, here: PageId): string {
   const page = (id: PageId, href: string, label: Both) => `<a href="${href}"${id === here ? ' aria-current="page"' : ''}>${both(label)}</a>`;
   return `<header class="site-bar"><div class="site-bar-in">
@@ -94,7 +94,7 @@ export function footer(full = false): string {
   return `<footer class="site-footer">
       <p>${both(full ? T.fanFull : T.fan)}</p>
       <p>${both(T.code)}</p>
-      <p>${both(T.contact)}: <a href="mailto:hello@d2survivors.example">hello@d2survivors.example</a> · <a href="${DISCORD}" rel="noopener">Discord</a> · <a href="${KOFI}" rel="noopener">Ko-fi</a></p>
+      <p>${both(T.contact)}: <a href="mailto:hello@d2survivors.example">hello@d2survivors.example</a> · <a href="${DISCORD}" rel="noopener">Discord</a> · <a href="${KOFI}" rel="noopener">Reddit</a></p>
     </footer>`;
 }
 
@@ -181,9 +181,9 @@ const HOME = {
     ko: '소식, 패치 노트, 도움말, 그리고 함께하는 플레이어들. 모두 Discord에 있습니다.',
   },
   joinDiscord: { en: 'Join the Discord', ko: 'Discord 참여하기' },
-  kofiTitle: { en: 'Keep it going', ko: '응원하기' },
-  kofiText: { en: 'The game is free and stays free. If you would like to support it, Ko-fi is the way.', ko: '게임은 무료이며 앞으로도 무료입니다. 응원하고 싶다면 Ko-fi로 해 주세요.' },
-  supportKofi: { en: 'Support on Ko-fi', ko: 'Ko-fi로 응원하기' },
+  kofiTitle: { en: 'r/diablo2survivors', ko: 'r/diablo2survivors' },
+  kofiText: { en: 'News, help and the community are on Reddit at r/diablo2survivors.', ko: '소식, 도움말, 커뮤니티는 Reddit r/diablo2survivors에 있습니다.' },
+  supportKofi: { en: 'Open Reddit', ko: 'Reddit 열기' },
 } satisfies Record<string, Both>;
 
 /** Our own drawing: a pointed gothic arch of light, the page's gate. Inline SVG, no file. */

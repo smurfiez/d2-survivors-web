@@ -85,9 +85,9 @@ describe('the click', () => {
   });
 });
 
-test("the panel's lines in both languages", () => {
+test('the fork retired the Ko-fi panel lines', () => {
   for (const key of ['kofiFree', 'kofiCost', 'kofiAsk', 'kofiTip', 'kofiGo', 'kofiPlay']) {
-    expect(SITE_TEXT.en[key], key).toBeTruthy();
-    expect(SITE_TEXT.ko[key], key).toBeTruthy();
+    expect(SITE_TEXT.en[key], key).toBeUndefined();
+    expect(SITE_TEXT.ko[key], key).toBeUndefined();
   }
 });

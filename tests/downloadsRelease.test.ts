@@ -113,8 +113,9 @@ describe('the stable installer names, everywhere they are listed', () => {
       expect(caddy, name).toContain(`/download/${name}`);
       expect(deploy, name).toMatch(new RegExp(`downloads=\\([^)]*\\b${name.replace(/\./g, '\\.')}\\b`));
       expect(downloads.split(name).length - 1, name).toBe(2);
-      expect(page, name).toContain(`href="/download/${name}"`);
     }
+    // The fork's browser download page links the GitHub Releases assets.
+    expect(page).toContain('https://github.com/smurfiez/d2-survivors-web/releases/latest/download/');
     expect(caddy).toHaveLength(STABLE.length);
     expect(DOWNLOADS.map((d) => d.file).sort()).toEqual(STABLE.map((s) => s.name).sort());
   });

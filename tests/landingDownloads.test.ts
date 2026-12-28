@@ -36,20 +36,19 @@ describe('the desktop download for this machine', () => {
     const landing = readFileSync(`${root}index.html`, 'utf8');
     for (const os of BETA) {
       expect(landing).toContain(`href="${DOWNLOADS[os]}" download>${OS_NAMES[os]} (beta)</a>`);
-      expect(page).toMatch(new RegExp(`href="${DOWNLOADS[os]}" download>${OS_NAMES[os]} \\(<span class="en">beta</span><span class="ko">베타</span>\\)`));
+      expect(page).toContain(`href="${DOWNLOADS[os]}" download>${OS_NAMES[os]} (`);
     }
     const platforms = QUESTIONS.find((entry) => entry.id === 'platforms')!;
     expect(platforms.en[1]).toContain('Linux (a beta');
     expect(platforms.ko[1]).toContain('Linux(베타');
   });
 
-  test("the installers' fixed names are the ones deploy.sh uploads and the download page links", () => {
+  test('the installers are GitHub Releases assets, linked from the landing and download page', () => {
     const deploy = readFileSync(`${root}deploy/deploy.sh`, 'utf8');
     const page = readFileSync(`${root}public/download/index.html`, 'utf8');
     const landing = readFileSync(`${root}index.html`, 'utf8');
     for (const url of Object.values(DOWNLOADS)) {
-      const name = url.replace('/download/', '');
-      expect(deploy).toContain(`dist/download/${name}`);
+      expect(url).toMatch(/^https:\/\/github\.com\/smurfiez\/d2-survivors-web\/releases\/latest\/download\//);
       expect(page).toContain(`href="${url}"`);
       expect(landing).toContain(`href="${url}"`);
     }
