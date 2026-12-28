@@ -297,7 +297,7 @@ import { chestAtExits, chestWindow, onChest, StashChestView } from './stashChest
 import { ShardScene, type ShardHost } from './shardView.ts';
 import { rollSeed } from './shards.ts';
 import { enterRun, newRunIds, runIdOf } from './runIds.ts';
-import { runSeed, SimRandom, simRandom, useSimRandom } from './simRandom.ts';
+import { runSeed, seededRandom, SimRandom, simRandom, useSimRandom } from './simRandom.ts';
 import { cosmeticRandom } from './cosmeticRandom.ts';
 import { onTyrael, tyraelByExits, tyraelDue, tyraelSpot, TyraelView } from './tyrael.ts';
 import { HeroWings, loadWings, wingsPicture } from './wings.ts';
@@ -7662,7 +7662,55 @@ export class Game {
     }).xp;
   }
 
+  /** Whether an online offer roll is waiting for its server offer seed (the run stands at 'levelUp' meanwhile). */
+  private offerSeedWaiting = false;
+
+  /**
+   * Runs `go` with an offer seed from the server first when this is a live online run whose OnlineRun can ask for one
+   * (a replay's stand-in cannot, and rolls from the act's own stream exactly as before). The run's clock stops at
+   * 'pick' while the seed is on its way.
+   */
+  private withOfferSeed(go: (seed: number | null) => void) {
+    const run = this.onlineRun as (OnlineRun & { requestOfferSeed?: () => Promise<number | null> }) | null;
+    if (!run || this.replayMode || typeof run.requestOfferSeed !== 'function' || this.offerSeedWaiting) {
+      if (!this.offerSeedWaiting) go(null);
+      return;
+    }
+    this.offerSeedWaiting = true;
+    this.state = 'levelUp';
+    void run.requestOfferSeed().then((seed) => {
+      if (this.onlineRun !== run || run.over) {
+        this.offerSeedWaiting = false;
+        if (this.onlineRun !== run && this.state === 'levelUp') this.state = 'playing';
+        return;
+      }
+      this.offerSeedWaiting = false;
+      this.through(() => {
+        if (this.onlineRun !== run || run.over) {
+          if (this.state === 'levelUp') this.state = 'playing';
+          return;
+        }
+        this.state = 'playing';
+        go(seed);
+      });
+    }, () => {
+      this.offerSeedWaiting = false;
+      if (this.onlineRun !== run || run.over) {
+        if (this.onlineRun !== run && this.state === 'levelUp') this.state = 'playing';
+        return;
+      }
+      this.through(() => {
+        this.state = 'playing';
+        go(null);
+      });
+    });
+  }
+
   private offerLevelUp() {
+    this.withOfferSeed((seed) => this.showLevelUpOffers(seed));
+  }
+
+  private showLevelUpOffers(seed: number | null) {
     // A continued run's new slots first (HOR-375): cards of new skills, then of new passives, while there's room.
     const fill = this.slotPicks.shift();
     if (!fill) this.pendingLevelUps--;
@@ -7670,7 +7718,8 @@ export class Game {
     // A saved run keeps it owed until it's taken (runHost's run(), HOR-765): CONTINUE offers it again, never twice.
     // The weapon in hand, for its mastery in place of another's (HOR-1102). Its attribute points within D2's for her
     // level (HOR-2972): a chest opened before it may have taken its room.
-    const roll = () => rollLevelUp(build, this.world, fill, heldType(this.world.player));
+    const random = seed === null ? undefined : seededRandom(seed);
+    const roll = () => rollLevelUp(build, this.world, fill, heldType(this.world.player), random);
     let choices = roll();
     // Nothing but attribute points on offer (HOR-389): no pause, as D2 never pauses for a level. The points bank for
     // the character screen's "+", or go by the class's split with the auto-assign option on.
@@ -9213,6 +9262,10 @@ export class Game {
    * as on the level-up's cards ('levelUp').
    */
   private offerBoons() {
+    this.withOfferSeed((seed) => this.showBoonOffers(seed));
+  }
+
+  private showBoonOffers(seed: number | null) {
     const siege = this.world.siege;
     const boons = siege?.boons;
     if (!boons) return;
@@ -9224,6 +9277,7 @@ export class Game {
       this.boonHands = 0;
     }
     const first = this.boonHands === 0;
+    const random = seed === null ? undefined : seededRandom(seed);
     const shown = offerRunLevel(boons, {
       player: this.world.player,
       kit: this.kit,
@@ -9249,7 +9303,7 @@ export class Game {
         this.state = 'playing';
         this.cardsRest.closed();
       },
-    });
+    }, random);
     if (shown) this.boonHands++;
   }
 

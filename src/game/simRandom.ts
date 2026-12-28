@@ -65,6 +65,12 @@ export function runSeed(): number {
   return fixed !== undefined ? fixed >>> 0 : crypto.getRandomValues(new Uint32Array(1))[0];
 }
 
+/** A generator of `seed`'s own (mulberry32, as the run's): for offer rolls seeded by a server offer seed. */
+export function seededRandom(seed: number): () => number {
+  const r = new SimRandom(seed);
+  return () => r.next();
+}
+
 // Before any world: what's drawn before the first run (a carried kit's gear, ?carry and ?replay), from a stream of its
 // own, apart from the run's (HOR-515).
 const ID_SALT = 0x1d5eed;

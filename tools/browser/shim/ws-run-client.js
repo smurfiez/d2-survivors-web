@@ -41,28 +41,28 @@ export function createWsRunClient(wsTransport, { target = globalThis, now = () =
       runId = res?.runId ?? runId; nextEpochIdx = 0; offerSeq = 0;
       return res;
     },
-    async commitEpoch({ runId: id = runId, epochIdx = nextEpochIdx, act = 1, tickStart, tickEnd, turns, turnsHash, checkpoints = [], actCompleted, turnsB64 } = {}) {
+    async commitEpoch({ runId: id = runId, epochIdx = nextEpochIdx, act = 1, tickStart, tickEnd, turns, turnsHash, checkpoints = [], actCompleted, turnsB64, final } = {}) {
       if (!id) throw new Error("commitEpoch: no run");
       const b64 = turnsB64 ?? normalizeTurns(turns);
       const hash = turnsHash ?? await sha256Hex(b64);
       const tEnd = tickEnd ?? tickStart + EPOCH_TICKS;
-      const res = await request({ v: WS_PROTO_VERSION, type: "epoch_commit", runId: id, epochIdx, act, tickStart, tickEnd: tEnd, turnsB64: b64, turnsHash: hash, checkpoints, ...(actCompleted !== undefined ? { actCompleted: !!actCompleted } : {}), ...(await tamperField()) });
+      const res = await request({ v: WS_PROTO_VERSION, type: "epoch_commit", runId: id, epochIdx, act, tickStart, tickEnd: tEnd, turnsB64: b64, turnsHash: hash, checkpoints, ...(actCompleted !== undefined ? { actCompleted: !!actCompleted } : {}), ...(final !== undefined ? { final: !!final } : {}), ...(await tamperField()) });
       nextEpochIdx = Math.max(nextEpochIdx, epochIdx + 1);
       return res;
     },
     async requestOfferSeed({ runId: id = runId, seq = offerSeq, tick, turnsHash }) {
       if (!id) throw new Error("requestOfferSeed: no run");
-      const hash = turnsHash ?? await sha256Hex(`${id}:${seq}:${tick}:${now()}`);
+      const hash = turnsHash ?? await sha256Hex(`${id}:${seq}:${tick}`);
       const res = await request({ v: WS_PROTO_VERSION, type: "offer_commit", runId: id, seq, tick, turnsHash: hash });
       offerSeq = Math.max(offerSeq, seq + 1);
       return res;
     },
     async pauseStart(reason = "menu", id = runId) { if (!id) return null; return request({ v: WS_PROTO_VERSION, type: "pause_start", runId: id, reason }); },
     async pauseEnd(id = runId) { if (!id) return null; return request({ v: WS_PROTO_VERSION, type: "pause_end", runId: id }); },
-    async finishRun(endReason, claimedSummary = {}, { runId: id = runId, tamperSignals } = {}) {
+    async finishRun(endReason, claimedSummary = {}, { runId: id = runId, tamperSignals, patch } = {}) {
       if (!id) throw new Error("finishRun: no run");
       const signals = tamperSignals ?? collectTamperSignals(target);
-      return request({ v: WS_PROTO_VERSION, type: "run_finish", runId: id, endReason, claimedSummary: { gold: 0, essences: {}, xp: 0, level: 1, tier: 0, items: [], ...claimedSummary }, ...(signals ? { tamperSignals: signals } : {}) });
+      return request({ v: WS_PROTO_VERSION, type: "run_finish", runId: id, endReason, claimedSummary: { gold: 0, essences: {}, xp: 0, level: 1, tier: 0, items: [], ...claimedSummary }, ...(signals ? { tamperSignals: signals } : {}), ...(patch && typeof patch === "object" ? { patch } : {}) });
     },
     async sendTownAction(mode, clientRev, action, payload = {}) { return request({ v: WS_PROTO_VERSION, type: "town_action", mode, clientRev, action, payload }); },
     async workerReady(maxConcurrent = 1, engineFamily = "browser") { return request({ v: WS_PROTO_VERSION, type: "worker_ready", maxConcurrent, engineFamily }); },

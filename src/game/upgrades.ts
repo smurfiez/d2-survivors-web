@@ -476,9 +476,9 @@ export type Fill = 'skill' | 'passive' | 'first';
  * +1 to each tree the build holds something on is drawn among the rest, not only once the pool runs short (a re-draft's,
  * HOR-4437).
  */
-export function rollChoices(build: Build, count = 3, fill?: Fill, difficulty: Difficulty = 'normal', held?: string, keep: (c: Choice) => boolean = () => true, trees = false): Choice[] {
+export function rollChoices(build: Build, count = 3, fill?: Fill, difficulty: Difficulty = 'normal', held?: string, keep: (c: Choice) => boolean = () => true, trees = false, random: () => number = simRandom): Choice[] {
   if (fill === 'first') {
-    const first = firstChoices(build, difficulty);
+    const first = firstChoices(build, difficulty, random);
     if (first.length) return first;
     fill = 'skill';
   }
@@ -489,9 +489,9 @@ export function rollChoices(build: Build, count = 3, fill?: Fill, difficulty: Di
   const swap = held === undefined ? undefined : masteryChoice(build, held);
   if (swap && open(swap)) pool.push(swap);
   const filling = fill ? pool.filter((c) => c.type === fill && c.level === 1) : [];
-  const choices = shuffle(filling.length ? filling : pool, offerWeight(build)).slice(0, count);
+  const choices = shuffle(filling.length ? filling : pool, offerWeight(build), random).slice(0, count);
   const drawn = new Set(choices.map(choiceKey));
-  if (choices.length < count) choices.push(...shuffle(sinkChoices(build).filter((c) => open(c) && !drawn.has(choiceKey(c)))).slice(0, count - choices.length));
+  if (choices.length < count) choices.push(...shuffle(sinkChoices(build).filter((c) => open(c) && !drawn.has(choiceKey(c))), undefined, random).slice(0, count - choices.length));
   if (choices.length === 0) return [{ type: 'potion' }, { type: 'gold' }];
   return choices;
 }
@@ -514,8 +514,8 @@ function unbanished(build: Build) {
  * tree's card is one its opening isn't immune to where the tree has one (the Amazon's Magic Arrow, not her Fire Arrow:
  * HELL_OPENING_IMMUNE); a tree whose only one is of it still offers it, and a second pick follows (wantsSecondPick).
  */
-export function firstChoices(build: Build, difficulty: Difficulty = 'normal'): Choice[] {
-  const any = <T>(list: T[]) => list[Math.floor(simRandom() * list.length)];
+export function firstChoices(build: Build, difficulty: Difficulty = 'normal', random: () => number = simRandom): Choice[] {
+  const any = <T>(list: T[]) => list[Math.floor(random() * list.length)];
   const cards: Choice[] = [];
   for (const page of [1, 2, 3] as SkillPage[]) {
     const { skills, passives } = firstCandidates(build, page, difficulty);
@@ -986,9 +986,9 @@ export function statPointsRoom(build: Build, world: World) {
  * 510, D2's 505, whose runs the leaderboard refuses. So did a pick that's no level at all (a new difficulty's slot
  * cards, a re-draft's owed picks) once it fell to attribute points. Past them, +1 to a tree, else a potion and gold.
  */
-export function rollLevelUp(build: Build, world: World, fill?: Fill, held?: string): Choice[] {
+export function rollLevelUp(build: Build, world: World, fill?: Fill, held?: string, random: () => number = simRandom): Choice[] {
   const room = statPointsRoom(build, world);
-  return rollChoices(build, 3, fill, world.difficulty, held, (c) => room || c.type !== 'attribute');
+  return rollChoices(build, 3, fill, world.difficulty, held, (c) => room || c.type !== 'attribute', false, random);
 }
 
 /** The toast's line for a chest whose stat points are at D2's for the hero's level (HOR-1487): why it paid something else. */
@@ -1018,10 +1018,10 @@ function evolveSkill(slot: Build['skills'][number], into: SkillId) {
  * only up to D2's for the hero's level (statPointsRoom, HOR-1487); past them +1 to a tree while one is open, else an
  * item (`roll`, once a chest), and the toast says why (chestCapLine). Always adds gold.
  */
-export function openChest(build: Build, world: World, actBoss: boolean, roll?: ChestRoll): ChestLine[] {
+export function openChest(build: Build, world: World, actBoss: boolean, roll?: ChestRoll, random: () => number = simRandom): ChestLine[] {
   const lines: ChestLine[] = [];
   const ready = build.skills.find((s) => evolutionState(build, s.id)?.ready);
-  const levels = ready ? 0 : chestLevelUps(world.act, actBoss);
+  const levels = ready ? 0 : chestLevelUps(world.act, actBoss, random());
 
   if (ready) lines.push(evolveReady(ready));
   else {
@@ -1032,7 +1032,7 @@ export function openChest(build: Build, world: World, actBoss: boolean, roll?: C
       // level-up in it, attribute points (within D2's for her level) or +1 to a tree, else the chest's item. Never a
       // banished card (HOR-823).
       const open = unbanished(build);
-      let pool = levels ? shuffle(upgradePool(build, false).filter(open), offerWeight(build)) : [];
+      let pool = levels ? shuffle(upgradePool(build, false).filter(open), offerWeight(build), random) : [];
       if (pool.length === 0) {
         const sinks = sinkChoices(build).filter(open);
         const room = statPointsRoom(build, world);
@@ -1043,7 +1043,7 @@ export function openChest(build: Build, world: World, actBoss: boolean, roll?: C
           if (world.chestCapTold !== build.level) lines.push(chestCapLine(build.level));
           world.chestCapTold = build.level;
         }
-        pool = shuffle(room ? sinks : sinks.filter((c) => c.type !== 'attribute'));
+        pool = shuffle(room ? sinks : sinks.filter((c) => c.type !== 'attribute'), undefined, random);
       }
       if (pool.length === 0) {
         // One item a chest, however many picks it held: a champion's or a unique's drop, as D2's.
@@ -1069,7 +1069,7 @@ export function openChest(build: Build, world: World, actBoss: boolean, roll?: C
   }
 
   // Gold Find and a Terror tier's +25% an affix, as a gold pile walked onto (pickups.ts, HOR-1018).
-  const gold = Math.round((25 + simRandom() * 25) * (world.player.goldGain + runPay(world).gold));
+  const gold = Math.round((25 + random() * 25) * (world.player.goldGain + runPay(world).gold));
   world.gold += gold;
   lines.push({ text: `${wholeNumber(gold)} gold`, rarity: 'normal' });
   return lines;
@@ -1764,8 +1764,8 @@ function evolvesInto(id: SkillId, owned: SkillId) {
  * Shuffles `list` so that heavier items tend to come first: each draws a key u^(1/weight) and the highest go first
  * (Efraimidis–Spirakis), so the first n are a weighted draw without replacement. All weights 1 is a plain shuffle.
  */
-function shuffle<T>(list: T[], weight: (item: T) => number = () => 1) {
-  const keys = new Map(list.map((item) => [item, SimMath.pow(simRandom(), 1 / weight(item))]));
+function shuffle<T>(list: T[], weight: (item: T) => number = () => 1, random: () => number = simRandom) {
+  const keys = new Map(list.map((item) => [item, SimMath.pow(random(), 1 / weight(item))]));
   list.sort((a, b) => keys.get(b)! - keys.get(a)!);
   return list;
 }

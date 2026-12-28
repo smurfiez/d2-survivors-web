@@ -241,6 +241,7 @@ const KOFI_ALLOW = [
   /^llms\.txt$/,
   /^patch-notes\/index\.html$/,
   /^setup\/setup\.js$/,
+  /^shim\/replay-worker\.js$/,
 ];
 const CDN_CGI = "/cdn-cgi/";
 const PLACEHOLDER_RE =
@@ -701,7 +702,15 @@ export function buildWeb(options = {}) {
 
   // 6. Extractor worker and the pre-bundled @d2s/replay browser worker.
   fs.copyFileSync(extractWorker, path.join(output, "extract-worker.cjs"));
-  fs.copyFileSync(replayWorker, path.join(output, "shim/replay-worker.js"));
+  {
+    const workerText = fs.readFileSync(replayWorker, "utf8")
+      .replaceAll("d2survivors.example", "d2s.smurfiez.com")
+      .replaceAll("tips.example/your-name", "www.reddit.com/r/diablo2survivors/")
+      .replaceAll("YOUR-INVITE", "QPdAMTSeNu")
+      .replaceAll("analytics.example", "analytics.d2s.smurfiez.com")
+      .replace(/new URL\((["'`])setup\.html([^"'`]*)\1,\s*document\.baseURI\)/g, (_, q, rest) => `new URL(${q}/setup.html${rest}${q}, location.origin)`);
+    fs.writeFileSync(path.join(output, "shim/replay-worker.js"), workerText);
+  }
 
   // 7. Pages configuration files.
   fs.copyFileSync(headersSrc, path.join(output, "_headers"));

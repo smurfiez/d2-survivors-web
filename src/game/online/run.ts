@@ -32,7 +32,7 @@ import type { Intent } from '../intent.ts';
 import type { Save } from '../meta.ts';
 import { apply, type ActionBody } from '../saveActions.ts';
 import { integrityNote } from '../diagnostics.ts';
-import type { BatchAnswer, OnlineClient, OnlineNotice, RunAsk, RunEnded, RunState, RunTicket, RunTrouble, UpdateNotice } from './api.ts';
+import { requestWsOfferSeed, turnsHash as turnsHashOf, type BatchAnswer, type OnlineClient, type OnlineNotice, type RunAsk, type RunEnded, type RunState, type RunTicket, type RunTrouble, type UpdateNotice } from './api.ts';
 import type { UnrankedCause } from './unranked.ts';
 import { noteRunBegan, type ActDiag } from './pageSession.ts';
 import { diffSave } from './runPatch.ts';
@@ -353,6 +353,8 @@ export class OnlineRun {
   act: number;
   /** Turns since the last confirmed batch, and what goes with them. */
   private turns: LoggedTurn[] = [];
+  /** Every turn logged this run, confirmed or not: the prefix an offer seed's turnsHash names. */
+  private offerTurns: LoggedTurn[] = [];
   private events: { kind: RunEventKind; tick: number; data?: Record<string, unknown> }[] = [];
   private log: { header?: unknown; tail?: Command[] } = {};
   /** The LOOT FILTER's decisions on uniques, set items and runewords since the last confirmed batch (judged, HOR-8711). */
@@ -631,7 +633,23 @@ export class OnlineRun {
     this.hid = null;
     this.before = null;
     const all = this.marks.length ? [...this.marks.splice(0), ...commands] : commands;
-    this.turns.push(all.length ? { intent, commands: [...all] } : { intent });
+    const turn = all.length ? { intent, commands: [...all] } : { intent };
+    this.turns.push(turn);
+    this.offerTurns.push(turn);
+  }
+
+  /**
+   * Asks the server for an offer seed at the run's current turn count (the prefix hash the replay validates). Null when
+   * the run is over or no /ws-game client answers; the caller rolls from its own seeded stream then.
+   */
+  async requestOfferSeed(): Promise<number | null> {
+    if (this.over) return null;
+    try {
+      const hash = await turnsHashOf(this.offerTurns);
+      return await requestWsOfferSeed({ runId: this.ticket.run, tick: this.offerTurns.length, turnsHash: hash });
+    } catch {
+      return null;
+    }
   }
 
   /**
