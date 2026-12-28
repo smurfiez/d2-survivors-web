@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>D2 Survivors welcome card — 1200x630</title>
+<link rel="stylesheet" href="base.css">
+<style>
+  html, body { width: 1200px; height: 630px; }
+  .scene { width: 1200px; height: 630px; }
+  .content {
+    position: relative;
+    z-index: 2;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-top: 128px;
+  }
+  .d2-mark { height: 52px; filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.7)); }
+  .gem {
+    width: 8px;
+    height: 8px;
+    margin: 3px 0 4px;
+    background: linear-gradient(135deg, #ffe6aa, #d6a84e);
+    transform: rotate(45deg);
+    box-shadow: 0 0 8px rgba(214, 168, 78, 0.5);
+  }
+  .wordmark {
+    height: 88px;
+    filter: drop-shadow(0 3px 10px rgba(0, 0, 0, 0.65)) drop-shadow(0 0 24px rgba(255, 90, 31, 0.18));
+  }
+  .tagline {
+    margin-top: 46px;
+    font-size: 38px;
+    line-height: 1.15;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
+  }
+  .subline {
+    margin-top: 14px;
+    font-size: 22px;
+    color: #cdbb9c;
+    letter-spacing: 0.02em;
+    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8);
+  }
+  .footer {
+    margin-top: 30px;
+    font-size: 20px;
+    color: #c79a52;
+    letter-spacing: 0.14em;
+    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9);
+  }
+</style>
+</head>
+<body>
+  <div class="scene">
+    <svg style="position:absolute;left:0;top:0" width="1200" height="630" viewBox="0 0 1200 630" aria-hidden="true">
+      <defs>
+        <linearGradient id="archOuter" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#8f6533"/>
+          <stop offset="0.55" stop-color="#5c3c1a"/>
+          <stop offset="1" stop-color="#2c1b0b"/>
+        </linearGradient>
+      </defs>
+      <path d="M365 630 L365 305 Q365 118 600 28 Q835 118 835 305 L835 630" fill="none" stroke="url(#archOuter)" stroke-width="6"/>
+      <path d="M381 630 L381 308 Q381 134 600 48 Q819 134 819 308 L819 630" fill="none" stroke="#d6a84e" stroke-opacity="0.5" stroke-width="2"/>
+    </svg>
+    <div class="ember" style="left:226px;top:150px;width:7px;height:7px;opacity:.8"></div>
+    <div class="ember" style="left:322px;top:300px;width:4px;height:4px;opacity:.6"></div>
+    <div class="ember" style="left:906px;top:186px;width:6px;height:6px;opacity:.8"></div>
+    <div class="ember" style="left:972px;top:356px;width:4px;height:4px;opacity:.6"></div>
+    <div class="ember" style="left:846px;top:74px;width:3px;height:3px;opacity:.6"></div>
+    <div class="ember" style="left:1066px;top:264px;width:3px;height:3px;opacity:.55"></div>
+    <div class="grain"></div>
+    <div class="content">
+      <img class="d2-mark" src="../assets/d2.png" alt="">
+      <div class="gem"></div>
+      <img class="wordmark" src="../assets/wordmark.png" alt="D2 Survivors">
+      <div class="tagline">Play D2 Survivors in your browser</div>
+      <div class="subline">Free · Bring your own Diablo II or D2R files · Desktop, phone and tablet</div>
+      <div class="footer">d2s.smurfiez.com · r/diablo2survivors</div>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>D2 Survivors mobile banner — 1600x480</title>
+<link rel="stylesheet" href="base.css">
+<style>
+  html, body { width: 1600px; height: 480px; }
+  .scene { width: 1600px; height: 480px; }
+  .content {
+    position: relative;
+    z-index: 2;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  .d2-mark { height: 48px; filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.7)); }
+  .gem {
+    width: 8px;
+    height: 8px;
+    margin: 3px 0 3px;
+    background: linear-gradient(135deg, #ffe6aa, #d6a84e);
+    transform: rotate(45deg);
+    box-shadow: 0 0 8px rgba(214, 168, 78, 0.5);
+  }
+  .wordmark {
+    height: 96px;
+    filter: drop-shadow(0 3px 10px rgba(0, 0, 0, 0.65)) drop-shadow(0 0 22px rgba(255, 90, 31, 0.18));
+  }
+  .tagline {
+    margin-top: 14px;
+    font-size: 38px;
+    line-height: 1.1;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
+  }
+  .url {
+    margin-top: 10px;
+    font-size: 26px;
+    text-shadow: 0 1px 10px rgba(0, 0, 0, 0.9);
+  }
+</style>
+</head>
+<body>
+  <div class="scene">
+    <svg style="position:absolute;left:0;top:0" width="1600" height="480" viewBox="0 0 1600 480" aria-hidden="true">
+      <defs>
+        <linearGradient id="archOuter" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#8f6533"/>
+          <stop offset="0.55" stop-color="#5c3c1a"/>
+          <stop offset="1" stop-color="#2c1b0b"/>
+        </linearGradient>
+      </defs>
+      <path d="M565 480 L565 238 Q565 98 800 18 Q1035 98 1035 238 L1035 480" fill="none" stroke="url(#archOuter)" stroke-width="5"/>
+      <path d="M579 480 L579 241 Q579 112 800 36 Q1021 112 1021 241 L1021 480" fill="none" stroke="#d6a84e" stroke-opacity="0.5" stroke-width="2"/>
+    </svg>
+    <div class="ember" style="left:452px;top:112px;width:6px;height:6px;opacity:.8"></div>
+    <div class="ember" style="left:530px;top:232px;width:4px;height:4px;opacity:.65"></div>
+    <div class="ember" style="left:1092px;top:142px;width:5px;height:5px;opacity:.8"></div>
+    <div class="ember" style="left:1146px;top:276px;width:4px;height:4px;opacity:.6"></div>
+    <div class="ember" style="left:1004px;top:64px;width:3px;height:3px;opacity:.6"></div>
+    <div class="grain"></div>
+    <div class="content">
+      <img class="d2-mark" src="../assets/d2.png" alt="">
+      <div class="gem"></div>
+      <img class="wordmark" src="../assets/wordmark.png" alt="D2 Survivors">
+      <div class="tagline">Play in your browser</div>
+      <div class="url">d2s.smurfiez.com</div>
+    </div>
+  </div>
+</body>
+</html>

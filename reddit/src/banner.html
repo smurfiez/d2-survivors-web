@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>D2 Survivors banner — 1920x384</title>
+<link rel="stylesheet" href="base.css">
+<style>
+  html, body { width: 1920px; height: 384px; }
+  .scene { width: 1920px; height: 384px; }
+  .content {
+    position: relative;
+    z-index: 2;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding-top: 4px;
+  }
+  .eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    font-size: 15px;
+    letter-spacing: 0.42em;
+    text-indent: 0.42em;
+    color: #c79a52;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8);
+  }
+  .eyebrow .rule {
+    width: 46px;
+    height: 1px;
+    background: linear-gradient(90deg, rgba(168, 122, 44, 0), #a87a2c);
+  }
+  .eyebrow .rule.r { background: linear-gradient(90deg, #a87a2c, rgba(168, 122, 44, 0)); }
+  .d2-mark { height: 36px; filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.7)); }
+  .gem {
+    width: 7px;
+    height: 7px;
+    margin: 3px 0 2px;
+    background: linear-gradient(135deg, #ffe6aa, #d6a84e);
+    transform: rotate(45deg);
+    box-shadow: 0 0 8px rgba(214, 168, 78, 0.5);
+  }
+  .wordmark {
+    height: 78px;
+    filter: drop-shadow(0 3px 10px rgba(0, 0, 0, 0.65)) drop-shadow(0 0 22px rgba(255, 90, 31, 0.18));
+  }
+  .tagline {
+    margin-top: 11px;
+    font-size: 33px;
+    line-height: 1.1;
+    letter-spacing: 0.01em;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
+  }
+  .url {
+    margin-top: 7px;
+    font-size: 22px;
+    text-shadow: 0 1px 10px rgba(0, 0, 0, 0.9);
+  }
+</style>
+</head>
+<body>
+  <div class="scene">
+    <svg style="position:absolute;left:0;top:0" width="1920" height="384" viewBox="0 0 1920 384" aria-hidden="true">
+      <defs>
+        <linearGradient id="archOuter" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#8f6533"/>
+          <stop offset="0.55" stop-color="#5c3c1a"/>
+          <stop offset="1" stop-color="#2c1b0b"/>
+        </linearGradient>
+      </defs>
+      <path d="M745 384 L745 190 Q745 78 960 14 Q1175 78 1175 190 L1175 384" fill="none" stroke="url(#archOuter)" stroke-width="5"/>
+      <path d="M757 384 L757 193 Q757 91 960 30 Q1163 91 1163 193 L1163 384" fill="none" stroke="#d6a84e" stroke-opacity="0.5" stroke-width="2"/>
+    </svg>
+    <div class="ember" style="left:648px;top:96px;width:6px;height:6px;opacity:.85"></div>
+    <div class="ember" style="left:716px;top:188px;width:4px;height:4px;opacity:.7"></div>
+    <div class="ember" style="left:1236px;top:120px;width:5px;height:5px;opacity:.8"></div>
+    <div class="ember" style="left:1290px;top:222px;width:3px;height:3px;opacity:.65"></div>
+    <div class="ember" style="left:600px;top:260px;width:4px;height:4px;opacity:.6"></div>
+    <div class="ember" style="left:1356px;top:286px;width:4px;height:4px;opacity:.55"></div>
+    <div class="ember" style="left:1188px;top:66px;width:3px;height:3px;opacity:.6"></div>
+    <div class="ember" style="left:884px;top:52px;width:3px;height:3px;opacity:.6"></div>
+    <div class="grain"></div>
+    <div class="content">
+      <div class="eyebrow"><span class="rule"></span>Browser Port<span class="rule r"></span></div>
+      <img class="d2-mark" src="../assets/d2.png" alt="">
+      <div class="gem"></div>
+      <img class="wordmark" src="../assets/wordmark.png" alt="D2 Survivors">
+      <div class="tagline">Play in your browser from your own Diablo II files</div>
+      <div class="url">d2s.smurfiez.com</div>
+    </div>
+  </div>
+</body>
+</html>
