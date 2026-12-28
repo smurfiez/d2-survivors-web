@@ -25,7 +25,9 @@ only small JSON.
   `screens-*.js` and `Game-*.js`: the **PLAY ON MOBILE** title-menu button opens
   `/shim/sync.html?mode=send&from=play`; the Help **HELP CHECK RUNS** option is
   removed because replay checks are always on in the browser port; **GAME FILES**
-  links resolve to root `/setup.html` on `location.origin`.
+  links resolve to root `/setup.html` on `location.origin`; the sign-in screen
+  gains **SIGN IN WITH PASSKEY** next to Google and Discord, using the private
+  server's `/auth/passkey/start` flow.
 
 ## Run the dev harness
 

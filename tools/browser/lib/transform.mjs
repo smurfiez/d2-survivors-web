@@ -22,6 +22,7 @@ export const REQUIRED_GAME_PATCHES = Object.freeze([
   "mobile-nav",
   "keep-online-open",
   "hide-online-closing-notice",
+  "passkey-sign-in",
 ]);
 
 const SCREENS_ASSET_RE = /^screens-[A-Za-z0-9_-]+\.js$/;
@@ -76,6 +77,19 @@ const ONLINE_CLOSING_NOTICE_SOURCE =
   "let\\s+([A-Za-z_$][\\w$]*)\\s*=\\s*\\(\\)\\s*=>\\s*([A-Za-z_$][\\w$]*)\\.live\\s*\\|\\|\\s*([A-Za-z_$][\\w$]*)\\(\\)\\s*\\?\\s*\\[\\]\\s*:\\s*\\[\\s*\\{\\s*" +
   "text:\\s*([A-Za-z_$][\\w$]*)\\.soon,\\s*color:\\s*`gold`,\\s*gap:\\s*10\\s*\\},\\s*\\{\\s*" +
   "text:\\s*\\4\\.how,\\s*color:\\s*`grey`,\\s*gap:\\s*4\\s*\\}\\s*\\];";
+
+// The stock sign-in screen only offers Google and Discord. Add a passkey
+// button that goes through the same signInWith provider path and teach the
+// provider-label map about it.
+const PROVIDER_LABELS_SOURCE =
+  "var\\s+([A-Za-z_$][\\w$]*)\\s*=\\s*\\{\\n" +
+  "  google:\\s*`Google`,\\n" +
+  "  discord:\\s*`Discord`\\n" +
+  "\\};";
+
+const PASSKEY_SIGN_IN_BUTTON_SOURCE =
+  "([A-Za-z_$][\\w$]*)\\(`SIGN IN WITH DISCORD`,\\s*\\(\\)\\s*=>\\s*void\\s+([A-Za-z_$][\\w$]*)\\(`discord`\\)\\),\\s*" +
+  "\\1\\(`BACK`,\\s*([A-Za-z_$][\\w$]*)\\)";
 
 const OWN_FILES_SOURCE =
   "^([ \\t]*)ownFiles:\\s*\\(\\)\\s*=>\\s*lang_g\\(\\(\\)\\s*=>\\s*location\\.assign\\(" +
@@ -186,6 +200,28 @@ export function removeOnlineClosingNotice(source) {
 }
 
 /**
+ * Add the SIGN IN WITH PASSKEY option to the sign-in screen and its provider
+ * label to the shared label map.
+ * @param {string} source
+ * @returns {string}
+ */
+export function addPasskeySignIn(source) {
+  let out = replaceExactlyOne(source, PROVIDER_LABELS_SOURCE, "", "addPasskeySignIn", (match, name) => (
+    `var ${name} = {\n` +
+    "  google: `Google`,\n" +
+    "  discord: `Discord`,\n" +
+    "  passkey: `Passkey`\n" +
+    "};"
+  ));
+  out = replaceExactlyOne(out, PASSKEY_SIGN_IN_BUTTON_SOURCE, "", "addPasskeySignIn", (match, factory, signIn, back) => (
+    `${factory}(\`SIGN IN WITH DISCORD\`, () => void ${signIn}(\`discord\`)), ` +
+    `${factory}(\`SIGN IN WITH PASSKEY\`, () => void ${signIn}(\`passkey\`)), ` +
+    `${factory}(\`BACK\`, ${back})`
+  ));
+  return out;
+}
+
+/**
  * Add nav.mobile after ownFiles (expects fixSetupLinks applied first).
  * @param {string} source
  * @returns {string}
@@ -223,6 +259,8 @@ export function transformGameAsset(fileName, source) {
     applied.push("hide-online-closing-notice");
     out = addMobileNav(out);
     applied.push("mobile-nav");
+    out = addPasskeySignIn(out);
+    applied.push("passkey-sign-in");
   }
   if (SAVE_TRANSFER_ASSET_RE.test(fileName)) {
     out = keepOnlineOpen(out);

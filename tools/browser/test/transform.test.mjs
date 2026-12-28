@@ -5,6 +5,7 @@ import path from "node:path";
 import {
   REQUIRED_GAME_PATCHES,
   addMobileNav,
+  addPasskeySignIn,
   addPlayOnMobileButton,
   fixSetupLinks,
   hasRelativeSetupLink,
@@ -40,7 +41,16 @@ const GAME_NOTICE_SRC = [
   "  }];",
 ].join("\n");
 
+const GAME_SIGN_IN_SRC = [
+  "var obj241 = {",
+  "  google: `Google`,",
+  "  discord: `Discord`",
+  "};",
+  "signIn: [fn3339(`SIGN IN WITH GOOGLE`, () => void fn3360(`google`)), fn3339(`SIGN IN WITH DISCORD`, () => void fn3360(`discord`)), fn3339(`BACK`, fn3376)],",
+].join("\n");
+
 const GAME_SRC = [
+  GAME_SIGN_IN_SRC,
   GAME_NOTICE_SRC,
   "ownFiles: () => lang_g(() => location.assign(new URL(`setup.html`, document.baseURI))),",
   "ok: () => lang_g(() => location.assign(new URL(`setup.html?use=hosted`, document.baseURI))),",
@@ -218,6 +228,21 @@ test("hasRelativeSetupLink flags leftover setup links for the build/serve guard"
   assert.equal(hasRelativeSetupLink("new URL(`../icon-512.png`, document.baseURI)"), false);
 });
 
+test("addPasskeySignIn adds the passkey button and provider label", () => {
+  const out = addPasskeySignIn(GAME_SIGN_IN_SRC);
+  assert.ok(out.includes("  discord: `Discord`,\n  passkey: `Passkey`\n};"), out);
+  assert.ok(
+    out.includes(
+      "fn3339(`SIGN IN WITH DISCORD`, () => void fn3360(`discord`)), fn3339(`SIGN IN WITH PASSKEY`, () => void fn3360(`passkey`)), fn3339(`BACK`, fn3376)",
+    ),
+    out,
+  );
+  assert.equal((out.match(/SIGN IN WITH PASSKEY/g) ?? []).length, 1);
+  assert.throws(() => addPasskeySignIn("no sign-in buttons here"), /game build changed/);
+  const missingLabel = "signIn: [fn3339(`SIGN IN WITH DISCORD`, () => void fn3360(`discord`)), fn3339(`BACK`, fn3376)],";
+  assert.throws(() => addPasskeySignIn(missingLabel), /game build changed/);
+});
+
 test("addMobileNav inserts mobile after ownFiles", () => {
   const out = addMobileNav(fixSetupLinks(GAME_SRC));
   assert.ok(
@@ -243,11 +268,12 @@ test("transformGameAsset applies the right patches per asset name (case-sensitiv
   assert.ok(screens.source.includes("new URL(`/setup.html`, location.origin)"));
 
   const game = transformGameAsset("Game-Xyz.js", GAME_SRC);
-  for (const name of ["setup-links", "mobile-nav", "hide-online-closing-notice"]) {
+  for (const name of ["setup-links", "mobile-nav", "hide-online-closing-notice", "passkey-sign-in"]) {
     assert.ok(game.applied.includes(name), `Game applied missing ${name}`);
   }
   assert.ok(game.source.includes("/shim/sync.html?mode=send&from=play"));
   assert.equal(game.source.includes("report_B.soon"), false);
+  assert.ok(game.source.includes("SIGN IN WITH PASSKEY"));
 
   const saveTransfer = transformGameAsset("saveTransfer-Test.js", SAVE_TRANSFER_SRC);
   assert.deepEqual(saveTransfer.applied, ["keep-online-open"]);
@@ -263,7 +289,7 @@ test("transformGameAsset applies the right patches per asset name (case-sensitiv
 test("missingGamePatches lists required patches in order", () => {
   assert.deepEqual(
     missingGamePatches(new Set(["play-on-mobile"])),
-    ["hide-help-check-runs", "setup-links", "mobile-nav", "keep-online-open", "hide-online-closing-notice"],
+    ["hide-help-check-runs", "setup-links", "mobile-nav", "keep-online-open", "hide-online-closing-notice", "passkey-sign-in"],
   );
   assert.deepEqual(missingGamePatches(REQUIRED_GAME_PATCHES), []);
   assert.deepEqual(missingGamePatches([]), [...REQUIRED_GAME_PATCHES]);
@@ -287,8 +313,10 @@ test("real de-minified screens, Game and saveTransfer assets carry the required 
   const saveTransfer = transformGameAsset(saveTransferFile, saveTransferSrc);
 
   assert.deepEqual(screens.applied, ["play-on-mobile", "hide-help-check-runs", "setup-links"]);
-  assert.deepEqual(game.applied, ["setup-links", "hide-online-closing-notice", "mobile-nav"]);
+  assert.deepEqual(game.applied, ["setup-links", "hide-online-closing-notice", "mobile-nav", "passkey-sign-in"]);
   assert.deepEqual(saveTransfer.applied, ["keep-online-open"]);
+  assert.ok(game.source.includes("SIGN IN WITH PASSKEY"));
+  assert.match(game.source, /passkey:\s*`Passkey`/);
   const allApplied = new Set([...screens.applied, ...game.applied, ...saveTransfer.applied]);
   assert.deepEqual(missingGamePatches(allApplied), []);
 
