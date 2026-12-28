@@ -47,9 +47,11 @@ test("sidebar description links play, setup, wiki, leaderboards and credits", ()
     "https://d2survivors.lol",
     "https://discord.gg/QPdAMTSeNu",
     "Original game by framara / Horchata Studio",
+    "https://framara.net/projects/D2Survivors",
   ]) {
     assert.ok(s.includes(needle), `missing ${needle}`);
   }
+  assert.ok(s.includes("Original concept by Framara"), "missing original concept credit");
 });
 
 test("welcome post body structure and placeholder", () => {
@@ -62,6 +64,8 @@ test("welcome post body structure and placeholder", () => {
   const how = b.slice(b.indexOf("## How to play"), b.indexOf("## Links"));
   assert.ok(how.includes("https://d2s.smurfiez.com/play/"));
   assert.ok(!how.includes("d2survivors.lol"), "how-to-play step must point at the fork, not upstream");
+  assert.ok(b.includes("https://framara.net/projects/D2Survivors"), "missing Framara concept link");
+  assert.ok(b.includes("Original concept by Framara"), "missing original concept credit");
 });
 
 test("no insecure http:// links in any copy", () => {

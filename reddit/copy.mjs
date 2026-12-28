@@ -21,10 +21,10 @@ export const COPY = {
     "### Links",
     "- [Play in your browser](https://d2s.smurfiez.com/play/) · [Setup](https://d2s.smurfiez.com/setup)",
     "- [Wiki](https://d2s.smurfiez.com/wiki/) · [Leaderboards](https://d2s.smurfiez.com/leaderboards/) · [Patch notes](https://d2s.smurfiez.com/patch-notes/)",
-    "- [Upstream D2 Survivors](https://d2survivors.lol) · [Discord](https://discord.gg/QPdAMTSeNu)",
+    "- [Original concept by Framara](https://framara.net/projects/D2Survivors) · [Upstream D2 Survivors](https://d2survivors.lol) · [Discord](https://discord.gg/QPdAMTSeNu)",
     "",
     "### Credits",
-    "Original game by framara / Horchata Studio. Browser port by smurfiez. Unofficial fan project — not affiliated with or endorsed by Blizzard Entertainment. Diablo is a trademark of Blizzard Entertainment, Inc.",
+    "Original concept by Framara. Original game by framara / Horchata Studio. Browser port by smurfiez. Unofficial fan project — not affiliated with or endorsed by Blizzard Entertainment. Diablo is a trademark of Blizzard Entertainment, Inc.",
   ].join("\n"),
 
   welcomePost: {
@@ -56,6 +56,7 @@ export const COPY = {
       "- Wiki: https://d2s.smurfiez.com/wiki/",
       "- Leaderboards: https://d2s.smurfiez.com/leaderboards/",
       "- Patch notes: https://d2s.smurfiez.com/patch-notes/",
+      "- Original concept by Framara: https://framara.net/projects/D2Survivors",
       "- Upstream game: https://d2survivors.lol",
       "- Discord: https://discord.gg/QPdAMTSeNu",
       "",
@@ -68,7 +69,7 @@ export const COPY = {
       "",
       "Full rules are in the sidebar. Share your builds, clips, questions, bug reports and feedback — that's what this place is for.",
       "",
-      "*Fan project. Original game by framara / Horchata Studio; browser port by smurfiez. Not affiliated with or endorsed by Blizzard Entertainment. Diablo is a trademark of Blizzard Entertainment, Inc.*",
+      "*Fan project. Original concept by Framara; original game by framara / Horchata Studio; browser port by smurfiez. Not affiliated with or endorsed by Blizzard Entertainment. Diablo is a trademark of Blizzard Entertainment, Inc.*",
     ].join("\n"),
   },
 

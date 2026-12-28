@@ -446,9 +446,14 @@ export async function verifyPost(session) {
   check(
     "welcome post body sections",
     // The rich-text editor normalizes "## X" headings to "# X".
-    ["**Welcome.**", "# How to play", "# Links", "# Rules, in short"].every((s) =>
-      (p.selftext || "").includes(s),
-    ),
+    [
+      "**Welcome.**",
+      "# How to play",
+      "# Links",
+      "# Rules, in short",
+      "Original concept by Framara",
+      "https://framara.net/projects/D2Survivors",
+    ].every((s) => (p.selftext || "").includes(s)),
   );
   if (mediaId) {
     let resolved = null;

@@ -43,6 +43,17 @@ Operator: u/AggressiveMonk (mod)
 | Widget API (`/api/widgets`) | returns 403 for web sessions; widgets added in UI. |
 | Unused stylesheet image `welcomecard` | harmless leftover from the embed test; not referenced by CSS. |
 
+## Addendum: Framara credit and link
+
+Added to the sidebar description and welcome post (links + credits):
+[Original concept by Framara](https://framara.net/projects/D2Survivors) —
+"Original concept by Framara. Original game by framara / Horchata Studio."
+Sidebar applied via `apply.mjs settings`; the welcome post body was updated in
+the rich-text editor (Lexical state) so the inline media node stayed intact
+(listing first line remains `![img](zfq90h0fjcai1)`; detail view keeps the
+signed `preview.redd.it` URL). `verifyPost` now checks both the link and the
+credit phrase in the live post.
+
 ## Verification (final)
 
 `node --test reddit/test/` → 38 pass / 0 fail.
