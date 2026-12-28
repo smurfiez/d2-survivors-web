@@ -35,8 +35,10 @@ export const JOB_VERSION = 1;
  */
 export const SERVED_DEV = /^dev\.[0-9a-f]{12}$/;
 
-/** The build a served name stands for: its R2 key's (`builds/<build>.sim.gz`) and the game's build as it loads ("dev"). */
-export const simulationOf = (served: string) => (SERVED_DEV.test(served) ? 'dev' : served);
+/** The build a served name stands for: its R2 key's (`builds/<build>.sim.gz`) and the game's build as it loads ("dev").
+ *  A fork build id (`<base>-fork.N`) replays the base simulation it was cut from. */
+export const simulationOf = (served: string) =>
+  SERVED_DEV.test(served) ? 'dev' : served.replace(/-fork\.\d+$/, '');
 
 /** An act of the run: its seed (the server's, run_acts) and the header its first batch carried, without the save. */
 export interface JobAct {

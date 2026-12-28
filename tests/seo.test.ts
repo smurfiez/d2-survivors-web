@@ -94,7 +94,7 @@ describe('robots.txt, the sitemap and llms.txt', () => {
   test('llms.txt: the name, the one official URL, the author and contacts, unofficial, free, other hosts are copies', () => {
     const llms = read('public/llms.txt');
     expect(llms.startsWith('# D2 Survivors\n\n> ')).toBe(true);
-    for (const text of ['https://d2survivors.example/', 'your-name', 'https://social.example/your-name', 'https://discord.gg/YOUR-INVITE', 'hello@d2survivors.example', 'not affiliated with', 'free', 'unofficial copy']) {
+    for (const text of ['https://d2survivors.example/', 'your-name', 'https://social.example/your-name', 'https://discord.gg/QPdAMTSeNu', 'hello@d2survivors.example', 'not affiliated with', 'free', 'unofficial copy']) {
       expect(llms).toContain(text);
     }
   });

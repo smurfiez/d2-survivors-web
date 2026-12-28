@@ -43,10 +43,12 @@ export function onlineApi(env: BuildEnv = (import.meta.env ?? {}) as BuildEnv, o
   return open || env.VITE_ONLINE === '1' ? LIVE_API : null;
 }
 
-/** The build every call carries (X-D2S-Build): a release's id (20261107.2), a fork build, else "dev". */
+/** The build every call carries (X-D2S-Build): a release's id (20261107.2) with any fork suffix normalized to its base
+ *  simulation build, else "dev". Replay kits and server verification key on the base build (20261224.1). */
 export function onlineBuild(id: string = runtimeBuildId() ?? BUILD_ID): string {
   const first = id.split(/\s/)[0];
-  return /^\d{8}\.\d{1,4}(?:-fork\.\d+)?$/.test(first) ? first : 'dev';
+  const match = /^(\d{8}\.\d{1,4})(?:-fork\.\d+)?$/.exec(first);
+  return match ? match[1] : 'dev';
 }
 
 /** Whether this is the beta's page at /next/ (a preview on staging's server; never a dev build's or a release's). */

@@ -24,5 +24,5 @@ Diablo, Diablo II, Lord of Destruction and Blizzard Entertainment are trademarks
 
 - Author: your-name ([@your-name on X](https://social.example/your-name), [author.example](https://author.example))
 - Email: hello@d2survivors.example
-- Community, bug reports and ideas: [the D2 Survivors Discord](https://discord.gg/YOUR-INVITE), or REPORT in the game's Esc menu
+- Community, bug reports and ideas: [the D2 Survivors Discord](https://discord.gg/QPdAMTSeNu), or REPORT in the game's Esc menu
 - To report a site that copies or frames the game, or anything else: hello@d2survivors.example

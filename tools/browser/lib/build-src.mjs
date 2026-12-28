@@ -45,12 +45,15 @@ async function loadModule(root, rel) {
   return await import(pathToFileURL(path.join(root, rel)).href);
 }
 
-/** Build id rule from desktop/build.ts: a release's id, else "dev". */
+/** Build id rule from desktop/build.ts: a release's id (a fork id resolves to its base simulation build), else "dev". */
 export function resolveKitBuild(root, explicit, env = process.env) {
+  const baseOf = (named) => {
+    const match = /^(\d{8}\.\d{1,4})(?:-fork\.\d+)?$/.exec(named);
+    return match ? match[1] : "dev";
+  };
   const raw = explicit || env.D2_BUILD_ID;
   if (raw) {
-    const named = String(raw).split(/\s/)[0];
-    return /^\d{8}\.\d{1,4}$/.test(named) ? named : "dev";
+    return baseOf(String(raw).split(/\s/)[0]);
   }
   try {
     const tag = execFileSync("git", ["tag", "--points-at", "HEAD", "--list", "build/*"], {
@@ -64,7 +67,7 @@ export function resolveKitBuild(root, explicit, env = process.env) {
       .at(-1);
     if (tag) {
       const named = tag.slice("build/".length).split(/\s/)[0];
-      if (/^\d{8}\.\d{1,4}$/.test(named)) return named;
+      if (/^\d{8}\.\d{1,4}/.test(named)) return baseOf(named);
     }
   } catch {
     // Not a git checkout: fall through to dev.

@@ -197,6 +197,7 @@ describe('where a replay runs', () => {
     expect(simulationOf(first)).toBe('dev');
     expect(simulationOf('dev')).toBe('dev');
     expect(simulationOf('20261107.2')).toBe('20261107.2');
+    expect(simulationOf('20261107.2-fork.1')).toBe('20261107.2');
     expect(simulationOf('dev.nothex')).toBe('dev.nothex');
   });
 

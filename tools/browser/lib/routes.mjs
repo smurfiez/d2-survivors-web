@@ -78,7 +78,7 @@ export function resolveRoute(pathname, opts) {
     rel = pathname.slice("/lib/".length);
   } else {
     // root-level files of the web tree (favicon, manifest.json, fonts-*, ...)
-    if (!/^\/(favicon[^/]*|icon-[^/]+|apple-touch-icon\.png|manifest\.json|changelog\.json|site\.json|robots\.txt|sitemap\.xml|llms\.txt)$/.test(pathname)
+    if (!/^\/(favicon[^/]*|icon-[^/]+|apple-touch-icon\.png|manifest\.json|changelog\.json|site\.json|robots\.txt|sitemap\.xml|llms\.txt|LICENSE\.txt)$/.test(pathname)
         && !/^\/(fonts-ko|fonts-zh|fonts-zh-tw)\//.test(pathname)) return null;
     rel = pathname.slice(1);
   }

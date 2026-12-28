@@ -285,7 +285,8 @@ describe('runtime API base and build id', () => {
     expect(onlineApi({ DEV: true })).toBe(STAGING_API);
 
     (globalThis as Record<string, unknown>).__d2Build = '20261229.1-fork.1';
-    expect(onlineBuild()).toBe('20261229.1-fork.1');
+    // Online calls and replay jobs key on the base simulation build (20261229.1), not the fork suffix.
+    expect(onlineBuild()).toBe('20261229.1');
     expect(onlineBuild('20261229.2 ·abc1234')).toBe('20261229.2');
     expect(onlineBuild('dev ·abc1234')).toBe('dev');
 
