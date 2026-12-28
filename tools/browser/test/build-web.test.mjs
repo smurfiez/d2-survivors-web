@@ -862,7 +862,7 @@ test("vendored site tree has the official pages, assets, fonts and clean markup"
   assert.ok(home.includes('src="assets/home-ZOO2476P.js"'));
   assert.ok(home.includes('href="wiki/"'));
   assert.ok(home.includes('href="leaderboards/"'));
-  assert.ok(home.includes('href="patch-notes/"'));
+  assert.ok(home.includes('href="patch-notes/?v=2"'));
   const releaseBase = "https://github.com/smurfiez/d2-survivors-web/releases/latest/download";
   for (const asset of [
     "win-x64-D2Survivors-Setup.zip",
