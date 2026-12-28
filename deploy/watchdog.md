@@ -14,7 +14,7 @@ A small service that turns a dead server box back on. In December 2026 the origi
 
 `server/ax42Watchdog.ts` runs on the VPS as `d2s-ax42-watchdog.service`:
 
-- **Every 30 s it makes three checks from outside:** `https://api.d2survivors.example/health`, `https://replay.d2survivors.example/health`, and a connection to the box's ssh port (`WATCHDOG_TARGET_IP`). Each gives up after 10 s.
+- **Every 30 s it makes three checks from outside:** `https://api.d2s.smurfiez.com/health`, `https://replay.d2s.smurfiez.com/health`, and a connection to the box's ssh port (`WATCHDOG_TARGET_IP`). Each gives up after 10 s.
 - **Up means any one answers. Down means all three fail for 5 minutes in a row.** The ssh port stays open through every update, so an update alone can't set it off.
 - **It doesn't judge while the VPS itself is cut off.** It also connects to 1.1.1.1, 8.8.8.8 and 9.9.9.9. If none answers, the problem is on the VPS's side, and it waits.
 - **When the box is down, it calls Robot** (`https://robot-ws.your-server.de`):

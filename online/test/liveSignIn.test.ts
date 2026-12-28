@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { signIn, testServer } from './fakes.ts';
 
-const LIVE = 'https://api.d2survivors.example';
+const LIVE = 'https://api.d2s.smurfiez.com';
 const TOKEN = 's2.aLiveAccount0123456789.1790000000000.liveRandomPart0123456789.0123456789abcdef0123456789abcdef';
 
 /** Live's server as the beta server meets it: its accounts by token, and every call it's asked. */

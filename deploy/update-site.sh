@@ -28,7 +28,7 @@ if found != 1:
 open(sys.argv[4], 'w').write(live.replace(old, new))
 PY
 if cmp -s "$work/live" "$work/new"; then
-  echo "d2survivors.example's block is already current; nothing to do."
+  echo "d2s.smurfiez.com's block is already current; nothing to do."
   exit 0
 fi
 diff -u --label Caddyfile --label Caddyfile.new "$work/live" "$work/new" || true
@@ -49,7 +49,7 @@ cp Caddyfile "$backup"
 cat /tmp/d2survivors.Caddyfile > Caddyfile
 if caddy validate --config Caddyfile --adapter caddyfile >/dev/null 2>&1; then
   systemctl reload caddy
-  echo "Updated d2survivors.example (backup: /etc/caddy/$backup)"
+  echo "Updated d2s.smurfiez.com (backup: /etc/caddy/$backup)"
 else
   cp "$backup" Caddyfile
   echo "Validation failed; Caddyfile restored from $backup" >&2

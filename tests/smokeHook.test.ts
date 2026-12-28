@@ -6,7 +6,7 @@ import { exposesGame } from '../src/game/site.ts';
 
 describe('exposesGame', () => {
   test('a dev build always', () => {
-    expect(exposesGame('https://d2survivors.example/play/', true)).toBe(true);
+    expect(exposesGame('https://d2s.smurfiez.com/play/', true)).toBe(true);
     expect(exposesGame('http://localhost:5173/play/', true)).toBe(true);
   });
 
@@ -29,18 +29,18 @@ describe('exposesGame', () => {
 
   test("never on a player's page, whatever the query", () => {
     for (const href of [
-      'https://d2survivors.example/play/?smoke',
-      'https://d2survivors.example/next/play/?smoke',
-      'https://d2survivors.example/candidate/play/?class=druid&smoke',
-      'https://candidate.d2survivors.example/play/?smoke',
+      'https://d2s.smurfiez.com/play/?smoke',
+      'https://d2s.smurfiez.com/next/play/?smoke',
+      'https://d2s.smurfiez.com/candidate/play/?class=druid&smoke',
+      'https://candidate.d2s.smurfiez.com/play/?smoke',
       'https://d2survivors.pages.dev/play/?smoke',
       // Look-alikes: a name that starts or ends like a local one, user info, a name the player's hosts file could point.
-      'https://localhost.d2survivors.example/play/?smoke',
+      'https://localhost.d2s.smurfiez.com/play/?smoke',
       'https://127.0.0.1.nip.io/play/?smoke',
-      'https://d2survivors.example.localhost/play/?smoke',
+      'https://d2s.smurfiez.com.localhost/play/?smoke',
       'http://d2survivors.test/play/?smoke',
-      'https://localhost@d2survivors.example/play/?smoke',
-      'https://d2survivors.example/play/?x=http://localhost/&smoke=localhost',
+      'https://localhost@d2s.smurfiez.com/play/?smoke',
+      'https://d2s.smurfiez.com/play/?x=http://localhost/&smoke=localhost',
       'http://[::ffff:127.0.0.1]/play/?smoke',
       // The desktop app (D2S_QUERY=smoke), a saved page, and nothing parseable.
       'app://game/play/index.html?smoke',
@@ -66,8 +66,8 @@ describe('config.ts DEBUG.smoke, read as the page loads', () => {
   }
 
   test('off on the website, /next/ and the desktop app with ?smoke', async () => {
-    expect(await smokeAt('https://d2survivors.example/play/?smoke')).toBe(false);
-    expect(await smokeAt('https://d2survivors.example/next/play/?class=amazon&god&smoke')).toBe(false);
+    expect(await smokeAt('https://d2s.smurfiez.com/play/?smoke')).toBe(false);
+    expect(await smokeAt('https://d2s.smurfiez.com/next/play/?class=amazon&god&smoke')).toBe(false);
     expect(await smokeAt('app://game/play/index.html?smoke')).toBe(false);
   });
 

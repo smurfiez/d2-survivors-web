@@ -42,10 +42,10 @@ describe("the beta app's identity", () => {
     const before = JSON.stringify(builder);
     const beta = betaConfig(builder, BETA_IDENTITY, '20261127.1131');
     expect(JSON.stringify(builder)).toBe(before);
-    expect(beta.appId).toBe('example.d2survivors.desktop.beta');
+    expect(beta.appId).toBe('dev.smurf.d2-survivors.beta');
     expect(beta.productName).toBe('D2 Survivors Beta');
     expect(beta.extraMetadata.productName).toBe('D2 Survivors Beta');
-    expect(beta.publish).toEqual([{ provider: 'generic', url: 'https://d2survivors.example/download/beta/' }]);
+    expect(beta.publish).toEqual([{ provider: 'generic', url: 'https://d2s.smurfiez.com/download/beta/' }]);
     expect(beta.directories.output).toBe('release/beta');
     expect(beta.nsis.artifactName).toBe('D2-Survivors-Beta-20261127.1131-win-${arch}-setup.${ext}');
     expect(beta.nsis.shortcutName).toBe('D2 Survivors Beta');
@@ -150,8 +150,8 @@ async function app(beta: boolean, d2?: string) {
   return { online, started, page, kept, userData, ...mock };
 }
 
-const STAGING = 'https://api-staging.d2survivors.example';
-const LIVE = 'https://api.d2survivors.example';
+const STAGING = 'https://api-staging.d2s.smurfiez.com';
+const LIVE = 'https://api.d2s.smurfiez.com';
 const verify = JSON.stringify({ address: 'a@b.c', code: '123456' });
 
 describe("the beta app and live (desktop/online.ts)", () => {
@@ -190,7 +190,7 @@ describe("the beta app and live (desktop/online.ts)", () => {
       expect(Object.keys(a.kept())).toEqual([STAGING]);
       // Signed in to live for this launch: its read carries live's token.
       await a.page(LIVE, 'GET', '/v1/save/softcore?copy=1');
-      expect(a.fetches.at(-1)!.headers.authorization).toBe('Bearer tok:api.d2survivors.example');
+      expect(a.fetches.at(-1)!.headers.authorization).toBe('Bearer tok:api.d2s.smurfiez.com');
       expect(a.online.signedInAt(LIVE)).toBe(true);
       // SIGN OUT of live as the copy's screens close: gone, the beta's kept.
       await a.page(LIVE, 'POST', '/v1/auth/sign-out', '{}');
@@ -212,10 +212,10 @@ describe("the beta app and live (desktop/online.ts)", () => {
       const entered = await a.page(STAGING, 'POST', '/v1/auth/live', JSON.stringify({ build: '20261125.1', token: 'the page has none' }));
       const sent = a.fetches.at(-1)!;
       expect(sent.url).toBe(`${STAGING}/v1/auth/live`);
-      expect(JSON.parse(sent.body!)).toEqual({ build: '20261125.1', session: 'bearer', token: 'tok:api.d2survivors.example' });
+      expect(JSON.parse(sent.body!)).toEqual({ build: '20261125.1', session: 'bearer', token: 'tok:api.d2s.smurfiez.com' });
       expect(entered.body).not.toContain('tok:');
       expect(Object.keys(a.kept())).toEqual([STAGING]);
-      expect(a.kept()[STAGING]).toBe('tok:api-staging.d2survivors.example');
+      expect(a.kept()[STAGING]).toBe('tok:api-staging.d2s.smurfiez.com');
       // Never to live itself: the beta app may not call it there, and nothing of live's token goes in its body.
       expect((await a.page(LIVE, 'POST', '/v1/auth/live', '{}')).status).toBe(403);
       expect(a.online.bodyToSend('/v1/auth/live', '{}', null, null)).toBe(JSON.stringify({ session: 'bearer', token: '' }));

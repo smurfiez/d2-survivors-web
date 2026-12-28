@@ -1,6 +1,6 @@
 // The online server's load test (HOR-7539; deploy/online.md, "The load test"): thousands of simulated players against
 // STAGING, each a few timers and promises, no browser. Each signs in through the smoke key as its own account
-// (`smoke+load<n>@d2survivors.example`, answered its code), knocks at the door (/v1/place) and waits in its queue as the
+// (`smoke+load<n>@d2s.smurfiez.com`, answered its code), knocks at the door (/v1/place) and waits in its queue as the
 // waiting page does, loads its save, does the camp's actions (Charsi's window rolled), reads the boards, and plays runs
 // as the game sends them: a ticket, a batch of turns every ticket's `every` (60 s, 10 s in Hardcore) with the hero's gains and now and
 // then a boss's fall and the next act, and its end. Its runs carry X-D2S-Load, so their ends ask for no replay.
@@ -33,7 +33,7 @@ const option = (name: string, fallback?: string) => {
   return at >= 0 ? args[at + 1] : fallback;
 };
 const number = (name: string, fallback: number) => Number(option(name, String(fallback)));
-const BASE = (option('--base') ?? 'https://api-staging.d2survivors.example').replace(/\/$/, '');
+const BASE = (option('--base') ?? 'https://api-staging.d2s.smurfiez.com').replace(/\/$/, '');
 const ROOT = join(import.meta.dirname, '..');
 const STATE = option('--state') ?? join(ROOT, '.load', 'online-accounts.json');
 const OUT = option('--out') ?? join(ROOT, '.load');
@@ -143,7 +143,7 @@ interface LoadAccount {
   id: string;
   token: string;
 }
-const addressOf = (n: number) => `smoke+load${n}@d2survivors.example`;
+const addressOf = (n: number) => `smoke+load${n}@d2s.smurfiez.com`;
 /** A display name of letters alone (D2's rule): `Ld` and n in base 26. */
 function nameOf(n: number) {
   let s = '';

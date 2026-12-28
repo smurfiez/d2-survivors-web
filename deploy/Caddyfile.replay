@@ -1,9 +1,9 @@
 # Caddy on the replay box (HOR-7462, deploy/d2s-replay-ax42.service): HTTPS for the replay service, Let's Encrypt's
 # certificate fetched on its own. One site: the replay service on 127.0.0.1:8791 (the candidate's beside it,
-# replay-candidate.d2survivors.example on 8792, retired with the candidate on 19 Dec 2026). Its DNS
+# replay-candidate.d2s.smurfiez.com on 8792, retired with the candidate on 19 Dec 2026). Its DNS
 # record is DNS-only (Cloudflare's proxy cuts a request at 100 s, and a replay can run longer). Bodies up to 64 MB (a
 # long run's job), the answer flushed as it comes, no access log.
-replay.d2survivors.example {
+replay.d2s.smurfiez.com {
 	request_body {
 		max_size 64MB
 	}

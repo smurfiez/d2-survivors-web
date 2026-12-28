@@ -1,5 +1,5 @@
 // node tools/site/serve.ts [port] (HOR-8691): the plain website's local preview, dist-site/ (tools/site/build.ts) at
-// http://127.0.0.1:<port>/ (5190 by default). Live's boards answer d2survivors.example's origin alone, so the leaderboard's
+// http://127.0.0.1:<port>/ (5190 by default). Live's boards answer d2s.smurfiez.com's origin alone, so the leaderboard's
 // calls (/v1/lb/...) and the download feeds (/download/...) are passed on to the live servers, read-only: GET alone.
 // For looking at a build before the owner deploys it; never a server for players.
 import { createReadStream, existsSync, statSync } from 'node:fs';
@@ -13,7 +13,7 @@ const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.c
 
 createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', 'http://localhost');
-  const upstream = url.pathname.startsWith('/v1/lb/') ? `https://api.d2survivors.example${url.pathname}${url.search}` : url.pathname.startsWith('/download/') ? `https://d2survivors.example${url.pathname}` : null;
+  const upstream = url.pathname.startsWith('/v1/lb/') ? `https://api.d2s.smurfiez.com${url.pathname}${url.search}` : url.pathname.startsWith('/download/') ? `https://d2s.smurfiez.com${url.pathname}` : null;
   if (upstream) {
     if (req.method !== 'GET' || (url.pathname.startsWith('/download/') && !url.pathname.endsWith('.yml'))) {
       res.writeHead(405).end();

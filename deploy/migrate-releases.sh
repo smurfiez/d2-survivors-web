@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Once (HOR-512): moves the server from one dist/ folder updated in place to the releases layout deploy.sh and
 # rollback.sh work in (deploy/release-remote.sh). The live dist/ becomes releases/<its build>, hard-linked (instant, no
-# space), and dist a link to it, which Caddy serves as before: its root stays /home/deploy/d2survivors.example/dist. The
+# space), and dist a link to it, which Caddy serves as before: its root stays /home/deploy/d2s.smurfiez.com/dist. The
 # old folder stays as dist.pre-releases until it's removed by hand.
 #   deploy/migrate-releases.sh --dry-run [build]   the steps, changing nothing
 #   deploy/migrate-releases.sh [build]             the migration; the build is read from the live bundle if not given
@@ -10,8 +10,8 @@ cd "$(dirname "$0")/.."
 source .env.deploy
 : "${D2_DEPLOY_HOST:?set in .env.deploy}" "${D2_DEPLOY_KEY:?set in .env.deploy}" "${D2_DEPLOY_DIR:?set in .env.deploy}"
 case "$D2_DEPLOY_DIR" in
-  */d2survivors.example/dist) ;;
-  *) echo "Refusing: $D2_DEPLOY_DIR (expected .../d2survivors.example/dist)" >&2; exit 1 ;;
+  */d2s.smurfiez.com/dist) ;;
+  *) echo "Refusing: $D2_DEPLOY_DIR (expected .../d2s.smurfiez.com/dist)" >&2; exit 1 ;;
 esac
 site=$(dirname "$D2_DEPLOY_DIR")
 

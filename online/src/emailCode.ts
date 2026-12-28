@@ -37,7 +37,7 @@ export function pastShutCall(request: Request, env: Env) {
   return smokeCall(request, env) || (smokeEnv(env) && !!env.SMOKE_KEY && !!key && sameText(key, env.SMOKE_KEY));
 }
 
-/** The load test's accounts (HOR-7539): SMOKE_ADDRESS with a `+load<n>` tag, `smoke+load17@d2survivors.example`. */
+/** The load test's accounts (HOR-7539): SMOKE_ADDRESS with a `+load<n>` tag, `smoke+load17@d2s.smurfiez.com`. */
 const LOAD_TAG = /^\+load\d{1,6}$/;
 
 /**

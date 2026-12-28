@@ -20,7 +20,7 @@ import './setup.css';
 
 const api = (window as unknown as { d2desktop: DesktopApi }).d2desktop;
 
-const INTRO = 'D2 Survivors plays with the art and sound of your own Diablo II and Lord of Destruction, or Diablo II: Resurrected. It copies them once, into its own folder on this computer. Nothing is sent anywhere; it only asks d2survivors.example for newer builds.';
+const INTRO = 'D2 Survivors plays with the art and sound of your own Diablo II and Lord of Destruction, or Diablo II: Resurrected. It copies them once, into its own folder on this computer. Nothing is sent anywhere; it only asks d2s.smurfiez.com for newer builds.';
 /** What a D2R install gives that a classic one doesn't (HOR-494): its own sounds and music, remastered. */
 const RESURRECTED = 'Sounds and music from Diablo II: Resurrected.';
 /** Where to look on Linux (HOR-1602), where the folder dialog hides dot folders until Ctrl+H. */

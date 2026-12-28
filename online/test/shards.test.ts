@@ -42,7 +42,7 @@ function sharded() {
   let now = Date.UTC(2026, 10, 25, 12, 0, 0);
   const call = async (k: number, method: string, path: string, body?: unknown, headers: Record<string, string> = {}) =>
     handle(
-      new Request(`https://api-staging.d2survivors.example${path}`, {
+      new Request(`https://api-staging.d2s.smurfiez.com${path}`, {
         method,
         headers: { 'x-d2s-build': '20261107.1', 'cf-connecting-ip': '203.0.113.7', ...(body !== undefined && { 'content-type': 'application/json' }), ...headers },
         body: body === undefined ? undefined : JSON.stringify(body),

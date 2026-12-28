@@ -38,7 +38,7 @@ async function configAt(href: string, dev: boolean): Promise<Config> {
 
 /** DEBUG's knobs (smoke is HOR-8105's own rule) beside every knob off, a page's with no query. */
 async function knobs(href: string, dev: boolean) {
-  const off = (await configAt('https://d2survivors.example/play/', false)).DEBUG as Record<string, unknown>;
+  const off = (await configAt('https://d2s.smurfiez.com/play/', false)).DEBUG as Record<string, unknown>;
   const config = await configAt(href, dev);
   const keys = Object.keys(off).filter((key) => key !== 'smoke');
   return { config, debug: config.DEBUG as Record<string, unknown>, off, keys };
@@ -46,7 +46,7 @@ async function knobs(href: string, dev: boolean) {
 
 describe('honoursKnobs', () => {
   test('a dev build anywhere', () => {
-    for (const href of ['https://d2survivors.example/play/?god', 'app://game/play/index.html?god', 'http://localhost:5173/play/?god']) expect(honoursKnobs(href, true), href).toBe(true);
+    for (const href of ['https://d2s.smurfiez.com/play/?god', 'app://game/play/index.html?god', 'http://localhost:5173/play/?god']) expect(honoursKnobs(href, true), href).toBe(true);
   });
 
   test("a release's build on a page this machine serves: the smoke gate's, the harness's, the replay service's", () => {
@@ -56,16 +56,16 @@ describe('honoursKnobs', () => {
 
   test("never a release's or a preview's build on a player's page, whatever the address", () => {
     for (const href of [
-      'https://d2survivors.example/play/?speed=8&god',
-      'https://d2survivors.example/next/play/?god&t=1450',
-      'https://d2survivors.example/candidate/play/?terror=40',
-      'https://candidate.d2survivors.example/play/?god',
+      'https://d2s.smurfiez.com/play/?speed=8&god',
+      'https://d2s.smurfiez.com/next/play/?god&t=1450',
+      'https://d2s.smurfiez.com/candidate/play/?terror=40',
+      'https://candidate.d2s.smurfiez.com/play/?god',
       'https://d2survivors.pages.dev/play/?god',
-      'https://localhost.d2survivors.example/play/?god',
+      'https://localhost.d2s.smurfiez.com/play/?god',
       'https://127.0.0.1.nip.io/play/?god',
-      'https://d2survivors.example.localhost/play/?god',
+      'https://d2s.smurfiez.com.localhost/play/?god',
       'http://d2survivors.test/play/?god',
-      'https://localhost@d2survivors.example/play/?god',
+      'https://localhost@d2s.smurfiez.com/play/?god',
       'http://[::ffff:127.0.0.1]/play/?god',
       // The desktop app (D2S_QUERY), a saved page, nothing parseable.
       'app://game/play/index.html?class=sorceress&god',
@@ -86,10 +86,10 @@ describe('config.ts DEBUG, as the page loads', () => {
 
   test("a release's build ignores each knob on the website, the beta at /next/, a candidate's page and the desktop app", async () => {
     for (const href of [
-      `https://d2survivors.example/play/?${EVERY}`,
-      `https://d2survivors.example/next/play/?${EVERY}`,
-      `https://d2survivors.example/candidate/play/?${EVERY}`,
-      `https://d2survivors.example/play/?${FINALE}`,
+      `https://d2s.smurfiez.com/play/?${EVERY}`,
+      `https://d2s.smurfiez.com/next/play/?${EVERY}`,
+      `https://d2s.smurfiez.com/candidate/play/?${EVERY}`,
+      `https://d2s.smurfiez.com/play/?${FINALE}`,
       `app://game/play/index.html?${EVERY}`,
     ]) {
       const { config, debug, off, keys } = await knobs(href, false);
@@ -102,7 +102,7 @@ describe('config.ts DEBUG, as the page loads', () => {
   });
 
   test('a dev build keeps every knob, on any page', async () => {
-    for (const href of [`http://localhost:5173/play/?${EVERY}`, `https://d2survivors.example/play/?${EVERY}`]) {
+    for (const href of [`http://localhost:5173/play/?${EVERY}`, `https://d2s.smurfiez.com/play/?${EVERY}`]) {
       const { config, debug, off, keys } = await knobs(href, true);
       expect(config.KNOBS_READ).toBe(true);
       for (const key of keys.filter((k) => k !== 'finale')) expect(debug[key], `${key} at ${href}`).not.toEqual(off[key]);

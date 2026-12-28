@@ -15,7 +15,7 @@ import { amazonRun } from './leaderboardFixture.ts';
 import { fresh, storeKind, STORES } from './leaderboardStores.ts';
 
 const T0 = Date.parse('2026-10-25T00:00:00Z');
-const config = { origins: ['https://d2survivors.example'], acceptDev: false };
+const config = { origins: ['https://d2s.smurfiez.com'], acceptDev: false };
 
 function body(text: string): AsyncIterable<Uint8Array> {
   return (async function* () {

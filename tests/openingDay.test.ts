@@ -50,7 +50,7 @@ describe("PLAY ONLINE's switch", () => {
 describe("the boards' switch", () => {
   /** Every site.json the release doc has the owner write on the server, as JSON. */
   const written = () =>
-    [...read('docs/release.md').matchAll(/echo '(\{[^']*\})' > \/home\/deploy\/d2survivors\.example\/site\.json/g)].map((m) => m[1].replaceAll('\\"', '"'));
+    [...read('docs/release.md').matchAll(/echo '(\{[^']*\})' > \/home\/deploy\/d2s\.smurfiez\.com\/site\.json/g)].map((m) => m[1].replaceAll('\\"', '"'));
 
   test("each reads the same in the game's reader and the website's boards", () => {
     const files = written();

@@ -1,6 +1,6 @@
 {
   "$schema": "../node_modules/app-builder-lib/scheme.json",
-  "appId": "example.d2survivors.desktop",
+  "appId": "dev.smurf.d2-survivors",
   "productName": "D2 Survivors",
   "copyright": "© 2026 framara. D2 Survivors Community Licence 1.0. Unofficial, non-commercial fan project. Diablo is a trademark of Blizzard Entertainment, Inc.",
   "directories": {
@@ -32,7 +32,7 @@
   "publish": [
     {
       "provider": "generic",
-      "url": "https://d2survivors.example/download/"
+      "url": "https://d2s.smurfiez.com/download/"
     }
   ],
   "toolsets": {

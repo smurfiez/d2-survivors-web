@@ -10,7 +10,7 @@ Wants=network-online.target
 Type=simple
 User=deploy
 Group=deploy
-WorkingDirectory=/home/deploy/d2survivors.example/report
+WorkingDirectory=/home/deploy/d2s.smurfiez.com/report
 # Node 22.18 or later runs the TypeScript as it is.
 ExecStart=/usr/bin/node server/main.js
 # LINEAR_API_KEY=… and nothing else secret: root-owned, mode 600, read by systemd before it drops to deploy. Never in

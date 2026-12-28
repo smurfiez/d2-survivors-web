@@ -380,7 +380,7 @@ describe("the one sign-in's calls (HOR-8709)", () => {
   test("the website's client to live holds its session in memory alone: a bearer token, no cookie, nothing stored, kept across a newer build", async () => {
     const stored: Record<string, string> = {};
     vi.stubGlobal('sessionStorage', { getItem: (k: string) => stored[k] ?? null, setItem: (k: string, v: string) => void (stored[k] = v), removeItem: (k: string) => void delete stored[k] });
-    vi.stubGlobal('location', { hostname: 'd2survivors.example' });
+    vi.stubGlobal('location', { hostname: 'd2s.smurfiez.com' });
     const sent: { url: string; credentials: string; authorization?: string; build: string; body?: string }[] = [];
     vi.stubGlobal('fetch', async (url: string, init: RequestInit & { headers: Record<string, string> }) => {
       sent.push({ url, credentials: String(init.credentials), authorization: init.headers.authorization, build: init.headers['x-d2s-build'], body: init.body as string | undefined });
@@ -389,7 +389,7 @@ describe("the one sign-in's calls (HOR-8709)", () => {
       return new Response(JSON.stringify({ account: ACCOUNT }), { status: 200 });
     });
     try {
-      const live = liveCopyClient('https://api.d2survivors.example');
+      const live = liveCopyClient('https://api.d2s.smurfiez.com');
       expect(live.transport.held!()).toBeNull();
       const verified = await live.verify('a@b.c', '123456');
       // The page never shows the token, and it asked for a bearer one though live is the same site.
@@ -409,7 +409,7 @@ describe("the one sign-in's calls (HOR-8709)", () => {
       await live.signOut();
       expect(live.transport.held!()).toBeNull();
       // The build's own website client is as ever: the cookie, no token held.
-      expect(webTransport('https://api-staging.d2survivors.example', 'dev', 'd2survivors.example', null).held).toBeUndefined();
+      expect(webTransport('https://api-staging.d2s.smurfiez.com', 'dev', 'd2s.smurfiez.com', null).held).toBeUndefined();
     } finally {
       vi.unstubAllGlobals();
     }

@@ -17,7 +17,7 @@ if (g.localStorage === undefined) {
   };
 }
 g.matchMedia ??= () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
-g.location ??= new URL('https://api.d2survivors.example/');
+g.location ??= new URL('https://api.d2s.smurfiez.com/');
 // The world's generator takes a fixed seed as it loads (simRandom.ts, as the harness's): a Worker may draw no random
 // number in its global scope, and every draw an action makes comes from its own seed anyway.
 g.__d2sSeed ??= 0;

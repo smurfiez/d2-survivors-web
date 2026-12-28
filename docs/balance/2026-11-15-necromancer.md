@@ -5,7 +5,7 @@ HOR-8038. On batch/next the Necromancer predicted about 973 kills a minute in li
 ## How it was measured
 
 - **The live heroes:** the four deepest live Necromancers (`live-heroes.ts --pick --deep 4 --api`, one a player), each at her best tier (T249-335) and ×1.35 (T336-452), 2 seeds, 99 Resurrects, her mercenary and Cain's gifts, on livecode (origin/main's own `src` and harness, `--root` a worktree of it, as HOR-8025 played it), before (batch/next) and after (this branch). All four play the same archetype: Corpse Explosion with Revive (Corpse Explosion 49-72% of their live damage, Revive 16-37%).
-- **The beta's:** the beta's boards hold no Necromancer (`--pick --deep 4 --api https://api-staging.d2survivors.example/v1/lb`: 33 heroes, none of his class), so there was none to play.
+- **The beta's:** the beta's boards hold no Necromancer (`--pick --deep 4 --api https://api-staging.d2s.smurfiez.com/v1/lb`: 33 heroes, none of his class), so there was none to play.
 - **The archetypes:** the ladder's three Necromancer builds (`tools/balance/ladder.ts`: Bone, Poison Nova, Summoner) on his fixed Terror hero in the ladder's kit (`depth.ts`), at tiers 30, 60 and 100, 2 seeds, before and after, and each again without Corpse Explosion (`--variant noCorpseExplosion`, new here). The Amazon's two builds beside them, before, as the unchanged reference.
 - **The read:** a class's predicted live speed is its heroes' live kills a minute times the geometric mean of each hero's kills on the code over the same hero's on livecode ([working.md](../working.md#class-balance)). `hero-damage.ts` for each skill's damage, batch/next against main. D2 1.14d's numbers from skills.txt (blizzhackers/d2data 1.14d) and its code read through D2MOO.
 

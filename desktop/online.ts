@@ -32,9 +32,9 @@ import { devToolsAllowed } from './devTools.ts';
 import { IDENTITY, type AppIdentity } from './identity.ts';
 
 /** Live's server. */
-export const LIVE_SERVER = 'https://api.d2survivors.example';
+export const LIVE_SERVER = 'https://api.d2s.smurfiez.com';
 /** The servers the page may call: staging's and live's (src/game/online/config.ts), or a local one for testing. */
-const SERVERS = ['https://api-staging.d2survivors.example', LIVE_SERVER];
+const SERVERS = ['https://api-staging.d2s.smurfiez.com', LIVE_SERVER];
 /**
  * The paths the page may call: the API's, and the online boards' (HOR-7091), whose run ids hold capitals and whose
  * reads carry a query (?class=, ?mode=hc, ?name=, the name percent-encoded).

@@ -59,7 +59,7 @@ How work gets from a ticket to players (HOR-512). The aim is to move fast while 
 | **Smoke gate** | `node tools/smoke.ts --dist dist`. It plays the built site, the very files that ship: the player journey through the camp from returning players' saves, then every class, in the desktop layout (see below). | Every deploy and every preview. `deploy/deploy.sh` runs it and refuses to deploy if it fails. |
 | **Modes gate** | `node tools/replay/modesGate.ts staging` (or `candidate`), [below](#the-server-and-the-apps-go-live-together-1-dec) rule 2: one run of each mode on the held server running the release's build, loot on, each accepted and its loot kept. | Every release that changes the online server, before online opens. No person plays the modes. |
 | **Balance check** | `npm run balance:check` (HOR-2673, below): every class from the same fixed heroes on fixed seeds, in Node, and every build in the arena, each set against the live build's numbers. FAIL only on what's broken; what moved is listed. About 7 minutes on the Mac. | Before every release, on the batch. After the deploy, its numbers become the baseline. |
-| **Playtest** | The user plays the batch's preview at `d2survivors.example/next/`. | Once per batch, before the batch goes to main. |
+| **Playtest** | The user plays the batch's preview at `d2s.smurfiez.com/next/`. | Once per batch, before the batch goes to main. |
 
 Agents decide within the bands. A ticket's target bands are its spec: tune to them and finish. Bring back only design choices that are the user's to make, or anything that reverses a user decision. Don't stop to ask about tuning. The matrix and the pacing check play in Node by default (HOR-515), so they take no browser slot: run as many workers as the machine has cores. Only `--browser`, the parity check's Chrome half and the smoke gate need a headless browser, two at a time on a laptop at most.
 
@@ -197,11 +197,11 @@ The site's pages are built by Vite (`vite.config.ts` `pages`, HOR-730), all but 
 
 ### Search engines, LLMs and copies (HOR-1121)
 
-Other sites already frame the game's `/play/` beside their own ads. The site says, everywhere a crawler or an LLM reads it, that d2survivors.example is the original:
+Other sites already frame the game's `/play/` beside their own ads. The site says, everywhere a crawler or an LLM reads it, that d2s.smurfiez.com is the original:
 
-- **The pages' tags:** `<!--site:seo-->` in the landing, the game, the FAQ, privacy, legal and leaderboards pages becomes the canonical link to the page's https://d2survivors.example/ URL, Open Graph and Twitter's card (the D2S icon, never a screenshot), and on the landing and the game the JSON-LD (WebSite, VideoGame, the author, free, the unofficial-fan-project notice). `src/landing/seo.ts` writes them at build time; the desktop app's build leaves them out.
+- **The pages' tags:** `<!--site:seo-->` in the landing, the game, the FAQ, privacy, legal and leaderboards pages becomes the canonical link to the page's https://d2s.smurfiez.com/ URL, Open Graph and Twitter's card (the D2S icon, never a screenshot), and on the landing and the game the JSON-LD (WebSite, VideoGame, the author, free, the unofficial-fan-project notice). `src/landing/seo.ts` writes them at build time; the desktop app's build leaves them out.
 - **At the root:** `public/robots.txt` (the pages open; `/next/`, `/candidate/`, `/d2/`, `/import/`, the installers and `/api/` closed), `public/sitemap.xml` and `public/llms.txt` (llmstxt.org: what the game is, the one official URL, the author and contacts, and that other hosts are copies).
-- **In the game:** on another host, or framed by another site's page, the title and the main menu add one quiet line under the notice, "The official game is at d2survivors.example" (`src/game/official.ts`). On d2survivors.example, `/next/`, the desktop app and a development host it says nothing; `?elsewhere` on a development host shows it.
+- **In the game:** on another host, or framed by another site's page, the title and the main menu add one quiet line under the notice, "The official game is at d2s.smurfiez.com" (`src/game/official.ts`). On d2s.smurfiez.com, `/next/`, the desktop app and a development host it says nothing; `?elsewhere` on a development host shows it.
 - **Indexing:** the site is open to search engines since 19 October (the user's call, lifting the 13 October noindex). Only Caddy's `@noindex` (`deploy/Caddyfile.d2survivors`) still sends `X-Robots-Tag: noindex` for `/next/`, `/d2/` and `/import/`, and `@noindexcandidate` for `/candidate/`, the release pipeline's private beta (HOR-7872: `deploy.sh --preview --to candidate`, a `/next/`-like build whose pages call the candidate's server, its storage its own, `preview.json` saying `"to": "candidate"`; Caddy's `/candidate/` block mirrors `/next/`'s). To take the whole site out of the index again, that header goes back into the site's main `header { }` block, for every path, and `deploy/update-site.sh` puts it live.
 - **Framing:** Caddy sends `Content-Security-Policy: frame-ancestors 'self'` and `X-Frame-Options: SAMEORIGIN` on every page (19 October), so no other site shows the game inside its own; the framing clones get an empty frame. A site to allow goes beside `'self'`. Like every Caddy change, it goes live through `deploy/update-site.sh`.
 
@@ -296,7 +296,7 @@ Retired with the old leaderboard service (19 Dec 2026, [deploy/leaderboard.md](.
 The server keeps each build whole, and the served root is a link to the live one:
 
 ```
-/home/deploy/d2survivors.example/
+/home/deploy/d2s.smurfiez.com/
   dist -> releases/20261017.15     Caddy's root (unchanged): a symlink
   releases/20261017.11/ … 20261017.15/   the newest five builds (and the live one, if it's older), each whole: page,
                                    assets, download/
@@ -354,20 +354,20 @@ The server first needs to move from one `dist/` folder updated in place to the l
 2. `deploy/migrate-releases.sh --dry-run`. It prints the layout and the steps, reads the live build from the bundle, and changes nothing.
 3. `deploy/migrate-releases.sh`, or `deploy/migrate-releases.sh 20261017.14` to name the build.
    - The live `dist/` becomes `releases/<build>`, hard-linked: instant, and no extra space.
-   - `dist` becomes a link to it. Caddy's root, `/home/deploy/d2survivors.example/dist`, doesn't change, and Caddy follows the link.
+   - `dist` becomes a link to it. Caddy's root, `/home/deploy/d2s.smurfiez.com/dist`, doesn't change, and Caddy follows the link.
    - The site goes missing only between two renames run back to back.
 4. Check the site loads, then run `deploy/rollback.sh --list`.
 5. Turn on the preview's route:
    - `deploy/update-site.sh --dry-run <rev>` shows the diff. `<rev>` is the commit whose `deploy/Caddyfile.d2survivors` is live: main before the HOR-512 merge.
    - Then `deploy/update-site.sh <rev>` applies it. It swaps only this site's block, then validates, reloads, and restores on failure.
 6. Run the first deploy (`./deploy/deploy.sh`), then `deploy/rollback.sh`, then `deploy/rollback.sh <the new build>`. This tests a deploy and a rollback end to end.
-7. A day later, delete the old folder with `rm -rf /home/deploy/d2survivors.example/dist.pre-releases`.
+7. A day later, delete the old folder with `rm -rf /home/deploy/d2s.smurfiez.com/dist.pre-releases`.
 
 Until the migration, `deploy/deploy.sh --dry-run` still works, but a real deploy stops and asks for the migration.
 
 ## The preview at /next/
 
-`./deploy/deploy.sh --preview` builds the current branch for `d2survivors.example/next/` and publishes it there. It's for a batch's playtest.
+`./deploy/deploy.sh --preview` builds the current branch for `d2s.smurfiez.com/next/` and publishes it there. It's for a batch's playtest.
 
 - **Its pages:** the landing at `/next/` and the game at `/next/play/`, as on the live site. A save sends `/next/` on to `/next/play/` too; `/next/?home` shows its landing.
 - **Base path:** the preview is built with Vite's base set to `/next/` and labelled `preview/<branch>-<commit>`. The game's build label reads "Build preview <branch>" and its commit. It gets no `build/…` tag and isn't in the changelog.
@@ -405,16 +405,16 @@ The same file holds the boards' switch. With an online server, the website's lea
 
 ```bash
 source .env.deploy
-ssh -i "$D2_DEPLOY_KEY" "$D2_DEPLOY_HOST" "echo '{ \"hostedFiles\": false, \"boards\": \"online\" }' > /home/deploy/d2survivors.example/site.json"
+ssh -i "$D2_DEPLOY_KEY" "$D2_DEPLOY_HOST" "echo '{ \"hostedFiles\": false, \"boards\": \"online\" }' > /home/deploy/d2s.smurfiez.com/site.json"
 ```
 
 Back to the old boards:
 
 ```bash
-ssh -i "$D2_DEPLOY_KEY" "$D2_DEPLOY_HOST" "echo '{ \"hostedFiles\": false }' > /home/deploy/d2survivors.example/site.json"
+ssh -i "$D2_DEPLOY_KEY" "$D2_DEPLOY_HOST" "echo '{ \"hostedFiles\": false }' > /home/deploy/d2s.smurfiez.com/site.json"
 ```
 
-Pages opened from then on follow it; a page already open keeps what it read until it's reloaded. `curl -s https://d2survivors.example/site.json` shows what's live.
+Pages opened from then on follow it; a page already open keeps what it read until it's reloaded. `curl -s https://d2s.smurfiez.com/site.json` shows what's live.
 
 ## Opening day
 
@@ -436,23 +436,23 @@ Opening day was 21 Nov (below); the steps here are its record. **The rehearsal**
 **The day:**
 
 3. **The opening commit:** `ONLINE_OPEN = true` in `src/game/online/opening.ts`, with the release's changelog fragment for players (offline play unchanged; online new and from zero; offline heroes never move online; the old boards retired; with Korean) and the wiki's pages it changes; and HOR-7092's opening-date tool, given the opening day's date, dates the privacy and legal pages, whose "Last updated" says [OPENING DAY] / [개장일] until then (`tests/openingDay.test.ts` fails while the switch is on and either still does).
-4. **The release,** as any ([Make a release](start-here/make-a-release.md)): the three installers built from the opening commit, then `deploy/deploy.sh`. With the switch on it refuses until `https://api.d2survivors.example/health` answers as live, asks you to type `open` (the first time: the live site's `build.json` doesn't say `"online":true` yet), refuses a `VITE_ONLINE` in its environment and a `build.json` that doesn't say what the switch says, and after the tag puts the build's simulation and sim pack into live's buckets before the site goes live ([The online server's simulations](#the-online-servers-simulations)). PLAY ONLINE then shows, and says the shut line until step 5.
+4. **The release,** as any ([Make a release](start-here/make-a-release.md)): the three installers built from the opening commit, then `deploy/deploy.sh`. With the switch on it refuses until `https://api.d2s.smurfiez.com/health` answers as live, asks you to type `open` (the first time: the live site's `build.json` doesn't say `"online":true` yet), refuses a `VITE_ONLINE` in its environment and a `build.json` that doesn't say what the switch says, and after the tag puts the build's simulation and sim pack into live's buckets before the site goes live ([The online server's simulations](#the-online-servers-simulations)). PLAY ONLINE then shows, and says the shut line until step 5.
 5. **Online opens:**
    ```bash
    npm run online:mod -- open --env live --reason "opening day"
    ```
-   Then a sign-in with a real email to `hello@d2survivors.example`, a run, and the account deleted.
+   Then a sign-in with a real email to `hello@d2s.smurfiez.com`, a run, and the account deleted.
 6. **The boards** on the website, by the file in [The hosted-files switch](#the-hosted-files-switch):
    ```bash
-   ssh -i "$D2_DEPLOY_KEY" "$D2_DEPLOY_HOST" "echo '{ \"hostedFiles\": false, \"boards\": \"online\" }' > /home/deploy/d2survivors.example/site.json"
+   ssh -i "$D2_DEPLOY_KEY" "$D2_DEPLOY_HOST" "echo '{ \"hostedFiles\": false, \"boards\": \"online\" }' > /home/deploy/d2s.smurfiez.com/site.json"
    ```
-   `https://d2survivors.example/leaderboards/` shows the online boards, empty.
+   `https://d2s.smurfiez.com/leaderboards/` shows the online boards, empty.
 7. **Players told:** the owner's Discord post. **Watched** the first hours: `npm run online:mod -- players --env live`, `replays --env live`, and the online server's alerts (HOR-7538).
 
 **If it goes wrong:** `shut` first (at once, every build), then as needed the boards' file back to `{ "hostedFiles": false }`:
 
 ```bash
-ssh -i "$D2_DEPLOY_KEY" "$D2_DEPLOY_HOST" "echo '{ \"hostedFiles\": false }' > /home/deploy/d2survivors.example/site.json"
+ssh -i "$D2_DEPLOY_KEY" "$D2_DEPLOY_HOST" "echo '{ \"hostedFiles\": false }' > /home/deploy/d2s.smurfiez.com/site.json"
 ```
 
 and the site rolled back (`deploy/rollback.sh`), which the website's players follow; a desktop app that updated keeps PLAY ONLINE and meets the shut line. Fix forward.
@@ -478,12 +478,12 @@ Two rules for every live release that changes the online server (the owner, 1 De
 1. **Never a new server with old apps for hours.** The server and the installers go live together: `tools/selfhost/update-live.sh` runs only once the release's apps have passed their smoke on the exact commit that ships, and the installers go live inside the same hold. Since HOR-9080 (the short hold, [live-release.md](../deploy/live-release.md#the-short-hold)) the installers are staged before it (`deploy/live-release.sh --skip-server --stage`: gate 6's upload into `releases/<build>.partial`, gate 2's smoke not played again), and the hold is one command, `update-live.sh --min-build <build> --installers <build>`: the server and `MIN_BUILD` in one restart, the installers' rename, then open, about 5 minutes held. A swap that fails puts the installers, the server and `MIN_BUILD` before back together, then opens. (Before it: `--skip-server --to 2`, `update-live.sh --keep-held`, `--skip-server --from 6` inside the hold, about 30 minutes held on 4 Dec.) If anything stops the upload, the server goes back (`d2s-online:rollback`) or `MIN_BUILD` makes old apps update before the new server opens. A server that computes anything from the app's choices (crafts from the run's picks, item rolls, seeded pools) gives old apps wrong results: on 30 Nov the server went up after gate 2, gate 6's smoke then failed, and for over an hour old apps' crafts came out as other items (a Tiara picked, a Quarterstaff given: HOR-8872).
 2. **One run of each mode before online opens: the modes gate** (HOR-8981; the owner, 2 Dec: "i dont want to rely on me testing, should be the tests suite enough"). While the update holds online, `node tools/replay/modesGate.ts staging` (`npm run release:modes -- staging`) plays one run of each mode on that server running the release's server build, with the release's own game (its build's name: the tag on its commit, or `D2_BUILD_ID`), loot on, past the hold with the smoke key: Terror, Replay Terror, The Siege, Tools of the Trade (its first wave and pick, then left as The Smith comes) and a Hardcore Terror run, each left by SAVE AND EXIT. No person plays them. Each must end as the server accepts it (never refused, sped or silenced at a batch), keep in the hero's save on the server the loot its mode's rules give (loot credited and banked where it drops all run and in Tools of the Trade, The Smith's item where he fell, nothing owed before a Pit tier's boss, by the build's own Pit switch), and be proven where a replay was asked for it. It prints a PASS or FAIL line per mode and a `MODES GATE` line, and exits 1 on any failure: a mode failed keeps online held and the server goes back. Live can't be played while held (the smoke key's pass through the shut is staging's alone: `online/src/env.ts` `smokeEnv`), so the gate plays the beta's staging server on the box, on the same build, before live's window, by hand from the release's checkout with `.env.deploy` loaded (the AX42 move's dry run 3 did). Until 19 Dec 2026 the candidate's update ran it too (HOR-9552). About 20 minutes on staging (the runs' 14 minutes of play in real time, then the replays' verdicts); 30 seconds locally. Its own proof: `tools/replay/check.ts --only modesgate` passes against the server in Node, and with `--server-fault replay-pit` (30 Nov's server, REPLAY TERROR N held to the Pit's no-loot bounds) fails Replay Terror, refused, and passes the rest (`tests/modesGate.test.ts`). The suite's tests check each rule; only a run checks the modes together against the real server: on 1 Dec every Replay Terror run from 20261130.3 apps was refused at its first batch for seven hours (446 runs on 147 accounts, HOR-8883), from one line the tests never reached.
 
-Since 20 Nov (Activision Blizzard's takedown request) `d2survivors.example` answers 404 everywhere but `/download/` (the desktop app's installers and update feed, `desktop/updates.ts`) and `/api/report` (`deploy/Caddyfile.d2survivors`). The online server (`api.d2survivors.example`, on our own box behind Cloudflare's proxy) isn't the website. So a release is the installers alone (the Mac's two, Windows' and Linux's): `deploy/deploy.sh` can't make one, since it uploads the website and then checks its pages, the old leaderboard and `site.json`, which are all gone. **`deploy/downloads.sh`** does it instead, in this order:
+Since 20 Nov (Activision Blizzard's takedown request) `d2s.smurfiez.com` answers 404 everywhere but `/download/` (the desktop app's installers and update feed, `desktop/updates.ts`) and `/api/report` (`deploy/Caddyfile.d2survivors`). The online server (`api.d2s.smurfiez.com`, on our own box behind Cloudflare's proxy) isn't the website. So a release is the installers alone (the Mac's two, Windows' and Linux's): `deploy/deploy.sh` can't make one, since it uploads the website and then checks its pages, the old leaderboard and `site.json`, which are all gone. **`deploy/downloads.sh`** does it instead, in this order:
 
 1. It checks the commit: clean, its changelog folded, and a build tag (`desktop:dist` makes it).
 2. It checks `release/`: the three feeds (`latest-mac.yml`, `latest.yml`, `latest-linux.yml`) name this build, and every file they name is there with the size and sha512 the feed says (`node deploy/feeds.ts check release <build>`). Both `.dmg`s it names, Apple silicon's and Intel's, must be notarized.
 3. It refuses while the full takedown notice is live (`deploy/takedown.sh`).
-4. With `ONLINE_OPEN` on, live's `https://api.d2survivors.example/health` must answer as live. The first release with it asks you to type `open`: it reads that from the build live's feed names, since the site's `build.json` is gone.
+4. With `ONLINE_OPEN` on, live's `https://api.d2s.smurfiez.com/health` must answer as live. The first release with it asks you to type `open`: it reads that from the build live's feed names, since the site's `build.json` is gone.
 5. It runs the smoke gate on the game this commit builds (`npm run build`, `tools/smoke.ts`), the same game the installers carry. `--skip-smoke "why"` is for emergencies only.
 6. With `ONLINE_OPEN` on, it puts the build's simulation and the sim pack into live's buckets (`tools/replay/bundle.ts put live`), so live's replay box proves the first runs.
    The sim pack it puts is this checkout's `public/d2`. The installed apps play on their own extraction, whose data hash can differ: on 21 Nov the Mac's (classic and D2R alike) was `7196fe865935ef00` and every Windows app's `097cff31d28a0ad8`, and live refused their run starts (426 `build_old`, `why: 'no_simulation'`) until each had a pack. Since HOR-4429 it puts the classic one beside a D2R one. The Windows and Linux apps' extractions differ from the Mac's only in hirelings.json's sound names (`.wav` where the Mac's are `.m4a`; the owner's PC, 16 Dec, D2R and classic), and since HOR-9484 the hash leaves those names out (`hashTexts.ts`), as it does a sound mod's missing ones, so they hash as the Mac's and the release's `public/d2` puts every hash the four kinds of app send. Live's server logs the hash it refuses (`[no_simulation] build … data …`, read with `journalctl -u d2s-online` on the box); `D2S_SERVER_D2=<an app's d2 folder> node tools/replay/bundle.ts put live --pack-only` puts an app's own.
@@ -503,13 +503,13 @@ It makes no website upload, `site.json`, wiki check, or old leaderboard check. `
 1. **The opening commit**: `ONLINE_OPEN = true` in `src/game/online/opening.ts`, the players' changelog fragment and the opening date, as [Opening day](#opening-day) step 3 says. Then the checks.
 2. **The fold and the installers** (on the owner's go for the release): `node tools/changelog.ts release --next --commit`, then `npm run desktop:dist`, `npm run desktop:dist:win` and `npm run desktop:dist:linux` from that one commit, into `release/`. The first of them tags the commit with its build.
 3. **The dry run**: `deploy/downloads.sh --dry-run`. It must end "nothing put, uploaded or changed" with no check failed. Its smoke gate takes minutes.
-4. **Live's online server** (the owner's terminal, if it isn't up): deployed shut ([deploy/online.md, Live](../deploy/online.md#live)). `curl -s https://api.d2survivors.example/health` says `"environment":"live"`.
+4. **Live's online server** (the owner's terminal, if it isn't up): deployed shut ([deploy/online.md, Live](../deploy/online.md#live)). `curl -s https://api.d2s.smurfiez.com/health` says `"environment":"live"`.
 5. **The release** (the owner's terminal): `deploy/downloads.sh`. Type `open` when it asks. It ends "the three installers and feeds are live, checked".
 6. **Online opens** (the owner's terminal):
    ```bash
    npm run online:mod -- open --env live --reason "opening day"
    ```
-   Then check it: an installed app updates to the build and shows PLAY ONLINE; a sign-in with a real email to `hello@d2survivors.example`; a run, proven (`npm run online:mod -- replays --env live`); the account deleted.
+   Then check it: an installed app updates to the build and shows PLAY ONLINE; a sign-in with a real email to `hello@d2s.smurfiez.com`; a run, proven (`npm run online:mod -- replays --env live`); the account deleted.
 7. **After**: the branch pushed (the script pushes the tag), and the shipped tickets closed. The wiki's stamp and the skill chart don't apply.
 8. **Players told:** the patch notes in #changelog (step 10 of `deploy/downloads.sh`; on 21 Nov posted by hand after the release, as it then posted nothing), and the owner's own Discord post.
 

@@ -10,7 +10,7 @@ export const REDDIT_URL = 'https://www.reddit.com/r/diablo2survivors/';
 /** Legacy name kept for imports from older desktop code and tests: the site's community link is Reddit now. */
 export const KOFI = REDDIT_URL;
 /** Where to write to us: the privacy and legal pages' contact. */
-export const EMAIL = 'hello@d2survivors.example';
+export const EMAIL = 'hello@d2s.smurfiez.com';
 
 export const SITE_TEXT: Record<Lang, Record<string, string>> = {
   en: {

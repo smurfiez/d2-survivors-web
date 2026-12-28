@@ -40,7 +40,7 @@ The rule stays: nothing of the hero's damage or defense moves with the tier. Thi
 
 ## The live boards (27 Nov, 06:48, online Softcore)
 
-Read from the boards' public API (`api.d2survivors.example/v1/lb`: `tiers`, `stats`, and a few `boards/tier-N` reads), as the website reads them. The Siege session's fuller cut is in the shared notes (`siege-eval-boards.md`).
+Read from the boards' public API (`api.d2s.smurfiez.com/v1/lb`: `tiers`, `stats`, and a few `boards/tier-N` reads), as the website reads them. The Siege session's fuller cut is in the shared notes (`siege-eval-boards.md`).
 
 - **Players by deepest tier:** 2,677 with a tier clear.
 

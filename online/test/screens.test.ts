@@ -544,7 +544,7 @@ describe("HOR-8106: the beta's page minimum, raised by the update and put back b
     expect(log.filter((e) => e.action === 'page-min')).toHaveLength(3);
     // A malformed minimum is refused; the browser may send the page's header.
     expect(await setMin(server, { commit: 'nothex!', at: 1 })).toMatchObject({ status: 400, body: { error: 'bad_page_min' } });
-    const pre = await server.call('OPTIONS', '/v1/save/softcore', { headers: { origin: 'https://d2survivors.example', 'access-control-request-method': 'GET' } });
+    const pre = await server.call('OPTIONS', '/v1/save/softcore', { headers: { origin: 'https://d2s.smurfiez.com', 'access-control-request-method': 'GET' } });
     expect(pre.headers.get('access-control-allow-headers')).toContain('x-d2s-page');
   });
 });

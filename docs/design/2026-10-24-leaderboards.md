@@ -168,7 +168,7 @@ keep every run's detail.
     her stats as the character screen shows them, the flags' reasons in red;
   - at its foot: the player's name and SEND MY RUNS.
 - Desktop, English and Korean. The desktop app reaches the API through its main process,
-  as REPORT does (`desktop/leaderboard.ts`), to `https://d2survivors.example/api/leaderboard/...` only.
+  as REPORT does (`desktop/leaderboard.ts`), to `https://d2s.smurfiez.com/api/leaderboard/...` only.
 
 ## The local setup
 

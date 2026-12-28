@@ -300,7 +300,7 @@ import { oneLine, printable, printableJson } from './printable.ts';
 import { applyPlan, CALL_MS, dryRun, planText, readKeep, readState, SLOW_MS, stateFile, unretireAll, writeState, type Health, type Post } from './online-retire.ts';
 
 const ROOT = resolve(fileURLToPath(import.meta.url), '../..');
-const SERVERS = { staging: 'https://api-staging.d2survivors.example', live: 'https://api.d2survivors.example' } as const;
+const SERVERS = { staging: 'https://api-staging.d2s.smurfiez.com', live: 'https://api.d2s.smurfiez.com' } as const;
 const WRITES: Record<string, string> = {
   'hide-run': '/run/hide',
   'unhide-run': '/run/unhide',

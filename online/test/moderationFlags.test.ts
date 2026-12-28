@@ -33,7 +33,7 @@ function fill(db: DatabaseSync, seed: number, lines = 3000) {
   const random = () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648;
   const pick = <T>(list: readonly T[]) => list[Math.floor(random() * list.length)];
   for (let i = 0; i < 30; i++) db.prepare("INSERT INTO accounts (id, name, created, state) VALUES (?, ?, 0, 'active')").run(`a${i}`, `n${i}`);
-  const kinds: [string, string][] = [...FLAGS.map((f) => ['replays', f] as [string, string]), ['runs', 'speed'], ['replays', 'held'], ['runs', 'gapped'], ['your-name', 'ban'], ['your-name', 'flag'], ['server', 'unpressed']];
+  const kinds: [string, string][] = [...FLAGS.map((f) => ['replays', f] as [string, string]), ['runs', 'speed'], ['replays', 'held'], ['runs', 'gapped'], ['smurfiez', 'ban'], ['smurfiez', 'flag'], ['server', 'unpressed']];
   const line = db.prepare('INSERT INTO moderation (at, actor, action, account, mode, run, reason) VALUES (?, ?, ?, ?, ?, ?, ?)');
   for (let i = 0; i < lines; i++) {
     const [actor, action] = pick(kinds);

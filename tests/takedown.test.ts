@@ -28,7 +28,7 @@ describe('deploy/takedown.sh, read', () => {
   });
 
   test('asks for a typed confirmation before it changes anything, and stops on any other answer', () => {
-    expect(script).toMatch(/phrase='take down d2survivors\.example'/);
+    expect(script).toMatch(/phrase='take down d2s\.smurfiez\.com'/);
     // An end of input (Ctrl-D) is no answer, and refused the same.
     expect(script).toMatch(/read -r -p "Type \\"\$phrase\\" to go on: " typed \|\| typed=\n\s+if \[ "\$typed" != "\$phrase" \]; then\n\s+echo "Not confirmed: nothing changed" >&2\n\s+exit 1/);
     expect(at('read -r -p "Type')).toBeLessThan(at('step "1.'));
@@ -54,7 +54,7 @@ describe('deploy/takedown.sh, read', () => {
 
   test("takes deploy.sh's lock and touches only this site's folder; no tag, push, changelog or announcement", () => {
     expect(script).toMatch(/lock="\$\(git rev-parse --git-common-dir\)\/deploy\.lock"/);
-    expect(script).toMatch(/\*\/d2survivors\.example\/dist\) ;;\n\s+\*\) echo "Refusing to take down/);
+    expect(script).toMatch(/\*\/d2s\.smurfiez\.com\/dist\) ;;\n\s+\*\) echo "Refusing to take down/);
     expect(script).not.toMatch(/git (push|tag)|build-id\.ts|changelog\.ts|announce\.ts|desktop:dist/);
     // The Cloudflare token reaches curl on stdin, never in a command line or the output.
     expect(script).toMatch(/printf 'header = "Authorization: Bearer %s"\\n' "\$D2_CF_TOKEN" \| curl -s -K -/);
@@ -65,7 +65,7 @@ describe('deploy/takedown.sh, read', () => {
 describe('the notice page', () => {
   test('stands alone: no script, no other file, kept out of search, in English and Korean', () => {
     expect(notice).not.toMatch(/<script|<link|<img|src=/i);
-    expect([...notice.matchAll(/href="([^"]+)"/g)].map((m) => m[1])).toEqual(['mailto:hello@d2survivors.example', 'mailto:hello@d2survivors.example']);
+    expect([...notice.matchAll(/href="([^"]+)"/g)].map((m) => m[1])).toEqual(['mailto:hello@d2s.smurfiez.com', 'mailto:hello@d2s.smurfiez.com']);
     expect(notice).toMatch(/<meta name="robots" content="noindex" \/>/);
     expect(notice).toMatch(/<section lang="en">[\s\S]*has been taken down[\s\S]*<section lang="ko">[\s\S]*서비스 중단/);
   });
@@ -89,7 +89,7 @@ describe('deploy/takedown.sh --dry-run', () => {
     writeFileSync(join(bin, tool), `#!/bin/sh\necho "${tool} $*" >> '${calls}'\nexit 1\n`);
     chmodSync(join(bin, tool), 0o755);
   }
-  const ENV = 'D2_DEPLOY_HOST=root@203.0.113.7\nD2_DEPLOY_KEY=/keys/example\nD2_DEPLOY_DIR=/home/deploy/d2survivors.example/dist\n';
+  const ENV = 'D2_DEPLOY_HOST=root@203.0.113.7\nD2_DEPLOY_KEY=/keys/example\nD2_DEPLOY_DIR=/home/deploy/d2s.smurfiez.com/dist\n';
 
   /** The dry run with `env` as its .env.deploy (none when null): its output, or throws with what it said. */
   function dryRun(env: string | null) {
@@ -109,15 +109,15 @@ describe('deploy/takedown.sh --dry-run', () => {
 
   test('prints every step against the server in .env.deploy, and connects to nothing', () => {
     const out = dryRun(ENV);
-    expect(out).toContain('would ask: Type "take down d2survivors.example" to go on');
+    expect(out).toContain('would ask: Type "take down d2s.smurfiez.com" to go on');
     for (const page of ['index.html', 'play/index.html', 'play/setup.html', 'faq/index.html', 'privacy/index.html', 'legal/index.html', 'leaderboards/index.html', 'wiki/index.html', 'download/index.html']) {
       expect(out).toContain(`would stage: deploy/takedown/index.html as takedown/${page}\n`);
     }
-    expect(out).toContain("would: ssh -i /keys/example -o BatchMode=yes root@203.0.113.7 mkdir -p '/home/deploy/d2survivors.example/takedown'");
-    expect(out).toMatch(/would: rsync -rlpz --checksum --delete .* root@203\.0\.113\.7:\/home\/deploy\/d2survivors\.example\/takedown\//);
-    expect(out).toContain("would: ssh -i /keys/example -o BatchMode=yes root@203.0.113.7 bash -s -- '/home/deploy/d2survivors.example' takedown < deploy/release-remote.sh");
+    expect(out).toContain("would: ssh -i /keys/example -o BatchMode=yes root@203.0.113.7 mkdir -p '/home/deploy/d2s.smurfiez.com/takedown'");
+    expect(out).toMatch(/would: rsync -rlpz --checksum --delete .* root@203\.0\.113\.7:\/home\/deploy\/d2s\.smurfiez\.com\/takedown\//);
+    expect(out).toContain("would: ssh -i /keys/example -o BatchMode=yes root@203.0.113.7 bash -s -- '/home/deploy/d2s.smurfiez.com' takedown < deploy/release-remote.sh");
     expect(out).toContain('would ask: purge by hand');
-    expect(out).toMatch(/would check: \/, \/play\/, \/faq\/, \/legal\/, \/wiki\/ and \/download\/ at https:\/\/d2survivors\.example show the notice/);
+    expect(out).toMatch(/would check: \/, \/play\/, \/faq\/, \/legal\/, \/wiki\/ and \/download\/ at https:\/\/d2s\.smurfiez\.com show the notice/);
     expect(out).toContain('the skill chart, if you published one');
     expect(out.trim().endsWith('Dry run: nothing connected to, uploaded or changed')).toBe(true);
     // The run previews stopped and disabled on the server (the old leaderboard's service is retired, 19 Dec 2026).
@@ -138,12 +138,12 @@ describe('deploy/takedown.sh --dry-run', () => {
   test('without .env.deploy it shows placeholders', () => {
     const out = dryRun(null);
     expect(out).toContain('(No .env.deploy here: the server is shown as placeholders.)');
-    expect(out).toContain("would: ssh -i <ssh key> -o BatchMode=yes <user@host> bash -s -- '/home/deploy/d2survivors.example' takedown < deploy/release-remote.sh");
+    expect(out).toContain("would: ssh -i <ssh key> -o BatchMode=yes <user@host> bash -s -- '/home/deploy/d2s.smurfiez.com' takedown < deploy/release-remote.sh");
     expect(existsSync(calls)).toBe(false);
   });
 
   test("refuses a folder that isn't the site's, even in a dry run", () => {
-    expect(() => dryRun(ENV.replace('/home/deploy/d2survivors.example/dist', '/home/deploy/other.site/dist'))).toThrow(/Refusing to take down \/home\/deploy\/other\.site\/dist/);
+    expect(() => dryRun(ENV.replace('/home/deploy/d2s.smurfiez.com/dist', '/home/deploy/other.site/dist'))).toThrow(/Refusing to take down \/home\/deploy\/other\.site\/dist/);
     expect(existsSync(calls)).toBe(false);
   });
 });

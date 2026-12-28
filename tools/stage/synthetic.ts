@@ -67,7 +67,7 @@ export class Synthetic {
   /** Signed in through the smoke key as `smoke+<tag><n>@`, with a name. */
   async signIn() {
     // The load test's addresses (emailCode.ts smokeAddress: smoke+load<n>@), each tag a range of its own.
-    const address = `smoke+load${870_000 + TAGS.indexOf(this.tag) * 1000 + this.n}@d2survivors.example`;
+    const address = `smoke+load${870_000 + TAGS.indexOf(this.tag) * 1000 + this.n}@d2s.smurfiez.com`;
     const asked = await this.call('POST', '/v1/auth/email/code', { address, turnstile: 'smoke' }, { 'x-d2s-smoke': this.smokeKey });
     if (asked.status !== 202) throw new Error(`no code for ${address}: ${asked.status} ${JSON.stringify(asked.body).slice(0, 200)}`);
     const signed = await this.call('POST', '/v1/auth/email/verify', { address, code: asked.body.code, attempt: asked.body.attempt, session: 'bearer', name: nameOf(this.tag, this.n) }, { 'x-d2s-smoke': this.smokeKey });

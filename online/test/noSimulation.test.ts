@@ -19,7 +19,7 @@ const { OnlineClient, webTransport } = (await import(paths.api)) as {
 const { OnlineRun } = (await import(paths.run)) as { OnlineRun: { ticket(client: unknown, sync: unknown, ask: Record<string, unknown>): Promise<Record<string, any>> } };
 const { CAMP_OWN_FILES } = (await import(paths.lines)) as { CAMP_OWN_FILES: { title: string; text: string } };
 
-const BASE = 'https://api-staging.d2survivors.example';
+const BASE = 'https://api-staging.d2s.smurfiez.com';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -32,7 +32,7 @@ async function page() {
     const headers = { ...(init.headers as Record<string, string>), authorization: `Bearer ${token}` };
     return server.call(init.method ?? 'GET', url.slice(BASE.length), { headers, ...(typeof init.body === 'string' && { body: JSON.parse(init.body) }) });
   });
-  const client = new OnlineClient(webTransport(BASE, 'dev', 'd2survivors.example'));
+  const client = new OnlineClient(webTransport(BASE, 'dev', 'd2s.smurfiez.com'));
   const loaded = await client.load('softcore');
   const sync = new OnlineSync(client, 'softcore', loaded.body.save, loaded.body.version, { reset: vi.fn(), changed: vi.fn(), trouble: vi.fn() });
   const ticket = (data: string) => OnlineRun.ticket(client, sync, { cls: 'sorceress', kind: 'run', difficulty: 'normal', tier: null, data });

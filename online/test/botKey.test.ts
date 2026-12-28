@@ -9,13 +9,13 @@ const json = async (response: Response | Promise<Response>) => {
   return { status: answer.status, body: (await answer.json()) as Record<string, any> };
 };
 /** A server with what an old env file could still hold: the bot's key and address. */
-const server = (ENVIRONMENT: string) => testServer({ ENVIRONMENT, BOT_KEY: 'test-bot-key', BOT_ADDRESS: 'bot@d2survivors.example' } as unknown as Parameters<typeof testServer>[0]);
+const server = (ENVIRONMENT: string) => testServer({ ENVIRONMENT, BOT_KEY: 'test-bot-key', BOT_ADDRESS: 'bot@d2s.smurfiez.com' } as unknown as Parameters<typeof testServer>[0]);
 
 describe('the retired bot key (X-D2S-Bot)', () => {
   it('signs nobody in: a bot address asked with the key meets Turnstile as any player', async () => {
     for (const environment of ['candidate', 'staging', 'live', 'dev']) {
       const s = server(environment);
-      for (const address of ['bot@d2survivors.example', 'bot+soak1a2b3c@d2survivors.example']) {
+      for (const address of ['bot@d2s.smurfiez.com', 'bot+soak1a2b3c@d2s.smurfiez.com']) {
         const answer = await json(s.call('POST', '/v1/auth/email/code', { body: { address }, headers: { 'x-d2s-bot': 'test-bot-key' } }));
         expect(answer.body.error, `${environment} ${address}`).toBe('turnstile_failed');
       }
@@ -24,7 +24,7 @@ describe('the retired bot key (X-D2S-Bot)', () => {
   });
 
   it('the smoke key means nothing on a server named "candidate": staging\'s alone', async () => {
-    const answer = await json(server('candidate').call('POST', '/v1/auth/email/code', { body: { address: 'smoke@d2survivors.example' }, headers: { 'x-d2s-smoke': 'test-smoke-key' } }));
+    const answer = await json(server('candidate').call('POST', '/v1/auth/email/code', { body: { address: 'smoke@d2s.smurfiez.com' }, headers: { 'x-d2s-smoke': 'test-smoke-key' } }));
     expect(answer.body.error).toBe('turnstile_failed');
   });
 });

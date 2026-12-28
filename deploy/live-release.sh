@@ -151,9 +151,9 @@ cd "$ROOT"
 main_checkout="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
 worktrees=${D2S_WORKTREES:-}
 [ -d "$worktrees" ] || worktrees="$(dirname "$main_checkout")"
-SITE=${D2_SITE_URL:-https://d2survivors.example}
-LIVE_API=${D2S_ONLINE_BASE:-https://api.d2survivors.example}
-[ -z "$rehearse" ] || LIVE_API=${D2S_ONLINE_BASE:-https://api-staging.d2survivors.example}
+SITE=${D2_SITE_URL:-https://d2s.smurfiez.com}
+LIVE_API=${D2S_ONLINE_BASE:-https://api.d2s.smurfiez.com}
+[ -z "$rehearse" ] || LIVE_API=${D2S_ONLINE_BASE:-https://api-staging.d2s.smurfiez.com}
 bold() { printf '\033[1m%s\033[0m\n' "$*"; }
 note() { printf '\033[33mnote: %s\033[0m\n' "$*"; }
 red() { printf '\033[1;31m%s\033[0m\n' "$*" >&2; }

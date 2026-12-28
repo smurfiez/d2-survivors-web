@@ -11,7 +11,7 @@ The Paladin is the class behind. On 6 Dec his 8 deepest live heroes were T419-T1
 
 ## How it was measured
 
-- **Heroes:** each class's deepest live heroes off the public boards (`live-heroes.ts --pick --deep 8 --api --class paladin`; the Sorceresses `--deep 2`). `D2S_LIVE_API=https://api.d2survivors.example/v1/lb`: the tool's default, `d2survivors.example/api/leaderboard`, served older boards that day (its deepest Paladin T990, live's T1320).
+- **Heroes:** each class's deepest live heroes off the public boards (`live-heroes.ts --pick --deep 8 --api --class paladin`; the Sorceresses `--deep 2`). `D2S_LIVE_API=https://api.d2s.smurfiez.com/v1/lb`: the tool's default, `d2s.smurfiez.com/api/leaderboard`, served older boards that day (its deepest Paladin T990, live's T1320).
 - **The Hammerdin:** the deepest Paladin, respecced. Skills Blessed Hammer, Hammer of Zakarum, Holy Bolt and Fist of the Heavens beside his others; Blessed Aim and Meditation for Resist Fire and Holy Fire; 326 points moved from Vitality to Energy. Then the deepest Sorceress's socketed helm, armor and shield in place of his, her 11 Jewels of the Phoenix as Jewels of Grace (the same +40-50% roll, magic). His weapon, rings, amulet, gloves, belt and boots stay his.
 - **The formula read:** each skill's hit on one monster as the character screen reads it (`hero-damage.ts`; a probe for the pool's parts).
 - **Played:** the Zealot and the Hammerdin at T600 and T1320, 2 seeds each, 99 Resurrects, the bot by archetype (`live-heroes.ts --play`), on main (before) and the branch (after).

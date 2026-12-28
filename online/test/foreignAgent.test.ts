@@ -83,7 +83,7 @@ describe("a phone's page by its act header (HOR-9404)", () => {
     expect(ourMacApp(electronAgent('D2SurvivorsBeta', '44.7.1'), null)).toBe(true);
     expect(ourMacApp(electronAgent('D2Survivors', '44.7.1', 'Windows NT 10.0; Win64; x64'), null)).toBe(false);
     expect(ourMacApp(electronAgent('AnotherSurvivors', '45.5.0'), null)).toBe(false);
-    expect(ourMacApp(electronAgent('D2Survivors', '44.7.1'), 'https://d2survivors.example')).toBe(false);
+    expect(ourMacApp(electronAgent('D2Survivors', '44.7.1'), 'https://d2s.smurfiez.com')).toBe(false);
     expect(ourMacApp('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)', null)).toBe(false);
     expect(ourMacApp(null, null)).toBe(false);
     expect(phoneCopy(log('webkit/ios'), true)).toBeNull();

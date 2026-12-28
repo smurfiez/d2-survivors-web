@@ -53,13 +53,13 @@ describe('the privacy and legal pages', () => {
     const ko = half(privacy, 'ko');
     for (const to of ['Cloudflare, Inc.', 'Google LLC', 'Discord Inc.']) expect(ko).toContain(to);
     expect(ko).toMatch(/개인정보 보호책임자:\s*D2 Survivors 운영자/);
-    expect(privacy.slice(privacy.indexOf('개인정보 보호책임자'))).toContain('hello@d2survivors.example');
+    expect(privacy.slice(privacy.indexOf('개인정보 보호책임자'))).toContain('hello@d2s.smurfiez.com');
     expect(half(legal, 'en')).toContain('A moderator can reset one that does to a generic name');
     expect(half(legal, 'ko')).toContain('일반적인 이름으로 초기화');
     expect(half(legal, 'en')).toContain('up to 30 days old');
     expect(half(legal, 'ko')).toContain('최대 30일');
-    expect(half(legal, 'en')).toContain('the law of OPERATOR COUNTRY');
-    expect(half(legal, 'ko')).toContain('OPERATOR COUNTRY의 법');
+    expect(half(legal, 'en')).toContain('the law of Singapore');
+    expect(half(legal, 'ko')).toContain('Singapore의 법');
   });
 
   test('opening day dates both languages, and refuses a page already dated or a day that isn’t one', () => {

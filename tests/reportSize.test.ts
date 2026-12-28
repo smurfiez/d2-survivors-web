@@ -31,7 +31,7 @@ async function serverAnswer(body: string) {
     method: 'POST',
     path: '/api/report',
     address: '203.0.113.9',
-    headers: { contentType: 'application/json', contentLength: String(bytes.length), origin: 'https://d2survivors.example', fetchSite: 'same-origin' },
+    headers: { contentType: 'application/json', contentLength: String(bytes.length), origin: 'https://d2s.smurfiez.com', fetchSite: 'same-origin' },
     body: (async function* () {
       yield bytes;
     })(),

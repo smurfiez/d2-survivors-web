@@ -10,7 +10,7 @@ The transforms match the **compiled/deminified** bundle (`work/deminified/web/as
 TypeScript sources. Line numbers are the pristine upstream baseline
 (`work/upstream-src/`, matching `src/` at the start of the rebase; if other workers
 have already patched `src/`, trust the symbol names over shifted line numbers). Source string quoting/host names may be
-sanitized (e.g. `api.d2survivors.example`, `tips.example`) while the shipped
+sanitized (e.g. `api.d2s.smurfiez.com`, `tips.example`) while the shipped
 bundle uses `api.d2survivors.lol` / `ko-fi.com/framara`; the transform regexes
 are anchored to the shipped literal text, not the sanitized TS literal.
 
@@ -244,7 +244,7 @@ are anchored to the shipped literal text, not the sanitized TS literal.
 - Replaces every `STOCK_API` (`https://api.d2survivors.lol`) with normalized `base` (trailing `/` stripped); throws when 0 matches and target ≠ stock.
 - Call sites: `build-web.mjs:547-550` only when `apiBase` truthy and original source includes `STOCK_API`; increments `rewrittenAssets`; fails at `:563-567` when `apiBase && apiBase !== STOCK_API && rewrittenAssets === 0`. `serve.mjs:117,126-130` validates stock constant exists at startup when `--api-base` differs; `:347-349` rewrites per request.
 - Upstream TS mapping:
-  - `src/game/online/config.ts:9` `STAGING_API` (`api-staging…`), `:10` `LIVE_API` (`https://api.d2survivors.example`, stock host in shipped bundle).
+  - `src/game/online/config.ts:9` `STAGING_API` (`api-staging…`), `:10` `LIVE_API` (`https://api.d2s.smurfiez.com`, stock host in shipped bundle).
   - `onlineApi(env = import.meta.env, open = ONLINE_OPEN)` `config.ts:25-33`:
     - `DEV && MODE === 'warlock'` → null (`:26`)
     - `DEV` → `VITE_ONLINE_API || STAGING_API` (`:27`)
@@ -262,7 +262,7 @@ are anchored to the shipped literal text, not the sanitized TS literal.
   replaced with `` `${globalThis.__d2ApiBase || (globalThis.location?.origin ?? "")}/v1/lb` ``.
 - Applied in `build-web.mjs:622-632` only to copied site JS; throws if count ≠ 1 (not skipped). `serve.mjs` does not call it (dev server serves play/shim, not vendored site pages).
 - Upstream mapping:
-  - Plain website (vendored `tools/browser/site/assets/*`): `src/site/boards.ts:11` `API = hostname === 'd2survivors.example' ? 'https://api.d2survivors.example/v1/lb' : \`${origin ?? ''}/v1/lb\``; compiled into `home-*.js` and `leaderboard-*.js` (worked deminified assets show two matches: e.g. `home-ZOO2476P.js:8` variable `C`, `leaderboard-2MU7KK55.js` variable `Ut`).
+  - Plain website (vendored `tools/browser/site/assets/*`): `src/site/boards.ts:11` `API = hostname === 'd2s.smurfiez.com' ? 'https://api.d2s.smurfiez.com/v1/lb' : \`${origin ?? ''}/v1/lb\``; compiled into `home-*.js` and `leaderboard-*.js` (worked deminified assets show two matches: e.g. `home-ZOO2476P.js:8` variable `C`, `leaderboard-2MU7KK55.js` variable `Ut`).
   - Vite leaderboards page path: `src/landing/lbSource.ts:10` imports `{ LIVE_API, onlineApi }`, `:34-35` `sourceOf = (online, api = onlineApi()) => online ? { base: \`${api ?? LIVE_API}${ONLINE_BASE}\`, online: true } : { base: API_BASE, online: false }`; `ONLINE_BASE`/`API_BASE` from `src/leaderboard/api.ts:9,11`. On the upstream Vite build, `LIVE_API` is embedded and would be rewritten by `rewriteApiBase` if it is the stock literal; on the fork vendored plain site path, `src/site/boards.ts` expression is rewritten by `transformSiteAsset` to read `window.__d2ApiBase`. If porting to build from source, either bake `__d2ApiBase` into `lbSource.ts`/`boards.ts` or keep the site asset transform.
 - Runtime `window.__d2ApiBase` consumers after build:
   - `tools/browser/shim/online.js` (`createOnline` request base comes from `ApiBase` passed by Game/setup; `resolveForkBuild` reads `__d2Build` lines 29-52; `resolveKitId` lines 54-75; headers `x-d2s-build`/`x-d2s-kit` lines 255-280).
@@ -330,7 +330,7 @@ are anchored to the shipped literal text, not the sanitized TS literal.
 - Where framara / licence credit appears (not rewritten by `transform.mjs`):
   - `src/provenance.ts:33` runtime `Origin.notice`: `Home: ${ORIGIN_SITE}. © 2026 framara, D2 Survivors Community Licence 1.0: see LICENSE.txt.`; `PROJECT_MARK` `:9`, `ORIGIN_SITE` `:11`.
   - `tools/provenance/notice.ts:32-43` `markHtml` injects HTML comment `:38` `<!-- D2 Survivors · … · © 2026 framara · D2 Survivors Community Licence 1.0, see LICENSE.txt -->`, `generator` meta `:39`, `d2s-origin` meta `:40`; `provenance` plugin `:47-68` emits `LICENSE.txt` (`:66`) and banners CSS/JS.
-  - `src/landing/siteText.ts:37` en credits (`Made by your-name (@your-name on X)` sanitized; upstream framara), `:66` ko credits; `src/landing/chrome.ts:94-97` footer `site-credits`/`site-legal` lines from `SITE_TEXT`; `src/landing/seo.ts:28-33` author/social placeholders; `src/site/pages.ts:67-68` plain site credits/Community Licence text; `tools/code-notice.ts:8-16` `CODE_NOTICE`/`CODE_BANNER` is the framara notice on plain-site scripts; `LICENSE.txt` first lines are the framara Community Licence notice.
+  - `src/landing/siteText.ts:37` en credits (`Made by smurfiez (@smurfiez on X)` sanitized; upstream framara), `:66` ko credits; `src/landing/chrome.ts:94-97` footer `site-credits`/`site-legal` lines from `SITE_TEXT`; `src/landing/seo.ts:28-33` author/social placeholders; `src/site/pages.ts:67-68` plain site credits/Community Licence text; `tools/code-notice.ts:8-16` `CODE_NOTICE`/`CODE_BANNER` is the framara notice on plain-site scripts; `LICENSE.txt` first lines are the framara Community Licence notice.
   - `src/landing/siteText.ts:38-43` Blizzard disclaimers/legal lines in footer; `src/game/frontend/screens.ts:105-115` `FOOTER`/`COPYRIGHT`.
   - Upstream `index.html` gets head comment/meta from provenance plugin only when built by Vite; fork `tools/browser/site` pages have their own old comments/metas (Horchata/framara mix as listed above). `build-web` does not normalize credits/licence; if fork wants one branding, edit `tools/browser/site` files and/or upstream `siteText`/`site/pages`/`provenance`/`tools/code-notice.ts` in source.
 

@@ -8,7 +8,7 @@
 /** The project's mark, in every build of the game, the website and the desktop app (HOR-9404). A fork can pick its own. */
 export const PROJECT_MARK = 'd2s-community';
 /** The build's home: project.json's domain (tools/project.ts). */
-export const ORIGIN_SITE = 'https://d2survivors.example/';
+export const ORIGIN_SITE = 'https://d2s.smurfiez.com/';
 
 // The release's mark, stamped in by tools/page-stamps.ts pageDefines; '' where a loader defines none (tests, Node).
 declare const __D2S_RELEASE__: string | undefined;

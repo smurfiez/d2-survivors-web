@@ -37,13 +37,13 @@ function body(text: string): AsyncIterable<Uint8Array> {
 function service(draws: number[] = []) {
   const store: RunStore = fresh();
   const logs: string[] = [];
-  const handle = leaderboardHandler({ origins: ['https://d2survivors.example'], acceptDev: false }, { store, now: () => NOW, log: (l) => logs.push(l), checks: new Checks(store.checks), forgeDraw: () => draws.shift() ?? 0 });
+  const handle = leaderboardHandler({ origins: ['https://d2s.smurfiez.com'], acceptDev: false }, { store, now: () => NOW, log: (l) => logs.push(l), checks: new Checks(store.checks), forgeDraw: () => draws.shift() ?? 0 });
   const call = async (item: Item, act: string, v = 2) => {
     const r = await handle({
       method: 'POST',
       url: '/api/leaderboard/forge',
       address: '203.0.113.7',
-      headers: { contentType: 'application/json', origin: 'https://d2survivors.example', fetchSite: 'same-origin' },
+      headers: { contentType: 'application/json', origin: 'https://d2s.smurfiez.com', fetchSite: 'same-origin' },
       body: body(JSON.stringify({ v, player: PLAYER, act, item: packItem(item) })),
     } satisfies LbRequest);
     return readForgeReply(r.status, r.body);

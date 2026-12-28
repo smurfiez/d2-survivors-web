@@ -10,7 +10,7 @@ const forward = /<script>([\s\S]*?)<\/script>/.exec(html)![1];
 
 /** Where the landing's first script sends a visit to `url` with `storage`, or null when it stays. */
 function sentTo(url: string, storage: Record<string, string> = {}) {
-  const at = new URL(url, 'https://d2survivors.example/');
+  const at = new URL(url, 'https://d2s.smurfiez.com/');
   let target: string | null = null;
   const location = { search: at.search, hash: at.hash, replace: (to: string) => (target = to) };
   const localStorage = { getItem: (key: string) => storage[key] ?? null };

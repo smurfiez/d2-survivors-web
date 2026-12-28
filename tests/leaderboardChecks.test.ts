@@ -206,13 +206,13 @@ function service(opts: { start?: number; store?: RunStore } = {}) {
   const checks = new Checks(store.checks);
   const rules = { tables: TABLES };
   let now = opts.start ?? START;
-  const handle = leaderboardHandler({ origins: ['https://d2survivors.example'], acceptDev: false }, { store, now: () => now, log: (l) => logs.push(l), site: () => ({ releases: RELEASES, tables: rules.tables }), checks });
+  const handle = leaderboardHandler({ origins: ['https://d2s.smurfiez.com'], acceptDev: false }, { store, now: () => now, log: (l) => logs.push(l), site: () => ({ releases: RELEASES, tables: rules.tables }), checks });
   const post = async (path: string, payload: unknown, address = '203.0.113.7') => {
     const r = await handle({
       method: 'POST',
       url: `/api/leaderboard${path}`,
       address,
-      headers: { contentType: 'application/json', origin: 'https://d2survivors.example', fetchSite: 'same-origin' },
+      headers: { contentType: 'application/json', origin: 'https://d2s.smurfiez.com', fetchSite: 'same-origin' },
       body: body(JSON.stringify(payload)),
     } satisfies LbRequest);
     return { status: r.status, json: JSON.parse(r.body) as Record<string, unknown> };

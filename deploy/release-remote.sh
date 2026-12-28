@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The site's releases on the server (HOR-512). deploy.sh, rollback.sh and migrate-releases.sh send this script over ssh
 # (ssh host bash -s -- <site> <command> ... < deploy/release-remote.sh), so the server needs nothing new installed;
-# tests/releaseLayout.test.ts runs it on a scratch folder. Under <site> (/home/deploy/d2survivors.example):
+# tests/releaseLayout.test.ts runs it on a scratch folder. Under <site> (/home/deploy/d2s.smurfiez.com):
 #   dist -> releases/20261017.14   what Caddy serves, its root unchanged: a symlink, swapped in one rename, so a deploy
 #                                  or a rollback goes live all at once
 #   releases/<build>/              each deployed build whole: its page, assets, d2/ and download/ (the desktop app's
@@ -48,8 +48,8 @@ command=${2:?command}
 shift 2
 
 case "$site" in
-  */d2survivors.example) ;;
-  *) [ -n "${D2_RELEASES_TEST:-}" ] || { echo "Refusing to work in $site (expected .../d2survivors.example)" >&2; exit 1; } ;;
+  */d2s.smurfiez.com) ;;
+  *) [ -n "${D2_RELEASES_TEST:-}" ] || { echo "Refusing to work in $site (expected .../d2s.smurfiez.com)" >&2; exit 1; } ;;
 esac
 # A rehearsal's scratch site is made by its seed: the 5 Dec rehearsal's first run stopped here, its folder not made yet.
 if [ "$command" = seed ] && [ ! -d "$site" ]; then

@@ -32,7 +32,7 @@ const { OnlineRun } = (await import(paths.run)) as {
   };
 };
 
-const BASE = 'https://api-staging.d2survivors.example';
+const BASE = 'https://api-staging.d2s.smurfiez.com';
 const STILL = { move: { x: 0, y: 0 } };
 
 afterEach(() => {
@@ -69,7 +69,7 @@ async function page() {
     if (stall === 'answer') return hang();
     return answer;
   });
-  const client = new OnlineClient(webTransport(BASE, 'dev', 'd2survivors.example'));
+  const client = new OnlineClient(webTransport(BASE, 'dev', 'd2s.smurfiez.com'));
   const loaded = await client.load('softcore');
   const sync = new OnlineSync(client, 'softcore', loaded.body.save, loaded.body.version, { reset: vi.fn(), changed: vi.fn(), trouble: vi.fn() });
   const ticket = await OnlineRun.ticket(client, sync, { cls: 'sorceress', kind: 'run', difficulty: 'normal', tier: null, data: 'abc123' });

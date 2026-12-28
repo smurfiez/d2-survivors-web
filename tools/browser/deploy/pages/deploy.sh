@@ -90,10 +90,10 @@ cd "$REPO_ROOT"
 
 # api-base and build are deploy-time arguments: the same source tree can be
 # built for a staging or production API origin without editing any source.
-# --no-verify-kit: the source-built kit differs in bytes from kit.lock.json,
-# which describes the live server's locked kit; build-web still injects its kitId.
+# build-src.mjs builds the replay kit from d2-replay, and build-web.mjs verifies
+# it against kit.lock.json before injecting its kitId.
 node tools/browser/lib/build-src.mjs --build "$BUILD_ID"
-node tools/browser/lib/build-web.mjs --api-base "$API_BASE" --build "$BUILD_ID" --no-verify-kit
+node tools/browser/lib/build-web.mjs --api-base "$API_BASE" --build "$BUILD_ID"
 
 # work/build/web is a complete static tree (bundled _headers/_redirects included).
 # The Pages project's production branch is main; name it explicitly so

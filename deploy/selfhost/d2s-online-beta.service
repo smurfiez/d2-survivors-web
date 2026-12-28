@@ -3,7 +3,7 @@
 # (deploy/selfhost/d2s-online.service) from the beta's own image, d2s-online-beta:current, built from batch/next by
 # tools/selfhost/box-beta.sh. Never live's anything: its own container name, state folder (/var/lib/d2s-online-beta),
 # env file (/etc/d2s-online-beta.env: ENVIRONMENT=staging, staging's keys and buckets, BETA_COPY=on), port
-# (127.0.0.1:8810, behind Caddy's api-staging.d2survivors.example, deploy/selfhost/Caddyfile.beta) and image.
+# (127.0.0.1:8810, behind Caddy's api-staging.d2s.smurfiez.com, deploy/selfhost/Caddyfile.beta) and image.
 # Live always wins the CPU: the lowest weight Docker gives (--cpu-shares 2, live's server 8192 and the replays' default
 # 1024), on any vCPU, so it runs on what live leaves idle and gives way within the scheduler's tick. 3 GB at most, one
 # process (--shards 1). Its replays go to its own replay container at the same weight (deploy/d2s-replay-beta.service).

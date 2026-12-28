@@ -464,7 +464,7 @@ export const tooManyRuns = (minutes: number): Popup => ({
 /** A run start the server refused as not the official app's (HOR-9409, online/src/costGuard.ts). */
 export const OFFICIAL_APP_NEEDED: Popup = {
   title: 'GET THE OFFICIAL APP',
-  text: 'Online play needs the official D2 Survivors app. Download it free at d2survivors.example.',
+  text: 'Online play needs the official D2 Survivors app. Download it free at d2s.smurfiez.com.',
   lines: [{ text: 'Your heroes and saves are kept.', color: 'grey' }],
 };
 

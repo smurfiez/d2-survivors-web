@@ -80,7 +80,7 @@ describe("the desktop app's line once a balance release replaced its build", () 
 
   it("reads the site's build.json beside the feed, in the updater's own session, at every look, a build waiting or not", () => {
     expect(updates).toContain('const buildFile = new URL(`../${BUILD_FILE}`, url).href;');
-    expect(new URL('../build.json', 'https://d2survivors.example/download/').href).toBe('https://d2survivors.example/build.json');
+    expect(new URL('../build.json', 'https://d2s.smurfiez.com/download/').href).toBe('https://d2s.smurfiez.com/build.json');
     expect(updates).toContain("session.fromPartition('electron-updater', { cache: false }).fetch(buildFile");
     expect(check.indexOf('void askBalance();')).toBeGreaterThan(0);
     expect(check.indexOf('void askBalance();')).toBeLessThan(check.indexOf('if (ready ||'));

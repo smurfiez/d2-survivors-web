@@ -42,8 +42,8 @@ describe("the desktop app's online calls", () => {
   });
 
   test('only the online servers, or a local one named for testing', () => {
-    expect(allowedServer('https://api-staging.d2survivors.example')).toBe('https://api-staging.d2survivors.example');
-    expect(allowedServer('https://api.d2survivors.example')).toBe('https://api.d2survivors.example');
+    expect(allowedServer('https://api-staging.d2s.smurfiez.com')).toBe('https://api-staging.d2s.smurfiez.com');
+    expect(allowedServer('https://api.d2s.smurfiez.com')).toBe('https://api.d2s.smurfiez.com');
     expect(allowedServer('https://evil.example')).toBeNull();
     expect(allowedServer('http://127.0.0.1:8787', 'http://127.0.0.1:8787')).toBe('http://127.0.0.1:8787');
     expect(allowedServer('http://10.0.0.1:8787', 'http://10.0.0.1:8787')).toBeNull();

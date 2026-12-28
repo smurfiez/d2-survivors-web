@@ -9,7 +9,7 @@
  * On 12 Nov every replay erred on the box (HOR-7804), no clear placed for its build name (HOR-7806), and the box had
  * played a stale simulation for days (HOR-7718): no check played a clear to the board, so players found all three.
  *
- * Its own account: `smoke+load999999@d2survivors.example`, whose code staging answers to the smoke key (the load test's
+ * Its own account: `smoke+load999999@d2s.smurfiez.com`, whose code staging answers to the smoke key (the load test's
  * addresses, emailCode.ts smokeAddress; the load test counts up from 1). Never the smoke's own account, whose made-up runs
  * are refused by design and hide it from the boards. Its hero: the harness's fixed hero who beat Hell's Baal
  * (tools/harness/heroes/<class>-terror.json), put whole by the smoke key's `smoke-save` (staging alone). Its calls carry
@@ -45,10 +45,10 @@ import { json, retried } from './net.ts';
 import { playOnline, smokeSession, type Played } from './onlinePlay.ts';
 
 /** The honest clear's own account (the module's header). */
-export const CLEAR_ADDRESS = 'smoke+load999999@d2survivors.example';
+export const CLEAR_ADDRESS = 'smoke+load999999@d2s.smurfiez.com';
 export const CLEAR_NAME = 'UpdateCheck';
 /** The deep tiers' accounts (gate 5c), one a slot (1 to 4), so the four may play two at a time: each its own hero and chain. */
-export const deepAccount = (slot: number) => ({ address: `smoke+load99999${slot}@d2survivors.example`, name: `UpdateDeep-${'ABCD'[slot - 1] ?? 'A'}` });
+export const deepAccount = (slot: number) => ({ address: `smoke+load99999${slot}@d2s.smurfiez.com`, name: `UpdateDeep-${'ABCD'[slot - 1] ?? 'A'}` });
 /** The beta's build name as a page shows it (vite.config.ts buildLabel with deploy.sh --preview's D2_BUILD_ID). */
 export const BETA_LABEL = /^preview \S+ ·[0-9a-f]{7,40}\+?$/;
 
@@ -390,7 +390,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const root = opt('root', fileURLToPath(new URL('../..', import.meta.url)));
   const { loader } = await import('../harness/headless/boot.ts');
   const l = await loader(root);
-  const base = (process.env.D2S_ONLINE_BASE ?? `https://api-${target}.d2survivors.example`).replace(/\/$/, '');
+  const base = (process.env.D2S_ONLINE_BASE ?? `https://api-${target}.d2s.smurfiez.com`).replace(/\/$/, '');
   const deep = Number(opt('deep', '0'));
   if (opt('deep', '') && (!Number.isInteger(deep) || deep < 1)) {
     console.error('updateClear.ts: --deep takes a tier, a whole number');

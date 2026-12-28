@@ -15,7 +15,7 @@ describe('email-code sign-in', () => {
     expect(await json(asked)).toEqual({ sent: true, expiresIn: 600, attempt: expect.stringMatching(/^[A-Za-z0-9_-]{22}$/) });
     expect(server.sent).toHaveLength(1);
     expect(server.sent[0].to).toBe('player@example.com');
-    expect(server.sent[0].from.email).toBe('sign-in@d2survivors.example');
+    expect(server.sent[0].from.email).toBe('sign-in@d2s.smurfiez.com');
     expect(server.sent[0].text).toContain(server.lastCode());
     expect(server.lastCode()).toMatch(/^\d{6}$/);
 
@@ -145,7 +145,7 @@ describe('email-code sign-in', () => {
 describe('the staging smoke key', () => {
   it('answers the smoke address its code without sending, and skips Turnstile', async () => {
     const server = testServer();
-    const answer = await server.call('POST', '/v1/auth/email/code', { body: { address: 'smoke@d2survivors.example' }, headers: { 'x-d2s-smoke': 'test-smoke-key' } });
+    const answer = await server.call('POST', '/v1/auth/email/code', { body: { address: 'smoke@d2s.smurfiez.com' }, headers: { 'x-d2s-smoke': 'test-smoke-key' } });
     expect(answer.status).toBe(202);
     const body = await json(answer);
     expect(body.sent).toBe(false);
@@ -156,14 +156,14 @@ describe('the staging smoke key', () => {
 
   it('still sends any other address for real', async () => {
     const server = testServer();
-    const answer = await server.call('POST', '/v1/auth/email/code', { body: { address: 'hello@d2survivors.example' }, headers: { 'x-d2s-smoke': 'test-smoke-key' } });
+    const answer = await server.call('POST', '/v1/auth/email/code', { body: { address: 'hello@d2s.smurfiez.com' }, headers: { 'x-d2s-smoke': 'test-smoke-key' } });
     expect(await json(answer)).toEqual({ sent: true, expiresIn: 600, attempt: expect.stringMatching(/^[A-Za-z0-9_-]{22}$/) });
     expect(server.sent).toHaveLength(1);
   });
 
   it("never refuses the smoke's own addresses a code for the address's limits: the update run again within the hour (13 Nov's 429)", async () => {
     const server = testServer();
-    for (const address of ['smoke@d2survivors.example', 'smoke+load999999@d2survivors.example']) {
+    for (const address of ['smoke@d2s.smurfiez.com', 'smoke+load999999@d2s.smurfiez.com']) {
       for (let i = 0; i < 3 * LIMITS.codesPerAddressDay; i++) {
         const answer = await server.call('POST', '/v1/auth/email/code', { body: { address }, headers: { 'x-d2s-smoke': 'test-smoke-key' } });
         expect(answer.status, `${address}, code ${i + 1}`).toBe(202);
@@ -175,9 +175,9 @@ describe('the staging smoke key', () => {
 
   it("keeps every address limit for what is emailed: another address with the key, the smoke's own without it", async () => {
     for (const [address, headers] of [
-      ['hello@d2survivors.example', { 'x-d2s-smoke': 'test-smoke-key' }],
-      ['smoke@d2survivors.example', {}],
-      ['smoke@d2survivors.example', { 'x-d2s-smoke': 'wrong' }],
+      ['hello@d2s.smurfiez.com', { 'x-d2s-smoke': 'test-smoke-key' }],
+      ['smoke@d2s.smurfiez.com', {}],
+      ['smoke@d2s.smurfiez.com', { 'x-d2s-smoke': 'wrong' }],
     ] as const) {
       const fresh = testServer();
       const call = (i: number) => fresh.call('POST', '/v1/auth/email/code', { body: { address, turnstile: 'pass' }, headers, ip: `198.51.100.${i}` });
@@ -189,9 +189,9 @@ describe('the staging smoke key', () => {
     // And on live the smoke key is nothing: smoke@ is a player's address there.
     const live = testServer({ ENVIRONMENT: 'live' });
     for (let i = 0; i < LIMITS.codesPerAddressHour; i++) {
-      expect((await live.call('POST', '/v1/auth/email/code', { body: { address: 'smoke@d2survivors.example', turnstile: 'pass' }, headers: { 'x-d2s-smoke': 'test-smoke-key' }, ip: `198.51.100.${i}` })).status).toBe(202);
+      expect((await live.call('POST', '/v1/auth/email/code', { body: { address: 'smoke@d2s.smurfiez.com', turnstile: 'pass' }, headers: { 'x-d2s-smoke': 'test-smoke-key' }, ip: `198.51.100.${i}` })).status).toBe(202);
     }
-    expect((await live.call('POST', '/v1/auth/email/code', { body: { address: 'smoke@d2survivors.example', turnstile: 'pass' }, headers: { 'x-d2s-smoke': 'test-smoke-key' }, ip: '198.51.100.99' })).status).toBe(429);
+    expect((await live.call('POST', '/v1/auth/email/code', { body: { address: 'smoke@d2s.smurfiez.com', turnstile: 'pass' }, headers: { 'x-d2s-smoke': 'test-smoke-key' }, ip: '198.51.100.99' })).status).toBe(429);
   });
 
   it('means nothing with a wrong key, or anywhere but staging', async () => {
@@ -201,7 +201,7 @@ describe('the staging smoke key', () => {
       [{ SMOKE_KEY: undefined }, 'undefined'],
     ] as const) {
       const server = testServer(overrides);
-      const answer = await server.call('POST', '/v1/auth/email/code', { body: { address: 'smoke@d2survivors.example' }, headers: { 'x-d2s-smoke': key } });
+      const answer = await server.call('POST', '/v1/auth/email/code', { body: { address: 'smoke@d2s.smurfiez.com' }, headers: { 'x-d2s-smoke': key } });
       expect((await json(answer)).error).toBe('turnstile_failed');
     }
   });
@@ -218,7 +218,7 @@ describe('sessions', () => {
     expect(Object.keys(shown.modes)).toEqual(['softcore', 'hardcore']);
     expect(shown.modes.hardcore).toMatchObject({ mode: 'hardcore', account: { id: body.account.id }, save: { version: 0, empty: true } });
 
-    const out = await server.call('POST', '/v1/auth/sign-out', { headers: { cookie, origin: 'https://d2survivors.example' } });
+    const out = await server.call('POST', '/v1/auth/sign-out', { headers: { cookie, origin: 'https://d2s.smurfiez.com' } });
     expect(out.status).toBe(200);
     expect(out.headers.get('set-cookie')).toContain('Max-Age=0');
     expect((await server.call('GET', '/v1/me', { headers: { cookie } })).status).toBe(401);
@@ -306,7 +306,7 @@ describe('sessions', () => {
     expect(renewed).toContain(`Max-Age=${30 * 24 * 3600}`);
     // A sign-out's own cookie wins over the renewal.
     server.advance(2 * 24 * 3600_000);
-    const out = await server.call('POST', '/v1/auth/sign-out', { headers: { cookie, origin: 'https://d2survivors.example' } });
+    const out = await server.call('POST', '/v1/auth/sign-out', { headers: { cookie, origin: 'https://d2s.smurfiez.com' } });
     expect(out.headers.get('set-cookie')).toContain('Max-Age=0');
   });
 
@@ -367,9 +367,9 @@ describe('the API', () => {
 
   it("lets the website's origins call with credentials, and no other", async () => {
     const server = testServer();
-    const ok = await server.call('OPTIONS', '/v1/me', { headers: { origin: 'https://d2survivors.example' } });
+    const ok = await server.call('OPTIONS', '/v1/me', { headers: { origin: 'https://d2s.smurfiez.com' } });
     expect(ok.status).toBe(204);
-    expect(ok.headers.get('access-control-allow-origin')).toBe('https://d2survivors.example');
+    expect(ok.headers.get('access-control-allow-origin')).toBe('https://d2s.smurfiez.com');
     expect(ok.headers.get('access-control-allow-credentials')).toBe('true');
     expect(ok.headers.get('access-control-allow-headers')).toContain('x-d2s-build');
     expect((await server.call('OPTIONS', '/v1/me', { headers: { origin: 'https://evil.example' } })).status).toBe(403);

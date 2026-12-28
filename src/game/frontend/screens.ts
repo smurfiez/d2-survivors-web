@@ -414,7 +414,7 @@ function drawColumn(c: Context, g: CanvasRenderingContext2D, t: number, buttons:
  * saves belong to offline play (the owner's play-test, HOR-7547). Charsi's wares are the campfire's
  * INVENTORY's (her upgrades with the lit hero's gear). In the top right corner, out of the column (the pointer's, not
  * the keys'), D2's small stones: WIKI (HOR-8613: the site's wiki in a new tab, the desktop app's own in a window of its
- * own), WEBSITE (d2survivors.example in a new tab, where the credits, the legal notice and the desktop app's download
+ * own), WEBSITE (d2s.smurfiez.com in a new tab, where the credits, the legal notice and the desktop app's download
  * live), DISCORD (HOR-752) and NEWS (HOR-378), which keeps the corner. The one-line notice
  * (FOOTER) stays under the column. In the desktop app, once a newer build has downloaded (updates.ts), "Build … is
  * ready" shows under SURVIVORS and RESTART TO UPDATE stands under PLAY's stones, above OPTIONS. Nothing else is said

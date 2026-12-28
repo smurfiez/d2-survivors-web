@@ -114,7 +114,7 @@ function service() {
   const store = new FileStore(dir);
   const clock = { now: T0 };
   const handle = leaderboardHandler(
-    { origins: ['https://d2survivors.example'], acceptDev: false },
+    { origins: ['https://d2s.smurfiez.com'], acceptDev: false },
     { store, now: () => clock.now, log: () => {}, site: () => ({ releases: RELEASES, tables: tables as unknown as ItemTables }) },
   );
   const heard: Heard[] = [];
@@ -125,7 +125,7 @@ function service() {
       method: 'POST',
       url: `/api/leaderboard${path}`,
       address: `203.0.113.${++n % 250}`,
-      headers: desktop ? { contentType: 'application/json' } : { contentType: 'application/json', origin: 'https://d2survivors.example', fetchSite: 'same-origin' },
+      headers: desktop ? { contentType: 'application/json' } : { contentType: 'application/json', origin: 'https://d2s.smurfiez.com', fetchSite: 'same-origin' },
       body: (async function* () {
         yield new TextEncoder().encode(text);
       })(),

@@ -7,7 +7,7 @@ const withStack = (error: Error, stack: string | undefined) => Object.assign(err
 
 describe("a worker's error as the page reads it (protocol.ts errorText)", () => {
   test("Firefox's and Safari's stack, frames alone: the error first, the frames after it", () => {
-    const error = withStack(new TypeError('Buffer.alloc is not a function'), 'Y/</d.onmessage@https://d2survivors.example/import/worker.js:1:9573\n');
+    const error = withStack(new TypeError('Buffer.alloc is not a function'), 'Y/</d.onmessage@https://d2s.smurfiez.com/import/worker.js:1:9573\n');
     expect(errorText(error).split('\n')[0]).toBe('TypeError: Buffer.alloc is not a function');
     expect(errorText(error)).toContain('d.onmessage@');
   });

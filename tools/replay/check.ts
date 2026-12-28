@@ -1867,7 +1867,7 @@ if (only.includes('boardtime')) {
   /** A fresh account with `c`'s hero put whole into its save of `mode` (the smoke key's smoke-save, staging's). */
   const account = async (c: string, mode: 'softcore' | 'hardcore', edit?: (save: Record<string, any>) => void) => {
     accounts++;
-    const tok = await smokeSession(base, smokeKey, BUILD_ID, headers(), `smoke+load${920000 + accounts}@d2survivors.example`, `Blue_${letters(accounts)}`);
+    const tok = await smokeSession(base, smokeKey, BUILD_ID, headers(), `smoke+load${920000 + accounts}@d2s.smurfiez.com`, `Blue_${letters(accounts)}`);
     const save = heroOf(c);
     edit?.(save);
     if (mode === 'hardcore') save.mode = 'hc';
@@ -2337,7 +2337,7 @@ if (only.includes('betacopy')) {
   const liveSave = JSON.parse(readFileSync(join(root, 'tools/harness/heroes', `${hero}-terror.json`), 'utf8')).checkpoint as Record<string, any>;
   delete liveSave.mode;
   // The player on live: signed in there, the hero as their live Softcore save.
-  const liveToken = await smokeSession(liveBase, String(liveStandIn!.line.smokeKey), BUILD_ID, headers(), 'smoke@d2survivors.example', 'Deckard');
+  const liveToken = await smokeSession(liveBase, String(liveStandIn!.line.smokeKey), BUILD_ID, headers(), 'smoke@d2s.smurfiez.com', 'Deckard');
   await net(`${liveBase}/v1/save/softcore`, { headers: { 'x-d2s-build': BUILD_ID, authorization: `Bearer ${liveToken}`, ...headers() } });
   await net(`${liveBase}/local/save`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ mode: 'softcore', save: liveSave }) });
   // The game's own clients, each call carrying the check's clock, the session as a bearer token (the desktop app's way).

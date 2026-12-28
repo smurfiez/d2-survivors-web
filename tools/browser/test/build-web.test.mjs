@@ -470,6 +470,53 @@ test("safety assertions reject Ko-fi, /cdn-cgi/, relative setup.html and missing
   const headers = makeFixture(t);
   write(path.join(headers.pages, "_headers"), "# no microphone policy\n/*\n  Permissions-Policy: microphone=()\n");
   assert.throws(() => buildWeb(optionsFor(headers)), /missing Permissions-Policy microphone=\(self\)/);
+
+  const placeholderHtml = makeFixture(t);
+  write(
+    path.join(placeholderHtml.web, "legal/index.html"),
+    '<!doctype html><html><head></head><body>Run by OPERATOR NAME</body></html>\n',
+  );
+  assert.throws(
+    () => buildWeb(optionsFor(placeholderHtml)),
+    /forbidden upstream placeholder OPERATOR NAME in legal\/index\.html/,
+  );
+
+  const placeholderJs = makeFixture(t);
+  write(
+    path.join(placeholderJs.web, "assets/game-AbC123.js"),
+    'export const host = "analytics.example";\n',
+  );
+  assert.throws(
+    () => buildWeb(optionsFor(placeholderJs)),
+    /forbidden upstream placeholder analytics\.example in assets\/game-AbC123\.js/,
+  );
+
+  const placeholderTxt = makeFixture(t);
+  write(
+    path.join(placeholderTxt.web, "llms.txt"),
+    "Home: https://d2survivors.example/\n",
+  );
+  assert.throws(
+    () => buildWeb(optionsFor(placeholderTxt)),
+    /forbidden upstream placeholder d2survivors\.example in llms\.txt/,
+  );
+});
+
+test("shim relative import verification passes on real DEFAULTS.shimDir and rejects broken relative imports", (t) => {
+  const realShim = makeFixture(t);
+  buildWeb(optionsFor(realShim, { shimDir: DEFAULTS.shimDir }));
+  assert.equal(fs.existsSync(path.join(realShim.output, "shim/import-rewrite.js")), true);
+  assert.match(read(realShim.output, "shim/replay.worker.js"), /from "\.\/import-rewrite\.js"/);
+
+  const brokenShim = makeFixture(t);
+  write(
+    path.join(brokenShim.shim, "bad.js"),
+    'import { x } from "../lib/missing.mjs";\nexport { x };\n',
+  );
+  assert.throws(
+    () => buildWeb(optionsFor(brokenShim)),
+    /build-web: broken relative import \.\.\/lib\/missing\.mjs in shim\/bad\.js/,
+  );
 });
 
 test("kit.lock verification is enforced and can be opted out explicitly", (t) => {
@@ -585,6 +632,8 @@ test("deploy assets: Pages headers, deploy script and Linux notes", () => {
   assert.equal(redirectLines.includes("/ /play/ 302"), false);
   assert.ok(redirectLines.includes("/play /play/ 302"));
   assert.ok(redirectLines.includes("/play/setup.html /setup 301"));
+  assert.ok(redirectLines.includes("/patch-notes /wiki/changes/ 301"));
+  assert.ok(redirectLines.includes("/patch-notes/* /wiki/changes/ 301"));
   const releaseBase = "https://github.com/smurfiez/d2-survivors-web/releases/latest/download";
   for (const [legacy, asset] of [
     ["D2-Survivors-Setup-win-x64.exe", "win-x64-D2Survivors-Setup.zip"],
@@ -641,13 +690,15 @@ test("deploy.sh resolves the repo root and invokes build-web and wrangler from i
   assert.equal(res.status, 0, res.stderr);
   const nodeLog = fs.readFileSync(path.join(capture, "node.log"), "utf8").trimEnd().split("\n");
   assert.equal(nodeLog[0], REPO_ROOT);
+  assert.equal(sh.includes("--no-verify-kit"), false);
+  assert.match(sh, /node tools\/browser\/lib\/build-src\.mjs --build "\$BUILD_ID"/);
+  assert.match(sh, /node tools\/browser\/lib\/build-web\.mjs --api-base "\$API_BASE" --build "\$BUILD_ID"/);
   assert.deepEqual(nodeLog.slice(1), [
     "tools/browser/lib/build-web.mjs",
     "--api-base",
     API,
     "--build",
     BUILD,
-    "--no-verify-kit",
   ]);
   const npxLog = fs.readFileSync(path.join(capture, "npx.log"), "utf8").trimEnd().split("\n");
   assert.equal(npxLog[0], REPO_ROOT);

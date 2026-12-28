@@ -16,7 +16,7 @@ export interface Env extends Omit<AlertEnv, 'DB' | 'ENVIRONMENT' | 'EMAIL'>, S3E
   ACCOUNTS: DurableObjectNamespace;
   /** The cap on players online at once and its queue (gate.ts, HOR-7092): one object. Unset, no cap. */
   GATE?: DurableObjectNamespace;
-  /** Cloudflare Email Service, sending from sign-in@d2survivors.example only. */
+  /** Cloudflare Email Service, sending from sign-in@d2s.smurfiez.com only. */
   EMAIL: SendEmail;
   /**
    * D2's item tables for the save actions (tables.ts): staging's private R2 bucket. Unset on live until the owner
@@ -156,7 +156,7 @@ export interface Env extends Omit<AlertEnv, 'DB' | 'ENVIRONMENT' | 'EMAIL'>, S3E
    * Email Service alone, as before. Its account's quota was 200 emails a day (10 Nov).
    */
   RESEND_API_KEY?: string;
-  /** The address Resend sends from, on the domain verified there: sign-in@mail.d2survivors.example where unset. */
+  /** The address Resend sends from, on the domain verified there: sign-in@mail.d2s.smurfiez.com where unset. */
   RESEND_FROM?: string;
   /**
    * Secret: a Linear API key that can create issues (HOR-9453, standing.ts), the owner's, in live's env file. Where set,
@@ -192,7 +192,7 @@ export interface Env extends Omit<AlertEnv, 'DB' | 'ENVIRONMENT' | 'EMAIL'>, S3E
   BETA_COPY?: string;
   /**
    * Live's server, which the beta's one sign-in (HOR-8709, liveSignIn.ts) asks whether it accepts a live session
-   * (`GET /v1/me`): https://api.d2survivors.example where unset; a local stand-in under tools/replay/check.ts. Read only
+   * (`GET /v1/me`): https://api.d2s.smurfiez.com where unset; a local stand-in under tools/replay/check.ts. Read only
    * where betaCopyEnv holds.
    */
   LIVE_API?: string;

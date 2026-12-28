@@ -32,7 +32,7 @@
           </section>
           <section>
             <h2>Who we are</h2>
-            <p>D2 Survivors is run by OPERATOR NAME, in OPERATOR COUNTRY, who is responsible for your data (the controller). Write to <a href="mailto:hello@d2survivors.example">hello@d2survivors.example</a> about anything here.</p>
+            <p>D2 Survivors is run by Smurfiez, in Singapore, who is responsible for your data (the controller). Write to <a href="mailto:hello@d2s.smurfiez.com">hello@d2s.smurfiez.com</a> about anything here.</p>
           </section>
           <section>
             <h2>Offline play</h2>
@@ -50,7 +50,7 @@
               <li>when the account was made, its state (active, hidden or banned), and when its wings and glow were carried over.</li>
             </ul>
             <ul>
-              <li><strong>Signing in by email code:</strong> the address you type goes to the server, which emails the code from sign-in@d2survivors.example through Cloudflare's email service. The code is kept only as a keyed hash and works for 10 minutes. Turnstile checks the request first (Cookies, below). The game holds your address only while you sign in.</li>
+              <li><strong>Signing in by email code:</strong> the address you type goes to the server, which emails the code from sign-in@d2s.smurfiez.com through Cloudflare's email service. The code is kept only as a keyed hash and works for 10 minutes. Turnstile checks the request first (Cookies, below). The game holds your address only while you sign in.</li>
               <li><strong>Signing in with Google or Discord:</strong> you sign in on their site, and they send us their id for your user and your email address. Google is asked for nothing more (openid and email). Discord is asked for identify and email, and also sends your username and avatar, which we don't keep. We use the address only where they say it's verified, and only as the same keyed hash: if it matches an account made by email code, you sign in to that account.</li>
               <li><strong>Sessions:</strong> a sign-in lasts 30 days, or until you sign out. The server keeps it only as a hash of its token.</li>
               <li><strong>Network addresses:</strong> to limit sign-in attempts and reads of the boards, the server counts requests per network address, only as a keyed hash. The sign-in's counts are kept two days at most; the boards' are Cloudflare's rate limiter's, counted a minute at a time.</li>
@@ -74,7 +74,7 @@
             <h2>Checks and moderation</h2>
             <p>The server checks every online run as it's played, and replays runs to prove them. How the checks work and where their limits lie aren't published. A run a check refuses is hidden from the boards, and its account can be hidden or banned. A moderator can hide a run or an account, or ban an account, too. A banned account can't play online, and its runs leave every board. All of it can be undone. A moderator can also reset a display name that breaks the <a href="../legal/">terms</a> to a generic one, and you can then pick another.</p>
             <p>If a banned account is deleted, or one whose ban is waiting, the server keeps a keyed hash of its email address and of its Google and Discord ids, for good, so none of them can make a new account. It keeps nothing else of the account, and never the address or the ids themselves.</p>
-            <p>Every hide, ban, name reset and undoing is logged with its reason: who did it, what, the account and run, and when, and for a name reset the old name. The log is kept 2 years, also after an account is deleted, under the account's id. It holds no email address. If you think a decision was wrong, write to <a href="mailto:hello@d2survivors.example">hello@d2survivors.example</a>.</p>
+            <p>Every hide, ban, name reset and undoing is logged with its reason: who did it, what, the account and run, and when, and for a name reset the old name. The log is kept 2 years, also after an account is deleted, under the account's id. It holds no email address. If you think a decision was wrong, write to <a href="mailto:hello@d2s.smurfiez.com">hello@d2s.smurfiez.com</a>.</p>
             <p>Legal basis: legitimate interest, fair boards and a service kept safe from abuse.</p>
           </section>
           <section>
@@ -93,7 +93,7 @@
           </section>
           <section>
             <h2>Cookies and your browser's storage</h2>
-            <p>Offline play sets no cookies. Online play sets two, both on api.d2survivors.example alone, both HttpOnly and Secure. They're only for signing in, and neither tracks you:</p>
+            <p>Offline play sets no cookies. Online play sets two, both on api.d2s.smurfiez.com alone, both HttpOnly and Secure. They're only for signing in, and neither tracks you:</p>
             <ul>
               <li><strong>__Host-d2s-session:</strong> your sign-in, for 30 days or until you sign out.</li>
               <li><strong>__Host-d2s-signin:</strong> marks the browser that started a Google or Discord sign-in, so only that browser can finish it. It lasts 10 minutes.</li>
@@ -136,7 +136,7 @@
           <section>
             <h2>Delete my account</h2>
             <p>In the game: PLAY ONLINE, signed in, DELETE ACCOUNT. It deletes at once and for good: your account, both online saves (heroes, gear and stash), your runs and their logs, your runs on the boards and your Hardcore heroes there, every session (the website's and the desktop app's), your Google and Discord links, any code waiting, and the record of the offline saves your wings and glow came from, so they can be claimed again.</p>
-            <p>What stays: the moderation log's lines about the account, under its id; Cloudflare's recovery copies of the databases, which can restore them to an earlier moment for up to 30 days and then expire; and the server's logs, for up to 7 days. Signing in again later makes a new, empty account. Not for an account that was banned, or whose ban was waiting: its email address, Google and Discord can't make a new one (Checks and moderation, above). A banned account that's signed out can't sign in to delete itself: write to <a href="mailto:hello@d2survivors.example">hello@d2survivors.example</a> with its display name.</p>
+            <p>What stays: the moderation log's lines about the account, under its id; Cloudflare's recovery copies of the databases, which can restore them to an earlier moment for up to 30 days and then expire; and the server's logs, for up to 7 days. Signing in again later makes a new, empty account. Not for an account that was banned, or whose ban was waiting: its email address, Google and Discord can't make a new one (Checks and moderation, above). A banned account that's signed out can't sign in to delete itself: write to <a href="mailto:hello@d2s.smurfiez.com">hello@d2s.smurfiez.com</a> with its display name.</p>
           </section>
           <section>
             <h2>Visit counts (Umami)</h2>
@@ -157,7 +157,7 @@
             <ul>
               <li><strong>Since online play opened:</strong> the game sends it nothing, and older versions of the game are told it's gone and drop what they had waiting.</li>
               <li><strong>How long:</strong> the old service and everything it holds are deleted a week after online play opens. Its last backup is kept 30 days more, then deleted.</li>
-              <li><strong>Removal:</strong> until then, to have a run, or all your runs, removed, write to <a href="mailto:hello@d2survivors.example">hello@d2survivors.example</a> with a link to one of them or your leaderboard name.</li>
+              <li><strong>Removal:</strong> until then, to have a run, or all your runs, removed, write to <a href="mailto:hello@d2s.smurfiez.com">hello@d2s.smurfiez.com</a> with a link to one of them or your leaderboard name.</li>
             </ul>
           </section>
           <section>
@@ -170,7 +170,7 @@
           </section>
           <section>
             <h2>Your rights</h2>
-            <p>Under the GDPR you can ask to access, correct or erase your data, to restrict or object to its use, and to take it with you (portability). DELETE ACCOUNT erases your online account yourself. For anything else, write to <a href="mailto:hello@d2survivors.example">hello@d2survivors.example</a>, with your account's display name for online play. You can also complain to the data protection authority of OPERATOR COUNTRY.</p>
+            <p>Under the GDPR you can ask to access, correct or erase your data, to restrict or object to its use, and to take it with you (portability). DELETE ACCOUNT erases your online account yourself. For anything else, write to <a href="mailto:hello@d2s.smurfiez.com">hello@d2s.smurfiez.com</a>, with your account's display name for online play. You can also complain to the data protection authority of Singapore.</p>
           </section>
         </div>
         <div data-in="ko" lang="ko">
@@ -180,7 +180,7 @@
           </section>
           <section>
             <h2>운영자</h2>
-            <p>D2 Survivors는 OPERATOR COUNTRY의 OPERATOR NAME가 운영하며, 개인정보의 책임자(컨트롤러)입니다. 관련 문의는 <a href="mailto:hello@d2survivors.example">hello@d2survivors.example</a> 로 보내 주세요.</p>
+            <p>D2 Survivors는 Singapore의 Smurfiez가 운영하며, 개인정보의 책임자(컨트롤러)입니다. 관련 문의는 <a href="mailto:hello@d2s.smurfiez.com">hello@d2s.smurfiez.com</a> 로 보내 주세요.</p>
           </section>
           <section>
             <h2>오프라인 플레이</h2>
@@ -198,7 +198,7 @@
               <li>계정이 만들어진 날짜, 계정 상태(활성, 숨김, 차단), 그리고 날개와 황금빛을 가져온 날짜</li>
             </ul>
             <ul>
-              <li><strong>이메일 코드로 로그인:</strong> 입력한 주소는 서버로 가고, 서버는 Cloudflare의 이메일 서비스로 sign-in@d2survivors.example 에서 코드를 보냅니다. 코드는 키를 쓴 해시로만 보관되며 10분 동안 유효합니다. 요청은 먼저 Turnstile의 확인을 거칩니다(아래 쿠키 참고). 게임은 로그인하는 동안에만 주소를 가지고 있습니다.</li>
+              <li><strong>이메일 코드로 로그인:</strong> 입력한 주소는 서버로 가고, 서버는 Cloudflare의 이메일 서비스로 sign-in@d2s.smurfiez.com 에서 코드를 보냅니다. 코드는 키를 쓴 해시로만 보관되며 10분 동안 유효합니다. 요청은 먼저 Turnstile의 확인을 거칩니다(아래 쿠키 참고). 게임은 로그인하는 동안에만 주소를 가지고 있습니다.</li>
               <li><strong>Google 또는 디스코드로 로그인:</strong> 그 서비스의 사이트에서 로그인하면, 그 서비스가 사용자 ID와 이메일 주소를 저희에게 보냅니다. Google에는 그 이상을 요청하지 않습니다(openid와 email). 디스코드에는 identify와 email을 요청하며, 디스코드는 사용자 이름과 아바타도 보내지만 저희는 보관하지 않습니다. 이메일 주소는 그 서비스가 인증된 주소라고 할 때만, 같은 키를 쓴 해시로만 씁니다. 이메일 코드로 만든 계정과 주소가 같으면 그 계정으로 로그인됩니다.</li>
               <li><strong>세션:</strong> 로그인은 30일 동안, 또는 로그아웃할 때까지 유지됩니다. 서버는 세션 토큰의 해시만 보관합니다.</li>
               <li><strong>네트워크 주소:</strong> 로그인 시도와 순위표 조회 횟수를 제한하기 위해, 서버는 네트워크 주소별 요청 수를 키를 쓴 해시로만 셉니다. 로그인 횟수는 길어야 이틀 동안 보관하고, 순위표 조회 횟수는 Cloudflare의 요청 제한 기능이 1분 단위로 셉니다.</li>
@@ -222,7 +222,7 @@
             <h2>확인과 관리</h2>
             <p>서버는 모든 온라인 판을 플레이되는 동안 확인하고, 판을 재현해 증명합니다. 확인 방식과 그 기준은 공개하지 않습니다. 확인에서 거부된 판은 순위표에서 숨겨지며, 그 계정은 숨겨지거나 차단될 수 있습니다. 관리자가 판이나 계정을 숨기거나 계정을 차단할 수도 있습니다. 차단된 계정은 온라인으로 플레이할 수 없고, 그 기록은 모든 순위표에서 빠집니다. 이 모든 조치는 되돌릴 수 있습니다. 관리자는 <a href="../legal/">약관</a>에 어긋나는 표시 이름을 일반적인 이름으로 초기화할 수도 있으며, 그 뒤 다른 이름을 정할 수 있습니다.</p>
             <p>차단된 계정이나 차단이 예정된 계정이 삭제되면, 서버는 그 이메일 주소와 Google, 디스코드 ID의 키를 쓴 해시를 영구히 보관해, 그것으로 새 계정을 만들 수 없게 합니다. 계정의 그 밖의 정보는 남기지 않으며, 주소나 ID 자체도 남기지 않습니다.</p>
-            <p>숨김, 차단, 이름 초기화, 그리고 그 해제는 모두 이유와 함께 기록됩니다: 누가, 무엇을, 어느 계정과 판에, 언제. 이름 초기화는 예전 이름도 함께 기록됩니다. 이 기록은 2년간 보관되며, 계정이 삭제된 뒤에도 계정 ID 아래 남습니다. 이메일 주소는 담지 않습니다. 조치가 잘못되었다고 생각하면 <a href="mailto:hello@d2survivors.example">hello@d2survivors.example</a> 로 알려 주세요.</p>
+            <p>숨김, 차단, 이름 초기화, 그리고 그 해제는 모두 이유와 함께 기록됩니다: 누가, 무엇을, 어느 계정과 판에, 언제. 이름 초기화는 예전 이름도 함께 기록됩니다. 이 기록은 2년간 보관되며, 계정이 삭제된 뒤에도 계정 ID 아래 남습니다. 이메일 주소는 담지 않습니다. 조치가 잘못되었다고 생각하면 <a href="mailto:hello@d2s.smurfiez.com">hello@d2s.smurfiez.com</a> 로 알려 주세요.</p>
             <p>법적 근거: 정당한 이익, 공정한 순위표와 남용으로부터 안전한 서비스.</p>
           </section>
           <section>
@@ -241,7 +241,7 @@
           </section>
           <section>
             <h2>쿠키와 브라우저 저장소</h2>
-            <p>오프라인 플레이는 쿠키를 쓰지 않습니다. 온라인 플레이는 쿠키 두 개를 쓰며, 둘 다 api.d2survivors.example 에만, HttpOnly와 Secure로 설정됩니다. 로그인에만 쓰이며, 어느 쪽도 사용자를 추적하지 않습니다.</p>
+            <p>오프라인 플레이는 쿠키를 쓰지 않습니다. 온라인 플레이는 쿠키 두 개를 쓰며, 둘 다 api.d2s.smurfiez.com 에만, HttpOnly와 Secure로 설정됩니다. 로그인에만 쓰이며, 어느 쪽도 사용자를 추적하지 않습니다.</p>
             <ul>
               <li><strong>__Host-d2s-session:</strong> 로그인 상태. 30일 동안, 또는 로그아웃할 때까지.</li>
               <li><strong>__Host-d2s-signin:</strong> Google 또는 디스코드 로그인을 시작한 브라우저를 표시해, 그 브라우저만 로그인을 마칠 수 있게 합니다. 10분 동안 유지됩니다.</li>
@@ -269,7 +269,7 @@
           </section>
           <section>
             <h2>개인정보의 국외 이전 (한국 이용자)</h2>
-            <p>「개인정보 보호법」에 따라 한국 이용자의 개인정보가 국외로 이전되는 내용을 알려 드립니다. D2 Survivors의 운영자와 웹사이트 서버(YOUR HOST)는 OPERATOR COUNTRY에 있습니다. 그 밖에 아래 업체로 이전되며, 이전은 서비스를 이용할 때마다 네트워크를 통해 이루어집니다.</p>
+            <p>「개인정보 보호법」에 따라 한국 이용자의 개인정보가 국외로 이전되는 내용을 알려 드립니다. D2 Survivors의 운영자와 웹사이트 서버(YOUR HOST)는 Singapore에 있습니다. 그 밖에 아래 업체로 이전되며, 이전은 서비스를 이용할 때마다 네트워크를 통해 이루어집니다.</p>
             <div class="doc-scroll">
               <table class="doc-table">
                 <thead>
@@ -286,7 +286,7 @@
               </table>
             </div>
             <p>이전을 원하지 않으면 오프라인 플레이만 하면 됩니다. 오프라인 플레이는 아무것도 보내지 않습니다. Google이나 디스코드 대신 이메일 코드로 로그인할 수 있고, 제보는 보내지 않으면 됩니다. 온라인 플레이는 Cloudflare 없이는 쓸 수 없습니다.</p>
-            <p><strong>개인정보 보호책임자:</strong> D2 Survivors 운영자, <a href="mailto:hello@d2survivors.example">hello@d2survivors.example</a>. 개인정보에 관한 문의, 열람, 정정, 삭제 요청과 불만은 이 주소로 보내 주세요. 개인정보침해 신고센터(<a href="https://privacy.kisa.or.kr" rel="noopener">privacy.kisa.or.kr</a>, 국번 없이 118)나 개인정보 분쟁조정위원회(<a href="https://www.kopico.go.kr" rel="noopener">kopico.go.kr</a>)에 도움을 청할 수도 있습니다.</p>
+            <p><strong>개인정보 보호책임자:</strong> D2 Survivors 운영자, <a href="mailto:hello@d2s.smurfiez.com">hello@d2s.smurfiez.com</a>. 개인정보에 관한 문의, 열람, 정정, 삭제 요청과 불만은 이 주소로 보내 주세요. 개인정보침해 신고센터(<a href="https://privacy.kisa.or.kr" rel="noopener">privacy.kisa.or.kr</a>, 국번 없이 118)나 개인정보 분쟁조정위원회(<a href="https://www.kopico.go.kr" rel="noopener">kopico.go.kr</a>)에 도움을 청할 수도 있습니다.</p>
           </section>
           <section>
             <h2>온라인 데이터의 보관 기간</h2>
@@ -304,7 +304,7 @@
           <section>
             <h2>계정 삭제</h2>
             <p>게임에서: 로그인한 상태로 온라인 플레이, 계정 삭제. 다음이 바로, 영구히 삭제됩니다: 계정, 두 온라인 저장 데이터(영웅, 장비, 보관함), 판과 그 기록, 순위표의 기록과 하드코어 영웅, 모든 세션(웹사이트와 데스크톱 앱), Google과 디스코드 연결, 대기 중인 코드, 그리고 날개와 황금빛을 가져온 오프라인 저장 데이터의 기록(그 저장 데이터로 다시 받을 수 있도록).</p>
-            <p>남는 것: 그 계정에 대한 관리 기록의 줄(계정 ID 아래), 최대 30일 동안 데이터베이스를 이전 시점으로 되돌릴 수 있는 Cloudflare의 복구용 사본(그 뒤 만료됩니다), 그리고 최대 7일간의 서버 로그. 나중에 다시 로그인하면 비어 있는 새 계정이 만들어집니다. 단, 차단되었거나 차단이 예정된 계정이었다면, 그 이메일 주소, Google, 디스코드로는 새 계정을 만들 수 없습니다(위의 확인과 관리 참고). 차단된 계정은 로그아웃한 상태라면 로그인해 직접 삭제할 수 없으니, 표시 이름을 적어 <a href="mailto:hello@d2survivors.example">hello@d2survivors.example</a> 로 보내 주세요.</p>
+            <p>남는 것: 그 계정에 대한 관리 기록의 줄(계정 ID 아래), 최대 30일 동안 데이터베이스를 이전 시점으로 되돌릴 수 있는 Cloudflare의 복구용 사본(그 뒤 만료됩니다), 그리고 최대 7일간의 서버 로그. 나중에 다시 로그인하면 비어 있는 새 계정이 만들어집니다. 단, 차단되었거나 차단이 예정된 계정이었다면, 그 이메일 주소, Google, 디스코드로는 새 계정을 만들 수 없습니다(위의 확인과 관리 참고). 차단된 계정은 로그아웃한 상태라면 로그인해 직접 삭제할 수 없으니, 표시 이름을 적어 <a href="mailto:hello@d2s.smurfiez.com">hello@d2s.smurfiez.com</a> 로 보내 주세요.</p>
           </section>
           <section>
             <h2>방문 수 집계 (Umami)</h2>
@@ -325,7 +325,7 @@
             <ul>
               <li><strong>온라인 플레이가 열린 뒤:</strong> 게임은 그곳에 아무것도 보내지 않으며, 이전 버전의 게임은 순위표가 없어졌다는 답을 받고 보내려고 기다리던 것을 버립니다.</li>
               <li><strong>보관 기간:</strong> 예전 서비스와 그 안의 모든 것은 온라인 플레이가 열리고 일주일 뒤 삭제됩니다. 마지막 백업은 30일 더 보관된 뒤 삭제됩니다.</li>
-              <li><strong>삭제 요청:</strong> 그때까지 기록 하나나 내 기록 전부를 지우려면, 그중 한 기록의 링크나 순위표 이름을 적어 <a href="mailto:hello@d2survivors.example">hello@d2survivors.example</a> 로 보내 주세요.</li>
+              <li><strong>삭제 요청:</strong> 그때까지 기록 하나나 내 기록 전부를 지우려면, 그중 한 기록의 링크나 순위표 이름을 적어 <a href="mailto:hello@d2s.smurfiez.com">hello@d2s.smurfiez.com</a> 로 보내 주세요.</li>
             </ul>
           </section>
           <section>
@@ -338,7 +338,7 @@
           </section>
           <section>
             <h2>사용자의 권리</h2>
-            <p>GDPR에 따라 자신의 데이터에 대한 열람, 정정, 삭제, 처리 제한, 처리 반대, 이동을 요청할 수 있습니다. 온라인 계정은 계정 삭제로 직접 지울 수 있습니다. 그 밖의 요청은 <a href="mailto:hello@d2survivors.example">hello@d2survivors.example</a> 로 보내 주시고, 온라인 플레이에 관한 것이면 계정의 표시 이름을 적어 주세요. OPERATOR COUNTRY의 개인정보 보호 당국에 민원을 제기할 수도 있습니다.</p>
+            <p>GDPR에 따라 자신의 데이터에 대한 열람, 정정, 삭제, 처리 제한, 처리 반대, 이동을 요청할 수 있습니다. 온라인 계정은 계정 삭제로 직접 지울 수 있습니다. 그 밖의 요청은 <a href="mailto:hello@d2s.smurfiez.com">hello@d2s.smurfiez.com</a> 로 보내 주시고, 온라인 플레이에 관한 것이면 계정의 표시 이름을 적어 주세요. Singapore의 개인정보 보호 당국에 민원을 제기할 수도 있습니다.</p>
           </section>
         </div>
       </article>

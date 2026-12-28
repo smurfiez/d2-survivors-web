@@ -13,7 +13,7 @@ let Game: { prototype: object };
 
 function stubPage() {
   vi.stubGlobal('window', globalThis);
-  vi.stubGlobal('location', new URL('https://d2survivors.example/play/'));
+  vi.stubGlobal('location', new URL('https://d2s.smurfiez.com/play/'));
   const el = () => ({ style: {}, classList: { add() {}, remove() {}, toggle() {} }, appendChild() {}, addEventListener() {}, setAttribute() {} });
   vi.stubGlobal('document', { getElementById: () => null, createElement: el, body: el(), documentElement: el(), addEventListener() {}, querySelector: () => null, fonts: { add() {} } });
 }

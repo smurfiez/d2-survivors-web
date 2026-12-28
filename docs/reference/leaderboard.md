@@ -233,7 +233,7 @@ What the old service answered under `/api/leaderboard` (`src/leaderboard/api.ts`
 
 A GET's answer is kept 30 s (`CACHE_SECONDS`, the browser's `max-age` too) until a new run clears it. The statistics are kept apart, `STATS_SECONDS` (10 minutes), whatever runs come in; past it the old answer still goes out, and the next is worked out behind it. On the VPS they were counters in its database (HOR-4117), worked out on a worker thread; the handler alone walks the runs' summaries, as the tests do.
 
-Old web builds asked their own origin (`leaderboardSend.ts` `lbRequest`); the desktop app asked through its main process (`d2app.leaderboard`, gone with HOR-7529), to `https://d2survivors.example/api/leaderboard` only. Since 19 Dec 2026 no service answers that path.
+Old web builds asked their own origin (`leaderboardSend.ts` `lbRequest`); the desktop app asked through its main process (`d2app.leaderboard`, gone with HOR-7529), to `https://d2s.smurfiez.com/api/leaderboard` only. Since 19 Dec 2026 no service answers that path.
 
 ## Charsi's Forge
 

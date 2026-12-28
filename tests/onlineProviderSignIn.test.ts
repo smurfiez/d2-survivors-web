@@ -25,8 +25,8 @@ const sha256Url = async (text: string) =>
 describe("the website's way there and back", () => {
   test("the start carries the page to come back to and the SHA-256 of the tab's verifier, never the verifier", async () => {
     Object.assign(globalThis, { sessionStorage: storage });
-    const url = new URL((await signInUrl('https://api-staging.d2survivors.example', 'discord', { origin: 'http://localhost:5173', pathname: '/' }))!);
-    expect(`${url.origin}${url.pathname}`).toBe('https://api-staging.d2survivors.example/auth/discord/start');
+    const url = new URL((await signInUrl('https://api-staging.d2s.smurfiez.com', 'discord', { origin: 'http://localhost:5173', pathname: '/' }))!);
+    expect(`${url.origin}${url.pathname}`).toBe('https://api-staging.d2s.smurfiez.com/auth/discord/start');
     expect(url.searchParams.get('to')).toBe('http://localhost:5173/');
     const verifier = [...tab.values()][0];
     expect(verifier).toMatch(/^[\w-]{43}$/);
@@ -36,7 +36,7 @@ describe("the website's way there and back", () => {
 
   test('a tab that keeps nothing goes nowhere', async () => {
     Object.assign(globalThis, { sessionStorage: { setItem: () => { throw new Error('denied'); } } });
-    expect(await signInUrl('https://api.d2survivors.example', 'google', { origin: 'https://d2survivors.example', pathname: '/' })).toBeNull();
+    expect(await signInUrl('https://api.d2s.smurfiez.com', 'google', { origin: 'https://d2s.smurfiez.com', pathname: '/' })).toBeNull();
   });
 
   test('the page back takes its code and the verifier once, and wipes the hash', () => {
@@ -70,7 +70,7 @@ describe("the website's way there and back", () => {
       return { status: answer.status, ok: true, text: async () => JSON.stringify(answer.body) };
     }) as unknown as typeof fetch;
     try {
-      const transport = webTransport('https://api-staging.d2survivors.example', 'dev', 'localhost');
+      const transport = webTransport('https://api-staging.d2s.smurfiez.com', 'dev', 'localhost');
       const signed = await transport.call('POST', '/v1/auth/handoff', { code: 'c'.repeat(43), verifier: 'v'.repeat(43) });
       expect(JSON.parse(sent[0].body!)).toMatchObject({ session: 'bearer' });
       expect(JSON.stringify(signed.body)).not.toContain('s1.tab');
@@ -84,7 +84,7 @@ describe("the website's way there and back", () => {
 
 describe("the desktop app's way", () => {
   test('the system browser starts with the loopback port and the challenge, and comes back to /d2s-signin alone', () => {
-    const url = new URL(browserSignInUrl('https://api.d2survivors.example', 'google', 53682, 'x'.repeat(43)));
+    const url = new URL(browserSignInUrl('https://api.d2s.smurfiez.com', 'google', 53682, 'x'.repeat(43)));
     expect(url.pathname).toBe('/auth/google/start');
     expect(Object.fromEntries(url.searchParams)).toEqual({ to: 'desktop:53682', app: 'x'.repeat(43) });
     expect(cameBack(`/d2s-signin?code=${'c'.repeat(43)}`)).toEqual({ code: 'c'.repeat(43) });

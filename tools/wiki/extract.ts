@@ -7,7 +7,7 @@ import { ROOT, withWiki } from './load.ts';
 
 const OUT = `${ROOT}wiki/`;
 const PUBLISHED = `${ROOT}src/wiki/published.json`;
-const SITE = 'https://d2survivors.example/';
+const SITE = 'https://d2s.smurfiez.com/';
 const build = process.argv[2] ?? 'dev';
 
 await withWiki(({ data, render }) => {

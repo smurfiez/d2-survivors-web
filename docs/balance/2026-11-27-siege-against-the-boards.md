@@ -23,7 +23,7 @@ Nothing of the hero's damage or defense moves with the tier (the owner's rule, 2
 
 ## The live boards (27 Nov, online Softcore)
 
-Read from the boards' public API (`api.d2survivors.example/v1/lb`: `stats`, `tiers` and each class's `boards/tier-N` at 24 tiers from T10 to T2,100), one call a second, read only. Every row on those boards ended within the last 7 days, and their heroes are level 99 from about T20 on.
+Read from the boards' public API (`api.d2s.smurfiez.com/v1/lb`: `stats`, `tiers` and each class's `boards/tier-N` at 24 tiers from T10 to T2,100), one call a second, read only. Every row on those boards ended within the last 7 days, and their heroes are level 99 from about T20 on.
 
 | Players with a deepest tier at or past | T25 | T50 | T100 | T200 | T300 | T500 | T700 | T1,000 | T1,500 | T2,000 |
 | --- | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: |

@@ -72,50 +72,50 @@ describe("the beta's pages play on the data whose sim pack the update puts (HOR-
   test("13 Nov's: built without --with-d2, its pages load live's older d2/, whose data hash no sim pack holds", async () => {
     const live = site(LIVE);
     const d2 = checkout(FRESH);
-    const found = await pageData(kept('live'), 'https://d2survivors.example', d2, live.get);
+    const found = await pageData(kept('live'), 'https://d2s.smurfiez.com', d2, live.get);
     expect(found.pack).toBe(dataHashOf(d2));
     expect(found.page).not.toBe(found.pack);
     expect(found.problem).toMatch(/Leave out --live-d2: the beta carries its own d2/);
     expect(found.problem).toContain(found.page);
     expect(found.problem).toContain(found.pack);
     // Each file as the page fetches it: the site's d2/, under the hash its page names (d2url.ts).
-    expect(live.asked).toEqual(HASHED_FILES.map((file) => `https://d2survivors.example/d2/${file}?h=4a3d9d5e72`));
+    expect(live.asked).toEqual(HASHED_FILES.map((file) => `https://d2s.smurfiez.com/d2/${file}?h=4a3d9d5e72`));
   });
 
   test("passes where live's d2/ is this checkout's: the page's hash is the pack's, a file the site lacks hashed as missing as the page does", async () => {
-    const same = await pageData(kept('live'), 'https://d2survivors.example', checkout(FRESH), site(FRESH).get);
+    const same = await pageData(kept('live'), 'https://d2s.smurfiez.com', checkout(FRESH), site(FRESH).get);
     expect(same.problem).toBeNull();
     expect(same.page).toBe(same.pack);
     // timings.json missing on both: the page hashes it as missing (dataHash.ts), as the pack's extraction does.
-    const old = await pageData(kept('live'), 'https://d2survivors.example', checkout(LIVE), site(LIVE).get);
+    const old = await pageData(kept('live'), 'https://d2s.smurfiez.com', checkout(LIVE), site(LIVE).get);
     expect(old.problem).toBeNull();
   });
 
   test('with --with-d2 its pages play on their own d2/, this checkout\'s: nothing fetched, nothing to fail', async () => {
     const live = site(LIVE);
     const d2 = checkout(FRESH);
-    const found = await pageData(kept('next'), 'https://d2survivors.example', d2, live.get);
+    const found = await pageData(kept('next'), 'https://d2s.smurfiez.com', d2, live.get);
     expect(found).toEqual({ page: dataHashOf(d2), pack: dataHashOf(d2), problem: null });
     expect(live.asked).toEqual([]);
   });
 
   test("a build that isn't there, or whose page names no d2/ hashes, fails rather than passing unseen", async () => {
     const d2 = checkout(FRESH);
-    await expect(pageData(scratch(), 'https://d2survivors.example', d2, site(FRESH).get)).rejects.toThrow(/preview\.json/);
+    await expect(pageData(scratch(), 'https://d2s.smurfiez.com', d2, site(FRESH).get)).rejects.toThrow(/preview\.json/);
     const bare = kept('live');
     writeFileSync(join(bare, 'play/index.html'), '<html></html>');
-    await expect(pageData(bare, 'https://d2survivors.example', d2, site(FRESH).get)).rejects.toThrow(/d2-files/);
+    await expect(pageData(bare, 'https://d2s.smurfiez.com', d2, site(FRESH).get)).rejects.toThrow(/d2-files/);
   });
 
   test("--live-d2: live's d2/ only where the server holds its sim pack, as runStart asks; a server that can't say refuses", async () => {
     const d2 = checkout(FRESH);
     const asked: string[] = [];
     const held = (pack: boolean | null): Ask => async (data) => (asked.push(data), pack === null ? null : { pack, playable: pack });
-    const page = (await pageData(kept('live'), 'https://d2survivors.example', d2, site(LIVE).get)).page;
-    expect((await pageData(kept('live'), 'https://d2survivors.example', d2, site(LIVE).get, held(true))).problem).toBeNull();
+    const page = (await pageData(kept('live'), 'https://d2s.smurfiez.com', d2, site(LIVE).get)).page;
+    expect((await pageData(kept('live'), 'https://d2s.smurfiez.com', d2, site(LIVE).get, held(true))).problem).toBeNull();
     expect(asked).toEqual([page]);
-    expect((await pageData(kept('live'), 'https://d2survivors.example', d2, site(LIVE).get, held(false))).problem).toMatch(/no sim pack/);
-    expect((await pageData(kept('live'), 'https://d2survivors.example', d2, site(LIVE).get, held(null))).problem).toMatch(/can't say/);
+    expect((await pageData(kept('live'), 'https://d2s.smurfiez.com', d2, site(LIVE).get, held(false))).problem).toMatch(/no sim pack/);
+    expect((await pageData(kept('live'), 'https://d2s.smurfiez.com', d2, site(LIVE).get, held(null))).problem).toMatch(/can't say/);
   });
 });
 
@@ -140,23 +140,23 @@ describe('after publishing, the page /next/ serves plays online (HOR-7863, beta.
   test("13 Nov's /next/: live's d2/, a hash the server can't start a run on, fails loudly", async () => {
     const d2 = checkout(FRESH);
     const served = next('live', FRESH, LIVE);
-    const found = await servedPage('https://d2survivors.example/next', served.get, answers({ [dataHashOf(d2)]: true }));
+    const found = await servedPage('https://d2s.smurfiez.com/next', served.get, answers({ [dataHashOf(d2)]: true }));
     expect(found.d2).toBe('live');
     expect(found.page).not.toBe(dataHashOf(d2));
     expect(found.problem).toMatch(/refused/);
-    expect(served.asked).toContain('https://d2survivors.example/d2/itemstats.json?h=4a3d9d5e72');
+    expect(served.asked).toContain('https://d2s.smurfiez.com/d2/itemstats.json?h=4a3d9d5e72');
   });
 
   test('its own d2/ at /next/d2/, whose pack the update put: passes', async () => {
     const d2 = checkout(FRESH);
     const served = next('next', FRESH, LIVE);
-    const found = await servedPage('https://d2survivors.example/next', served.get, answers({ [dataHashOf(d2)]: true }));
+    const found = await servedPage('https://d2s.smurfiez.com/next', served.get, answers({ [dataHashOf(d2)]: true }));
     expect(found).toEqual({ page: dataHashOf(d2), d2: 'next', problem: null });
-    expect(served.asked).toContain('https://d2survivors.example/next/d2/itemstats.json?h=4a3d9d5e72');
+    expect(served.asked).toContain('https://d2s.smurfiez.com/next/d2/itemstats.json?h=4a3d9d5e72');
   });
 
   test("a server that can't say (older, or unreachable) fails rather than passing unseen", async () => {
-    const found = await servedPage('https://d2survivors.example/next', next('next', FRESH, LIVE).get, async () => null);
+    const found = await servedPage('https://d2s.smurfiez.com/next', next('next', FRESH, LIVE).get, async () => null);
     expect(found.problem).toMatch(/can't say/);
   });
 });

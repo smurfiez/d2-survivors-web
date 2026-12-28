@@ -41,16 +41,16 @@ elif [ -z "$dry" ]; then
   exit 1
 else
   echo "(No .env.deploy here: the server is shown as placeholders.)"
-  D2_DEPLOY_HOST='<user@host>' D2_DEPLOY_KEY='<ssh key>' D2_DEPLOY_DIR=/home/deploy/d2survivors.example/dist
+  D2_DEPLOY_HOST='<user@host>' D2_DEPLOY_KEY='<ssh key>' D2_DEPLOY_DIR=/home/deploy/d2s.smurfiez.com/dist
 fi
 : "${D2_DEPLOY_HOST:?set in .env.deploy}" "${D2_DEPLOY_KEY:?set in .env.deploy}" "${D2_DEPLOY_DIR:?set in .env.deploy}"
 # Only ever this site's own folders.
 case "$D2_DEPLOY_DIR" in
-  */d2survivors.example/dist) ;;
-  *) echo "Refusing to take down $D2_DEPLOY_DIR (expected .../d2survivors.example/dist)" >&2; exit 1 ;;
+  */d2s.smurfiez.com/dist) ;;
+  *) echo "Refusing to take down $D2_DEPLOY_DIR (expected .../d2s.smurfiez.com/dist)" >&2; exit 1 ;;
 esac
 site=$(dirname "$D2_DEPLOY_DIR")
-site_url=${D2_SITE_URL:-https://d2survivors.example}
+site_url=${D2_SITE_URL:-https://d2s.smurfiez.com}
 notice=deploy/takedown/index.html
 [ -f "$notice" ] || { echo "No $notice: the notice page is missing" >&2; exit 1; }
 # The site's pages (vite.config.ts pages, and public/download/'s): the notice answers at each of their addresses. The
@@ -84,7 +84,7 @@ fi
 echo "This takes D2 Survivors down: $site_url becomes a one-page notice, and its installers, the desktop app's update"
 echo "feed, the preview at /next/, the private mirror and the run previews stop. The releases stay on"
 echo "$D2_DEPLOY_HOST, unserved."
-phrase='take down d2survivors.example'
+phrase='take down d2s.smurfiez.com'
 if [ -n "$dry" ]; then
   echo "  would ask: Type \"$phrase\" to go on"
 else
@@ -146,7 +146,7 @@ else
   by_hand=1
 fi
 if [ -n "$by_hand" ]; then
-  where='dash.cloudflare.com: d2survivors.example, Caching, Configuration, Purge Everything'
+  where='dash.cloudflare.com: d2s.smurfiez.com, Caching, Configuration, Purge Everything'
   if [ -n "$dry" ]; then
     echo "  would ask: purge by hand ($where), then press Enter"
   else
@@ -185,8 +185,8 @@ fi
 step "6. The rest is by hand, in docs/takedown.md's order"
 echo "  - the skill chart, if you published one: delete it"
 echo "  - Discord: delete #changelog's webhook (and D2_DISCORD_WEBHOOK in .env.deploy), unpin the chart, post the notice"
-echo "  - GitHub: your-org/d2-survivors stays private (gh repo view your-org/d2-survivors --json visibility)"
-echo "  - the reply to the rights holder from hello@d2survivors.example: the template is in docs/takedown.md"
+echo "  - GitHub: smurfiez/d2-survivors-web stays private (gh repo view smurfiez/d2-survivors-web --json visibility)"
+echo "  - the reply to the rights holder from hello@d2s.smurfiez.com: the template is in docs/takedown.md"
 
 if [ -n "$dry" ]; then
   printf '\nDry run: nothing connected to, uploaded or changed\n'

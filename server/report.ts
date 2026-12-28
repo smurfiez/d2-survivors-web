@@ -275,7 +275,7 @@ export function readConfig(env: Record<string, string | undefined>): ReportConfi
     stateId: id('REPORT_LINEAR_STATE', LINEAR_DEFAULTS.stateId),
     labelId: id('REPORT_LINEAR_LABEL', LINEAR_DEFAULTS.labelId),
     betaLabelId: id('REPORT_LINEAR_BETA_LABEL', LINEAR_DEFAULTS.betaLabelId),
-    origins: (env.REPORT_ORIGINS ?? 'https://d2survivors.example')
+    origins: (env.REPORT_ORIGINS ?? 'https://d2s.smurfiez.com')
       .split(',')
       .map((o) => o.trim())
       .filter(Boolean),

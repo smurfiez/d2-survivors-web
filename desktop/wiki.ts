@@ -6,7 +6,7 @@
 /** The wiki's front page in the app. */
 export const WIKI_HOME = 'app://game/wiki/';
 /** The website, where the site's pages the app doesn't carry are. */
-const SITE = 'https://d2survivors.example/';
+const SITE = 'https://d2s.smurfiez.com/';
 
 /** Where a link from the game or the wiki goes: the wiki's window, the player's browser, or nowhere. */
 export type WikiRoute = { to: 'wiki'; url: string } | { to: 'browser'; url: string } | { to: 'none' };

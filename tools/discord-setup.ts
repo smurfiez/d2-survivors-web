@@ -130,13 +130,13 @@ const RULES = [
   'D2 Survivors is an unofficial fan project, not affiliated with or endorsed by Blizzard Entertainment. Diablo® is a trademark of Blizzard Entertainment, Inc.',
 ].join('\n');
 const LINKS = [
-  '🎮 **Play in your browser:** https://d2survivors.example/',
+  '🎮 **Play in your browser:** https://d2s.smurfiez.com/',
   '💻 **Desktop app** (plays from your own Diablo II or D2R files):',
-  '　Windows: https://d2survivors.example/download/D2-Survivors-Setup-win-x64.exe',
-  '　Mac (Apple silicon): https://d2survivors.example/download/D2-Survivors-mac-arm64.dmg',
-  '　Mac (Intel): https://d2survivors.example/download/D2-Survivors-mac-x64.dmg',
-  '🐦 **The dev on X:** https://social.example/your-name',
-  '🌐 https://author.example',
+  '　Windows: https://d2s.smurfiez.com/download/D2-Survivors-Setup-win-x64.exe',
+  '　Mac (Apple silicon): https://d2s.smurfiez.com/download/D2-Survivors-mac-arm64.dmg',
+  '　Mac (Intel): https://d2s.smurfiez.com/download/D2-Survivors-mac-x64.dmg',
+  '🐦 **The dev on X:** https://www.reddit.com/r/diablo2survivors/',
+  '🌐 https://github.com/smurfiez',
 ].join('\n');
 const OWN_FILES = [
   '📣 **Heads-up: D2 Survivors is moving to your own game files**',

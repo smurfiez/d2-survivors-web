@@ -169,7 +169,7 @@ describe("the website's calls", () => {
       return { status: 200, ok: true, text: async () => '{}' };
     }) as unknown as typeof fetch;
     try {
-      const transport = webTransport('https://api-staging.d2survivors.example', 'dev', 'd2survivors.example');
+      const transport = webTransport('https://api-staging.d2s.smurfiez.com', 'dev', 'd2s.smurfiez.com');
       await transport.call('POST', '/v1/run/hardcore/batch', { turns: 'x'.repeat(1000) }, true);
       await transport.call('POST', '/v1/run/hardcore/batch', { turns: 'x'.repeat(KEEPALIVE_MOST) }, true);
       await transport.call('POST', '/v1/run/hardcore/batch', { turns: 'x' }, false);
@@ -190,10 +190,10 @@ describe("the website's calls", () => {
     }) as unknown as typeof fetch;
     try {
       // On (step 2): the page's own words go with every call.
-      await webTransport('https://api-staging.d2survivors.example', 'dev', 'd2survivors.example', '9be7f6247@1763300000').call('GET', '/v1/save/softcore');
-      await webTransport('https://api-staging.d2survivors.example', 'dev', 'd2survivors.example', null).call('GET', '/v1/save/softcore');
+      await webTransport('https://api-staging.d2s.smurfiez.com', 'dev', 'd2s.smurfiez.com', '9be7f6247@1763300000').call('GET', '/v1/save/softcore');
+      await webTransport('https://api-staging.d2s.smurfiez.com', 'dev', 'd2s.smurfiez.com', null).call('GET', '/v1/save/softcore');
       // Off (step 1, SEND_PAGE_HEADER): the default transport sends none, so a rolled-back Worker's preflight still passes.
-      await webTransport('https://api-staging.d2survivors.example', 'dev', 'd2survivors.example').call('GET', '/v1/save/softcore');
+      await webTransport('https://api-staging.d2s.smurfiez.com', 'dev', 'd2s.smurfiez.com').call('GET', '/v1/save/softcore');
       expect(sent[0]).toMatchObject({ 'x-d2s-build': 'dev', 'x-d2s-page': '9be7f6247@1763300000' });
       expect(sent[1]['x-d2s-page']).toBeUndefined();
       expect(sent[2]['x-d2s-page']).toBeUndefined();
@@ -204,8 +204,8 @@ describe("the website's calls", () => {
 
   test('one site with the server keeps the cookie; another (a dev build on localhost) a bearer token for the tab', async () => {
     const { sameSite, webTransport } = await import('../src/game/online/api.ts');
-    expect(sameSite('d2survivors.example', 'api-staging.d2survivors.example')).toBe(true);
-    expect(sameSite('localhost', 'api-staging.d2survivors.example')).toBe(false);
+    expect(sameSite('d2s.smurfiez.com', 'api-staging.d2s.smurfiez.com')).toBe(true);
+    expect(sameSite('localhost', 'api-staging.d2s.smurfiez.com')).toBe(false);
     const tab = new Map<string, string>();
     const sent: { url: string; headers: Record<string, string>; body?: string }[] = [];
     const answers = [{ status: 200, body: { account: { id: 'a1' }, session: { expires: 1, token: 's1.tab.sig' } } }, { status: 200, body: { account: { id: 'a1' } } }];
@@ -220,7 +220,7 @@ describe("the website's calls", () => {
     const before = { fetch: globalThis.fetch };
     Object.assign(globalThis, stubs);
     try {
-      const transport = webTransport('https://api-staging.d2survivors.example', 'dev', 'localhost');
+      const transport = webTransport('https://api-staging.d2s.smurfiez.com', 'dev', 'localhost');
       const signed = await transport.call('POST', '/v1/auth/email/verify', { address: 'a@b.c', code: '123456' });
       expect(JSON.parse(sent[0].body!).session).toBe('bearer');
       expect(JSON.stringify(signed.body)).not.toContain('s1.tab');

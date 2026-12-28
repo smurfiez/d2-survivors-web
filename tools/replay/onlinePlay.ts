@@ -2,7 +2,7 @@
  * An online run played headlessly (HOR-7090): the balance harness's game in Node (tools/harness/headless/boot.ts) on an
  * online page, as a player's opens (src/game/online/page.ts openOnlinePage), its run started from the camp's waypoint
  * and played by the harness's bot, the game's own OnlineRun sending its batches to a server. For the replay service's
- * check (check.ts, against the local server) and for staging (--base https://api-staging.d2survivors.example, played in
+ * check (check.ts, against the local server) and for staging (--base https://api-staging.d2s.smurfiez.com, played in
  * real time, since the server checks the run's game time against its own clock).
  *
  * It can cheat as a modded game would, from a third of the way in (or `cheatFrom`): the hero's damage ×1.5 (`damage`),
@@ -10,7 +10,7 @@
  * up added to a stack she holds (`stack`), or the game's clock run at
  * four times real time (`clock`); a Key of Terror she never picked up written into her save (`keys`, HOR-7598).
  *
- *   node tools/replay/onlinePlay.ts --base https://api-staging.d2survivors.example --token-file <file> [--class sorceress]
+ *   node tools/replay/onlinePlay.ts --base https://api-staging.d2s.smurfiez.com --token-file <file> [--class sorceress]
  *     [--seconds 90] [--mode softcore] [--afk] [--tamper damage|speed|god|forge|stack|clock|keys] [--json]
  * The token file holds a bearer session (it's made there with the smoke key on the first run: staging's smoke address
  * has a daily limit on codes, so one session is kept and used again).
@@ -326,7 +326,7 @@ function transport(server: Server, build: string) {
  * A bearer session for staging's smoke address (its code answered with the smoke key, never emailed), or another the
  * smoke key is answered for (`address`: the load test's, the update's honest clear's, updateClear.ts), named `name`.
  */
-export async function smokeSession(base: string, smokeKey: string, build = 'dev', headers: Record<string, string> = {}, address = 'smoke@d2survivors.example', name = 'Smoke'): Promise<string> {
+export async function smokeSession(base: string, smokeKey: string, build = 'dev', headers: Record<string, string> = {}, address = 'smoke@d2s.smurfiez.com', name = 'Smoke'): Promise<string> {
   const h = { 'x-d2s-build': build, 'content-type': 'application/json', 'x-d2s-smoke': smokeKey, ...headers };
   const asked = await net(`${base}/v1/auth/email/code`, { method: 'POST', headers: h, body: JSON.stringify({ address, turnstile: 'smoke' }) });
   const code = json(asked).code as string | undefined;
@@ -1266,7 +1266,7 @@ const opt = (name: string, fallback: string) => {
   return i >= 0 && args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : fallback;
 };
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const base = opt('base', 'https://api-staging.d2survivors.example');
+  const base = opt('base', 'https://api-staging.d2s.smurfiez.com');
   const tokenFile = opt('token-file', '');
   const root = fileURLToPath(new URL('../..', import.meta.url));
   const l = await loader(root);

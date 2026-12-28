@@ -147,7 +147,7 @@ async function main() {
   // A data file missing from public/d2 hashes as missing in Node's pack but as the dev server's HTML fallback in Chrome:
   // every ticket would be refused `no_simulation`. Mirror the extraction the code plays (the beta's /next/ for batch/next).
   const missing = DATA_FILES.filter((f) => !existsSync(join(root, 'public/d2', f)));
-  if (missing.length) throw new Error(`public/d2 lacks ${missing.join(', ')}: npm run fetch-d2 -- --base-url https://d2survivors.example/next/`);
+  if (missing.length) throw new Error(`public/d2 lacks ${missing.join(', ')}: npm run fetch-d2 -- --base-url https://d2s.smurfiez.com/next/`);
   const pack = makePack();
   if (process.env.D2S_DEBUG) console.error(`[chaos] the sim pack's data: ${pack.id}`);
   const packFile = join(work, 'pack.gz');
@@ -224,7 +224,7 @@ async function main() {
     }
     // Each page its own account (a fresh save on Normal; on a tier, the class's hero who beat Hell's Baal).
     // The smoke key answers the load test's +load<n> addresses (emailCode.ts smokeAddress), each an account of its own.
-    const token = await smokeSession(base, smokeKey, 'dev', {}, `smoke+load${810000 + from - 1 + plan.indexOf(page)}@d2survivors.example`, `Chaos_${letters(from - 1 + plan.indexOf(page))}`);
+    const token = await smokeSession(base, smokeKey, 'dev', {}, `smoke+load${810000 + from - 1 + plan.indexOf(page)}@d2s.smurfiez.com`, `Chaos_${letters(from - 1 + plan.indexOf(page))}`);
     if (page.tier !== 'normal') await heroSave(base, token, page.runs[0].cls, page.tier);
     if (process.env.D2S_DEBUG && isEndgameMode(page.tier)) debug(`${page.id}: the ${page.tier} hero's save in`);
     try {

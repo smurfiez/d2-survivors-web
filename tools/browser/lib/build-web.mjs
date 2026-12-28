@@ -232,9 +232,42 @@ function resolveOption(value, fallback) {
   return path.resolve(String(value));
 }
 
-const SAFE_SCAN_EXTENSIONS = new Set([".html", ".htm", ".js", ".mjs", ".cjs"]);
+const SAFE_SCAN_EXTENSIONS = new Set([".html", ".htm", ".js", ".mjs", ".cjs", ".txt", ".xml"]);
 const KOFI_RE = /ko-fi|kofi/i;
 const CDN_CGI = "/cdn-cgi/";
+const PLACEHOLDER_RE =
+  /d2survivors\.example|OPERATOR NAME|OPERATOR COUNTRY|your-name|your-org\/d2-survivors|YOUR-INVITE|tips\.example|social\.example|author\.example|analytics\.example|example\.d2survivors\.desktop/;
+const SHIM_RELATIVE_IMPORT_RE = /^\s*(?:import|export)\b[^;\n]*\bfrom\s*["'](\.[^"']+)["']/gm;
+
+/** Verify static relative ES imports in /shim/** resolve inside outputDir. */
+function assertShimRelativeImports(outputDir) {
+  const shimOutDir = path.join(outputDir, "shim");
+  if (!fs.existsSync(shimOutDir)) return;
+  for (const file of walkFiles(shimOutDir)) {
+    const ext = path.extname(file).toLowerCase();
+    if (ext !== ".js" && ext !== ".mjs") continue;
+    const rel = path.relative(outputDir, file).split(path.sep).join("/");
+    const text = fs.readFileSync(file, "utf8");
+    SHIM_RELATIVE_IMPORT_RE.lastIndex = 0;
+    for (const match of text.matchAll(SHIM_RELATIVE_IMPORT_RE)) {
+      const spec = match[1];
+      const cleanSpec = spec.split(/[?#]/, 1)[0];
+      const target = path.resolve(path.dirname(file), cleanSpec);
+      const inside = target.startsWith(outputDir + path.sep);
+      let exists = false;
+      if (inside) {
+        try {
+          exists = fs.statSync(target).isFile();
+        } catch {
+          exists = false;
+        }
+      }
+      if (!inside || !exists) {
+        throw new Error(`build-web: broken relative import ${spec} in ${rel}`);
+      }
+    }
+  }
+}
 
 /** Fail loudly on leftovers the source fork must not ship. */
 function assertOutputSafety(outputDir) {
@@ -249,12 +282,17 @@ function assertOutputSafety(outputDir) {
     if (text.includes(CDN_CGI)) {
       throw new Error(`build-web: forbidden Cloudflare path ${CDN_CGI} in ${rel}`);
     }
+    const placeholder = PLACEHOLDER_RE.exec(text);
+    if (placeholder) {
+      throw new Error(`build-web: forbidden upstream placeholder ${placeholder[0]} in ${rel}`);
+    }
     if (hasRelativeSetupLink(text)) {
       throw new Error(
         `build-web: relative setup.html link (document.baseURI) remains in ${rel} - fix it in source`,
       );
     }
   }
+  assertShimRelativeImports(outputDir);
 }
 
 function assertHeaders(headersPath) {

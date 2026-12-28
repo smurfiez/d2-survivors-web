@@ -1,5 +1,5 @@
 # cloudflared's config for the owner's PC (HOR-8299): a named tunnel, outbound only (no port open on the PC or the
-# router), answering https://replay-pc.d2survivors.example with the replay service on 127.0.0.1:8793
+# router), answering https://replay-pc.d2s.smurfiez.com with the replay service on 127.0.0.1:8793
 # (docker-compose.yml). Copied to cloudflared's own folder as config.yml, its two placeholders filled in (README.md,
 # step 4): the tunnel's id and its credentials file, both from `cloudflared tunnel create`. Neither ever goes in the
 # repo.
@@ -7,7 +7,7 @@ tunnel: <TUNNEL-ID>
 credentials-file: C:\Windows\System32\config\systemprofile\.cloudflared\<TUNNEL-ID>.json
 
 ingress:
-  - hostname: replay-pc.d2survivors.example
+  - hostname: replay-pc.d2s.smurfiez.com
     service: http://127.0.0.1:8793
     originRequest:
       # The service answers each call at once: its health, a file taken, a job taken by collect (202) or a verdict

@@ -16,7 +16,7 @@ describe('DELETE /v1/me (HOR-9522)', () => {
     const id = body.account.id;
     const waits: Promise<unknown>[] = [];
     const ctx = { waitUntil: (p: Promise<unknown>) => void waits.push(p), passThroughOnException: () => {} } as unknown as ExecutionContext;
-    const request = new Request('https://api-staging.d2survivors.example/v1/me', { method: 'DELETE', headers: { authorization: `Bearer ${body.session.token}`, 'x-d2s-build': 'dev' } });
+    const request = new Request('https://api-staging.d2s.smurfiez.com/v1/me', { method: 'DELETE', headers: { authorization: `Bearer ${body.session.token}`, 'x-d2s-build': 'dev' } });
     const answer = await worker.fetch!(request as never, server.env, ctx);
     expect(answer.status).toBe(200);
     // The delete's own promise, then the answers' flush.

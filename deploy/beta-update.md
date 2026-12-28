@@ -91,7 +91,7 @@ It was used once, past tier 249, when heroes past T250 started again at fixed ti
 
 `tools/replay/updateClear.ts` (HOR-7810, HOR-7841), played locally by `node tools/replay/check.ts --only updateclear` (the server's code in Node and this checkout's replay service, held as an update holds it), and by hand against staging while an update holds it (`D2_BUILD_ID="preview <branch>" node tools/replay/updateClear.ts staging`). The release's modes gate (`tools/replay/modesGate.ts`) uses its hero puts.
 
-1. **Its own account,** `smoke+load999999@d2survivors.example`, named UpdateCheck, whose code staging answers to the smoke key ([online.md, The smoke key](../docs/reference/online.md#the-smoke-key)). **Fresh** (HOR-7849): found with a save already, it's deleted and signed into again first.
+1. **Its own account,** `smoke+load999999@d2s.smurfiez.com`, named UpdateCheck, whose code staging answers to the smoke key ([online.md, The smoke key](../docs/reference/online.md#the-smoke-key)). **Fresh** (HOR-7849): found with a save already, it's deleted and signed into again first.
 2. **Its hero:** the harness's Sorceress who beat Hell's Baal (`tools/harness/heroes/sorceress-terror.json`), put whole by `POST /v1/save/softcore/smoke-save`, which only staging's smoke key opens (`online/test/smokeSave.test.ts`).
 3. **A short run first, left** (20 seconds): the clear's place then waits on its proof, as a player's next run of the day does (HOR-7772's chains).
 4. **A tier played** by the harness's bot through the game's own online page and run client, the start judged as a player's. Its calls carry the smoke key as `X-D2S-Past-Shut`, which the server honours only while an update holds online shut. Up to three offers till one is cleared.

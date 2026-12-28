@@ -14,7 +14,7 @@
 //   node desktop/dist.ts win --beta [--trial]
 // --beta packages the Windows beta app (HOR-8709, identity.ts, deploy/beta-app.md): "D2 Survivors Beta", built from the
 // checkout as it stands (batch/next), into release/beta/: D2-Survivors-Beta-<number>-win-x64-setup.exe and its own
-// latest.yml, for d2survivors.example/download/beta/. Its number is the day and the minute (betaId): no build tag is made,
+// latest.yml, for d2s.smurfiez.com/download/beta/. Its number is the day and the minute (betaId): no build tag is made,
 // and changes/ may hold fragments, as batch/next always does. Windows alone.
 // --trial builds a package to try out (on a Steam Deck, say) without making a build: no tag, no changelog fold
 // needed, numbered today's .0 (20261022.0), below any real build of the day so the next release updates it, and

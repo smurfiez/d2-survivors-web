@@ -1,11 +1,11 @@
 # The online API on the box (HOR-8536, deploy/selfhost.md "The switch"), added to the box's /etc/caddy/Caddyfile beside
-# deploy/Caddyfile.replay's sites. api.d2survivors.example stays behind Cloudflare's proxy (orange cloud: DDoS, TLS for
+# deploy/Caddyfile.replay's sites. api.d2s.smurfiez.com stays behind Cloudflare's proxy (orange cloud: DDoS, TLS for
 # players, the free plan): Cloudflare reaches this origin over HTTPS with Full (strict), on Cloudflare's free Origin CA
 # certificate (15 years, /etc/caddy/origin.pem and origin-key.pem, made in the dashboard), and proves it's Cloudflare
 # by Authenticated Origin Pulls (its client certificate, /etc/caddy/cloudflare-aop.pem from Cloudflare's docs): nobody
 # else gets a TLS session here, so CF-Connecting-IP (the network address the limits, bans and HMACs key on) can't be
 # forged by calling the box directly.
-api.d2survivors.example {
+api.d2s.smurfiez.com {
 	tls /etc/caddy/origin.pem /etc/caddy/origin-key.pem {
 		# Caddy 2.6 (the box's Ubuntu package); from 2.8 the same is `trust_pool file /etc/caddy/cloudflare-aop.pem`.
 		client_auth {

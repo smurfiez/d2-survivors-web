@@ -133,9 +133,9 @@ describe('the game sends it where it has a way to', () => {
     const g = globalThis as { d2app?: unknown };
     try {
       g.d2app = { online: async () => ({ status: 200, body: '{}' }) };
-      expect(desktopTransport('https://api-staging.d2survivors.example', 'dev')?.sendPack).toBeUndefined();
+      expect(desktopTransport('https://api-staging.d2s.smurfiez.com', 'dev')?.sendPack).toBeUndefined();
       g.d2app = { online: async () => ({ status: 200, body: '{}' }), betaPack: async () => ({ status: 200, body: '{"stored":true}' }) };
-      expect(desktopTransport('https://api-staging.d2survivors.example', 'dev')?.sendPack).toBeTypeOf('function');
+      expect(desktopTransport('https://api-staging.d2s.smurfiez.com', 'dev')?.sendPack).toBeTypeOf('function');
     } finally {
       delete g.d2app;
     }

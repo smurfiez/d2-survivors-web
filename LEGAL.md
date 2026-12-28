@@ -28,7 +28,7 @@ The game is free to play, with no ads, paywalls or sales. Optional tips (Ko-fi) 
 
 ## Takedown
 
-If you represent Blizzard Entertainment or another rights holder and want anything changed or removed, email hello@d2survivors.example and it will be addressed promptly, including taking the project down. The maintainer's runbook for that is [docs/takedown.md](docs/takedown.md).
+If you represent Blizzard Entertainment or another rights holder and want anything changed or removed, email hello@d2s.smurfiez.com and it will be addressed promptly, including taking the project down. The maintainer's runbook for that is [docs/takedown.md](docs/takedown.md).
 
 ## Original code
 

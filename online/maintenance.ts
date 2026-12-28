@@ -72,7 +72,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 
-export const SERVERS = { staging: 'https://api-staging.d2survivors.example', live: 'https://api.d2survivors.example' } as const;
+export const SERVERS = { staging: 'https://api-staging.d2s.smurfiez.com', live: 'https://api.d2s.smurfiez.com' } as const;
 /** How long an isolate trusts the switch it read (src/shut.ts NOTICE_MS), and a second more. */
 const WAIT_MS = 31_000;
 const ACTOR = 'deploy';

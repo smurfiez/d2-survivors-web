@@ -141,11 +141,11 @@ It checks the feeds first, and stops if the hold never swapped the installers. T
 **Rehearse it first,** on the beta server and a scratch folder on the VPS, never on live:
 
 ```bash
-bash deploy/downloads.sh --stage --rehearsal-site /home/deploy/rehearse/d2survivors.example --rehearsal-from <release worktree>
+bash deploy/downloads.sh --stage --rehearsal-site /home/deploy/rehearse/d2s.smurfiez.com --rehearsal-from <release worktree>
 ```
 
 ```bash
-sh tools/selfhost/update-live.sh --env staging --in 1 --for 10 --min-build none --installers <its build> --rehearsal-site /home/deploy/rehearse/d2survivors.example --rehearsal-from <release worktree> --rehearse-rollback
+sh tools/selfhost/update-live.sh --env staging --in 1 --for 10 --min-build none --installers <its build> --rehearsal-site /home/deploy/rehearse/d2s.smurfiez.com --rehearsal-from <release worktree> --rehearse-rollback
 ```
 
 The second fails the swap on purpose and must end with `ROLLED BACK`. Then stage again, and run it without `--rehearse-rollback` to see it go through.

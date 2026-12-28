@@ -94,7 +94,7 @@ export function footer(full = false): string {
   return `<footer class="site-footer">
       <p>${both(full ? T.fanFull : T.fan)}</p>
       <p>${both(T.code)}</p>
-      <p>${both(T.contact)}: <a href="mailto:hello@d2survivors.example">hello@d2survivors.example</a> · <a href="${DISCORD}" rel="noopener">Discord</a> · <a href="${KOFI}" rel="noopener">Reddit</a></p>
+      <p>${both(T.contact)}: <a href="mailto:hello@d2s.smurfiez.com">hello@d2s.smurfiez.com</a> · <a href="${DISCORD}" rel="noopener">Discord</a> · <a href="${KOFI}" rel="noopener">Reddit</a></p>
     </footer>`;
 }
 
@@ -116,8 +116,8 @@ export function openGraph(title: string, description: string, path: string): str
     `<meta property="og:site_name" content="D2 Survivors" />`,
     `<meta property="og:title" content="${esc(title)}" />`,
     `<meta property="og:description" content="${esc(description)}" />`,
-    `<meta property="og:url" content="https://d2survivors.example/${esc(path)}" />`,
-    `<meta property="og:image" content="https://d2survivors.example/${SHARE_CARD}" />`,
+    `<meta property="og:url" content="https://d2s.smurfiez.com/${esc(path)}" />`,
+    `<meta property="og:image" content="https://d2s.smurfiez.com/${SHARE_CARD}" />`,
     `<meta property="og:image:width" content="1200" />`,
     `<meta property="og:image:height" content="630" />`,
     `<meta name="twitter:card" content="summary_large_image" />`,

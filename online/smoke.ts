@@ -12,7 +12,7 @@
 //   node online/smoke.ts                                   staging, every step
 //   node online/smoke.ts --base http://127.0.0.1:8787 --dev-log <file>
 //                                                          wrangler dev, its codes read from the email it logs
-//   node online/smoke.ts --send-to hello@d2survivors.example   one real email; with a terminal, asks for its code,
+//   node online/smoke.ts --send-to hello@d2s.smurfiez.com   one real email; with a terminal, asks for its code,
 //                                                          signs in and deletes the account
 //   node online/smoke.ts --silence                         also waits out a run's silence (about 80 s)
 // With the admin key (staging's from .env.deploy, wrangler dev's ADMIN_KEY from online/.dev.vars), two drills too
@@ -33,7 +33,7 @@ const option = (name: string) => {
   const at = args.indexOf(name);
   return at >= 0 ? args[at + 1] : undefined;
 };
-const BASE = (option('--base') ?? 'https://api-staging.d2survivors.example').replace(/\/$/, '');
+const BASE = (option('--base') ?? 'https://api-staging.d2s.smurfiez.com').replace(/\/$/, '');
 const SEND_TO = option('--send-to');
 const BUILD = 'dev';
 
@@ -126,7 +126,7 @@ async function main() {
   const shut = await call('GET', '/v1/admin/log', { headers: { authorization: 'Bearer not-the-key-not-the-key-not-the-key' } });
   check('moderation: no such call without the key', shut.status === 404, shut);
   // The website's origin, as the browser sends it: wrangler dev allows only the dev server's.
-  const origin = { origin: health.body.environment === 'dev' ? 'http://localhost:5173' : 'https://d2survivors.example' };
+  const origin = { origin: health.body.environment === 'dev' ? 'http://localhost:5173' : 'https://d2s.smurfiez.com' };
 
   if (SEND_TO) {
     const asked = await call('POST', '/v1/auth/email/code', { body: { address: SEND_TO }, headers: smoke });
@@ -142,7 +142,7 @@ async function main() {
     return;
   }
 
-  const address = staging ? 'smoke@d2survivors.example' : `smoke-${Date.now()}@example.com`;
+  const address = staging ? 'smoke@d2s.smurfiez.com' : `smoke-${Date.now()}@example.com`;
   /** The attempt the last code request was answered (HOR-7484): sent back with the code. */
   let attempt = '';
   /** A code for the smoke address: answered by staging, or read from wrangler dev's log of the email. */

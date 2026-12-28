@@ -15,7 +15,7 @@
 // game's URL (camp&perf: the page reads none of config.ts's dev knobs on app://, HOR-8172), D2S_INSTALL is tried first when looking for Diablo II,
 // D2S_NO_DETECT=1 looks nowhere (to see the screen shown before any install is known), D2S_PICK=<folder>
 // answers the folder dialog with that folder, and D2S_UPDATE_URL=http://127.0.0.1:<port>/ reads updates from a local
-// server instead of d2survivors.example (updates.ts; a packaged app only).
+// server instead of d2s.smurfiez.com (updates.ts; a packaged app only).
 import { execFileSync } from 'node:child_process';
 import { createReadStream, existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
@@ -593,7 +593,7 @@ function inside(root: string, relative: string) {
 
 /**
  * Nothing leaves the pages: every request that isn't the app's own is refused (and logged). The updater asks
- * d2survivors.example for new builds from the main process, in a session of its own (updates.ts).
+ * d2s.smurfiez.com for new builds from the main process, in a session of its own (updates.ts).
  */
 function stayOffline() {
   session.defaultSession.webRequest.onBeforeRequest((details, callback) => {

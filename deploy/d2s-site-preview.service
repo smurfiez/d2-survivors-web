@@ -10,7 +10,7 @@ Wants=network-online.target
 Type=simple
 User=deploy
 Group=deploy
-WorkingDirectory=/home/deploy/d2survivors.example/site-preview
+WorkingDirectory=/home/deploy/d2s.smurfiez.com/site-preview
 # Node 22.18 or later runs the TypeScript as it is. No secret: it reads live's public boards alone.
 ExecStart=/usr/bin/node server/sitePreview.ts
 Environment=NODE_ENV=production SITE_PREVIEW_PORT=8792

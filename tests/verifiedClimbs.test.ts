@@ -23,7 +23,7 @@ import { fresh, storeKind, STORES } from './leaderboardStores.ts';
 
 const SAVE_KEY = 'd2-survivors/save/v1';
 const T0 = Date.parse('2026-10-25T00:00:00Z');
-const config = { origins: ['https://d2survivors.example'], acceptDev: false };
+const config = { origins: ['https://d2s.smurfiez.com'], acceptDev: false };
 /** A tier's run: 6:40, and 7:30 of the wall's between clears. */
 const TIER_TIME = 400;
 const TIER_WALL = 450_000;
@@ -48,7 +48,7 @@ function service(store: RunStore = fresh()) {
       method: 'POST',
       url: `/api/leaderboard${path}`,
       address: `203.0.113.${++n % 250}`,
-      headers: { contentType: 'application/json', origin: 'https://d2survivors.example', fetchSite: 'same-origin' },
+      headers: { contentType: 'application/json', origin: 'https://d2s.smurfiez.com', fetchSite: 'same-origin' },
       body: body(JSON.stringify(record)),
     } satisfies LbRequest);
     return { status: r.status, json: JSON.parse(r.body) as PostResponse & { error?: string; reasons?: string[] } };

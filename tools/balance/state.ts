@@ -3,7 +3,7 @@
  * (state-model.ts analyze) as JSON and Markdown. A source that's down or empty is written down as such, never fatal.
  *
  * Sources:
- *   - the live leaderboard's statistics, overall and by board (--api, default https://d2survivors.example/api/leaderboard);
+ *   - the live leaderboard's statistics, overall and by board (--api, default https://d2s.smurfiez.com/api/leaderboard);
  *   - product analytics: src/ and play/index.html searched for a client and for events it sends;
  *   - the gate's Terror push: the newest tools/harness/reports/baseline/push-*.json (--push <file>);
  *   - bot careers: the newest folder of matrix.ts --career runs under tools/harness/reports, here or in the main
@@ -49,7 +49,7 @@ const args = process.argv.slice(2);
 const opt = (name: string) => (args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1] : undefined);
 const flag = (name: string) => args.includes(`--${name}`);
 const offline = flag('offline');
-const API = opt('api') ?? 'https://d2survivors.example/api/leaderboard';
+const API = opt('api') ?? 'https://d2s.smurfiez.com/api/leaderboard';
 const SITE = new URL(API).origin;
 const ROOT = resolve(dirname(new URL(import.meta.url).pathname), '../..');
 const git = (...a: string[]) => {

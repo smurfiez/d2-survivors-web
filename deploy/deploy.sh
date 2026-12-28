@@ -10,7 +10,7 @@
 #                                          and writes nothing
 #   deploy/deploy.sh --skip-smoke "why"    emergencies only: no smoke gate, said in the output, the build's tag and the
 #                                          server's deploys.log
-#   deploy/deploy.sh --preview             this branch's build at d2survivors.example/next/, for the playtest; the live site,
+#   deploy/deploy.sh --preview             this branch's build at d2s.smurfiez.com/next/, for the playtest; the live site,
 #                                          its download/ and the build tags untouched
 #   deploy/deploy.sh --preview --keep <dir>
 #                                          built and through its smoke gate now, kept whole in <dir>; nothing uploaded
@@ -101,8 +101,8 @@ source .env.deploy
 
 # rsync --delete is only safe aimed at this site's own folders.
 case "$D2_DEPLOY_DIR" in
-  */d2survivors.example/dist) ;;
-  *) echo "Refusing to deploy to $D2_DEPLOY_DIR (expected .../d2survivors.example/dist)" >&2; exit 1 ;;
+  */d2s.smurfiez.com/dist) ;;
+  *) echo "Refusing to deploy to $D2_DEPLOY_DIR (expected .../d2s.smurfiez.com/dist)" >&2; exit 1 ;;
 esac
 site=$(dirname "$D2_DEPLOY_DIR")
 
@@ -173,7 +173,7 @@ not_taken_down() {
 # says the same once it's built (vite.config.ts `online`), checked below.
 online=
 if grep -Eq '^export const ONLINE_OPEN: boolean = true;' src/game/online/opening.ts; then online=1; fi
-LIVE_API=https://api.d2survivors.example
+LIVE_API=https://api.d2s.smurfiez.com
 # A release with PLAY ONLINE on needs live's online server answering as live, and the first one asks for opening day by
 # name (the live site's build.json has no `online` yet). Read-only: two GETs.
 online_ready() {
@@ -190,7 +190,7 @@ online_ready() {
     echo "Live's online server doesn't answer $LIVE_API/health as live: update it first (tools/selfhost/update-live.sh, deploy/selfhost.md)" >&2
     [ -n "$dry" ] || exit 1
   fi
-  if ! curl -fsS --max-time 15 https://d2survivors.example/build.json | grep -q '"online":true'; then
+  if ! curl -fsS --max-time 15 https://d2s.smurfiez.com/build.json | grep -q '"online":true'; then
     echo "The live site doesn't play online yet: this release opens it (docs/release.md, \"Opening day\")."
     if [ -z "$dry" ]; then
       read -r -p 'Open PLAY ONLINE to every player? Only on the owner'"'"'s word. Type "open": ' answer
@@ -249,7 +249,7 @@ if [ -n "$preview" ]; then
   rsync -rlpz --checksum --delete --exclude=/d2/ --exclude=/download/ --exclude=/assets/ --stats ${dry:+--dry-run} -e "${ssh[*]}" "$out/" "$D2_DEPLOY_HOST:$site/$to/"
   [ -n "$dry" ] || "${ssh[@]}" "$D2_DEPLOY_HOST" "find '$site/$to/assets' -type f -mtime +2 -delete"
   if [ "$to" = next ]; then remote preview "$label"; else remote preview "$label" "$to"; fi
-  echo "Preview $label${dry:+ (dry run)}: https://d2survivors.example/$to/"
+  echo "Preview $label${dry:+ (dry run)}: https://d2s.smurfiez.com/$to/"
   exit 0
 fi
 
@@ -363,7 +363,7 @@ else
 fi
 
 # The desktop app's downloads and update feed, as players reach them (through Cloudflare, uncached for download/).
-site_url=${D2_SITE_URL:-https://d2survivors.example}
+site_url=${D2_SITE_URL:-https://d2s.smurfiez.com}
 downloads=(latest-mac.yml latest.yml latest-linux.yml D2-Survivors-mac-arm64.dmg D2-Survivors-mac-x64.dmg D2-Survivors-Setup-win-x64.exe D2-Survivors-linux-x64.AppImage)
 missing_downloads() {
   local f

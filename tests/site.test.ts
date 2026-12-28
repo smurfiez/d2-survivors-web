@@ -47,7 +47,7 @@ describe('site.json', () => {
 
   test("is asked for at the site's root, past every cache", async () => {
     const { get, asked } = server('{ "hostedFiles": false }');
-    expect(await readSite({ search: '', hostname: 'd2survivors.example', get })).toEqual({ hostedFiles: false });
+    expect(await readSite({ search: '', hostname: 'd2s.smurfiez.com', get })).toEqual({ hostedFiles: false });
     expect(asked).toHaveLength(1);
     expect(asked[0].url).toBe(SITE_URL);
     expect(SITE_URL).toBe('/site.json');
@@ -55,7 +55,7 @@ describe('site.json', () => {
   });
 
   test('no file, an error page, the dev server\'s page or a failed request: the default', async () => {
-    const site = { search: '', hostname: 'd2survivors.example' };
+    const site = { search: '', hostname: 'd2s.smurfiez.com' };
     expect(await readSite({ ...site, get: server('', 404).get })).toEqual(SITE_DEFAULT);
     expect(await readSite({ ...site, get: server('{ "hostedFiles": false }', 500).get })).toEqual(SITE_DEFAULT);
     expect(await readSite({ ...site, get: server('<!doctype html>').get })).toEqual(SITE_DEFAULT);
@@ -70,10 +70,10 @@ describe('site.json', () => {
     const on = server('{ "hostedFiles": true }');
     // On the website, ?hosted=1 and a tool's query ask the file all the same, which is off.
     const off = server('{ "hostedFiles": false }');
-    expect(await readSite({ search: '?hosted=1', hostname: 'd2survivors.example', get: off.get })).toEqual({ hostedFiles: false });
-    expect(await readSite({ search: '?class=amazon&god', hostname: 'd2survivors.example', get: off.get })).toEqual({ hostedFiles: false });
+    expect(await readSite({ search: '?hosted=1', hostname: 'd2s.smurfiez.com', get: off.get })).toEqual({ hostedFiles: false });
+    expect(await readSite({ search: '?class=amazon&god', hostname: 'd2s.smurfiez.com', get: off.get })).toEqual({ hostedFiles: false });
     expect(off.asked).toHaveLength(2);
-    expect(await readSite({ search: '?hosted=0', hostname: 'd2survivors.example', get: on.get })).toEqual({ hostedFiles: false });
+    expect(await readSite({ search: '?hosted=0', hostname: 'd2s.smurfiez.com', get: on.get })).toEqual({ hostedFiles: false });
     expect(on.asked).toHaveLength(0);
   });
 
@@ -84,9 +84,9 @@ describe('site.json', () => {
     expect(off.asked).toHaveLength(0);
     expect(urlDecides('', 'localhost')).toBe(true);
     expect(urlDecides('?hosted=0&class=druid', 'localhost')).toBe(false);
-    expect(urlDecides('', 'd2survivors.example')).toBeNull();
+    expect(urlDecides('', 'd2s.smurfiez.com')).toBeNull();
     for (const host of ['localhost', '127.0.0.1', '[::1]', 'app.localhost', 'd2s.test']) expect(localHost(host), host).toBe(true);
-    for (const host of ['d2survivors.example', 'localhost.example.com', '127.0.0.1.nip.io']) expect(localHost(host), host).toBe(false);
+    for (const host of ['d2s.smurfiez.com', 'localhost.example.com', '127.0.0.1.nip.io']) expect(localHost(host), host).toBe(false);
   });
 
   test('the desktop app plays its own extraction and never asks', async () => {

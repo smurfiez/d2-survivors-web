@@ -13,8 +13,8 @@ cd "$(dirname "$0")/.."
 source .env.deploy
 : "${D2_DEPLOY_HOST:?set in .env.deploy}" "${D2_DEPLOY_KEY:?set in .env.deploy}" "${D2_DEPLOY_DIR:?set in .env.deploy}"
 case "$D2_DEPLOY_DIR" in
-  */d2survivors.example/dist) ;;
-  *) echo "Refusing: $D2_DEPLOY_DIR (expected .../d2survivors.example/dist)" >&2; exit 1 ;;
+  */d2s.smurfiez.com/dist) ;;
+  *) echo "Refusing: $D2_DEPLOY_DIR (expected .../d2s.smurfiez.com/dist)" >&2; exit 1 ;;
 esac
 site=$(dirname "$D2_DEPLOY_DIR")
 

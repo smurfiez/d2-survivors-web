@@ -103,7 +103,7 @@ describe('deploy/live-release.sh: the gates, their tools stood in for', { timeou
       writeFileSync(join(dir, 'index.html'), '<img src="./landing/camp.webp">\n');
       for (const [file, body] of Object.entries({ 'public/d2/units.json': '{}', 'public/d2/warlock.json': '{"installed":true}', 'public/landing/camp.webp': 'x', 'public/fonts-ko/kodia.woff2': 'k', 'public/fonts-ko/irisl.woff2': 'i', 'public/fonts-zh/title.woff2': 't', 'public/fonts-zh/text.woff2': 'x', 'public/fonts-zh-tw/title.woff2': 't', 'public/fonts-zh-tw/text.woff2': 'x', 'node_modules/.bin/vitest': '' })) writeFileSync(join(dir, file), body);
       if (o.without) rmSync(join(dir, o.without), { recursive: true });
-      writeFileSync(join(dir, '.env.deploy'), `D2_DEPLOY_HOST=deploy@vps.test\nD2_DEPLOY_KEY=/dev/null\nD2_DEPLOY_DIR=/home/deploy/d2survivors.example/dist\nCLOUDFLARE_API_TOKEN=x\nCLOUDFLARE_ACCOUNT_ID=y\nONLINE_LIVE_ADMIN_KEY=${ADMIN_KEY}\nONLINE_STAGING_ADMIN_KEY=${ADMIN_KEY}\nD2_DISCORD_WEBHOOK=w\n`);
+      writeFileSync(join(dir, '.env.deploy'), `D2_DEPLOY_HOST=deploy@vps.test\nD2_DEPLOY_KEY=/dev/null\nD2_DEPLOY_DIR=/home/deploy/d2s.smurfiez.com/dist\nCLOUDFLARE_API_TOKEN=x\nCLOUDFLARE_ACCOUNT_ID=y\nONLINE_LIVE_ADMIN_KEY=${ADMIN_KEY}\nONLINE_STAGING_ADMIN_KEY=${ADMIN_KEY}\nD2_DISCORD_WEBHOOK=w\n`);
       writeFileSync(join(dir, '.gitignore'), 'node_modules/\npublic/d2/\npublic/landing/\npublic/fonts-ko/\npublic/fonts-zh/\npublic/fonts-zh-tw/\n.env.deploy\nrelease/\nbin/\n');
       writeFileSync(join(dir, 'tools/harness/heroes/baseline.json'), JSON.stringify({ commit: 'old', build: '20261120.1' }) + '\n');
       // A node stand-in: logs `name args`, fails once where `fail-<name>` or `fail-<name>-<sub>` is there.
@@ -330,7 +330,7 @@ describe('deploy/live-release.sh: the gates, their tools stood in for', { timeou
       /^downloads --dry-run$/,
       // Gate 2's dry run played the smoke on this very commit: gate 6 doesn't again (HOR-9080).
       /^downloads --reuse-smoke$/,
-      /^feeds verify https:\/\/d2survivors\.example /,
+      /^feeds verify https:\/\/d2s\.smurfiez\.com /,
       // Every live build's replay kit put where live lacks one (HOR-9290), before the release goes on.
       /^kits put-missing live --worktrees \S+\/worktrees$/,
       /^chunks put live --release release --build [0-9.]+$/,

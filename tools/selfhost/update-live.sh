@@ -1,7 +1,7 @@
 #!/bin/sh
 # Live's online server updated on our own box (deploy/selfhost.md, "Deploys after the switch"), from a person's
 # terminal, on the owner's word: never `wrangler deploy --env live` or deploy/online.sh live since the switch (they
-# would take api.d2survivors.example back to Cloudflare's Worker). The hand restarts of 25 Nov, as one script:
+# would take api.d2s.smurfiez.com back to Cloudflare's Worker). The hand restarts of 25 Nov, as one script:
 #   1. checks: this checkout committed, the box's unit read (its --shards), the running image tagged d2s-online:rollback
 #   2. the image built on the box from this checkout (tools/selfhost/box-image.sh, the lowest CPU weight; players play on)
 #   3. players warned (--in minutes, 2) that online goes for --for minutes (5), the wait, online held
@@ -35,7 +35,7 @@
 #                     renamed and whose check after found a problem leaves online HELD with both ways said
 #   --env staging     the same update on the beta's staging server on the box (d2s-online-beta, tools/selfhost/box-beta.sh's
 #                     names), for the morning's rehearsal: staging's players warned and held, never live's anything
-#   --rehearsal-site <.../d2survivors.example>  with --env staging and --installers: the scratch site downloads.sh --stage
+#   --rehearsal-site <.../d2s.smurfiez.com>  with --env staging and --installers: the scratch site downloads.sh --stage
 #                     --rehearsal-site staged, never live's /download/
 #   --rehearsal-from <checkout>  with --rehearsal-site: the installers of another checkout (a release's worktree, its
 #                     release/ and build tag), staged by downloads.sh --stage --rehearsal-from, so the split is rehearsed
@@ -70,7 +70,7 @@ while [ $# -gt 0 ]; do case "$1" in
   --installers) is_build "${2:-}" || { echo "--installers takes the build staged (20261205.1)" >&2; exit 2; }; INSTALLERS=$2; shift 2 ;;
   --replaces) printf '%s' "${2:-}" | grep -Eq '^[0-9a-f]{7,40}$' || { echo "--replaces takes a commit (its hash)" >&2; exit 2; }; REPLACES="$REPLACES $2"; shift 2 ;;
   --env) case "${2:-}" in live | staging) ENV_NAME=$2 ;; *) echo "--env takes live or staging" >&2; exit 2 ;; esac; shift 2 ;;
-  --rehearsal-site) case "${2:-}" in /*/d2survivors.example) REHEARSAL_SITE=$2 ;; *) echo "--rehearsal-site takes the scratch site folder, /<path>/d2survivors.example" >&2; exit 2 ;; esac; shift 2 ;;
+  --rehearsal-site) case "${2:-}" in /*/d2s.smurfiez.com) REHEARSAL_SITE=$2 ;; *) echo "--rehearsal-site takes the scratch site folder, /<path>/d2s.smurfiez.com" >&2; exit 2 ;; esac; shift 2 ;;
   --rehearsal-from) [ -d "${2:-}/release" ] || { echo "--rehearsal-from takes a release's checkout, its release/ built" >&2; exit 2; }; REHEARSAL_FROM=$(cd "$2" && pwd); shift 2 ;;
   *) echo "$USAGE" >&2; exit 2 ;; esac; done
 [ -z "$RESHARD" ] || [ "$RESHARD" -ge 1 ] || { echo "--reshard takes 1 or more" >&2; exit 2; }
@@ -111,11 +111,11 @@ export CI=1 GIT_PAGER=cat PAGER=cat
 # The server it updates: live's, or the beta's staging server beside it (--env staging, box-beta.sh's names).
 if [ "$ENV_NAME" = live ]; then
   : "${ONLINE_LIVE_ADMIN_KEY:?.env.deploy needs ONLINE_LIVE_ADMIN_KEY}"
-  PUBLIC=${D2S_ONLINE_BASE:-https://api.d2survivors.example}
+  PUBLIC=${D2S_ONLINE_BASE:-https://api.d2s.smurfiez.com}
   SVC=d2s-online; IMAGE=d2s-online; STATE=/var/lib/d2s-online; ENV_BOX=/etc/d2s-online.env; PORT0=8799
 else
   : "${ONLINE_STAGING_ADMIN_KEY:?.env.deploy needs ONLINE_STAGING_ADMIN_KEY}"
-  PUBLIC=${D2S_ONLINE_BASE:-https://api-staging.d2survivors.example}
+  PUBLIC=${D2S_ONLINE_BASE:-https://api-staging.d2s.smurfiez.com}
   SVC=d2s-online-beta; IMAGE=d2s-online-beta; STATE=/var/lib/d2s-online-beta; ENV_BOX=/etc/d2s-online-beta.env; PORT0=8810
 fi
 UNIT=/etc/systemd/system/$SVC.service
@@ -153,7 +153,7 @@ public_up() {
   echo "  $PUBLIC/health doesn't answer as $ENV_NAME" >&2; return 1
 }
 # The installers' site on the deploy server: live's (.env.deploy's D2_DEPLOY_DIR's folder), or the rehearsal's scratch one.
-SITE_DIR=${REHEARSAL_SITE:-$(dirname "${D2_DEPLOY_DIR:-/x/d2survivors.example/dist}")}
+SITE_DIR=${REHEARSAL_SITE:-$(dirname "${D2_DEPLOY_DIR:-/x/d2s.smurfiez.com/dist}")}
 web() { ssh -i "$D2_DEPLOY_KEY" -o BatchMode=yes -o ConnectTimeout=15 "${D2_DEPLOY_HOST:?.env.deploy needs D2_DEPLOY_HOST}" "$@"; }
 # deploy/downloads.sh's split (HOR-9080), its rehearsal site named where there is one.
 downloads() { (cd "$ROOT" && bash deploy/downloads.sh "$@" ${REHEARSAL_SITE:+--rehearsal-site "$REHEARSAL_SITE"} ${REHEARSAL_FROM:+--rehearsal-from "$REHEARSAL_FROM"}); }
@@ -237,7 +237,7 @@ if [ -n "$MIN_BUILD_TO" ]; then
   # Installers that will be live by the open: these, or live's now. Apps below MIN_BUILD are refused, with nothing to update to
   # if no installer reaches it.
   if [ "$ENV_NAME" = live ] && [ -n "$MIN_NEW" ] && [ -z "$INSTALLERS" ]; then
-    LIVE_INSTALLERS=$(cd "$ROOT" && node deploy/feeds.ts live-build "${D2_SITE_URL:-https://d2survivors.example}" 2>/dev/null || echo none)
+    LIVE_INSTALLERS=$(cd "$ROOT" && node deploy/feeds.ts live-build "${D2_SITE_URL:-https://d2s.smurfiez.com}" 2>/dev/null || echo none)
     if [ "$LIVE_INSTALLERS" = none ] || newer "$MIN_NEW" "$LIVE_INSTALLERS"; then
       red "--min-build $MIN_NEW is above the installers live serves ($LIVE_INSTALLERS): every app would be refused with nothing to update to. Add --installers $MIN_NEW (staged first), or release the installers first."
       exit 1

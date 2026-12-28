@@ -158,7 +158,7 @@ describe('invite codes', () => {
   it("admit staging's smoke accounts as they're made, so the smoke and the beta update's gates play on", async () => {
     const server = setUp();
     // online/smoke.ts checks the code with the key as X-D2S-Past-Shut alone; onlinePlay.ts smokeSession as X-D2S-Smoke.
-    for (const [address, header] of [['smoke@d2survivors.example', 'x-d2s-past-shut'], ['smoke+load999999@d2survivors.example', 'x-d2s-smoke']]) {
+    for (const [address, header] of [['smoke@d2s.smurfiez.com', 'x-d2s-past-shut'], ['smoke+load999999@d2s.smurfiez.com', 'x-d2s-smoke']]) {
       const smoke = { 'x-d2s-smoke': 'test-smoke-key' };
       const asked = await server.call('POST', '/v1/auth/email/code', { headers: smoke, body: { address, turnstile: 'smoke' } });
       const { code, attempt } = (await asked.json()) as { code: string; attempt: string };
@@ -170,15 +170,15 @@ describe('invite codes', () => {
     }
     // The smoke address signed in WITHOUT the smoke key (a code emailed to its mailbox) is any new account; and a wrong
     // key admits no one.
-    const plain = await player(server, 'smoke+load5@d2survivors.example');
+    const plain = await player(server, 'smoke+load5@d2s.smurfiez.com');
     expect(plain.account.inviteNeeded).toBe(true);
-    await server.call('POST', '/v1/auth/email/code', { body: { address: 'smoke+load6@d2survivors.example', turnstile: 'pass' } });
-    const wrongKey = await server.call('POST', '/v1/auth/email/verify', { headers: { 'x-d2s-past-shut': 'not-the-key' }, body: { address: 'smoke+load6@d2survivors.example', code: server.lastCode(), attempt: server.lastAttempt() } });
+    await server.call('POST', '/v1/auth/email/code', { body: { address: 'smoke+load6@d2s.smurfiez.com', turnstile: 'pass' } });
+    const wrongKey = await server.call('POST', '/v1/auth/email/verify', { headers: { 'x-d2s-past-shut': 'not-the-key' }, body: { address: 'smoke+load6@d2s.smurfiez.com', code: server.lastCode(), attempt: server.lastAttempt() } });
     expect(((await wrongKey.json()) as { account: Record<string, unknown> }).account.inviteNeeded).toBe(true);
     // A smoke account made before the key admitted it is admitted at its next keyed sign-in.
-    const asked = await server.call('POST', '/v1/auth/email/code', { headers: { 'x-d2s-smoke': 'test-smoke-key' }, body: { address: 'smoke+load5@d2survivors.example', turnstile: 'smoke' } });
+    const asked = await server.call('POST', '/v1/auth/email/code', { headers: { 'x-d2s-smoke': 'test-smoke-key' }, body: { address: 'smoke+load5@d2s.smurfiez.com', turnstile: 'smoke' } });
     const { code, attempt } = (await asked.json()) as { code: string; attempt: string };
-    const keyed = await server.call('POST', '/v1/auth/email/verify', { headers: { 'x-d2s-smoke': 'test-smoke-key' }, body: { address: 'smoke+load5@d2survivors.example', code, attempt } });
+    const keyed = await server.call('POST', '/v1/auth/email/verify', { headers: { 'x-d2s-smoke': 'test-smoke-key' }, body: { address: 'smoke+load5@d2s.smurfiez.com', code, attempt } });
     expect(((await keyed.json()) as { account: Record<string, unknown> }).account.inviteNeeded).toBeUndefined();
   });
 

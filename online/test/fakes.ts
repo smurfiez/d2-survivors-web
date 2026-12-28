@@ -87,10 +87,10 @@ export function testServer(overrides: Partial<Env> = {}) {
     // A run's batches kept in its open run_log row, as live keeps them (HOR-8536: env.ts HOLD_BATCHES);
     // D2S_HOLD_BATCHES=0 runs the tests written through.
     HOLD_BATCHES: process.env.D2S_HOLD_BATCHES ?? '1',
-    ALLOWED_ORIGINS: 'https://d2survivors.example,http://localhost:5173',
+    ALLOWED_ORIGINS: 'https://d2s.smurfiez.com,http://localhost:5173',
     MIN_BUILD: '',
     ALLOW_DEV_BUILD: '1',
-    SMOKE_ADDRESS: 'smoke@d2survivors.example',
+    SMOKE_ADDRESS: 'smoke@d2s.smurfiez.com',
     TURNSTILE_SITE_KEY: 'test-site-key',
     SESSION_KEY: 'test-session-key',
     ADDRESS_KEY: 'test-address-key',
@@ -126,7 +126,7 @@ export function testServer(overrides: Partial<Env> = {}) {
     if (options.body !== undefined) headers['content-type'] ??= 'application/json';
     // Bytes as they are (a sim pack's gzip, HOR-8709); anything else but text as JSON.
     const body = options.body === undefined ? undefined : typeof options.body === 'string' || options.body instanceof Uint8Array ? options.body : JSON.stringify(options.body);
-    const answer = await handle(new Request(`https://api-staging.d2survivors.example${path}`, { method, headers, body }), env, now);
+    const answer = await handle(new Request(`https://api-staging.d2s.smurfiez.com${path}`, { method, headers, body }), env, now);
     if (path === '/v1/auth/email/code' && answer.status === 202) attempt = ((await answer.clone().json()) as { attempt?: string }).attempt ?? '';
     return answer;
   };

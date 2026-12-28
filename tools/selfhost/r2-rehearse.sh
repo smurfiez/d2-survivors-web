@@ -23,7 +23,7 @@ pids=""
 trap 'for p in $pids; do kill $p 2>/dev/null || true; done' EXIT
 serve() { # port state s3|local
   npx wrangler d1 migrations apply DB --local -c selfhost.wrangler.toml --persist-to "$2" >/dev/null 2>&1
-  { printf 'ENVIRONMENT=staging\nALLOWED_ORIGINS=https://d2survivors.example\nALLOW_DEV_BUILD=1\nSMOKE_ADDRESS=smoke@d2survivors.example\nTURNSTILE_SITE_KEY=1x00000000000000000000AA\nTURNSTILE_SECRET=1x0000000000000000000000000000000AA\nREPLAY_PLACE=off\n'
+  { printf 'ENVIRONMENT=staging\nALLOWED_ORIGINS=https://d2s.smurfiez.com\nALLOW_DEV_BUILD=1\nSMOKE_ADDRESS=smoke@d2s.smurfiez.com\nTURNSTILE_SITE_KEY=1x00000000000000000000AA\nTURNSTILE_SECRET=1x0000000000000000000000000000000AA\nREPLAY_PLACE=off\n'
     printf 'SESSION_KEY=%s\nADDRESS_KEY=%s\nSMOKE_KEY=%s\nADMIN_KEY=%s\n' "$ONLINE_STAGING_SESSION_KEY" "$ONLINE_STAGING_ADDRESS_KEY" "$ONLINE_STAGING_SMOKE_KEY" "$ONLINE_STAGING_ADMIN_KEY"
     [ "$3" = s3 ] && printf 'R2_S3_ACCOUNT=%s\nR2_S3_KEY_ID=%s\nR2_S3_SECRET=%s\nR2_RUNS_BUCKET=d2s-online-runs-staging\nR2_TABLES_BUCKET=d2s-online-tables-staging\n' "$CLOUDFLARE_ACCOUNT_ID" "$R2_S3_ACCESS_KEY_ID" "$R2_S3_SECRET_ACCESS_KEY"
   } > "$2.env"; chmod 600 "$2.env"

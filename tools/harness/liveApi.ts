@@ -7,9 +7,9 @@
 
 /**
  * The live site's leaderboard API. D2S_LIVE_API reads another: the online boards, where today's players' runs go, are
- * `https://api.d2survivors.example/v1/lb` (docs/reference/online.md, "The boards"), with the same paths and records.
+ * `https://api.d2s.smurfiez.com/v1/lb` (docs/reference/online.md, "The boards"), with the same paths and records.
  */
-export const LIVE_API = process.env.D2S_LIVE_API || 'https://d2survivors.example/api/leaderboard';
+export const LIVE_API = process.env.D2S_LIVE_API || 'https://d2s.smurfiez.com/api/leaderboard';
 /** Milliseconds between two reads: 200 a minute at most, under the service's GET_LIMIT of 240 (D2S_LIVE_GAP for gentler). */
 export const READ_GAP = Number(process.env.D2S_LIVE_GAP) || 300;
 

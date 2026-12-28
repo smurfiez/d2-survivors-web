@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Only Cloudflare reaches d2survivors.example (HOR-9409): turns Authenticated Origin Pulls on or off for the site's block,
+# Only Cloudflare reaches d2s.smurfiez.com (HOR-9409): turns Authenticated Origin Pulls on or off for the site's block,
 # on its own, apart from update-site.sh and every other change (deploy/README.md "Only through Cloudflare"). A person
 # runs it from their terminal; nothing else does. The box's half is deploy/site-aop-remote.sh, sent over SSH.
 #
@@ -25,7 +25,7 @@ source .env.deploy
 what=${1:-}
 case "$what" in check | on | off | status) ;; *) echo "deploy/site-aop.sh check|on|off|status" >&2; exit 2 ;; esac
 ssh=(ssh -i "$D2_DEPLOY_KEY" -o BatchMode=yes -o ConnectTimeout=15 "$D2_DEPLOY_HOST")
-site=${D2_SITE_URL:-https://d2survivors.example}
+site=${D2_SITE_URL:-https://d2s.smurfiez.com}
 # How long the box waits before taking it off alone, and how long this script may verify before it gives up: the
 # verification ends well inside the box's deadline, so it never reports success for a change the box has reverted.
 REVERT_S=900
@@ -134,7 +134,7 @@ case "$what" in
     if failed=$(reachable $((started + VERIFY_S))); then
       if remote confirm "$token"; then
         trap - INT TERM
-        echo "Only Cloudflare reaches d2survivors.example now; every probe answers through it. The revert is disarmed."
+        echo "Only Cloudflare reaches d2s.smurfiez.com now; every probe answers through it. The revert is disarmed."
         echo "Off again: deploy/site-aop.sh off"
         exit 0
       fi

@@ -8,7 +8,7 @@ import { d1Of } from '../src/d1Retry.ts';
 import { checkAlerts, countAnswer, countRoute, flushAnswers, measure, ROUTE_KEYS_MOST } from '../src/opsCheck.ts';
 import { signIn, testServer } from './fakes.ts';
 
-const OTHER = 'https://play.d2survivors.example';
+const OTHER = 'https://play.d2s.smurfiez.com';
 const agent = (name: string, electron: string) => `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) ${name}/20261204.1 Chrome/152.0.7977.149 Electron/${electron} Safari/537.36`;
 
 /** The counts by route class and outcome, flushed. */
@@ -81,14 +81,14 @@ describe('a browser page on another origin (ORIGIN_EARLY)', () => {
     const s = watched({ ORIGIN_EARLY: 'enforce' });
     // Answered as the boards answer it (no such board here), never refused for its origin.
     expect((await s.call('GET', '/v1/lb/softcore/amazon')).status).not.toBe(403);
-    expect((await s.call('GET', '/v1/lb/softcore/amazon', { headers: { origin: 'https://d2survivors.example' } })).status).not.toBe(403);
+    expect((await s.call('GET', '/v1/lb/softcore/amazon', { headers: { origin: 'https://d2s.smurfiez.com' } })).status).not.toBe(403);
     expect((await s.call('GET', '/v1/lb/softcore/amazon', { headers: { origin: 'http://localhost:5173' } })).status).not.toBe(403);
     expect((await s.call('GET', '/health', { headers: { origin: OTHER } })).status).toBe(200);
-    const signInPage = await s.call('GET', '/auth/google/start?to=https%3A%2F%2Fd2survivors.example%2F', { headers: { origin: OTHER } });
+    const signInPage = await s.call('GET', '/auth/google/start?to=https%3A%2F%2Fd2s.smurfiez.com%2F', { headers: { origin: OTHER } });
     expect(((await signInPage.clone().json().catch(() => ({}))) as { error?: string }).error).not.toBe('forbidden_origin');
     // A preflight answers as ever: refused for another origin, allowed for ours.
     expect((await s.call('OPTIONS', '/v1/lb/softcore/amazon', { headers: { origin: OTHER } })).status).toBe(403);
-    expect((await s.call('OPTIONS', '/v1/lb/softcore/amazon', { headers: { origin: 'https://d2survivors.example' } })).status).toBe(204);
+    expect((await s.call('OPTIONS', '/v1/lb/softcore/amazon', { headers: { origin: 'https://d2s.smurfiez.com' } })).status).toBe(204);
   });
 
   it('at off: nothing refused, nothing counted as it', async () => {
@@ -136,7 +136,7 @@ describe("a new run from a client that says it's another app's copy (FOREIGN_RUN
     };
     expect(await notRefused('/v1/run/softcore/start', { 'user-agent': agent('D2Survivors', '44.7.1') })).toBe(true);
     expect(await notRefused('/v1/run/softcore/start', { 'user-agent': agent('D2SurvivorsBeta', '44.7.1') })).toBe(true);
-    expect(await notRefused('/v1/run/softcore/start', { 'user-agent': agent('SomeBrowser', '45.5.0'), origin: 'https://d2survivors.example' })).toBe(true);
+    expect(await notRefused('/v1/run/softcore/start', { 'user-agent': agent('SomeBrowser', '45.5.0'), origin: 'https://d2s.smurfiez.com' })).toBe(true);
     for (const path of ['/v1/run/softcore/batch', '/v1/save/softcore/actions', '/v1/place']) expect(await notRefused(path, { 'user-agent': agent('D2Survivors', '44.7.1') })).toBe(true);
   });
 

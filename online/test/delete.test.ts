@@ -43,7 +43,7 @@ describe('delete my account', () => {
     base.run(web.body.account.id);
     base.run('another');
 
-    const deleted = await server.call('DELETE', '/v1/me', { headers: { cookie: web.cookie, origin: 'https://d2survivors.example' } });
+    const deleted = await server.call('DELETE', '/v1/me', { headers: { cookie: web.cookie, origin: 'https://d2s.smurfiez.com' } });
     expect(deleted.status).toBe(200);
     expect(await deleted.json()).toEqual({ deleted: true });
     expect(deleted.headers.get('set-cookie')).toContain('Max-Age=0');

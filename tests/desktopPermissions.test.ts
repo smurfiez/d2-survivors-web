@@ -15,7 +15,7 @@ describe('permissionAllowed', () => {
   });
 
   it('refuses any other page, and a frame from elsewhere inside our own page', () => {
-    expect(permissionAllowed('https://api.d2survivors.example/turnstile', 'https://challenges.cloudflare.com')).toBe(false);
+    expect(permissionAllowed('https://api.d2s.smurfiez.com/turnstile', 'https://challenges.cloudflare.com')).toBe(false);
     expect(permissionAllowed('https://evil.example/', 'https://evil.example')).toBe(false);
     expect(permissionAllowed('app://game/index.html', 'https://evil.example')).toBe(false);
     expect(permissionAllowed('devtools://devtools/bundled/devtools_app.html', undefined)).toBe(false);

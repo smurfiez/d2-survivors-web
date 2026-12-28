@@ -19,7 +19,7 @@ import { quiet } from '../../src/site/quiet.ts';
 import { buildCommit, markHtml, releaseMark } from '../provenance/notice.ts';
 import { auditFile, fontLicences, homePage, leaderboardPage, notesPage, plainWiki, type Release } from '../../src/site/pages.ts';
 
-const SITE = 'https://d2survivors.example/';
+const SITE = 'https://d2s.smurfiez.com/';
 const { values } = parseArgs({ options: { out: { type: 'string', default: `${ROOT}dist-site` }, build: { type: 'string' } } });
 const OUT = values.out!;
 // The wiki says which build it was written from: the last release in the changelog (public/changelog.json), unless named.

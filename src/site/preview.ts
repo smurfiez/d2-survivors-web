@@ -1,10 +1,10 @@
-// A run's link preview (HOR-8691, deploy/site.md "Run links"): the page a chat app reads at d2survivors.example/run/<id>,
+// A run's link preview (HOR-8691, deploy/site.md "Run links"): the page a chat app reads at d2s.smurfiez.com/run/<id>,
 // its Open Graph tags saying the run in a line (who, class, tier, time, mode), its colour the class's, its picture the
 // site's share card; a person is sent on to the run on the leaderboard (#run=<id>). Written by the preview service
 // (server/sitePreview.ts) from live's public run record. Text only, escaped: a player's name is other people's text.
 import type { StoredRun } from '../leaderboard/api.ts';
 
-export const SITE = 'https://d2survivors.example';
+export const SITE = 'https://d2s.smurfiez.com';
 export const CARD = `${SITE}/assets/og-card.png`;
 
 /** Each class's colour, as site.css --c-<class>: a chat app's stripe beside the preview. */

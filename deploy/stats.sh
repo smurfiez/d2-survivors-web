@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Visitors to d2survivors.example from Caddy's access log (the site's Caddyfile block logs to /var/log/caddy):
+# Visitors to d2s.smurfiez.com from Caddy's access log (the site's Caddyfile block logs to /var/log/caddy):
 # per day, people who opened the game, page loads, desktop downloads, and desktop apps checking for updates.
 #   deploy/stats.sh [days]   (default 7)
 set -euo pipefail

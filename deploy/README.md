@@ -19,14 +19,14 @@ This is a non-commercial fan project, and it comes down on request ([LEGAL.md](.
 You need a VPS running Linux with Caddy 2.8 or later, a user the scripts can log in as by SSH key, and a domain. The scripts expect the folder `/home/deploy/<your domain>/`. Set your domain first with `node tools/project.ts set domain=<your domain>` ([Settings and secrets](../docs/setup/README.md)).
 
 1. **DNS.** An `A` record for `@` to the VPS's address, and a `CNAME` for `www` to the domain.
-2. **Local settings.** Copy `.env.deploy.example` to `.env.deploy` (git-ignored) and fill in `D2_DEPLOY_HOST`, `D2_DEPLOY_KEY` and `D2_DEPLOY_DIR`, which must end in `d2survivors.example/dist` (your domain). Optional: `D2_DISCORD_WEBHOOK` posts each release to Discord (`deploy/announce.ts`). `D2_CF_ZONE` and `D2_CF_TOKEN` let the scripts purge Cloudflare's cache.
+2. **Local settings.** Copy `.env.deploy.example` to `.env.deploy` (git-ignored) and fill in `D2_DEPLOY_HOST`, `D2_DEPLOY_KEY` and `D2_DEPLOY_DIR`, which must end in `d2s.smurfiez.com/dist` (your domain). Optional: `D2_DISCORD_WEBHOOK` posts each release to Discord (`deploy/announce.ts`). `D2_CF_ZONE` and `D2_CF_TOKEN` let the scripts purge Cloudflare's cache.
 3. **Turn the site on:**
    ```bash
    deploy/enable-site.sh --check
    deploy/enable-site.sh
    ```
    `--check` validates the block against a throwaway copy of the Caddyfile and touches nothing. The second command backs up `/etc/caddy/Caddyfile`, appends the block in `Caddyfile.d2survivors` and validates the result. It reloads Caddy only if that passes, and otherwise puts the backup back. Caddy gets the HTTPS certificate once DNS points at the VPS.
-4. **Put a build up.** Make the folder on the VPS (`mkdir -p /home/deploy/d2survivors.example`, owned by the login user). Then run `deploy/downloads.sh` for the installers and `deploy/site.sh` for the website (below).
+4. **Put a build up.** Make the folder on the VPS (`mkdir -p /home/deploy/d2s.smurfiez.com`, owned by the login user). Then run `deploy/downloads.sh` for the installers and `deploy/site.sh` for the website (below).
    - It needs every installer in `release/`: `npm run desktop:dist` (on a Mac, signed and notarized), `npm run desktop:dist:win` and `npm run desktop:dist:linux`. It refuses a Mac app that isn't notarized.
    - Each build goes into `releases/<build>/` there, and `dist` is a link to the live one.
    - The scripts allow for an empty server, but nobody has run this first upload since the project was cleaned for sharing. Use `--dry-run` first and read it.
@@ -104,4 +104,4 @@ The first leaderboard's service is retired ([leaderboard.md](leaderboard.md)). `
 
 On a rights holder's request, follow [docs/takedown.md](../docs/takedown.md). To close only online play, follow [Close online play](../docs/runbooks/shut-down.md).
 
-To turn the site off with no notice at all, delete the `d2survivors.example` and `www.d2survivors.example` blocks from `/etc/caddy/Caddyfile`, then `systemctl reload caddy`. To remove the files too, delete `/home/deploy/d2survivors.example`.
+To turn the site off with no notice at all, delete the `d2s.smurfiez.com` and `www.d2s.smurfiez.com` blocks from `/etc/caddy/Caddyfile`, then `systemctl reload caddy`. To remove the files too, delete `/home/deploy/d2s.smurfiez.com`.

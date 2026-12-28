@@ -32,10 +32,10 @@ There are no Mac or Linux beta builds. The browser beta at `/next/` has the same
 | | The live app | The beta app |
 |---|---|---|
 | Name, executable, installer | D2 Survivors, `D2 Survivors.exe`, `D2-Survivors-<build>-win-x64-setup.exe` | D2 Survivors Beta, `D2 Survivors Beta.exe`, `D2-Survivors-Beta-<number>-win-x64-setup.exe` |
-| appId (Windows' AppUserModelID, uninstall entry, shortcuts) | `example.d2survivors.desktop` | `example.d2survivors.desktop.beta` |
+| appId (Windows' AppUserModelID, uninstall entry, shortcuts) | `dev.smurf.d2-survivors` | `dev.smurf.d2-survivors.beta` |
 | Data folder (saves, settings, extraction, online session) | `%APPDATA%\D2 Survivors` | `%APPDATA%\D2 Survivors Beta` |
-| Update feed | `https://d2survivors.example/download/` (`latest.yml`) | `https://d2survivors.example/download/beta/` (its own `latest.yml`) |
-| Online server | live's, `api.d2survivors.example` | the beta's, `api-staging.d2survivors.example` |
+| Update feed | `https://d2s.smurfiez.com/download/` (`latest.yml`) | `https://d2s.smurfiez.com/download/beta/` (its own `latest.yml`) |
+| Online server | live's, `api.d2s.smurfiez.com` | the beta's, `api-staging.d2s.smurfiez.com` |
 | Calls to live | all | only for its one sign-in and COPY MY LIVE SAVE: sign-in, `/v1/me`, `/v1/notice`, `/health`, `GET /v1/save/<mode>?copy=1` |
 | Live's session | kept encrypted in `session.bin` | in memory only, until the app closes or the player signs out |
 
@@ -60,14 +60,14 @@ node desktop/dist.ts win --beta
 
 ## Uploading it
 
-The beta's installers have a folder of their own on the VPS, `/home/deploy/d2survivors.example/beta-app`, served at `https://d2survivors.example/download/beta/` once `deploy/update-site.sh` has put Caddy's block up. They aren't in a release's `download/`, because every release replaces that folder.
+The beta's installers have a folder of their own on the VPS, `/home/deploy/d2s.smurfiez.com/beta-app`, served at `https://d2s.smurfiez.com/download/beta/` once `deploy/update-site.sh` has put Caddy's block up. They aren't in a release's `download/`, because every release replaces that folder.
 
 ```bash
 set -a; . ./.env.deploy; set +a
-ssh -i "$D2_DEPLOY_KEY" "$D2_DEPLOY_HOST" 'mkdir -p /home/deploy/d2survivors.example/beta-app'
-scp -i "$D2_DEPLOY_KEY" release/beta/D2-Survivors-Beta-*-setup.exe release/beta/D2-Survivors-Beta-*-setup.exe.blockmap "$D2_DEPLOY_HOST:/home/deploy/d2survivors.example/beta-app/"
-scp -i "$D2_DEPLOY_KEY" release/beta/latest.yml "$D2_DEPLOY_HOST:/home/deploy/d2survivors.example/beta-app/"
-curl -s https://d2survivors.example/download/beta/latest.yml
+ssh -i "$D2_DEPLOY_KEY" "$D2_DEPLOY_HOST" 'mkdir -p /home/deploy/d2s.smurfiez.com/beta-app'
+scp -i "$D2_DEPLOY_KEY" release/beta/D2-Survivors-Beta-*-setup.exe release/beta/D2-Survivors-Beta-*-setup.exe.blockmap "$D2_DEPLOY_HOST:/home/deploy/d2s.smurfiez.com/beta-app/"
+scp -i "$D2_DEPLOY_KEY" release/beta/latest.yml "$D2_DEPLOY_HOST:/home/deploy/d2s.smurfiez.com/beta-app/"
+curl -s https://d2s.smurfiez.com/download/beta/latest.yml
 ```
 
 The installer goes up first and the feed last, so an app never reads a feed naming a file that isn't there yet. The installer before stays there, so an app in the middle of a download still finds its file. Delete old ones now and then. Give testers the installer's link by hand: nothing on the website or in the changelog names it. From then on the app updates itself.
@@ -80,7 +80,7 @@ The installer goes up first and the feed last, so an app never reads a feed nami
 
 **Security is light on purpose.** Both calls exist only where `ENVIRONMENT` is staging or dev and `BETA_COPY` is on (`online/src/env.ts` `betaCopyEnv`). Live answers 404. A token live doesn't accept is refused (401 `live_refused`). Live is only read. Copied saves count on the beta's own boards alone. More: [online.md](../docs/reference/online.md#copy-my-live-save-the-betas).
 
-**Which live server:** `https://api.d2survivors.example`, unless `LIVE_API` in the beta's env file names another. If Cloudflare refuses the box's calls, every sign-in answers `live_unreachable`.
+**Which live server:** `https://api.d2s.smurfiez.com`, unless `LIVE_API` in the beta's env file names another. If Cloudflare refuses the box's calls, every sign-in answers `live_unreachable`.
 
 **Live's build check.** Live serves no `dev` build, so the beta names the newest release in its changelog (`config.ts` `liveCopyBuild`). Where live's `MIN_BUILD` is newer, it asks once more with the build live names (`liveCopy.ts` `liveTransport`).
 
@@ -116,7 +116,7 @@ It runs beside live, on the same box, at the lowest CPU weight. Everything of it
 | Port | `127.0.0.1:8799`-`8809` (11 shards) | `127.0.0.1:8810`, one process |
 | CPU, memory | cores 0-4 on the AX42, `--cpu-shares 8192`, 12 GB | any CPU, `--cpu-shares 2` (Docker's lowest), 3 GB |
 | Replays | `d2s-replay` on 8791 | `d2s-replay-beta` on 8793 (`deploy/d2s-replay-beta.service`): one at a time, two waiting, 3 GB, its own key |
-| Name | `api.d2survivors.example` | `api-staging.d2survivors.example` (`deploy/selfhost/Caddyfile.beta`), its own Origin CA certificate |
+| Name | `api.d2s.smurfiez.com` | `api-staging.d2s.smurfiez.com` (`deploy/selfhost/Caddyfile.beta`), its own Origin CA certificate |
 
 It starts empty, and the sign-in copies the live save in. `INVITES=off` in its env file lets anyone with the beta app play.
 
@@ -135,9 +135,9 @@ sh tools/selfhost/box-beta.sh start
 
 ### Its name, by hand
 
-1. In Cloudflare's dashboard (SSL/TLS, Origin Server), make an Origin CA certificate for `api-staging.d2survivors.example`. Put it on the box as `/etc/caddy/origin-beta.pem` and `origin-beta-key.pem`, readable by Caddy's user and nobody else.
+1. In Cloudflare's dashboard (SSL/TLS, Origin Server), make an Origin CA certificate for `api-staging.d2s.smurfiez.com`. Put it on the box as `/etc/caddy/origin-beta.pem` and `origin-beta-key.pem`, readable by Caddy's user and nobody else.
 2. Add `import /etc/caddy/d2s-online-beta.caddy` to the box's `/etc/caddy/Caddyfile`. Run `caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile`, then `systemctl reload caddy`. If Caddy calls the site ambiguous, another file already names it. Check live's `/health` after.
-3. DNS: an `A` record `api-staging` to the box, **proxied**. Then `curl https://api-staging.d2survivors.example/health` says `"environment":"staging"`.
+3. DNS: an `A` record `api-staging` to the box, **proxied**. Then `curl https://api-staging.d2s.smurfiez.com/health` says `"environment":"staging"`.
 4. Play the beta app through: sign in, one run, its proof.
 
 ### Updating it

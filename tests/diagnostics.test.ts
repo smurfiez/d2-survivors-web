@@ -213,10 +213,10 @@ group('integrityNote', () => {
 
   it("names the page's scripts that aren't the game's own files (HOR-9107), each once, and none of ours or our known hosts'", () => {
     const at = (href: string, srcs: string[]) => ({ WeakMap, location: { href }, document: { scripts: srcs.map((src) => ({ src })) } }) as never;
-    const ours = ['https://d2survivors.example/assets/index-abc.js', '/assets/vendor.js', 'https://challenges.cloudflare.com/turnstile/v0/api.js', 'https://analytics.example/script.js', ''];
-    expect(outsideScriptNames(at('https://d2survivors.example/', ours))).toEqual([]);
+    const ours = ['https://d2s.smurfiez.com/assets/index-abc.js', '/assets/vendor.js', 'https://challenges.cloudflare.com/turnstile/v0/api.js', ''];
+    expect(outsideScriptNames(at('https://d2s.smurfiez.com/', ours))).toEqual([]);
     expect(outsideScriptNames(at('http://localhost:5173/', ['/src/main.ts', '/@vite/client', '/node_modules/.vite/deps/x.js']))).toEqual([]);
-    expect(outsideScriptNames(at('https://d2survivors.example/', ['https://d2survival.com/patch/gheed-gamble.js?v=2', '/inject.js', 'https://evil.example/inject.js', 'http://[bad']))).toEqual(['script:gheed-gamble.js', 'script:inject.js']);
+    expect(outsideScriptNames(at('https://d2s.smurfiez.com/', ['https://d2survival.com/patch/gheed-gamble.js?v=2', '/inject.js', 'https://evil.example/inject.js', 'http://[bad']))).toEqual(['script:gheed-gamble.js', 'script:inject.js']);
     // In the desktop app (file: pages) its own bundle is an /assets/ file of the same place.
     expect(outsideScriptNames(at('file:///C:/app/index.html', ['file:///C:/app/assets/index.js', 'file:///C:/mods/hd-loader.js']))).toEqual(['script:hd-loader.js']);
   });

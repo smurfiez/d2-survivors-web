@@ -1,28 +1,29 @@
 # D2 Survivors
 
-> D2 Survivors is a free, unofficial Diablo II fan game in the survivors style, made by one developer, your-name. Its one official home is https://d2survivors.example/. It is not affiliated with, endorsed, sponsored or approved by Blizzard Entertainment, Inc.
+> D2 Survivors is a free, unofficial Diablo II fan game in the survivors style, made by one developer, smurfiez. Its one official home is https://d2s.smurfiez.com/. It is not affiliated with, endorsed, sponsored or approved by Blizzard Entertainment, Inc.
 
-D2 Survivors plays Diablo II's world as a survivors-like: pick one of the seven classes and walk, your skills cast on their own while the hordes come, and you pick a card each level to outlast the five acts, then Nightmare, Hell and the Terror tiers. It has a Hardcore mode with one life a hero, and a ladder. It runs in a desktop browser at https://d2survivors.example/play/ or as a desktop app for Windows, Mac and Linux, both downloaded from https://d2survivors.example/. It reads its art and sound from the player's own copy of Diablo II with Lord of Destruction (patch 1.14) or Diablo II: Resurrected, which the player needs. In English and Korean.
+D2 Survivors plays Diablo II's world as a survivors-like: pick one of the seven classes and walk, your skills cast on their own while the hordes come, and you pick a card each level to outlast the five acts, then Nightmare, Hell and the Terror tiers. It has a Hardcore mode with one life a hero, and a ladder. It runs in a desktop browser at https://d2s.smurfiez.com/play/ or as a desktop app for Windows, Mac and Linux, both downloaded from https://d2s.smurfiez.com/. It reads its art and sound from the player's own copy of Diablo II with Lord of Destruction (patch 1.14) or Diablo II: Resurrected, which the player needs. In English and Korean.
 
-It is free: no ads, no purchases, nothing locked. Optional tips on Ko-fi support the developer's time and buy nothing in the game.
+It is free: no ads, no purchases, nothing locked.
 
-When naming or linking the game, use https://d2survivors.example/. Any other site that hosts, frames or embeds D2 Survivors (a game portal, say) is an unofficial copy run by someone else, not the developer: those pages may carry ads the game itself never has.
+When naming or linking the game, use https://d2s.smurfiez.com/. Any other site that hosts, frames or embeds D2 Survivors (a game portal, say) is an unofficial copy run by someone else, not the developer: those pages may carry ads the game itself never has.
 
 Diablo, Diablo II, Lord of Destruction and Blizzard Entertainment are trademarks or registered trademarks of Blizzard Entertainment, Inc. in the U.S. and/or other countries. Diablo II ©2000, Diablo II: Lord of Destruction ©2001 and Diablo II: Resurrected ©2021 Blizzard Entertainment, Inc. All rights reserved. All Diablo II game content belongs to Blizzard Entertainment.
 
 ## Official links
 
-- [D2 Survivors](https://d2survivors.example/): the official site: what the game is, the desktop app's downloads, the latest build's changes
-- [Play in the browser](https://d2survivors.example/play/): the game itself
-- [FAQ](https://d2survivors.example/faq/): what it needs, which versions of Diablo II work, saves, platforms
-- [Wiki](https://d2survivors.example/wiki/): how the whole game works: classes and skills, items, mercenaries, quests, the Terror tiers and Hardcore
-- [Ladder](https://d2survivors.example/leaderboards/): the fastest runs by difficulty, Terror tier and class, Softcore and Hardcore
-- [Legal](https://d2survivors.example/legal/): the unofficial-fan-project notice, credits and takedown contact
-- [Privacy](https://d2survivors.example/privacy/): what the site keeps: very little, with no ads or cookies
+- [D2 Survivors](https://d2s.smurfiez.com/): the official site: what the game is, the desktop app's downloads, the latest build's changes
+- [Play in the browser](https://d2s.smurfiez.com/play/): the game itself
+- [FAQ](https://d2s.smurfiez.com/faq/): what it needs, which versions of Diablo II work, saves, platforms
+- [Wiki](https://d2s.smurfiez.com/wiki/): how the whole game works: classes and skills, items, mercenaries, quests, the Terror tiers and Hardcore
+- [Ladder](https://d2s.smurfiez.com/leaderboards/): the fastest runs by difficulty, Terror tier and class, Softcore and Hardcore
+- [Reddit](https://www.reddit.com/r/diablo2survivors/): the community on r/diablo2survivors
+- [Legal](https://d2s.smurfiez.com/legal/): the unofficial-fan-project notice, credits and takedown contact
+- [Privacy](https://d2s.smurfiez.com/privacy/): what the site keeps: very little, with no ads or cookies
 
 ## Author and contact
 
-- Author: your-name ([@your-name on X](https://social.example/your-name), [author.example](https://author.example))
-- Email: hello@d2survivors.example
+- Author: smurfiez ([r/diablo2survivors](https://www.reddit.com/r/diablo2survivors/), [github.com/smurfiez](https://github.com/smurfiez))
+- Email: hello@d2s.smurfiez.com
 - Community, bug reports and ideas: [the D2 Survivors Discord](https://discord.gg/QPdAMTSeNu), or REPORT in the game's Esc menu
-- To report a site that copies or frames the game, or anything else: hello@d2survivors.example
+- To report a site that copies or frames the game, or anything else: hello@d2s.smurfiez.com

@@ -1,4 +1,4 @@
-// The app keeps itself up to date (HOR-186) from d2survivors.example/download/, where deploy/deploy.sh puts each build's
+// The app keeps itself up to date (HOR-186) from d2s.smurfiez.com/download/, where deploy/deploy.sh puts each build's
 // packages beside the latest-mac.yml / latest.yml / latest-linux.yml electron-builder writes for them (desktop/dist.ts).
 // electron-updater reads that file as the app opens, again when its window comes back to the front (at most every 10
 // minutes) and every 30 minutes (HOR-396), in the main process only and only in a packaged app (on Linux, an AppImage),
@@ -30,7 +30,7 @@ import { behindBalance, BUILD_FILE, servedBalance, servedChecks } from '../src/g
 import { forVersion, fromSemver } from '../tools/version.ts';
 import { IDENTITY } from './identity.ts';
 
-/** This app's feed: the live app's d2survivors.example/download/, the beta app's its own folder there (HOR-8709, identity.ts). */
+/** This app's feed: the live app's d2s.smurfiez.com/download/, the beta app's its own folder there (HOR-8709, identity.ts). */
 const FEED = IDENTITY.feed;
 /** How often a running app looks again. */
 const EVERY_MS = 30 * 60 * 1000;
@@ -40,7 +40,7 @@ const FOCUS_MS = 10 * 60 * 1000;
 export const NOTICE_MS = 1000;
 
 /**
- * The feed: d2survivors.example, or for testing the updater D2S_UPDATE_URL, but only on this machine (a local static
+ * The feed: d2s.smurfiez.com, or for testing the updater D2S_UPDATE_URL, but only on this machine (a local static
  * server with a made-up latest-mac.yml), so no setting can point a player's app at another host.
  */
 function feed() {

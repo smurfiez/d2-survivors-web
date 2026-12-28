@@ -1,5 +1,5 @@
 // The desktop app's installers and update feed for a downloads-only release (deploy/downloads.sh, docs/release.md
-// "Desktop-only releases"): since the 20 Nov takedown d2survivors.example serves /download/ and nothing else of the site,
+// "Desktop-only releases"): since the 20 Nov takedown d2s.smurfiez.com serves /download/ and nothing else of the site,
 // so a release is the installers alone (the Mac's two, Apple silicon's and Intel's, Windows' and Linux's). What electron-builder wrote into release/ (desktop/dist.ts) is checked
 // here before anything goes up, staged under the names the server serves, and checked again as players get it.
 //   node deploy/feeds.ts check <release dir> <build>          the three feeds name <build>, and every file they name is

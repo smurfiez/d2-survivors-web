@@ -263,7 +263,7 @@ const server = httpServer(async (request, response) => {
     for (const [name, value] of Object.entries(request.headers)) if (typeof value === 'string') headers.set(name, value);
     const sent = chunks.length ? Buffer.concat(chunks) : undefined;
     const now = clock.now();
-    const out: Response = await index.handle(new Request(`https://api-staging.d2survivors.example${request.url}`, { method: request.method, headers, ...(sent && request.method !== 'GET' && { body: sent }) }), wrapped(), now);
+    const out: Response = await index.handle(new Request(`https://api-staging.d2s.smurfiez.com${request.url}`, { method: request.method, headers, ...(sent && request.method !== 'GET' && { body: sent }) }), wrapped(), now);
     if (ops.flushAnswers) void ops.flushAnswers(wrapped(), now).catch(() => {});
     const outHeaders: Record<string, string> = {};
     out.headers.forEach((value, name) => (outHeaders[name] = value));

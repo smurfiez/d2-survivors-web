@@ -111,8 +111,8 @@ function replacedBuiltIns(scope: Scope): string[] {
   }).map(([name]) => name);
 }
 
-/** Hosts whose scripts the game's own page loads: Turnstile's (online/turnstile.ts) and the website's Umami. */
-const OWN_SCRIPT_HOSTS = new Set(['challenges.cloudflare.com', 'analytics.example']);
+/** Hosts whose scripts the game's own page loads: Turnstile's (online/turnstile.ts). */
+const OWN_SCRIPT_HOSTS = new Set(['challenges.cloudflare.com']);
 
 /**
  * The page's script files the game never loads (HOR-9107), by file name: `script:ranked-game.js` for another app's

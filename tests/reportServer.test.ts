@@ -82,7 +82,7 @@ function request(body: unknown, extra: Partial<ReportRequest> & { headers?: Repo
     address: '203.0.113.7',
     body: chunks(text),
     ...extra,
-    headers: { contentType: 'application/json', origin: 'https://d2survivors.example', fetchSite: 'same-origin', ...extra.headers },
+    headers: { contentType: 'application/json', origin: 'https://d2s.smurfiez.com', fetchSite: 'same-origin', ...extra.headers },
   };
 }
 
@@ -157,7 +157,7 @@ describe('injection', () => {
     'Title line',
     '```',
     '</code><script>alert(1)</script><img src=x onerror=alert(1)>',
-    '@your-name @everyone [click](https://evil.example) ![pixel](https://evil.example/p.png)',
+    '@smurfiez @everyone [click](https://evil.example) ![pixel](https://evil.example/p.png)',
     '````` five backticks',
     '+++',
     '# Heading',
@@ -174,7 +174,7 @@ describe('injection', () => {
     expect(open[2]).toContain('@everyone');
     // Outside the fences: no script, mention, link or image of the player's.
     const outside = description.replace(/^(`{3,})text\n[\s\S]*?\n\1$/gm, '');
-    expect(outside).not.toMatch(/<script|onerror|@everyone|@your-name|evil\.example/);
+    expect(outside).not.toMatch(/<script|onerror|@everyone|@smurfiez|evil\.example/);
     // A +++ line inside a fence is moved in, so the collapsible block keeps its one closing fence.
     expect(description.match(/^\+\+\+$/gm)).toHaveLength(1);
   });

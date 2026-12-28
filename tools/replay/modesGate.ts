@@ -62,7 +62,7 @@ export const MODE_NAMES: Record<ModeName, string> = { terror: 'Terror', replay: 
 /** Each mode's own account, the load test's addresses (emailCode.ts smokeAddress), past the update clear's 99999x. */
 export const modeAccount = (mode: ModeName) => {
   const n = MODES.indexOf(mode) + 1;
-  return { address: `smoke+load99998${n}@d2survivors.example`, name: `ModeCheck-${'ABCDE'[n - 1]}` };
+  return { address: `smoke+load99998${n}@d2s.smurfiez.com`, name: `ModeCheck-${'ABCDE'[n - 1]}` };
 };
 
 /** The tier Replay Terror plays: her ladder cleared to it (deepSave). */
@@ -412,7 +412,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const root = opt('root', fileURLToPath(new URL('../..', import.meta.url)));
   const { loader } = await import('../harness/headless/boot.ts');
   const l = await loader(root);
-  const base = (process.env.D2S_ONLINE_BASE ?? `https://api-${target}.d2survivors.example`).replace(/\/$/, '');
+  const base = (process.env.D2S_ONLINE_BASE ?? `https://api-${target}.d2s.smurfiez.com`).replace(/\/$/, '');
   const gate = await modesGate(l, root, { base, smokeKey }, {
     modes,
     cls: opt('class', 'sorceress'),

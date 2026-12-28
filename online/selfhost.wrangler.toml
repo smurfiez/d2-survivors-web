@@ -11,7 +11,7 @@ workers_dev = false
 
 [vars]
 ENVIRONMENT = "live"
-ALLOWED_ORIGINS = "https://d2survivors.example"
+ALLOWED_ORIGINS = "https://d2s.smurfiez.com"
 MIN_BUILD = ""
 ALLOW_DEV_BUILD = "0"
 SMOKE_ADDRESS = ""
@@ -25,7 +25,7 @@ SELFHOST = "1"
 # deploy/pc-replay/README.md).
 REPLAY_PLACE = "url"
 REPLAY_URL = "http://127.0.0.1:8791"
-REPLAY_URL_PC = "https://replay-pc.d2survivors.example"
+REPLAY_URL_PC = "https://replay-pc.d2s.smurfiez.com"
 
 [[d1_databases]]
 binding = "DB"
@@ -78,7 +78,7 @@ max_concurrency = 20
 
 [[send_email]]
 name = "EMAIL"
-allowed_sender_addresses = ["sign-in@d2survivors.example"]
+allowed_sender_addresses = ["sign-in@d2s.smurfiez.com"]
 
 [triggers]
 crons = ["17 * * * *", "*/5 * * * *"]

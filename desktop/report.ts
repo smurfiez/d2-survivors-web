@@ -5,7 +5,7 @@
 // none came (offline), and queues the report itself (src/game/report.ts).
 import { ipcMain, session } from 'electron';
 
-const ENDPOINT = 'https://d2survivors.example/api/report';
+const ENDPOINT = 'https://d2s.smurfiez.com/api/report';
 /** server/report.ts MAX_BODY, and a little room: the page has cut the report to the server's caps already. */
 const MAX_BODY = 1_500_000;
 

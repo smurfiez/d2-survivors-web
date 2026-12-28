@@ -740,7 +740,7 @@ parties, and TURN already covers players who can't reach each other.
 | | Cost at 30-300 GB a month | Catch |
 |---|---|---|
 | **Cloudflare Realtime TURN** | $0. The first 1,000 GB a month are free, then $0.05/GB ([pricing](https://developers.cloudflare.com/realtime/pricing/), [TURN FAQ](https://developers.cloudflare.com/realtime/turn/faq/)) | A TURN key in the user's Cloudflare account. The signaling service mints short-lived credentials with its token, kept in the server's environment only |
-| coturn on the VPS | $0, inside the VPS's traffic | TURN can't go through Cloudflare's proxy, so `turn.d2survivors.example` would publish the server's address. Today Cloudflare hides it, for every site on that box. coturn must also refuse relays to private and loopback ranges, the VPS's own included |
+| coturn on the VPS | $0, inside the VPS's traffic | TURN can't go through Cloudflare's proxy, so `turn.d2s.smurfiez.com` would publish the server's address. Today Cloudflare hides it, for every site on that box. coturn must also refuse relays to private and loopback ranges, the VPS's own included |
 | coturn on a separate small VPS | a few euros a month | One more machine to keep |
 
 - **STUN is Cloudflare's** (`stun.cloudflare.com`, free and unlimited), so no third party beyond the one that already
@@ -753,7 +753,7 @@ parties, and TURN already covers players who can't reach each other.
 - **Both have `RTCPeerConnection` natively** (Chromium in Electron), so both speak the same channels. No library is
   needed on either side.
 - **The desktop app blocks every request that isn't its own** (`stayOffline`, `desktop/main.ts:344-350`).
-  - It needs one exception: the signaling URL prefix, `https://d2survivors.example/api/room/`, exactly.
+  - It needs one exception: the signaling URL prefix, `https://d2s.smurfiez.com/api/room/`, exactly.
   - WebRTC's own traffic doesn't pass through that filter, so the app's ICE servers are hard-coded (section 6.5).
 - **Both must run the same build** (2.14). The desktop app's updater already fetches the site's build within 30
   minutes (`desktop/updates.ts`), and RESTART TO UPDATE puts it in.
@@ -842,10 +842,10 @@ So a peer's data can't reach Node or the filesystem through the page. The gaps c
 | Gap | Where | Fix |
 |---|---|---|
 | WebRTC goes around `stayOffline`: ICE, STUN, TURN and SCTP aren't web requests, so "nothing leaves" stops being true | `desktop/main.ts:340-350` | Only our ICE servers, hard-coded in the app; `setWebRTCIPHandlingPolicy('default_public_interface_only')` so local addresses never show; a RELAY ONLY option (6.8) |
-| Signaling is blocked | `desktop/main.ts:344-350` | One exact exception: `https://d2survivors.example/api/room/` |
+| Signaling is blocked | `desktop/main.ts:344-350` | One exact exception: `https://d2s.smurfiez.com/api/room/` |
 | No permission handler: Electron grants every permission by default | `desktop/main.ts` (none anywhere) | `setPermissionRequestHandler` and `setPermissionCheckHandler`, refusing all but what the game uses (fullscreen, clipboard write). Data channels need none |
-| Any http(s) link opens in the player's browser | `desktop/main.ts:201-204, 211-215` | An allowlist: d2survivors.example, the Discord invite and X (`betaNote.ts:52, 63`) |
-| No CSP on the game page | `desktop/main.ts:308-311` | A header on `.html` in `serve()`: `default-src 'self'; connect-src 'self' https://d2survivors.example; img-src 'self' data: blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'`, and `import 'pixi.js/unsafe-eval'`, so Pixi needs no `'unsafe-eval'` |
+| Any http(s) link opens in the player's browser | `desktop/main.ts:201-204, 211-215` | An allowlist: d2s.smurfiez.com, the Discord invite and X (`betaNote.ts:52, 63`) |
+| No CSP on the game page | `desktop/main.ts:308-311` | A header on `.html` in `serve()`: `default-src 'self'; connect-src 'self' https://d2s.smurfiez.com; img-src 'self' data: blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'`, and `import 'pixi.js/unsafe-eval'`, so Pixi needs no `'unsafe-eval'` |
 | IPC checks the frame's URL, not that it's the main frame | `desktop/main.ts:122-157, 400-413` | Add `event.senderFrame === event.sender.mainFrame` |
 | A minimized window throttles the page | `desktop/main.ts:192-198` | Not throttled while in a party (2.10) |
 

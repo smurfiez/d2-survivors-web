@@ -116,7 +116,7 @@ const parse = (text: string | null): Record<string, unknown> => {
 /** Where a page from another site (a dev build on localhost calling staging) keeps its session for the tab. */
 const TAB_TOKEN = 'd2s:online-session';
 
-/** Whether a page at `page` and the server at `server` are one site (d2survivors.example and its subdomains): the cookie goes. */
+/** Whether a page at `page` and the server at `server` are one site (d2s.smurfiez.com and its subdomains): the cookie goes. */
 export function sameSite(page: string, server: string): boolean {
   const site = (host: string) => host.split('.').slice(-2).join('.');
   return site(page) === site(server);

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# A downloads-only release (docs/release.md, "Desktop-only releases"): since the 20 Nov takedown d2survivors.example answers
+# A downloads-only release (docs/release.md, "Desktop-only releases"): since the 20 Nov takedown d2s.smurfiez.com answers
 # 404 everywhere but /download/ (the desktop app's installers and update feed) and /api/report (deploy/Caddyfile.d2survivors),
 # so a release is the installers alone (two for the Mac: Apple silicon's and Intel's, HOR-8713), which deploy/deploy.sh
 # can't do (it uploads the website, then checks its pages, the old leaderboard and site.json, all gone). This puts this
@@ -49,7 +49,7 @@
 #                                             after online opens (live-release.sh gate 7). Exits 1 where nothing was
 #                                             swapped, 3 where it swapped and a check after found a problem. Its way
 #                                             back: deploy/rollback.sh (one rename). --swap --dry-run: the checks alone
-#   --rehearsal-site <.../d2survivors.example>    with --stage or --swap: a scratch site folder on the same server in place
+#   --rehearsal-site <.../d2s.smurfiez.com>    with --stage or --swap: a scratch site folder on the same server in place
 #                                             of live's (seeded from live's release by hard links), the simulation put in
 #                                             staging's buckets, no tag pushed, no purge, what's served read on the
 #                                             server: the morning's rehearsal of the split, nothing players get changed
@@ -84,7 +84,7 @@ while [ $# -gt 0 ]; do
       ;;
     --rehearsal-site)
       rehearsal=${2:-}
-      case "$rehearsal" in /*/d2survivors.example) ;; *) echo "--rehearsal-site takes a scratch site folder on the server, /<path>/d2survivors.example" >&2; exit 1 ;; esac
+      case "$rehearsal" in /*/d2s.smurfiez.com) ;; *) echo "--rehearsal-site takes a scratch site folder on the server, /<path>/d2s.smurfiez.com" >&2; exit 1 ;; esac
       shift
       ;;
     --notes)
@@ -145,12 +145,12 @@ trap 'rm -rf "$lock" ${scratch:+"$scratch"}' EXIT
 source .env.deploy
 : "${D2_DEPLOY_HOST:?set in .env.deploy}" "${D2_DEPLOY_KEY:?set in .env.deploy}" "${D2_DEPLOY_DIR:?set in .env.deploy}"
 case "$D2_DEPLOY_DIR" in
-  */d2survivors.example/dist) ;;
-  *) echo "Refusing to deploy to $D2_DEPLOY_DIR (expected .../d2survivors.example/dist)" >&2; exit 1 ;;
+  */d2s.smurfiez.com/dist) ;;
+  *) echo "Refusing to deploy to $D2_DEPLOY_DIR (expected .../d2s.smurfiez.com/dist)" >&2; exit 1 ;;
 esac
 site=$(dirname "$D2_DEPLOY_DIR")
-site_url=${D2_SITE_URL:-https://d2survivors.example}
-LIVE_API=https://api.d2survivors.example
+site_url=${D2_SITE_URL:-https://d2s.smurfiez.com}
+LIVE_API=https://api.d2s.smurfiez.com
 # The rehearsal (HOR-9080): a scratch site on the same server, never live's, seeded below from live's release.
 live_site=$site
 if [ -n "$rehearsal" ]; then
@@ -417,7 +417,7 @@ elif [ -n "${D2_CF_ZONE:-}" ] && [ -n "${D2_CF_TOKEN:-}" ]; then
   fi
 fi
 if [ -z "$purged" ]; then
-  echo "Purge by hand: dash.cloudflare.com, d2survivors.example, Caching, Configuration, Custom Purge, URL, these:"
+  echo "Purge by hand: dash.cloudflare.com, d2s.smurfiez.com, Caching, Configuration, Custom Purge, URL, these:"
   for name in latest-mac.yml latest.yml latest-linux.yml D2-Survivors-mac-arm64.dmg D2-Survivors-mac-x64.dmg D2-Survivors-Setup-win-x64.exe D2-Survivors-linux-x64.AppImage ''; do
     echo "  $site_url/download/$name"
   done

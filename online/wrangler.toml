@@ -25,7 +25,7 @@ MIN_BUILD = ""
 ALLOW_DEV_BUILD = "1"
 # The beta's COPY MY LIVE SAVE (HOR-8709, src/env.ts betaCopyEnv): staging and dev alone; live refuses it whatever this says.
 BETA_COPY = "on"
-SMOKE_ADDRESS = "smoke@d2survivors.example"
+SMOKE_ADDRESS = "smoke@d2s.smurfiez.com"
 # Turnstile's test key, which always passes, with its test secret in .dev.vars.
 TURNSTILE_SITE_KEY = "1x00000000000000000000AA"
 # The cap on players online at once (src/gate.ts, the owner's decision 4); the admin call players-most wins over it.
@@ -70,7 +70,7 @@ bucket_name = "d2s-online-tables-dev"
 
 [[send_email]]
 name = "EMAIL"
-allowed_sender_addresses = ["sign-in@d2survivors.example"]
+allowed_sender_addresses = ["sign-in@d2s.smurfiez.com"]
 
 # The hourly sweep (index.ts hourly), and the alerts' check every five minutes (src/opsCheck.ts, HOR-7538).
 [triggers]
@@ -111,22 +111,22 @@ simple = { limit = 20, period = 60 }
 
 [env.staging.vars]
 ENVIRONMENT = "staging"
-ALLOWED_ORIGINS = "https://d2survivors.example,http://localhost:5173,http://localhost:4173"
+ALLOWED_ORIGINS = "https://d2s.smurfiez.com,http://localhost:5173,http://localhost:4173"
 MIN_BUILD = ""
 ALLOW_DEV_BUILD = "1"
 # The beta's COPY MY LIVE SAVE (HOR-8709): a player's live save taken as their beta save, unproven (the owner, 27 Nov).
 BETA_COPY = "on"
-SMOKE_ADDRESS = "smoke@d2survivors.example"
+SMOKE_ADDRESS = "smoke@d2s.smurfiez.com"
 TURNSTILE_SITE_KEY = "1x00000000000000000000AA"
 # Where replays run (src/replayer.ts, the design's decision 3): the replay box first (HOR-7462: the AX42 since 2 Dec;
 # deploy/online.md, "Replays on their own box"), Cloudflare Containers its overflow. Its key REPLAY_KEY a secret
 # (secrets.ts puts it as REPLAY_PLACE has url). The box not answering, every job goes to Containers.
 REPLAY_PLACE = "url,pc,containers"
-REPLAY_URL = "https://replay.d2survivors.example"
+REPLAY_URL = "https://replay.d2s.smurfiez.com"
 # The owner's PC while it's on (HOR-8299, deploy/pc-replay/README.md): after the box, before Containers, its key
 # REPLAY_KEY_PC a secret (secrets.ts). Off, asleep or stopped, it's passed in 3 s; 6 of 6 kept jobs gave the box's
 # verdicts on 19 Nov (compare.ts).
-REPLAY_URL_PC = "https://replay-pc.d2survivors.example"
+REPLAY_URL_PC = "https://replay-pc.d2s.smurfiez.com"
 PLAYERS_MOST = "5000"
 # Cloudflare Containers' seconds a day, past which replays wait for the VPS (src/replayCost.ts): about $5 a day. The
 # sample rates' defaults are replayCost.ts's; `npm run online:mod -- replays <dial> <n>` sets any of them, no deploy.
@@ -160,7 +160,7 @@ class_name = "Gate"
 
 [[env.staging.send_email]]
 name = "EMAIL"
-allowed_sender_addresses = ["sign-in@d2survivors.example"]
+allowed_sender_addresses = ["sign-in@d2s.smurfiez.com"]
 
 # D2's item tables, staging alone: a PRIVATE bucket (no public access, no r2.dev URL), filled by `node tables.ts staging`
 # from the main checkout's extraction. Live's is its own, made on opening day (the owner's decision 1, 7 Nov: yes).

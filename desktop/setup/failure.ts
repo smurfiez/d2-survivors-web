@@ -165,7 +165,7 @@ const OTHER: Advice = {
  */
 const NOT_STARTED: Advice = {
   problem: 'The part of D2 Survivors that copies the game files was stopped as it started.',
-  tips: ['An antivirus may be stopping it: allow D2 Survivors in it, then try again.', 'Or play in your browser at d2survivors.example, which needs no copy of the game files.'],
+  tips: ['An antivirus may be stopping it: allow D2 Survivors in it, then try again.', 'Or play in your browser at d2s.smurfiez.com, which needs no copy of the game files.'],
 };
 /** extractorStopped's message alone: the code, and no file a step was reading. */
 const NOT_STARTED_MESSAGE = /^The extractor stopped \(exit code [^)\n]*\)\.$/;

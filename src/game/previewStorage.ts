@@ -1,4 +1,4 @@
-// The preview build at d2survivors.example/next/ (deploy/deploy.sh --preview, HOR-512) shares the live site's origin, and
+// The preview build at d2s.smurfiez.com/next/ (deploy/deploy.sh --preview, HOR-512) shares the live site's origin, and
 // with it localStorage: a branch's build would read and write the live game's save, and a save it wrote in a newer
 // shape could leave the live build unable to read the player's heroes. So a preview keeps its own copy: each key under
 // PREFIX, started from the live keys the first time a preview opens, so the playtest has the player's heroes, gold and

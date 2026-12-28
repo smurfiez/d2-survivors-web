@@ -69,7 +69,7 @@ async function update(o: Run = {}) {
       join(dir, 'online/maintenance.ts'),
       `import { appendFileSync, writeFileSync } from 'node:fs';\nconst a = process.argv.slice(2);\nappendFileSync(${L}, 'maint ' + a.join(' ') + ' by=' + process.env.D2S_UPDATE_BY + '\\n');\nif (a[1] === 'warn') writeFileSync(a[2], '{"found":"${o.heldAlready ? 'held' : 'open'}"}');\n${o.swappedAt === 'hold' ? `if (a[1] === 'hold') writeFileSync(${JSON.stringify(flag('swapped'))}, '');\n` : ''}${o.resetFails ? "if (a[1] === 'board-reset') process.exit(1);\n" : ''}`,
     );
-    writeFileSync(join(dir, '.env.deploy'), 'D2_DEPLOY_KEY=/dev/null\nD2_REPLAY_HOST=root@203.0.113.9\nONLINE_LIVE_ADMIN_KEY=k\nONLINE_STAGING_ADMIN_KEY=s\nD2_DEPLOY_HOST=deploy@vps.test\nD2_DEPLOY_DIR=/home/deploy/d2survivors.example/dist\n');
+    writeFileSync(join(dir, '.env.deploy'), 'D2_DEPLOY_KEY=/dev/null\nD2_REPLAY_HOST=root@203.0.113.9\nONLINE_LIVE_ADMIN_KEY=k\nONLINE_STAGING_ADMIN_KEY=s\nD2_DEPLOY_HOST=deploy@vps.test\nD2_DEPLOY_DIR=/home/deploy/d2s.smurfiez.com/dist\n');
     // The installers' side (HOR-9080): downloads.sh --swap and its dry run, feeds.ts live-build, box-beta.sh image; the
     // deploy server's dist link is the file `serving`.
     mkdirSync(join(dir, 'deploy'), { recursive: true });
@@ -233,7 +233,7 @@ describe('tools/selfhost/update-live.sh', { timeout: 30_000 }, () => {
       /^ssh docker run .*wrangler d1 migrations apply DB --local -c online\/selfhost\.wrangler\.toml --persist-to \/data/,
       /^ssh systemctl start d2s-online$/,
       /^ssh n=6; .*\/health/,
-      /^curl -s -m 5 https:\/\/api\.d2survivors\.example\/health$/,
+      /^curl -s -m 5 https:\/\/api\.d2s\.smurfiez\.com\/health$/,
       /^maint live release [^ ]+ by=/,
       /^maint live watch /,
     ]);
@@ -267,7 +267,7 @@ describe('tools/selfhost/update-live.sh', { timeout: 30_000 }, () => {
     inOrder(r.calls, [
       /^maint live hold /,
       /^ssh systemctl start d2s-online$/,
-      /^curl -s -m 5 https:\/\/api\.d2survivors\.example\/health$/,
+      /^curl -s -m 5 https:\/\/api\.d2s\.smurfiez\.com\/health$/,
       /^maint live board-reset [^ ]+ 249 by=tools\/selfhost\/update-live\.sh$/,
       /^maint live release [^ ]+ by=/,
     ]);
@@ -292,7 +292,7 @@ describe('tools/selfhost/update-live.sh', { timeout: 30_000 }, () => {
     inOrder(r.calls, [
       /^maint live hold /,
       /^ssh systemctl start d2s-online$/,
-      /^curl -s -m 5 https:\/\/api\.d2survivors\.example\/health$/,
+      /^curl -s -m 5 https:\/\/api\.d2s\.smurfiez\.com\/health$/,
       /^ssh systemctl stop d2s-online$/,
       /^ssh docker tag d2s-online:rollback d2s-online:current && systemctl start d2s-online$/,
       /^maint live release [^ ]+ --rolled-back /,
@@ -311,7 +311,7 @@ describe('tools/selfhost/update-live.sh', { timeout: 30_000 }, () => {
       /^ssh systemctl stop d2s-online$/,
       /^ssh docker tag d2s-online:new1234 d2s-online:current$/,
       /^ssh systemctl start d2s-online$/,
-      /^curl -s -m 5 https:\/\/api\.d2survivors\.example\/health$/,
+      /^curl -s -m 5 https:\/\/api\.d2s\.smurfiez\.com\/health$/,
     ]);
     expect(r.calls.some((c) => /^maint live (release|watch) /.test(c)), r.calls.join('\n')).toBe(false);
     expect(r.out).toContain('online left HELD (--keep-held)');
@@ -352,12 +352,12 @@ describe('tools/selfhost/update-live.sh', { timeout: 30_000 }, () => {
     expect(r.code, r.out).toBe(0);
     inOrder(r.calls, [
       /^downloads --swap --dry-run$/,
-      /^ssh readlink '\/home\/deploy\/d2survivors\.example\/dist'$/,
+      /^ssh readlink '\/home\/deploy\/d2s\.smurfiez\.com\/dist'$/,
       /^box-image /,
       /^maint live warn .* --in 10 --for 10 /,
       /^maint live hold /,
       /^ssh systemctl start d2s-online$/,
-      /^curl -s -m 5 https:\/\/api\.d2survivors\.example\/health$/,
+      /^curl -s -m 5 https:\/\/api\.d2s\.smurfiez\.com\/health$/,
       /^downloads --swap$/,
       /^maint live release [^ ]+ by=/,
       /^maint live watch /,
@@ -409,7 +409,7 @@ describe('tools/selfhost/update-live.sh', { timeout: 30_000 }, () => {
     expect(r.code).toBe(1);
     inOrder(r.calls, [
       /^downloads --swap$/,
-      /^ssh bash -s -- '\/home\/deploy\/d2survivors\.example' rollback 20261204\.1$/,
+      /^ssh bash -s -- '\/home\/deploy\/d2s\.smurfiez\.com' rollback 20261204\.1$/,
       /^ssh cp -p \/etc\/d2s-online\.env\.before-update \/etc\/d2s-online\.env/,
       /^ssh docker tag d2s-online:rollback d2s-online:current && systemctl start d2s-online$/,
       /^maint live release [^ ]+ --rolled-back /,
@@ -438,28 +438,28 @@ describe('tools/selfhost/update-live.sh', { timeout: 30_000 }, () => {
   });
 
   it('--env staging: the beta server on the box (its unit, image, port, env file and admin calls), never live\'s; its installers a rehearsal site', async () => {
-    const r = await update({ args: ['--env', 'staging', '--min-build', '20261101.1', '--installers', '20261205.1', '--rehearsal-site', '/home/deploy/rehearse/d2survivors.example', '--rehearse-rollback'], tag: '20261205.1', typed: 'staging\n', swap: '0' });
+    const r = await update({ args: ['--env', 'staging', '--min-build', '20261101.1', '--installers', '20261205.1', '--rehearsal-site', '/home/deploy/rehearse/d2s.smurfiez.com', '--rehearse-rollback'], tag: '20261205.1', typed: 'staging\n', swap: '0' });
     expect(r.code, r.out).toBe(1);
     expect(r.out).toContain('Type "staging"');
     inOrder(r.calls, [
       /^ssh cat \/etc\/systemd\/system\/d2s-online-beta\.service$/,
       /^ssh docker tag sha256:old d2s-online-beta:rollback$/,
-      /^downloads --swap --dry-run --rehearsal-site \/home\/deploy\/rehearse\/d2survivors\.example$/,
-      /^ssh readlink '\/home\/deploy\/rehearse\/d2survivors\.example\/dist'$/,
+      /^downloads --swap --dry-run --rehearsal-site \/home\/deploy\/rehearse\/d2s\.smurfiez\.com$/,
+      /^ssh readlink '\/home\/deploy\/rehearse\/d2s\.smurfiez\.com\/dist'$/,
       /^box-beta image$/,
       /^maint staging hold /,
       /^ssh systemctl stop d2s-online-beta$/,
       /^ssh set -e; cp -p \/etc\/d2s-online-beta\.env .*MIN_BUILD=20261101\.1/,
       /^ssh systemctl start d2s-online-beta$/,
       /^ssh n=1; .*8810/,
-      /^curl -s -m 5 https:\/\/api-staging\.d2survivors\.example\/health$/,
+      /^curl -s -m 5 https:\/\/api-staging\.d2s\.smurfiez\.com\/health$/,
       /^downloads --swap --rehearsal-site /,
-      /^ssh bash -s -- '\/home\/deploy\/rehearse\/d2survivors\.example' rollback 20261204\.1$/,
+      /^ssh bash -s -- '\/home\/deploy\/rehearse\/d2s\.smurfiez\.com' rollback 20261204\.1$/,
       /^ssh cp -p \/etc\/d2s-online-beta\.env\.before-update \/etc\/d2s-online-beta\.env/,
       /^ssh docker tag d2s-online-beta:rollback d2s-online-beta:current && systemctl start d2s-online-beta$/,
       /^maint staging release [^ ]+ --rolled-back /,
     ]);
-    expect(r.calls.filter((c) => /^maint live |d2s-online\.service|\/etc\/d2s-online\.env|'\/home\/deploy\/d2survivors\.example/.test(c))).toEqual([]);
+    expect(r.calls.filter((c) => /^maint live |d2s-online\.service|\/etc\/d2s-online\.env|'\/home\/deploy\/d2s\.smurfiez\.com/.test(c))).toEqual([]);
     expect(r.calls.some((c) => c.startsWith('box-image'))).toBe(false);
     // Live's /download/ is never a staging run's, and the rehearsal flags are staging's alone.
     expect((await update({ args: ['--env', 'staging', '--installers', '20261205.1'], tag: '20261205.1' })).code).toBe(2);
@@ -477,7 +477,7 @@ describe('tools/selfhost/update-live.sh', { timeout: 30_000 }, () => {
       git('commit', '-q', '-m', 'the release');
       git('tag', 'build/20261205.1');
       git('commit', '-q', '--allow-empty', '-m', 'a baseline above the tag');
-      const site = ['--rehearsal-site', '/home/deploy/rehearse/d2survivors.example'];
+      const site = ['--rehearsal-site', '/home/deploy/rehearse/d2s.smurfiez.com'];
       const r = await update({ args: ['--env', 'staging', '--min-build', 'none', '--installers', '20261205.1', ...site, '--rehearsal-from', other], typed: 'staging\n', swap: '0' });
       expect(r.code, r.out).toBe(0);
       inOrder(r.calls, [/^downloads --swap --dry-run --rehearsal-site \S+ --rehearsal-from \S*release-/, /^downloads --swap --rehearsal-site \S+ --rehearsal-from \S*release-/, /^maint staging release /]);

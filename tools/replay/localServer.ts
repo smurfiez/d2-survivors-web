@@ -145,7 +145,7 @@ env = {
   // its stand-in for live, whose /v1/me the beta's one sign-in asks (--live-url, LIVE_API).
   BETA_COPY: opt('beta-copy', 'on'),
   ...(opt('live-url', '') && { LIVE_API: opt('live-url', '') }),
-  SMOKE_ADDRESS: 'smoke@d2survivors.example',
+  SMOKE_ADDRESS: 'smoke@d2s.smurfiez.com',
   TURNSTILE_SITE_KEY: '',
   SESSION_KEY: 'local-session-key',
   ADDRESS_KEY: 'local-address-key',
@@ -285,7 +285,7 @@ const server = httpServer(async (request, response) => {
   const headers = new Headers();
   for (const [name, value] of Object.entries(request.headers)) if (typeof value === 'string') headers.set(name, value);
   const body = chunks.length ? Buffer.concat(chunks) : undefined;
-  const answer: Response = await handle(new Request(`https://api-staging.d2survivors.example${request.url}`, { method: request.method, headers, ...(body && request.method !== 'GET' && { body }) }), env, now());
+  const answer: Response = await handle(new Request(`https://api-staging.d2s.smurfiez.com${request.url}`, { method: request.method, headers, ...(body && request.method !== 'GET' && { body }) }), env, now());
   const out: Record<string, string> = {};
   answer.headers.forEach((value, name) => (out[name] = value));
   response.writeHead(answer.status, out);

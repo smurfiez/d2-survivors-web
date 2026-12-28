@@ -24,20 +24,20 @@ export interface AppIdentity {
 
 export const LIVE_IDENTITY: AppIdentity = {
   beta: false,
-  appId: 'example.d2survivors.desktop',
+  appId: 'dev.smurf.d2-survivors',
   productName: 'D2 Survivors',
   dataFolder: 'D2 Survivors',
-  feed: 'https://d2survivors.example/download/',
+  feed: 'https://d2s.smurfiez.com/download/',
   artifact: 'D2-Survivors',
   readsBuildFile: true,
 };
 
 export const BETA_IDENTITY: AppIdentity = {
   beta: true,
-  appId: 'example.d2survivors.desktop.beta',
+  appId: 'dev.smurf.d2-survivors.beta',
   productName: 'D2 Survivors Beta',
   dataFolder: 'D2 Survivors Beta',
-  feed: 'https://d2survivors.example/download/beta/',
+  feed: 'https://d2s.smurfiez.com/download/beta/',
   artifact: 'D2-Survivors-Beta',
   // The beta plays the beta's server and its boards; live's balance releases say nothing of its runs.
   readsBuildFile: false,

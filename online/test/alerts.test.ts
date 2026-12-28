@@ -104,7 +104,7 @@ describe('each alert, forced', () => {
       start: (c) => c.enqueue(new TextEncoder().encode('{"address":"a@exa')),
       pull: (c) => c.error(new Error('Network connection lost.')),
     });
-    const cut = new Request('https://api-staging.d2survivors.example/v1/auth/email/code', { method: 'POST', headers: { 'content-type': 'application/json', 'x-d2s-build': '20261107.1', 'cf-connecting-ip': '203.0.113.7' }, body, duplex: 'half' } as RequestInit);
+    const cut = new Request('https://api-staging.d2s.smurfiez.com/v1/auth/email/code', { method: 'POST', headers: { 'content-type': 'application/json', 'x-d2s-build': '20261107.1', 'cf-connecting-ip': '203.0.113.7' }, body, duplex: 'half' } as RequestInit);
     const answer = await handle(cut, s.env, s.now);
     expect(answer.status).toBe(499);
     expect(await answer.json()).toMatchObject({ error: 'client_closed' });
@@ -459,7 +459,7 @@ describe("players blocked: the owner's email (HOR-7874)", () => {
     const { notes } = await checkAlerts(s.env, s.now, noFetch);
     expect(states(notes).sort()).toEqual([['place-waiting', 'firing', true], ['queue-jobs', 'firing', false]]);
     expect(mailed()).toHaveLength(1);
-    expect(mailed()[0]).toMatchObject({ to: 'owner@example.com', from: { email: 'sign-in@d2survivors.example', name: 'D2 Survivors alerts' }, subject: '[d2s staging] Players blocked: New clears waiting' });
+    expect(mailed()[0]).toMatchObject({ to: 'owner@example.com', from: { email: 'sign-in@d2s.smurfiez.com', name: 'D2 Survivors alerts' }, subject: '[d2s staging] Players blocked: New clears waiting' });
     expect(mailed()[0].text).toBe(
       [
         'Players are blocked on the beta (staging).',
@@ -590,7 +590,7 @@ describe("players blocked: the owner's email (HOR-7874)", () => {
     const down = (async () => Response.json({ name: 'internal_server_error' }, { status: 500 })) as unknown as typeof fetch;
     expect(await deliver(env, [note], s.now, down)).toEqual({ to: 'log', blocked: 'email' });
     expect(s.sent).toHaveLength(1);
-    expect(s.sent[0]).toMatchObject({ to: 'owner@example.com', from: { email: 'sign-in@d2survivors.example', name: 'D2 Survivors alerts' }, subject: '[d2s staging] Players blocked: Replays not moving' });
+    expect(s.sent[0]).toMatchObject({ to: 'owner@example.com', from: { email: 'sign-in@d2s.smurfiez.com', name: 'D2 Survivors alerts' }, subject: '[d2s staging] Players blocked: Replays not moving' });
     // Neither, or no key and Email Service's quota spent, or no address: logged.
     s.mail.fail = 'E_DAILY_LIMIT_EXCEEDED';
     expect(await deliver(env, [note], s.now, down)).toEqual({ to: 'log', blocked: 'log' });
@@ -626,7 +626,7 @@ describe("players blocked: the owner's email (HOR-7874)", () => {
       expect(vars(file, '[vars]')).not.toMatch(/^ALERT_BLOCKED_TO\s*=/m);
       // The owner's address is a secret: no ALERT_EMAIL here, and no address but our own domain's.
       expect(text(file)).not.toMatch(/ALERT_EMAIL\s*=/);
-      expect(text(file).match(/[\w.+-]+@[\w-]+\.[\w.]+/g)?.filter((a) => !a.endsWith('@d2survivors.example')) ?? []).toEqual([]);
+      expect(text(file).match(/[\w.+-]+@[\w-]+\.[\w.]+/g)?.filter((a) => !a.endsWith('@d2s.smurfiez.com')) ?? []).toEqual([]);
     }
   });
 });
@@ -642,7 +642,7 @@ describe('the test email (HOR-7874): each path proven without an incident', () =
     const body = (await asked.json()) as Record<string, any>;
     expect(body).toMatchObject({ to: 'log', blockedTo: 'email', test: { asked: s.now, reason: 'after the beta update', server: { to: 'email', via: 'email-service', at: s.now } } });
     expect(mailed()).toHaveLength(1);
-    expect(mailed()[0]).toMatchObject({ to: 'owner@example.com', from: { email: 'sign-in@d2survivors.example', name: 'D2 Survivors alerts' }, subject: '[d2s staging] Test: alerts reach you' });
+    expect(mailed()[0]).toMatchObject({ to: 'owner@example.com', from: { email: 'sign-in@d2s.smurfiez.com', name: 'D2 Survivors alerts' }, subject: '[d2s staging] Test: alerts reach you' });
     expect(mailed()[0].text).toBe(
       [
         'This is a test, sent by the online server. Nothing is wrong.',
@@ -723,7 +723,7 @@ describe('where alerts go', () => {
     const { s } = setUp();
     expect(await deliver({ ...s.env, ALERT_TO: 'email', ALERT_EMAIL: 'owner@example.com' }, [note], s.now, noFetch)).toEqual({ to: 'email', blocked: 'log' });
     expect(s.sent).toHaveLength(1);
-    expect(s.sent[0]).toMatchObject({ to: 'owner@example.com', from: { email: 'sign-in@d2survivors.example', name: 'D2 Survivors alerts' }, subject: '[d2s staging] errors' });
+    expect(s.sent[0]).toMatchObject({ to: 'owner@example.com', from: { email: 'sign-in@d2s.smurfiez.com', name: 'D2 Survivors alerts' }, subject: '[d2s staging] errors' });
     expect(s.sent[0].text).toContain('ALERT errors: server errors 5%');
   });
 });
@@ -741,7 +741,7 @@ describe("the Worker's crons", () => {
     const { s } = setUp();
     const waits: Promise<unknown>[] = [];
     const ctx = { waitUntil: (p: Promise<unknown>) => void waits.push(p) } as unknown as ExecutionContext;
-    const health = () => worker.fetch(new Request('https://api-staging.d2survivors.example/health'), s.env, ctx);
+    const health = () => worker.fetch(new Request('https://api-staging.d2s.smurfiez.com/health'), s.env, ctx);
     await health();
     await health();
     await Promise.all(waits);

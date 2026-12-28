@@ -7,7 +7,7 @@
  * A dry run unless --apply: it prints what it would send (the heroes and their levels), and sends nothing.
  *
  *   node tools/beta-seed.ts <import file> --account <name or id> [--mode softcore] [--reason "..."] [--apply]
- *     [--base https://api-staging.d2survivors.example]   the beta server (a local one for a test)
+ *     [--base https://api-staging.d2s.smurfiez.com]   the beta server (a local one for a test)
  *     [--key-from ONLINE_STAGING_ADMIN_KEY]         the admin key's name: the environment's, else .env.deploy's; never
  *                                                   printed or passed on a command line
  *
@@ -20,7 +20,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-export const BETA_SERVER = 'https://api-staging.d2survivors.example';
+export const BETA_SERVER = 'https://api-staging.d2s.smurfiez.com';
 const CLASS_ORDER = ['amazon', 'assassin', 'barbarian', 'druid', 'necromancer', 'paladin', 'sorceress'];
 
 type Save = Record<string, any>;

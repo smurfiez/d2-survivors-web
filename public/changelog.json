@@ -1651,7 +1651,7 @@
       { "kind": "new", "text": "Each row on the leaderboard shows its hero's build as her skill icons, and opens her: her gear, her stats and her class's skill tree, with a red mark where she has more than D2 allows" },
       { "kind": "new", "text": "Your leaderboard name and SEND MY RUNS are on the book's You tab: it's on at first, and off keeps your clears on this device" },
       { "kind": "new", "text": "A leaderboard run carries your mercenary too: his Mercenary button (or O) opens his panel beside the hero's, with his gear, skills and stats, and the website shows him under her" },
-      { "kind": "new", "text": "The website has the leaderboards too, at d2survivors.example/leaderboards/: every board and Terror tier, each run's hero and her mercenary, a player's runs, and the statistics by class" }
+      { "kind": "new", "text": "The website has the leaderboards too, at d2s.smurfiez.com/leaderboards/: every board and Terror tier, each run's hero and her mercenary, a player's runs, and the statistics by class" }
     ]
   },
   {
@@ -2220,7 +2220,7 @@
       { "kind": "fix", "text": "Grim Shield takes 2×3 cells, and Swirling Crystal and Dimensional Shard 1×3, as in D2" },
       { "kind": "fix", "text": "Gear you drop stays on the ground until you've walked well away from it, not picked straight back up" },
       { "kind": "fix", "text": "The Windows app no longer slows down over a long session: its graphics memory stays flat instead of growing until a restart" },
-      { "kind": "new", "text": "d2survivors.example always opens on its own page now, returning players too: PLAY IN THE BROWSER takes you into the game" },
+      { "kind": "new", "text": "d2s.smurfiez.com always opens on its own page now, returning players too: PLAY IN THE BROWSER takes you into the game" },
       { "kind": "fix", "text": "The desktop app tries again when the disk fails to read a game file for a moment, and one that keeps failing now says plainly what to try" }
     ]
   },
@@ -2229,7 +2229,7 @@
     "date": "2026-10-18",
     "lines": [
       { "kind": "new", "text": "The main menu is down to PLAY, OPTIONS and SAVES, with EXIT below, and WEBSITE, DISCORD and NEWS in its top right corner" },
-      { "kind": "new", "text": "WEBSITE opens d2survivors.example, home of the credits, the legal notice and the desktop app's download, in place of CREDITS and GET THE DESKTOP APP" },
+      { "kind": "new", "text": "WEBSITE opens d2s.smurfiez.com, home of the credits, the legal notice and the desktop app's download, in place of CREDITS and GET THE DESKTOP APP" },
       { "kind": "new", "text": "Charsi's upgrades are in the campfire's INVENTORY now, beside your hero's gear" },
       { "kind": "new", "text": "The campfire's START sits on a stone the size of EXIT and INVENTORY, as in Diablo II" },
       { "kind": "new", "text": "The setup warns that the hosted files are going away very soon: D2 Survivors will run only on your own Diablo II or D2R files" },
@@ -2243,7 +2243,7 @@
       { "kind": "new", "text": "The Esc menu reads RESUME, OPTIONS, REPORT, SAVE AND EXIT, and Esc resumes" },
       { "kind": "new", "text": "Options keeps the sound and music sliders on a SOUND OPTIONS page of their own" },
       { "kind": "fix", "text": "Portals, smiths and dropped loot no longer land inside a statue or a tree where you can't reach them" },
-      { "kind": "new", "text": "d2survivors.example opens on a page of its own: what the game is, the desktop app and the news. The game is at d2survivors.example/play/, where returning players go straight away" },
+      { "kind": "new", "text": "d2s.smurfiez.com opens on a page of its own: what the game is, the desktop app and the news. The game is at d2s.smurfiez.com/play/, where returning players go straight away" },
       { "kind": "new", "text": "The website has a FAQ and its privacy and legal pages, in English and Korean, and a link to the r/diablo2survivors community" },
       { "kind": "fix", "text": "Increased Speed and Burst of Speed follow D2's curve: a lot at first, then less, no longer a rocket with +skills" },
       { "kind": "fix", "text": "+Life and Life per Level on gear give twice as much, D2's share of your life" },

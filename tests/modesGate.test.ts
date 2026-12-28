@@ -83,7 +83,7 @@ describe("each mode's loot rule, from the release's own Pit switch (pit.ts PIT)"
   });
 
   it("plays each mode on its own load-test account, past the update clear's", () => {
-    expect(MODES.map((m) => modeAccount(m).address)).toEqual(['smoke+load999981@d2survivors.example', 'smoke+load999982@d2survivors.example', 'smoke+load999983@d2survivors.example', 'smoke+load999984@d2survivors.example', 'smoke+load999985@d2survivors.example']);
+    expect(MODES.map((m) => modeAccount(m).address)).toEqual(['smoke+load999981@d2s.smurfiez.com', 'smoke+load999982@d2s.smurfiez.com', 'smoke+load999983@d2s.smurfiez.com', 'smoke+load999984@d2s.smurfiez.com', 'smoke+load999985@d2s.smurfiez.com']);
   });
 });
 

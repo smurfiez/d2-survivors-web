@@ -269,7 +269,7 @@ To see what a ticket changed, search for its number: comments, tests and docs ca
 - **HOR-479**: Wearing Nature's Peace grows the hero's life without end (1.6e34 / 1.6e34)
 - **HOR-480**: 16:9 showcase video: into the dark, D2's lighting and what shipped since the Cow Level
 - **HOR-481**: Player report (Mac): a dark rectangle over the ground in Nightmare Act I, around a large tree *(duplicate)*
-- **HOR-482**: Player report: d2survivors.example fails with ERR_SSL_PROTOCOL_ERROR for one player ("the url no longer loads") *(dropped)*
+- **HOR-482**: Player report: d2s.smurfiez.com fails with ERR_SSL_PROTOCOL_ERROR for one player ("the url no longer loads") *(dropped)*
 - **HOR-483**: A fresh Nightmare or Hell run is near impossible since today's builds: give it back its experience lead, and add fresh Nightmare and Hell arms to the pacing check
 - **HOR-484**: The website asks for the player's own Diablo II files and extracts them in the browser, so the site hosts no Blizzard files
 - **HOR-488**: The death screen after a continued or snapshot run reads "Best time: 0:00"
@@ -375,7 +375,7 @@ To see what a ticket changed, search for its number: comments, tests and docs ca
 - **HOR-721**: Bug: Cant enter the portal because it spawn inside a prop
 - **HOR-726**: Idea: make magic items on the floor easier to find after they drop
 - **HOR-727**: Windows performance: reproduce the players' slowdown reports on a real Windows PC, find the causes, fix them
-- **HOR-730**: A landing page at d2survivors.example: what D2 Survivors is, play in the browser, the desktop app, own files, links; the game moves to /play/
+- **HOR-730**: A landing page at d2s.smurfiez.com: what D2 Survivors is, play in the browser, the desktop app, own files, links; the game moves to /play/
 - **HOR-732**: Full audit of the combat maths against D2 1.14: damage, breakpoints, stats and every modifier (IAS, FCR, FHR, FBR, FRW, crit, deadly strike, resistances, leech…)
 - **HOR-733**: Bug: a unique dropped inside a scenery statue and could not be picked up *(duplicate)*
 - **HOR-738**: Idea: let banished skills come back when a run continues to the next difficulty
@@ -1418,7 +1418,7 @@ To see what a ticket changed, search for its number: comments, tests and docs ca
 - **HOR-3852**: Idea: a cube recipe to upgrade item bases *(duplicate)*
 - **HOR-3861**: Wipe the Terror runs older than 20261027.1 as the next release goes out, climbs kept
 - **HOR-3875**: Ship D2 Survivors 20261027.3
-- **HOR-3880**: Player wiki at d2survivors.example/wiki/: the whole game explained in plain words, built from the code
+- **HOR-3880**: Player wiki at d2s.smurfiez.com/wiki/: the whole game explained in plain words, built from the code
 - **HOR-3881**: Wiki 1: the /wiki/ shell, the page generator, and the Skills and Terror pages from the code
 - **HOR-3882**: Wiki: the release gate (wiki:stale, the ship step, smoke checks) and the artifacts pointing to the wiki
 - **HOR-3883**: Wiki: Getting started, A run, and Your hero (attributes, every stat, damage, afflictions, immunities)
@@ -2371,7 +2371,7 @@ To see what a ticket changed, search for its number: comments, tests and docs ca
 - **HOR-8683**: Bug: a lagging click tempered twice and wasted many essences
 - **HOR-8688**: Replay check's update case fails: a page never hears the server's shut, so its run ends in silence and locks
 - **HOR-8689**: Idea: open the leaderboard at the current class's highest tier *(duplicate)*
-- **HOR-8691**: d2survivors.example back as a small site: wiki, leaderboard, Discord, Ko-fi, downloads
+- **HOR-8691**: d2s.smurfiez.com back as a small site: wiki, leaderboard, Discord, Ko-fi, downloads
 - **HOR-8692**: Desktop app: WIKI opens the website's wiki in the browser; the in-app wiki window removed *(open)*
 - **HOR-8700**: The Siege: a stash chest at each act boss's fall, to put loot away mid-run
 - **HOR-8702**: Bug: a hero with a quest item was rarely offered Act V in Terror

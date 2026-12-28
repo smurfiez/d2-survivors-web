@@ -24,19 +24,6 @@
     <meta name="darkreader-lock" />
     <!-- Hide the static HUD/controls until the game leaves body.no-run, with a black first paint before CSS loads. -->
     <style>body.no-run #hud, body.no-run #ctrlpnl, body.no-run #touch { visibility: hidden; } html, body { background: #000; }</style>
-    <!-- Umami (cookieless, self-hosted) on the live site only: not the dev server, not the desktop app (app://).
-         Fetched with CORS (its server sends Access-Control-Allow-Origin: *), so an error thrown in it reaches the
-         diagnostics with its message and line rather than as a bare "Script error." (HOR-2470). -->
-    <script>
-      if (location.hostname === 'd2survivors.example') {
-        const umami = document.createElement('script');
-        umami.defer = true;
-        umami.crossOrigin = 'anonymous';
-        umami.src = 'https://analytics.example/script.js';
-        umami.dataset.websiteId = '00000000-0000-4000-8000-000000000007';
-        document.head.append(umami);
-      }
-    </script>
   </head>
   <body class="no-run">
     <div id="stage"></div>

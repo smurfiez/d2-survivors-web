@@ -45,15 +45,15 @@ Alone it lists each setting, how many files hold it and which are still placehol
 
 | Setting | Placeholder | What it is and what uses it | How to get yours |
 |---|---|---|---|
-| `domain` | `d2survivors.example` | The site's name. The game, the desktop app, the servers, the emails and the docs build every address from it: `api.`, `api-staging.`, `replay.`, `replay-pc.` and `mail.` are its subdomains | Buy a domain. Avoid Blizzard's names in it ([LEGAL.md](../../LEGAL.md)) |
-| `operatorName`, `operatorCountry` | `OPERATOR NAME`, `OPERATOR COUNTRY` | Who runs the site and from where, on the legal and privacy pages | Your legal name and country. Read both pages whole: they describe the first operator's hosting, and their law and data-protection authority must become yours |
-| `author` | `your-name` | The author's public name, in the site's footer, its search data and the app's package | Your handle |
-| `githubRepository` | `your-org/d2-survivors` | Where the code is, in the package files and docs | Your repository's `owner/name` |
-| `discordInvite` | `https://discord.gg/YOUR-INVITE` | The community link in the game, the site and the wiki | Discord: Server Settings, Invites, a link that never expires |
-| `tipsPage` | `https://tips.example/your-name` | The tip link on the site and in the app | A tip page, or remove the link. The game itself must stay free |
-| `socialPage`, `authorSite` | `https://social.example/your-name`, `https://author.example` | The author's links in the footer and `public/llms.txt` | Yours, or remove them |
+| `domain` | `d2s.smurfiez.com` | The site's name. The game, the desktop app, the servers, the emails and the docs build every address from it: `api.`, `api-staging.`, `replay.`, `replay-pc.` and `mail.` are its subdomains | Buy a domain. Avoid Blizzard's names in it ([LEGAL.md](../../LEGAL.md)) |
+| `operatorName`, `operatorCountry` | `Smurfiez`, `Singapore` | Who runs the site and from where, on the legal and privacy pages | Your legal name and country. Read both pages whole: they describe the first operator's hosting, and their law and data-protection authority must become yours |
+| `author` | `smurfiez` | The author's public name, in the site's footer, its search data and the app's package | Your handle |
+| `githubRepository` | `smurfiez/d2-survivors-web` | Where the code is, in the package files and docs | Your repository's `owner/name` |
+| `discordInvite` | `https://discord.gg/QPdAMTSeNu` | The community link in the game, the site and the wiki | Discord: Server Settings, Invites, a link that never expires |
+| `tipsPage` | `https://www.reddit.com/r/diablo2survivors/` | The tip link on the site and in the app | A tip page, or remove the link. The game itself must stay free |
+| `socialPage`, `authorSite` | `https://www.reddit.com/r/diablo2survivors/`, `https://github.com/smurfiez` | The author's links in the footer and `public/llms.txt` | Yours, or remove them |
 | `analyticsScript`, `analyticsSiteId` | `https://analytics.example/script.js`, a zeroed id ending in 7 | The cookieless page counter on the live site (`play/index.html`) | A self-hosted Umami's script address and website id, or remove the script tag |
-| `desktopAppId` | `example.d2survivors.desktop` | The desktop app's identity (`desktop/electron-builder.json`) | Your domain reversed. Choose once: installed apps are matched by it |
+| `desktopAppId` | `dev.smurf.d2-survivors` | The desktop app's identity (`desktop/electron-builder.json`) | Your domain reversed. Choose once: installed apps are matched by it |
 | `macSigningIdentity`, `macTeamId` | `YOUR NAME (TEAMID1234)`, `TEAMID1234` | The Mac app's signature | [Apple's signing](#7-signing-the-mac-app) |
 | `linearTeamId`, `linearProjectId`, `linearStateId`, `linearReportLabelId`, `linearBetaLabelId`, `linearAppealLabelId` | Zeroed ids ending in 1 to 6 | Where the in-game REPORT and the appeals file their issues | [REPORT and Linear](#6-discord-linear-and-the-old-replay-pc) |
 

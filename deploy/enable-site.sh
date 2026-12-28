@@ -27,8 +27,8 @@ fi
 set -euo pipefail
 trap 'rm -f /tmp/d2survivors.caddy' EXIT
 cd /etc/caddy
-if grep -q '^d2survivors.example {' Caddyfile; then
-  echo "d2survivors.example is already in the Caddyfile; edit it by hand." >&2
+if grep -q '^d2s.smurfiez.com {' Caddyfile; then
+  echo "d2s.smurfiez.com is already in the Caddyfile; edit it by hand." >&2
   exit 1
 fi
 backup="Caddyfile.bak-d2survivors-$(date +%Y%m%d%H%M%S)"
@@ -36,7 +36,7 @@ cp Caddyfile "$backup"
 { printf '\n'; cat /tmp/d2survivors.caddy; } >> Caddyfile
 if caddy validate --config Caddyfile --adapter caddyfile >/dev/null 2>&1; then
   systemctl reload caddy
-  echo "Enabled d2survivors.example (backup: /etc/caddy/$backup)"
+  echo "Enabled d2s.smurfiez.com (backup: /etc/caddy/$backup)"
 else
   cp "$backup" Caddyfile
   echo "Validation failed; Caddyfile restored from $backup" >&2

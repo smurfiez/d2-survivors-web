@@ -11,7 +11,7 @@
  *       the wall test: each class's --deep deepest heroes (one a player, by their best tier), each to be played at her
  *       best tier and at each step above it (×1.15, ×1.35): what stops her climbing, deaths or the timer, and what.
  *       --api reads them off the public leaderboard instead of a backup (liveApi.ts, HOR-7534): the same records
- *       (D2S_LIVE_API=https://api.d2survivors.example/v1/lb the online boards); --below <tier> picks each class's deepest
+ *       (D2S_LIVE_API=https://api.d2s.smurfiez.com/v1/lb the online boards); --below <tier> picks each class's deepest
  *       from that tier down, a band of the board rather than its top; --class paladin[,druid] picks those classes alone.
  *   node tools/harness/live-heroes.ts --kits noforge,nogear,bare --out <dir>
  *       the picks in gear kits (HOR-7534, liveHeroes.ts GEAR_KITS): without the Forge, nothing worn, no charms either,

@@ -23,7 +23,7 @@ export const SITE_DEFAULT: Site = { hostedFiles: false };
  * The website's landing, from inside the game: ?home is its bypass (the landing forwards a returning player, one with a
  * save or d2s:files, to the game, so the bare root would bounce them straight back). The preview's at /next/.
  */
-export const SITE_HOME: string = import.meta.env?.VITE_PREVIEW ? '/next/?home' : 'https://d2survivors.example/?home';
+export const SITE_HOME: string = import.meta.env?.VITE_PREVIEW ? '/next/?home' : 'https://d2s.smurfiez.com/?home';
 
 /** Where the switch is: the site's root, so the preview at /next/ follows the live site's. */
 export const SITE_URL = '/site.json';

@@ -47,7 +47,7 @@ describe("an extractor that dies with no error (HOR-1897)", () => {
     const stop = extractorStopped({ code: 1, at: {}, stderr: '', log: '' });
     const advice = adviceFor(stop);
     expect(advice.problem).toBe('The part of D2 Survivors that copies the game files was stopped as it started.');
-    expect(advice.tips.join(' ')).toMatch(/antivirus.*d2survivors\.example/);
+    expect(advice.tips.join(' ')).toMatch(/antivirus.*d2s\.smurfiez\.com/);
     const report = failureReport(stop, { lang: 'ko', steps: [] });
     expect(report.context.diagnostics).toContain('advice shown: The part of D2 Survivors that copies the game files was stopped as it started.');
     // A crash's code alone says the same; one that had begun reading, or wrote a line, keeps the generic advice.

@@ -18,7 +18,7 @@ function server(overrides: Record<string, unknown> = {}) {
 
 /** A load account signed in with the smoke key, its bearer token's header. */
 async function loadAccount(s: ReturnType<typeof server>, n: number) {
-  const address = `smoke+load${n}@d2survivors.example`;
+  const address = `smoke+load${n}@d2s.smurfiez.com`;
   const asked = await json(await s.call('POST', '/v1/auth/email/code', { body: { address }, headers: SMOKE }));
   expect(asked).toMatchObject({ sent: false, code: expect.stringMatching(/^\d{6}$/) });
   const signed = await s.call('POST', '/v1/auth/email/verify', { body: { address, code: asked.code, attempt: asked.attempt, session: 'bearer', name: `Load${'abcdefghij'[n]}` } });
@@ -54,11 +54,11 @@ describe('the load test on staging (HOR-7539)', () => {
 
   it('sends a code for real to anything that only looks like one, with the key or not', async () => {
     const s = server();
-    for (const address of ['smoke+load@d2survivors.example', 'smoke+loadx1@d2survivors.example', 'smoke+load1234567@d2survivors.example', 'smoke+load1@example.com', 'smoker+load1@d2survivors.example', 'xsmoke+load1@d2survivors.example']) {
+    for (const address of ['smoke+load@d2s.smurfiez.com', 'smoke+loadx1@d2s.smurfiez.com', 'smoke+load1234567@d2s.smurfiez.com', 'smoke+load1@example.com', 'smoker+load1@d2s.smurfiez.com', 'xsmoke+load1@d2s.smurfiez.com']) {
       const answer = await json(await s.call('POST', '/v1/auth/email/code', { body: { address }, headers: SMOKE }));
       expect(answer.sent, address).toBe(true);
     }
-    const keyless = await json(await s.call('POST', '/v1/auth/email/code', { body: { address: 'smoke+load1@d2survivors.example' } }));
+    const keyless = await json(await s.call('POST', '/v1/auth/email/code', { body: { address: 'smoke+load1@d2s.smurfiez.com' } }));
     expect(keyless.error).toBe('turnstile_failed');
   });
 
@@ -83,16 +83,16 @@ describe('the load test on staging (HOR-7539)', () => {
   it('means none of it on live, with the key set and sent', async () => {
     const s = server({ ENVIRONMENT: 'live', LB_LIMIT: fakeRateLimit(2) });
     // A load address is emailed as any other, after Turnstile: no code answered, no account made by the key.
-    const asked = await json(await s.call('POST', '/v1/auth/email/code', { body: { address: 'smoke+load1@d2survivors.example' }, headers: LOAD }));
+    const asked = await json(await s.call('POST', '/v1/auth/email/code', { body: { address: 'smoke+load1@d2s.smurfiez.com' }, headers: LOAD }));
     expect(asked.error).toBe('turnstile_failed');
-    const sent = await json(await s.call('POST', '/v1/auth/email/code', { body: { address: 'smoke+load1@d2survivors.example', turnstile: 'pass' }, headers: LOAD }));
+    const sent = await json(await s.call('POST', '/v1/auth/email/code', { body: { address: 'smoke+load1@d2s.smurfiez.com', turnstile: 'pass' }, headers: LOAD }));
     expect(sent).toMatchObject({ sent: true });
     expect(sent.code).toBeUndefined();
     // The boards' limit holds.
     for (let i = 0; i < 2; i++) expect((await s.call('GET', '/v1/lb/tiers', { headers: LOAD })).status).toBe(200);
     expect((await s.call('GET', '/v1/lb/tiers', { headers: LOAD })).status).toBe(429);
     // A run started with the load's headers is an ordinary run: its end is sampled.
-    const signed = await json(await s.call('POST', '/v1/auth/email/verify', { body: { address: 'smoke+load1@d2survivors.example', code: s.lastCode(), attempt: s.lastAttempt(), session: 'bearer', name: 'Live' } }));
+    const signed = await json(await s.call('POST', '/v1/auth/email/verify', { body: { address: 'smoke+load1@d2s.smurfiez.com', code: s.lastCode(), attempt: s.lastAttempt(), session: 'bearer', name: 'Live' } }));
     await quitRun(s, { authorization: `Bearer ${signed.session.token}`, 'x-d2s-build': 'dev' }, LOAD);
     expect(s.queue.sent).toHaveLength(1);
   });
@@ -104,8 +104,8 @@ describe('the load test on staging (HOR-7539)', () => {
     expect((await s.call('DELETE', '/v1/me', { headers: p.auth })).status).toBe(200);
     expect(s.db.prepare('SELECT COUNT(*) AS n FROM denied').get()).toEqual({ n: 0 });
     // The smoke signs in as ever.
-    const asked = await json(await s.call('POST', '/v1/auth/email/code', { body: { address: 'smoke@d2survivors.example' }, headers: SMOKE }));
-    const signed = await s.call('POST', '/v1/auth/email/verify', { body: { address: 'smoke@d2survivors.example', code: asked.code, attempt: asked.attempt } });
+    const asked = await json(await s.call('POST', '/v1/auth/email/code', { body: { address: 'smoke@d2s.smurfiez.com' }, headers: SMOKE }));
+    const signed = await s.call('POST', '/v1/auth/email/verify', { body: { address: 'smoke@d2s.smurfiez.com', code: asked.code, attempt: asked.attempt } });
     expect(signed.status).toBe(200);
   });
 });

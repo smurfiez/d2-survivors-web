@@ -3,6 +3,8 @@
 # /download/ paths forward to the same latest-release assets.
 /play /play/ 302
 /play/setup.html /setup 301
+/patch-notes /wiki/changes/ 301
+/patch-notes/* /wiki/changes/ 301
 /download/D2-Survivors-Setup-win-x64.exe https://github.com/smurfiez/d2-survivors-web/releases/latest/download/win-x64-D2Survivors-Setup.zip 302
 /download/D2-Survivors-mac-arm64.dmg https://github.com/smurfiez/d2-survivors-web/releases/latest/download/macos-arm64-D2Survivors.dmg 302
 /download/D2-Survivors-mac-x64.dmg https://github.com/smurfiez/d2-survivors-web/releases/latest/download/macos-x64-D2Survivors.dmg 302

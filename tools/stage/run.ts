@@ -256,7 +256,7 @@ export class Box {
 // ——— The front: one address across an update ———
 
 /**
- * The address the pages call (the stage's api-staging.d2survivors.example): each call passed to the server running now. An
+ * The address the pages call (the stage's api-staging.d2s.smurfiez.com): each call passed to the server running now. An
  * update holds the calls that come while one server stops and the next starts, then passes them on, as Cloudflare
  * swaps a Worker under its route with no call refused.
  */

@@ -122,13 +122,13 @@ function service() {
   const logs: string[] = [];
   const checks = new Checks(store.checks);
   let now = START;
-  const handle = leaderboardHandler({ origins: ['https://d2survivors.example'], acceptDev: false }, { store, now: () => now, log: (l) => logs.push(l), site: () => ({ releases: RELEASES, tables: TABLES }), checks });
+  const handle = leaderboardHandler({ origins: ['https://d2s.smurfiez.com'], acceptDev: false }, { store, now: () => now, log: (l) => logs.push(l), site: () => ({ releases: RELEASES, tables: TABLES }), checks });
   const post = async (path: string, payload: unknown) => {
     const r = await handle({
       method: 'POST',
       url: `/api/leaderboard${path}`,
       address: '203.0.113.7',
-      headers: { contentType: 'application/json', origin: 'https://d2survivors.example', fetchSite: 'same-origin' },
+      headers: { contentType: 'application/json', origin: 'https://d2s.smurfiez.com', fetchSite: 'same-origin' },
       body: body(JSON.stringify(payload)),
     } satisfies LbRequest);
     return { status: r.status, json: JSON.parse(r.body) as Record<string, unknown> };

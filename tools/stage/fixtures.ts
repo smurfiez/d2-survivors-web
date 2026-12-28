@@ -4,7 +4,7 @@
  * storage (stores.ts) as that account's records stand. A fixture is players' data: it lives in the git-ignored .stage/
  * (or wherever --out says), never in the repo, and tests/noGameFiles.test.ts refuses one committed.
  *
- *   node tools/stage/fixtures.ts pull [--base https://api-staging.d2survivors.example] [--out .stage/fixtures/<date>]
+ *   node tools/stage/fixtures.ts pull [--base https://api-staging.d2s.smurfiez.com] [--out .stage/fixtures/<date>]
  *     [--id <account>] [--all]       every account that played (or every one), or one; the key from the environment
  *                                    or .env.deploy (ONLINE_STAGING_ADMIN_KEY), never printed; --key for another server
  *   node tools/stage/fixtures.ts show <dir>   what a fixture folder holds: each account's runs, places and logs
@@ -234,7 +234,7 @@ if (process.argv[1] === import.meta.filename) {
     return i >= 0 && args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : fallback;
   };
   if (args[0] === 'pull') {
-    const base = opt('base', 'https://api-staging.d2survivors.example').replace(/\/$/, '');
+    const base = opt('base', 'https://api-staging.d2s.smurfiez.com').replace(/\/$/, '');
     const key = opt('key') || deployValue(base.includes('staging') ? 'ONLINE_STAGING_ADMIN_KEY' : 'ONLINE_LIVE_ADMIN_KEY') || '';
     if (!key) throw new Error('No admin key: ONLINE_STAGING_ADMIN_KEY in the environment or .env.deploy, or --key.');
     const out = resolve(opt('out', join(ROOT, '.stage', 'fixtures', new Date().toISOString().slice(0, 10))));

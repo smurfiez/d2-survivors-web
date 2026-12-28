@@ -24,7 +24,7 @@ describe('the start', () => {
     expect(p).toMatchObject({
       response_type: 'code',
       client_id: 'google-client.apps.googleusercontent.com',
-      redirect_uri: 'https://api-staging.d2survivors.example/auth/google/callback',
+      redirect_uri: 'https://api-staging.d2s.smurfiez.com/auth/google/callback',
       scope: 'openid email',
       code_challenge_method: 'S256',
       prompt: 'select_account',
@@ -48,7 +48,7 @@ describe('the start', () => {
     expect(`${url.origin}${url.pathname}`).toBe('https://discord.com/oauth2/authorize');
     expect(Object.fromEntries(url.searchParams)).toMatchObject({
       client_id: '1234567890',
-      redirect_uri: 'https://api-staging.d2survivors.example/auth/discord/callback',
+      redirect_uri: 'https://api-staging.d2s.smurfiez.com/auth/discord/callback',
       scope: 'identify email',
       code_challenge_method: 'S256',
     });
@@ -56,12 +56,12 @@ describe('the start', () => {
 
   it("refuses a page of a site it doesn't serve, a port below 1024 and a start without the game's challenge", async () => {
     const { server } = setUp();
-    for (const to of ['https://evil.example/', 'desktop:80', 'javascript:alert(1)', 'https://user:pw@d2survivors.example/']) {
+    for (const to of ['https://evil.example/', 'desktop:80', 'javascript:alert(1)', 'https://user:pw@d2s.smurfiez.com/']) {
       const start = await startWith(server, 'google', to);
       expect(start.answer.status).toBe(400);
       expect(start.answer.headers.get('content-type')).toContain('text/html');
     }
-    const bare = await server.call('GET', '/auth/google/start?to=https://d2survivors.example/');
+    const bare = await server.call('GET', '/auth/google/start?to=https://d2s.smurfiez.com/');
     expect(bare.status).toBe(400);
     expect(rows(server, 'oauth_starts')).toBe(0);
   });
@@ -107,10 +107,10 @@ describe('the way back', () => {
 
   it("goes back to the page that started it, its path kept, and stores no email or provider's word but the subject", async () => {
     const { server, providers } = setUp();
-    const start = await startWith(server, 'google', 'https://d2survivors.example/next/?class=sorceress#x');
+    const start = await startWith(server, 'google', 'https://d2s.smurfiez.com/next/?class=sorceress#x');
     const callback = await server.call('GET', providers.consent(start.location, { subject: 'g-7', email: 'quiet@example.com', verified: true }), { headers: { cookie: start.cookie } });
     expect(callback.status).toBe(302);
-    expect(callback.headers.get('location')).toMatch(/^https:\/\/d2survivors\.example\/next\/#d2s-signin=[\w-]{43}$/);
+    expect(callback.headers.get('location')).toMatch(/^https:\/\/d2s\.smurfiez\.com\/next\/#d2s-signin=[\w-]{43}$/);
     expect(callback.headers.get('referrer-policy')).toBe('no-referrer');
     const dump = JSON.stringify(['accounts', 'identities', 'oauth_starts', 'oauth_handoffs', 'sessions', 'limits'].map((table) => server.db.prepare(`SELECT * FROM ${table}`).all()));
     expect(dump).not.toContain('quiet');
@@ -302,7 +302,7 @@ describe('delete my account', () => {
     await server.call('GET', providers.consent(start.location, { subject: '30' }), { headers: { cookie: start.cookie } });
     expect([rows(server, 'identities'), rows(server, 'oauth_handoffs')]).toEqual([2, 1]);
 
-    const deleted = await server.call('DELETE', '/v1/me', { headers: { cookie: google.cookie, origin: 'https://d2survivors.example' } });
+    const deleted = await server.call('DELETE', '/v1/me', { headers: { cookie: google.cookie, origin: 'https://d2s.smurfiez.com' } });
     expect(deleted.status).toBe(200);
     expect([rows(server, 'accounts'), rows(server, 'identities'), rows(server, 'oauth_handoffs'), rows(server, 'sessions')]).toEqual([0, 0, 0, 0]);
 

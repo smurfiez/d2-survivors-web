@@ -3,16 +3,16 @@
 # owner's decision, HOR-8360). Since HOR-8691 the address serves a plain website in their place (site/, deploy/site.md):
 # the wiki, the leaderboard, Discord, Ko-fi and the downloads; no hosted game and no Blizzard art. The desktop app's
 # downloads and update feed (/download/) and its REPORT (/api/report) stay as they were. The online server is
-# api.d2survivors.example, not this block.
+# api.d2s.smurfiez.com, not this block.
 # deploy/enable-site.sh appends this block to /etc/caddy/Caddyfile; deploy/update-site.sh replaces it.
 
-www.d2survivors.example {
+www.d2s.smurfiez.com {
   header Content-Type "text/plain; charset=utf-8"
   respond "404 Not Found" 404
 }
 
-d2survivors.example {
-  root * /home/deploy/d2survivors.example/dist
+d2s.smurfiez.com {
+  root * /home/deploy/d2s.smurfiez.com/dist
   encode zstd gzip
 
   # Only Cloudflare reaches it (HOR-9409), once deploy/site-aop.sh puts /etc/caddy/d2survivors-aop.caddy there
@@ -48,7 +48,7 @@ d2survivors.example {
   # the releases, so no site or downloads release replaces or sweeps it. Its feed never cached, as live's.
   header /download/beta/*.yml Cache-Control "no-cache"
   handle_path /download/beta/* {
-    root * /home/deploy/d2survivors.example/beta-app
+    root * /home/deploy/d2s.smurfiez.com/beta-app
     file_server
   }
 
@@ -67,7 +67,7 @@ d2survivors.example {
   # downloads it as the code the desktop app imports; nothing is sent. Not the game: no art, no Blizzard file.
   redir /save /save/ 308
   handle_path /save/* {
-    root * /home/deploy/d2survivors.example/save-export
+    root * /home/deploy/d2s.smurfiez.com/save-export
     header Cache-Control "no-cache"
     file_server
   }
@@ -83,7 +83,7 @@ d2survivors.example {
   # pages, /play/, /next/, /candidate/ and /d2/, have no file there and answer 404. Its scripts and CSS carry their hash
   # in their names, kept a year; its pages are asked again each time.
   handle {
-    root * /home/deploy/d2survivors.example/site
+    root * /home/deploy/d2s.smurfiez.com/site
     header /assets/* Cache-Control "public, max-age=31536000, immutable"
     # Its scripts, CSS and fonts for its own pages alone (HOR-9409): a browser won't let another site's page use them
     # (their bytes are still sent: deploy/site.md). Not the link preview's card, which a chat client may show from its

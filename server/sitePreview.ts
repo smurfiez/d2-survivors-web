@@ -120,7 +120,7 @@ const isMain = () => {
 if (isMain()) {
   const PORT = Number(process.env.SITE_PREVIEW_PORT ?? 8792);
   const HOST = '127.0.0.1';
-  const server = createServer(previewHandler({ fetch, now: () => Date.now(), api: process.env.SITE_PREVIEW_API ?? 'https://api.d2survivors.example/v1/lb' }));
+  const server = createServer(previewHandler({ fetch, now: () => Date.now(), api: process.env.SITE_PREVIEW_API ?? 'https://api.d2s.smurfiez.com/v1/lb' }));
   server.headersTimeout = 10_000;
   server.requestTimeout = 10_000;
   server.maxHeadersCount = 50;

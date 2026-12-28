@@ -1,6 +1,6 @@
 # The report service on the VPS (HOR-510)
 
-The in-game REPORT form posts to `https://d2survivors.example/api/report`. Caddy passes that one path to a small Node service on `127.0.0.1:8787` (`server/main.ts`), which files each report as a Linear issue. How it works and how to test it: [docs/report.md](../docs/report.md).
+The in-game REPORT form posts to `https://d2s.smurfiez.com/api/report`. Caddy passes that one path to a small Node service on `127.0.0.1:8787` (`server/main.ts`), which files each report as a Linear issue. How it works and how to test it: [docs/report.md](../docs/report.md).
 
 It's optional. Without it, REPORT in the game can't send. The commands below run on your computer unless they say otherwise, with `.env.deploy` loaded (`set -a; . ./.env.deploy; set +a`).
 
@@ -25,7 +25,7 @@ Which team, project, state and labels it files under are your own Linear ids. Se
 | Variable | Default |
 | --- | --- |
 | `REPORT_PORT` | `8787` |
-| `REPORT_ORIGINS` | `https://d2survivors.example` (comma-separated: the browser origins allowed to post) |
+| `REPORT_ORIGINS` | `https://d2s.smurfiez.com` (comma-separated: the browser origins allowed to post) |
 | `REPORT_LINEAR_TEAM`, `REPORT_LINEAR_PROJECT`, `REPORT_LINEAR_STATE`, `REPORT_LINEAR_LABEL`, `REPORT_LINEAR_BETA_LABEL` | `LINEAR_DEFAULTS` in `server/report.ts` |
 
 ## One-time setup
@@ -38,8 +38,8 @@ Which team, project, state and labels it files under are your own Linear ids. Se
    It emits `server/dist/main.js` and `report.js` as ES modules (the repo's package.json says `"type": "module"`); copy those two in step 2. On Node 22.18 or later, `server/main.ts` runs as it is.
 2. **The code:**
    ```bash
-   ssh -i "$D2_DEPLOY_KEY" "$D2_DEPLOY_HOST" 'mkdir -p /home/deploy/d2survivors.example/report/server'
-   scp -i "$D2_DEPLOY_KEY" server/dist/report.js server/dist/main.js "$D2_DEPLOY_HOST":/home/deploy/d2survivors.example/report/server/
+   ssh -i "$D2_DEPLOY_KEY" "$D2_DEPLOY_HOST" 'mkdir -p /home/deploy/d2s.smurfiez.com/report/server'
+   scp -i "$D2_DEPLOY_KEY" server/dist/report.js server/dist/main.js "$D2_DEPLOY_HOST":/home/deploy/d2s.smurfiez.com/report/server/
    ```
 3. **The key**, as above.
 4. **The service:** copy `deploy/d2s-report.service` to `/etc/systemd/system/`, then:
@@ -56,7 +56,7 @@ Which team, project, state and labels it files under are your own Linear ids. Se
    The dry run shows the diff: only the handle block is added. It uses `log_skip`, which needs Caddy 2.8. On an older Caddy, validation fails and the script puts the backup back.
 6. **Check it** from your machine. This sends no report, though it counts toward your address's 5 an hour:
    ```bash
-   curl -s -X POST https://d2survivors.example/api/report -H 'Content-Type: application/json' -d '{}'
+   curl -s -X POST https://d2s.smurfiez.com/api/report -H 'Content-Type: application/json' -d '{}'
    ```
    It should answer `{"error":"version"}`.
    Then send one from the game's Esc menu → REPORT, and look for it in Linear under the Player report label.

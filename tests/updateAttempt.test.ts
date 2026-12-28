@@ -187,13 +187,13 @@ describe('an update that keeps failing (HOR-9412)', () => {
   });
 
   test("the installer by hand: live's download page, the beta's installer itself (its folder has no page)", () => {
-    expect(manualPage('https://d2survivors.example/download/', false, 'D2-Survivors-20261214.1-win-x64-setup.exe')).toBe('https://d2survivors.example/download/');
-    expect(manualPage('https://d2survivors.example/download/beta/', true, 'D2-Survivors-Beta-20261214.1-win-x64-setup.exe')).toBe(
-      'https://d2survivors.example/download/beta/D2-Survivors-Beta-20261214.1-win-x64-setup.exe',
+    expect(manualPage('https://d2s.smurfiez.com/download/', false, 'D2-Survivors-20261214.1-win-x64-setup.exe')).toBe('https://d2s.smurfiez.com/download/');
+    expect(manualPage('https://d2s.smurfiez.com/download/beta/', true, 'D2-Survivors-Beta-20261214.1-win-x64-setup.exe')).toBe(
+      'https://d2s.smurfiez.com/download/beta/D2-Survivors-Beta-20261214.1-win-x64-setup.exe',
     );
     // A beta that never heard of an installer has nothing to offer: its folder has no page, a 404.
-    expect(manualPage('https://d2survivors.example/download/beta/', true, null)).toBeNull();
-    expect(manualPage('https://d2survivors.example/download/', false, null)).toBe('https://d2survivors.example/download/');
+    expect(manualPage('https://d2s.smurfiez.com/download/beta/', true, null)).toBeNull();
+    expect(manualPage('https://d2s.smurfiez.com/download/', false, null)).toBe('https://d2s.smurfiez.com/download/');
   });
 
   test('its click opens the installer by hand in the browser, and no silent install runs as the app quits', () => {

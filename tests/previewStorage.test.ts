@@ -1,4 +1,4 @@
-// The preview build's storage (HOR-512, src/game/previewStorage.ts): at d2survivors.example/next/ it shares the live site's
+// The preview build's storage (HOR-512, src/game/previewStorage.ts): at d2s.smurfiez.com/next/ it shares the live site's
 // localStorage, so it keeps its own copy under a prefix, started from the live keys once, and never writes the live ones.
 import { describe, expect, test } from 'vitest';
 import { namespaceStorage, PREFIX, REPORT_QUEUE } from '../src/game/previewStorage.ts';

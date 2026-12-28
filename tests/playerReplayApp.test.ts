@@ -91,7 +91,7 @@ describe("GAME OPTIONS' HELP CHECK RUNS (HOR-8447)", () => {
 
 describe('when and how much the app replays (desktop/replays.ts, the owner\'s 22 Nov)', () => {
   test('whenever the app is open with the line on, a known server it is signed in to, on mains power: during runs too', () => {
-    const ok: ReplayState = { on: true, free: true, server: 'https://api.d2survivors.example', build: '20261120.1', frameP95: null };
+    const ok: ReplayState = { on: true, free: true, server: 'https://api.d2s.smurfiez.com', build: '20261120.1', frameP95: null };
     const signedIn = () => true;
     expect(app.mayReplay(ok, false, signedIn)).toBe(true);
     expect(app.mayReplay({ ...ok, free: false }, false, signedIn)).toBe(true);

@@ -16,7 +16,7 @@ test('a bundle that fails to load asks build.json at once, and the corner offers
   vi.stubGlobal('window', { addEventListener: on });
   vi.stubGlobal('location', { protocol: 'https:' });
   vi.stubGlobal('navigator', { webdriver: false });
-  vi.stubGlobal('document', { baseURI: 'https://d2survivors.example/next/play/', body: { classList: { contains: () => false } }, addEventListener: () => {}, visibilityState: 'visible' });
+  vi.stubGlobal('document', { baseURI: 'https://d2s.smurfiez.com/next/play/', body: { classList: { contains: () => false } }, addEventListener: () => {}, visibilityState: 'visible' });
   vi.stubGlobal('MutationObserver', class { observe() {} });
   vi.stubGlobal('sessionStorage', { getItem: () => '1', setItem: () => {} });
   let served = 'preview claude/x ·1111111';
@@ -30,7 +30,7 @@ test('a bundle that fails to load asks build.json at once, and the corner offers
   updates.onStatus((status) => heard.push(status));
   updates.watchSite();
   await vi.waitFor(() => expect(asked).toHaveLength(1));
-  expect(asked[0]).toBe('https://d2survivors.example/next/build.json');
+  expect(asked[0]).toBe('https://d2s.smurfiez.com/next/build.json');
   expect(heard).toEqual([]);
   // The next preview went up, taking this page's bundles: one fails to load.
   served = 'preview claude/x ·2222222';

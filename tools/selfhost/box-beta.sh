@@ -8,7 +8,7 @@
 #   the env file   /etc/d2s-online-beta.env (live's /etc/d2s-online.env): staging's keys, staging's R2 buckets
 #   the port       127.0.0.1:8810 (live's 8799-8804, live's replays 8791, the candidate's 8792)
 #   the replays    d2s-replay-beta on 127.0.0.1:8793, its own key (live's d2s-replay on 8791 is never sent a beta job)
-#   the name       api-staging.d2survivors.example, its own Origin CA certificate (live's is api.d2survivors.example's)
+#   the name       api-staging.d2s.smurfiez.com, its own Origin CA certificate (live's is api.d2s.smurfiez.com's)
 # Live is checked before and after every step (its /health through Cloudflare, the replay service's, the box's load):
 # a step that finds it worse stops. Nothing here touches live's units, state, env file, image or Caddy site.
 #
@@ -20,7 +20,7 @@
 #   sh tools/selfhost/box-beta.sh stop      both units stopped and disabled (staging's Worker on Cloudflare is the way back)
 #   sh tools/selfhost/box-beta.sh image     the image alone, built from this checkout and tagged d2s-online-beta:<commit>,
 #                                           its tag the last line; nothing restarted (update-live.sh --env staging's step 2)
-# The switch of api-staging.d2survivors.example from Cloudflare's Worker to the box is by hand (deploy/beta-app.md).
+# The switch of api-staging.d2s.smurfiez.com from Cloudflare's Worker to the box is by hand (deploy/beta-app.md).
 set -eu
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 CMD=${1:-}
@@ -54,11 +54,11 @@ box() { ssh -i "$D2_DEPLOY_KEY" -o BatchMode=yes -o ConnectTimeout=15 "$D2_SERVE
 step() { echo; echo "== $1 ($(date +%H:%M:%S))"; }
 # Live as players meet it, and the box's load: printed, and a stop where live isn't ok.
 live() {
-  l=$(curl -s -m 10 https://api.d2survivors.example/health || echo '{}')
-  r=$(curl -s -m 10 https://replay.d2survivors.example/health || echo '{}')
+  l=$(curl -s -m 10 https://api.d2s.smurfiez.com/health || echo '{}')
+  r=$(curl -s -m 10 https://replay.d2s.smurfiez.com/health || echo '{}')
   echo "  live: $(echo "$l" | tr -d '\n' | cut -c1-80) | replays: $(echo "$r" | tr -d '\n' | cut -c1-80) | box $(box uptime | sed 's/.*load/load/')"
   echo "$l" | grep -q '"ok": *true' || { echo "STOP: live's /health isn't ok: look before going on." >&2; exit 1; }
-  echo "$l" | grep -q '"environment": *"live"' || { echo "STOP: api.d2survivors.example doesn't answer as live." >&2; exit 1; }
+  echo "$l" | grep -q '"environment": *"live"' || { echo "STOP: api.d2s.smurfiez.com doesn't answer as live." >&2; exit 1; }
 }
 TUNNEL=""
 tunnel() {
@@ -119,7 +119,7 @@ if [ "$CMD" = install ]; then
   # The beta replay service's key: the one on the box where there is one (a rerun keeps it), else a new one.
   key=$(box "sed -n 's/^REPLAY_KEY=//p' $REPLAY_ENV 2>/dev/null" || true)
   [ -n "$key" ] || key=$(node -e 'console.log(require("node:crypto").randomBytes(32).toString("base64url"))')
-  { printf 'ENVIRONMENT=staging\nBETA_COPY=on\nALLOWED_ORIGINS=https://d2survivors.example\nMIN_BUILD=\nALLOW_DEV_BUILD=1\nSMOKE_ADDRESS=smoke@d2survivors.example\nINVITES=off\nPLAYERS_MOST=5000\nALERT_TO=log\n'
+  { printf 'ENVIRONMENT=staging\nBETA_COPY=on\nALLOWED_ORIGINS=https://d2s.smurfiez.com\nMIN_BUILD=\nALLOW_DEV_BUILD=1\nSMOKE_ADDRESS=smoke@d2s.smurfiez.com\nINVITES=off\nPLAYERS_MOST=5000\nALERT_TO=log\n'
     printf 'HOLD_BATCHES=0\nSWEEP_CHECKING=off\nREPLAY_PLACE=url\nREPLAY_URL=http://127.0.0.1:8793\nREPLAY_KEY=%s\n' "$key"
     printf 'TURNSTILE_SITE_KEY=%s\nTURNSTILE_SECRET=%s\n' "$site" "$turnstile"
     printf 'SESSION_KEY=%s\nADDRESS_KEY=%s\nADMIN_KEY=%s\nSMOKE_KEY=%s\n' "$ONLINE_STAGING_SESSION_KEY" "$ONLINE_STAGING_ADDRESS_KEY" "$ONLINE_STAGING_ADMIN_KEY" "$ONLINE_STAGING_SMOKE_KEY"

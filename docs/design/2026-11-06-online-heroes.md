@@ -72,7 +72,7 @@ wearing magic items with tempers (HOR-7005).
   are signed in with.
 - **A code by email** for anyone who won't link Google or Discord: the player types an address, gets a 6-digit code
   valid for 10 minutes, and types it in. No password is ever stored. Sent by **Cloudflare Email Service** from the
-  Worker (`send_email` binding, `env.EMAIL.send`), from `d2survivors.example` once it's set up for sending (SPF, DKIM, DMARC
+  Worker (`send_email` binding, `env.EMAIL.send`), from `d2s.smurfiez.com` once it's set up for sending (SPF, DKIM, DMARC
   added by Cloudflare). It's a beta on Workers Paid: 3,000 emails a month included, then $0.35 per 1,000, so about
   $2.50-6 a month at 10,000-20,000 emails. New accounts start on a small daily quota: ask Cloudflare to raise it a
   week or two before launch. The sender sits behind one function, so another provider can take over if the beta

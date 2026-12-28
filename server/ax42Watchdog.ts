@@ -55,9 +55,9 @@ export const PAUSE_DEFAULT_MS = 24 * 60 * MIN;
 /** Each check's own limit: a slower answer is a failed check, never down on its own. */
 export const CHECK_TIMEOUT_MS = 10_000;
 
-export const API_HEALTH = 'https://api.d2survivors.example/health';
-export const API_NOTICE = 'https://api.d2survivors.example/v1/notice';
-export const REPLAY_HEALTH = 'https://replay.d2survivors.example/health';
+export const API_HEALTH = 'https://api.d2s.smurfiez.com/health';
+export const API_NOTICE = 'https://api.d2s.smurfiez.com/v1/notice';
+export const REPLAY_HEALTH = 'https://replay.d2s.smurfiez.com/health';
 export const ROBOT = 'https://robot-ws.your-server.de';
 /** Outside the AX42 and Hetzner: none answering means the VPS is the one cut off. */
 export const REFERENCES: [string, number][] = [['1.1.1.1', 443], ['8.8.8.8', 443], ['9.9.9.9', 443]];

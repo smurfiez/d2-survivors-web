@@ -7,7 +7,7 @@
  * `verdictOf`: timings, memory). Exits 1 unless every job played on both is the same.
  *
  *   REPLAY_KEY_A=... REPLAY_KEY_B=... node tools/replay/compare.ts <job.json | folder of *-job.json>...
- *     --a https://replay.d2survivors.example --b https://replay-pc.d2survivors.example [--files <dir>] [--json out.json]
+ *     --a https://replay.d2s.smurfiez.com --b https://replay-pc.d2s.smurfiez.com [--files <dir>] [--json out.json]
  *
  * - The keys from the environment alone, never the command line (the box's ONLINE_<ENV>_REPLAY_KEY, the PC's
  *   ONLINE_<ENV>_REPLAY_KEY_PC in .env.deploy).

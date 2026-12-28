@@ -1,6 +1,6 @@
 # The replay service on the owner's Windows PC (HOR-8299): the same image as the replay box's
 # (tools/replay/Dockerfile, deploy/d2s-replay-ax42.service), under Docker Desktop, reached by the Worker through a
-# Cloudflare Tunnel at https://replay-pc.d2survivors.example (cloudflared.example.yml) as the place `pc`
+# Cloudflare Tunnel at https://replay-pc.d2s.smurfiez.com (cloudflared.example.yml) as the place `pc`
 # (REPLAY_PLACE 'url,pc,containers': after the box, before Containers). The PC off or asleep is ordinary: the Worker
 # passes it and the box takes the job. Setting it up, pausing it, checking it: README.md beside this file.
 #

@@ -23,7 +23,7 @@ import { sessionKind, signedInAnswer } from './session.ts';
 import { cleanName } from '../../src/leaderboard/name.ts';
 
 /** Live's server, where the beta server's env names none (LIVE_API). */
-export const LIVE_API = 'https://api.d2survivors.example';
+export const LIVE_API = 'https://api.d2s.smurfiez.com';
 /** How long live's answer is waited for (ms): one light read, and a sign-in mustn't hang on it. */
 export const LIVE_ME_MS = 5_000;
 /** What a session token looks like (session.ts: `s1.<random>.<sig>`, `s2.<account>.<until>.<random>.<sig>`). */

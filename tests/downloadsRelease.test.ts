@@ -384,7 +384,7 @@ describe.skipIf(process.platform === 'win32' || !hasRsync)("release-remote.sh do
 
   test("seed: a rehearsal's scratch site starts as live's release by hard links, live's site only read; never live itself", () => {
     // No folder yet: the seed makes it (the 5 Dec rehearsal's first run stopped at "No folder").
-    const scratchSite = join(scratch, 'rehearse', 'd2survivors.example');
+    const scratchSite = join(scratch, 'rehearse', 'd2s.smurfiez.com');
     const run = (...args: string[]) =>
       execFileSync('bash', [join(root, 'deploy/release-remote.sh'), scratchSite, ...args], { encoding: 'utf8', env: { ...process.env, D2_RELEASES_TEST: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
     const live = readlinkSync(join(site, 'dist'));
@@ -394,7 +394,7 @@ describe.skipIf(process.platform === 'win32' || !hasRsync)("release-remote.sh do
     expect(run('seed', site)).toContain(`Rehearsal site: dist -> ${live}`);
     expect(() => remote('seed', site)).toThrow(/is the live site itself/);
     // With a build: live's newest release before it, so the build's own swap is the rehearsal's (--rehearsal-from).
-    const before = join(scratch, 'rehearse-before', 'd2survivors.example');
+    const before = join(scratch, 'rehearse-before', 'd2s.smurfiez.com');
     mkdirSync(before, { recursive: true });
     const seedBefore = (...args: string[]) =>
       execFileSync('bash', [join(root, 'deploy/release-remote.sh'), before, 'seed', site, ...args], { encoding: 'utf8', env: { ...process.env, D2_RELEASES_TEST: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -547,7 +547,7 @@ describe('deploy/downloads.sh, its arguments', () => {
   test('the split refuses what makes no sense: --stage with --swap, a smoke flag with --swap, a rehearsal site that is not one', () => {
     expect(run('--stage', '--swap').said).toMatch(/^--stage and --swap are two runs/);
     expect(run('--swap', '--reuse-smoke').said).toMatch(/^--swap plays no smoke/);
-    expect(run('--rehearsal-site', '/home/deploy/rehearse/d2survivors.example').said).toMatch(/^--rehearsal-site rehearses --stage or --swap/);
+    expect(run('--rehearsal-site', '/home/deploy/rehearse/d2s.smurfiez.com').said).toMatch(/^--rehearsal-site rehearses --stage or --swap/);
     expect(run('--stage', '--rehearsal-site', '/tmp/other').said).toMatch(/^--rehearsal-site takes a scratch site folder/);
     expect(run('--stage', '--rehearsal-from', '/nowhere').said).toMatch(/^--rehearsal-from takes a release's checkout/);
     const checkout = join(scratch, 'release-checkout');
@@ -559,7 +559,7 @@ describe('deploy/downloads.sh, its arguments', () => {
   });
 
   test("the owner's written word (D2S_OWNER_WORD, 16 Dec) stands in for the terminal; a word too short is none", () => {
-    expect(runWith({ D2S_OWNER_WORD: 'the owner, 16 Dec 23:10: yes, release tonight' }, '--stage', '--rehearsal-site', '/home/deploy/rehearse/d2survivors.example').said).not.toMatch(/person's terminal/);
+    expect(runWith({ D2S_OWNER_WORD: 'the owner, 16 Dec 23:10: yes, release tonight' }, '--stage', '--rehearsal-site', '/home/deploy/rehearse/d2s.smurfiez.com').said).not.toMatch(/person's terminal/);
     expect(runWith({ D2S_OWNER_WORD: 'yes' }, '--stage').said).toMatch(/runs only from a person's terminal/);
   });
 

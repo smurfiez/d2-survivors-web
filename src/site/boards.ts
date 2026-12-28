@@ -8,7 +8,7 @@ export type Both = { en: string; ko: string };
  * Live's boards (online/src/boards.ts). The server answers the website's own origin alone (CORS), so anywhere else, a
  * local preview (tools/site/serve.ts), the page asks its own origin, which passes the call on.
  */
-export const API = globalThis.location?.hostname === 'd2survivors.example' ? 'https://api.d2survivors.example/v1/lb' : `${globalThis.location?.origin ?? ''}/v1/lb`;
+export const API = globalThis.location?.hostname === 'd2s.smurfiez.com' ? 'https://api.d2s.smurfiez.com/v1/lb' : `${globalThis.location?.origin ?? ''}/v1/lb`;
 /** Hardcore's boards' prefix, as record.ts HC_PREFIX (kept here: record.ts brings the whole record's reader). */
 export const HC_PREFIX = 'hc-';
 

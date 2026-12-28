@@ -82,14 +82,14 @@ function service() {
   const store = new FileStore(dir);
   const clock = { now: T0 };
   const logs: string[] = [];
-  const handle = leaderboardHandler({ origins: ['https://d2survivors.example'], acceptDev: false }, { store, now: () => clock.now, log: (l) => logs.push(l), site: () => ({ releases: RELEASES, tables: tables as unknown as ItemTables }) });
+  const handle = leaderboardHandler({ origins: ['https://d2s.smurfiez.com'], acceptDev: false }, { store, now: () => clock.now, log: (l) => logs.push(l), site: () => ({ releases: RELEASES, tables: tables as unknown as ItemTables }) });
   let n = 0;
   const post = async (record: unknown, path = '/runs') => {
     const r = await handle({
       method: 'POST',
       url: `/api/leaderboard${path}`,
       address: `203.0.113.${++n % 250}`,
-      headers: { contentType: 'application/json', origin: 'https://d2survivors.example', fetchSite: 'same-origin' },
+      headers: { contentType: 'application/json', origin: 'https://d2s.smurfiez.com', fetchSite: 'same-origin' },
       body: body(JSON.stringify(record)),
     } satisfies LbRequest);
     return { status: r.status, json: JSON.parse(r.body) as Partial<Extract<PostResponse, { ok: true }>> & { error?: string; reasons?: string[] } };

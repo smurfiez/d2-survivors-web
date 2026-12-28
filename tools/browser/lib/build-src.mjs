@@ -139,8 +139,30 @@ async function buildSetupScreen(root, distDir) {
   fs.copyFileSync(path.join(root, "public", "icon-512.png"), path.join(setupDir, "icon-512.png"));
 }
 
-/** Replay kit from tools/replay/kit.ts. */
-function buildReplayKit(root, kitOut, build) {
+/** Resolve the d2-replay checkout to build the replay kit from, or null to fall back to in-repo tools/replay/kit.ts. */
+export function resolveReplayDir(root, explicit, env = process.env) {
+  const override = explicit || env.D2_REPLAY_DIR;
+  if (override) {
+    const dir = path.resolve(root, String(override));
+    requireFile(path.join(dir, "src", "runner", "replay", "kit.ts"), "d2-replay kit.ts");
+    return dir;
+  }
+  const sibling = path.resolve(root, "..", "d2-replay");
+  if (fs.existsSync(path.join(sibling, "src", "runner", "replay", "kit.ts"))) {
+    return sibling;
+  }
+  return null;
+}
+
+/** Replay kit from d2-replay (when present) or in-repo tools/replay/kit.ts. */
+function buildReplayKit(root, kitOut, build, replayDir) {
+  if (replayDir) {
+    execFileSync(process.execPath, [path.join(replayDir, "src", "runner", "replay", "kit.ts"), kitOut, "--build", build], {
+      cwd: replayDir,
+      stdio: "inherit",
+    });
+    return;
+  }
   execFileSync(process.execPath, [path.join(root, "tools", "replay", "kit.ts"), kitOut, "--build", build], {
     cwd: root,
     stdio: "inherit",
@@ -149,13 +171,14 @@ function buildReplayKit(root, kitOut, build) {
 
 /**
  * Build all source artifacts under `outDir` (default work/dist).
- * @param {{root?: string, outDir?: string, kitBuild?: string, log?: (msg: string) => void}} [options]
+ * @param {{root?: string, outDir?: string, kitBuild?: string, replayDir?: string, log?: (msg: string) => void}} [options]
  */
 export async function buildSrc(options = {}) {
   const root = path.resolve(options.root ?? REPO_ROOT);
   const outDir = path.resolve(options.outDir ?? path.join(root, "work", "dist"));
   const log = options.log ?? ((msg) => console.log(msg));
   const kitBuild = resolveKitBuild(root, options.kitBuild);
+  const replayDir = resolveReplayDir(root, options.replayDir);
   const webOut = path.join(outDir, "web");
   const setupOut = path.join(outDir, "setup");
   const extractOut = path.join(outDir, "extract-worker.cjs");
@@ -173,8 +196,10 @@ export async function buildSrc(options = {}) {
   log("build-src: extract-worker.cjs");
   await buildExtractWorker(root, extractOut);
 
-  log(`build-src: replay kit (build ${kitBuild}) -> work/dist/kit`);
-  buildReplayKit(root, kitOut, kitBuild);
+  log(
+    `build-src: replay kit (build ${kitBuild}, source ${replayDir ? `d2-replay (${replayDir})` : "in-repo tools/replay/kit.ts"}) -> work/dist/kit`,
+  );
+  buildReplayKit(root, kitOut, kitBuild, replayDir);
 
   for (const [label, target] of [
     ["web", webOut],
@@ -195,13 +220,25 @@ function parseArgs(argv) {
       opts.help = true;
       continue;
     }
-    if (arg !== "--build") throw new Error(`build-src: unknown argument: ${arg}`);
-    const value = argv[i + 1];
-    if (value === undefined || value.startsWith("--")) {
-      throw new Error(`build-src: ${arg} requires a value`);
+    if (arg === "--build") {
+      const value = argv[i + 1];
+      if (value === undefined || value.startsWith("--")) {
+        throw new Error(`build-src: ${arg} requires a value`);
+      }
+      opts.kitBuild = value;
+      i += 1;
+      continue;
     }
-    opts.kitBuild = value;
-    i += 1;
+    if (arg === "--replay-dir") {
+      const value = argv[i + 1];
+      if (value === undefined || value.startsWith("--")) {
+        throw new Error(`build-src: ${arg} requires a value`);
+      }
+      opts.replayDir = value;
+      i += 1;
+      continue;
+    }
+    throw new Error(`build-src: unknown argument: ${arg}`);
   }
   return opts;
 }
@@ -210,7 +247,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   try {
     const opts = parseArgs(process.argv.slice(2));
     if (opts.help) {
-      console.log("Usage: node tools/browser/lib/build-src.mjs [--build <id>]");
+      console.log("Usage: node tools/browser/lib/build-src.mjs [--build <id>] [--replay-dir <dir>]");
     } else {
       const result = await buildSrc(opts);
       console.log(`build-src: built source artifacts under ${path.relative(process.cwd(), result.outDir) || result.outDir}`);

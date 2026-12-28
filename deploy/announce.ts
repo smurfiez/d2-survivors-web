@@ -94,12 +94,12 @@ for (const e of embeds) {
   groups.at(-1)!.push(e);
   size += n;
 }
-const footer = notes ? 'The desktop app updates itself · d2survivors.example/download/' : 'd2survivors.example · the desktop app updates itself';
+const footer = notes ? 'The desktop app updates itself · d2s.smurfiez.com/download/' : 'd2s.smurfiez.com · the desktop app updates itself';
 const messages = groups.map((group, gi) => ({
   username: 'D2 Survivors',
   embeds: group.map((e, i) => ({
     title: e.title,
-    ...(gi === 0 && i === 0 && { url: notes ? 'https://d2survivors.example/download/' : 'https://d2survivors.example/' }),
+    ...(gi === 0 && i === 0 && { url: notes ? 'https://d2s.smurfiez.com/download/' : 'https://d2s.smurfiez.com/' }),
     ...(e.description && { description: e.description }),
     color: 0xc7922f,
     ...(gi === groups.length - 1 && i === group.length - 1 && { footer: { text: footer } }),

@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const SERVERS = { staging: 'https://api-staging.d2survivors.example', live: 'https://api.d2survivors.example' } as const;
+const SERVERS = { staging: 'https://api-staging.d2s.smurfiez.com', live: 'https://api.d2s.smurfiez.com' } as const;
 
 /** Which binding a Cloudflare bucket name stands for on the box. */
 export const bindingOf = (bucket: string) => (/-tables-/.test(bucket) ? 'TABLES' : 'RUNS');

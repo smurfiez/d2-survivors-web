@@ -46,12 +46,12 @@ describe('the sign-in code by email', () => {
 
   it('takes RESEND_FROM where it is set', async () => {
     const calls = resend({ status: 200, body: { id: 'rs-2' } });
-    await sendCode({ EMAIL: binding().EMAIL, RESEND_API_KEY: 'k', RESEND_FROM: 'codes@d2survivors.example' }, 'p@example.com', '654321', 'en');
-    expect(calls[0].body.from).toBe('D2 Survivors <codes@d2survivors.example>');
+    await sendCode({ EMAIL: binding().EMAIL, RESEND_API_KEY: 'k', RESEND_FROM: 'codes@d2s.smurfiez.com' }, 'p@example.com', '654321', 'en');
+    expect(calls[0].body.from).toBe('D2 Survivors <codes@d2s.smurfiez.com>');
   });
 
   it('falls back to Email Service when Resend is down, over quota, unverified or slow to answer', async () => {
-    for (const answer of ['down', { status: 429, body: { name: 'rate_limit_exceeded', message: 'Too many requests' } }, { status: 403, body: { name: 'validation_error', message: 'The mail.d2survivors.example domain is not verified' } }, { status: 500, body: {} }] as const) {
+    for (const answer of ['down', { status: 429, body: { name: 'rate_limit_exceeded', message: 'Too many requests' } }, { status: 403, body: { name: 'validation_error', message: 'The mail.d2s.smurfiez.com domain is not verified' } }, { status: 500, body: {} }] as const) {
       resend(answer);
       const cf = binding();
       expect(await sendCode({ EMAIL: cf.EMAIL, RESEND_API_KEY: 'k' }, 'p@example.com', '111111', 'en')).toBe('cf-1');

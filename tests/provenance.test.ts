@@ -31,7 +31,7 @@ beforeAll(async () => {
     logLevel: 'silent',
   });
   // A page as ours look, with a build label in a script as the game's has.
-  writeFileSync(join(site, 'index.html'), markHtml('<!doctype html>\n<html>\n  <head>\n    <title>D2 Survivors</title>\n    <link rel="canonical" href="https://d2survivors.example/" />\n  </head>\n  <body><script type="module" src="./assets/leaderboard.js"></script></body>\n</html>\n', RELEASE));
+  writeFileSync(join(site, 'index.html'), markHtml('<!doctype html>\n<html>\n  <head>\n    <title>D2 Survivors</title>\n    <link rel="canonical" href="https://d2s.smurfiez.com/" />\n  </head>\n  <body><script type="module" src="./assets/leaderboard.js"></script></body>\n</html>\n', RELEASE));
   writeFileSync(join(site, 'assets', 'build.js'), 'export const BUILD="Build 20261213.1 ·0123456";\n');
 }, 60_000);
 

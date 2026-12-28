@@ -76,11 +76,11 @@ describe('the deny list', () => {
 
   it("never denies staging's smoke account, whose fake runs' replays mark it for a wave on every smoke", async () => {
     const s = setUp();
-    const smoke = await signIn(s.server, 'smoke@d2survivors.example', { session: 'bearer' });
+    const smoke = await signIn(s.server, 'smoke@d2s.smurfiez.com', { session: 'bearer' });
     s.server.db.prepare("INSERT INTO ban_waves (account, mode, wave, why, marked, applied) VALUES (?, 'softcore', '2026-11-16', 'the test', 0, NULL)").run(smoke.body.account.id);
     expect((await deleteMe(s.server, smoke.body.session.token!)).status).toBe(200);
     expect(s.server.db.prepare('SELECT COUNT(*) AS n FROM denied').get()).toEqual({ n: 0 });
-    expect((await signIn(s.server, 'smoke@d2survivors.example')).status).toBe(200);
+    expect((await signIn(s.server, 'smoke@d2s.smurfiez.com')).status).toBe(200);
   });
 
   it('lets an ordinary account that deletes itself sign up again with the same address, Google and Discord', async () => {

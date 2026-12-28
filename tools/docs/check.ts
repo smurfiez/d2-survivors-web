@@ -118,7 +118,7 @@ class Docs {
     const problems: Problem[] = [];
     const md = this.parsed(file);
     for (const { line, target } of md.links) {
-      const repoPath = /^https:\/\/github\.com\/your-org\/d2-survivors\/(?:blob|tree)\/main\/([^#?]+)(#.*)?$/.exec(target);
+      const repoPath = /^https:\/\/github\.com\/smurfiez\/d2-survivors-web\/(?:blob|tree)\/main\/([^#?]+)(#.*)?$/.exec(target);
       if (/^[a-z][a-z0-9+.-]*:/i.test(target) && !repoPath) continue;
       if (target.startsWith('/') || target.startsWith('?')) continue;
       const [rawPath, anchor] = repoPath ? [repoPath[1], repoPath[2]?.slice(1)] : splitAnchor(target);

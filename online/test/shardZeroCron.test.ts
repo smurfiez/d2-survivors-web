@@ -157,7 +157,7 @@ describe("the alerts' counts of the moderation log read by who wrote it (opsChec
       ['runs', 'gapped'],
       ['runs', 'speed'],
       ['system', 'replay-run'],
-      ['your-name', 'unhide-run'],
+      ['smurfiez', 'unhide-run'],
     ] as const;
     const log = db.prepare("INSERT INTO moderation (at, actor, action, account, mode, reason) VALUES (?, ?, ?, ?, 'softcore', 'r')");
     for (let i = 0; i < 5000; i++) {

@@ -26,7 +26,7 @@ describe("the beta update's deep tiers", () => {
   it('give each of the four runs its own smoke account and name', () => {
     const accounts = [1, 2, 3, 4].map(deepAccount);
     for (const a of accounts) {
-      expect(a.address).toMatch(/^smoke\+load\d{1,6}@d2survivors\.example$/);
+      expect(a.address).toMatch(/^smoke\+load\d{1,6}@d2s\.smurfiez\.com$/);
       expect(cleanName(a.name)).toBe(a.name);
     }
     expect(new Set([...accounts.map((a) => a.address), CLEAR_ADDRESS]).size).toBe(5);

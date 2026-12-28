@@ -27,8 +27,8 @@ describe("the website's switch", () => {
 
   test("reads the old leaderboard's API, or the online server's /v1/lb", async () => {
     expect(sourceOf(false)).toEqual({ base: '/api/leaderboard', online: false });
-    expect(sourceOf(true, 'https://api-staging.d2survivors.example')).toEqual({ base: 'https://api-staging.d2survivors.example/v1/lb', online: true });
-    expect(sourceOf(true, null)).toEqual({ base: 'https://api.d2survivors.example/v1/lb', online: true });
+    expect(sourceOf(true, 'https://api-staging.d2s.smurfiez.com')).toEqual({ base: 'https://api-staging.d2s.smurfiez.com/v1/lb', online: true });
+    expect(sourceOf(true, null)).toEqual({ base: 'https://api.d2s.smurfiez.com/v1/lb', online: true });
     const site = (text: string | null) => (async () => (text === null ? new Response('', { status: 404 }) : new Response(text))) as unknown as typeof fetch;
     expect((await readBoardsSource('', site('{"boards":"online"}'))).online).toBe(true);
     expect((await readBoardsSource('', site(null))).online).toBe(false);

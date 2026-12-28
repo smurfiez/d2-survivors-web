@@ -96,7 +96,7 @@ describe("an extraction older than D2R's runewords (HOR-7670)", () => {
 
 describe('the import worker and its lanes, always this build’s', () => {
   test('the worker loads under the build, so a deploy hands out a URL no cache has', () => {
-    vi.stubGlobal('document', { baseURI: 'https://d2survivors.example/play/' });
+    vi.stubGlobal('document', { baseURI: 'https://d2s.smurfiez.com/play/' });
     const a = importWorkerUrl('20261019.2 ·508cfee2');
     const b = importWorkerUrl('20261019.3 ·61a3c0de');
     expect(a.pathname).toBe('/import/worker.js');
@@ -105,8 +105,8 @@ describe('the import worker and its lanes, always this build’s', () => {
   });
 
   test('a lane takes the worker’s query', () => {
-    const lane = laneUrl('https://d2survivors.example/import/worker.js?b=20261019.2');
-    expect(lane.href).toBe('https://d2survivors.example/import/lane.js?b=20261019.2');
-    expect(laneUrl('https://d2survivors.example/next/import/worker.js').href).toBe('https://d2survivors.example/next/import/lane.js');
+    const lane = laneUrl('https://d2s.smurfiez.com/import/worker.js?b=20261019.2');
+    expect(lane.href).toBe('https://d2s.smurfiez.com/import/lane.js?b=20261019.2');
+    expect(laneUrl('https://d2s.smurfiez.com/next/import/worker.js').href).toBe('https://d2s.smurfiez.com/next/import/lane.js');
   });
 });

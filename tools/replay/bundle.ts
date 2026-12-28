@@ -274,7 +274,7 @@ export function makeBuild(id = buildIdHere(), base = root): Bundle {
 // ——— The check after a put (HOR-7718) ———
 
 /** Each environment's server (tools/online-mod.ts's). */
-export const SERVERS = { staging: 'https://api-staging.d2survivors.example', live: 'https://api.d2survivors.example' } as const;
+export const SERVERS = { staging: 'https://api-staging.d2s.smurfiez.com', live: 'https://api.d2s.smurfiez.com' } as const;
 export type Target = keyof typeof SERVERS;
 const isTarget = (name: string | undefined): name is Target => !!name && name in SERVERS;
 /** Staging's way of naming builds (`dev`, and each commit's kept). */
@@ -324,7 +324,7 @@ const md5Of = (bytes: Uint8Array) => createHash('md5').update(bytes).digest('hex
  * The replay box each environment's REPLAY_URL names: staging's and live's the AX42's replay service. D2S_REPLAY_URL
  * stands in for it in a test.
  */
-const REPLAY_BOXES: Record<Target, string> = { staging: 'https://replay.d2survivors.example', live: 'https://replay.d2survivors.example' };
+const REPLAY_BOXES: Record<Target, string> = { staging: 'https://replay.d2s.smurfiez.com', live: 'https://replay.d2s.smurfiez.com' };
 
 /**
  * The service on the box a target's replays go to (deploy/online.md, "Replays on their own box"): its systemd unit, its
@@ -593,7 +593,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     // --live-d2's, on the site's d2/, only where staging's server holds its pack.
     const kept = args[1];
     if (!kept || kept.startsWith('--')) throw new Error('page-data: <kept build dir>');
-    const found = await pageData(kept, opt('site', 'https://d2survivors.example'), extraction(), fetchText, args.includes('--live-d2') ? (data) => askData('staging', data) : undefined);
+    const found = await pageData(kept, opt('site', 'https://d2s.smurfiez.com'), extraction(), fetchText, args.includes('--live-d2') ? (data) => askData('staging', data) : undefined);
     if (found.problem) {
       console.error(`FAIL: ${found.problem}`);
       process.exit(1);

@@ -1,13 +1,13 @@
 // Where PLAY ONLINE's server is, and whether this build may use it (HOR-7088, docs/reference/online.md). A dev build and
-// the preview at /next/ use staging (api-staging.d2survivors.example); a live build uses nothing until the owner says online
+// the preview at /next/ use staging (api-staging.d2s.smurfiez.com); a live build uses nothing until the owner says online
 // opens: the release's switch, opening.ts ONLINE_OPEN (HOR-7540), turns live's server on. VITE_ONLINE=1 does the same
 // for one build alone, a rehearsal's, which deploy/deploy.sh refuses for a release. While a build has none, the main
 // menu is as it was, PLAY alone. A dev build may point at wrangler dev with VITE_ONLINE_API.
 import { BUILD_ID, COMMIT_AT, runtimeBuildId } from '../build.ts';
 import { ONLINE_OPEN } from './opening.ts';
 
-export const STAGING_API = 'https://api-staging.d2survivors.example';
-export const LIVE_API = 'https://api.d2survivors.example';
+export const STAGING_API = 'https://api-staging.d2s.smurfiez.com';
+export const LIVE_API = 'https://api.d2s.smurfiez.com';
 
 interface BuildEnv {
   DEV?: boolean;

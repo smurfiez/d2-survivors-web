@@ -35,12 +35,12 @@ elif [ -z "$dry" ]; then
   exit 1
 else
   echo "(No .env.deploy here: the server is shown as placeholders.)"
-  D2_DEPLOY_HOST='<user@host>' D2_DEPLOY_KEY='<ssh key>' D2_DEPLOY_DIR=/home/deploy/d2survivors.example/dist
+  D2_DEPLOY_HOST='<user@host>' D2_DEPLOY_KEY='<ssh key>' D2_DEPLOY_DIR=/home/deploy/d2s.smurfiez.com/dist
 fi
 : "${D2_DEPLOY_HOST:?set in .env.deploy}" "${D2_DEPLOY_KEY:?set in .env.deploy}" "${D2_DEPLOY_DIR:?set in .env.deploy}"
 case "$D2_DEPLOY_DIR" in
-  */d2survivors.example/dist) ;;
-  *) echo "Refusing $D2_DEPLOY_DIR (expected .../d2survivors.example/dist)" >&2; exit 1 ;;
+  */d2s.smurfiez.com/dist) ;;
+  *) echo "Refusing $D2_DEPLOY_DIR (expected .../d2s.smurfiez.com/dist)" >&2; exit 1 ;;
 esac
 site=$(dirname "$D2_DEPLOY_DIR")
 ssh=(ssh -i "$D2_DEPLOY_KEY" -o BatchMode=yes)
@@ -79,4 +79,4 @@ else
   echo "4. Caddy left as it is (--caddy <rev> swaps its block; once, the first time)"
 fi
 echo
-echo "Check: https://d2survivors.example/, /wiki/, /leaderboards/ and /download/latest.yml"
+echo "Check: https://d2s.smurfiez.com/, /wiki/, /leaderboards/ and /download/latest.yml"

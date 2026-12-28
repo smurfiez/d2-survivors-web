@@ -103,7 +103,7 @@ function sandbox(opts: { noCa?: boolean; noImport?: boolean; caddy?: string } = 
   for (const d of ['deploy', 'bin', 'etc', 'run', 'sim/units']) mkdirSync(at(d), { recursive: true });
   for (const f of ['deploy/site-aop.sh', 'deploy/site-aop-remote.sh', 'deploy/Caddyfile.d2survivors-aop']) copyFileSync(join(root, f), at(f));
   writeFileSync(at('.env.deploy'), 'D2_DEPLOY_HOST=deploy@192.0.2.10\nD2_DEPLOY_KEY=/dev/null\n');
-  writeFileSync(at('etc/Caddyfile'), `d2survivors.example {\n${opts.noImport ? '' : '  import /etc/caddy/d2survivors-aop*.caddy\n'}  respond "ok"\n}\n`);
+  writeFileSync(at('etc/Caddyfile'), `d2s.smurfiez.com {\n${opts.noImport ? '' : '  import /etc/caddy/d2survivors-aop*.caddy\n'}  respond "ok"\n}\n`);
   if (!opts.noCa) writeFileSync(at('etc/cloudflare-aop.pem'), 'PEM');
   const stubs: Record<string, string> = {
     ssh: '#!/bin/bash\necho "${@: -1}" >> "$SIM/ssh.log"\nexec bash -c "${@: -1}"\n',
@@ -380,7 +380,7 @@ describe('deploy/site-aop.sh on (HOR-9409): the transaction', { timeout: 30_000 
     const verify = Number(/^VERIFY_S=(\d+)/m.exec(script)![1]);
     expect(verify).toBeLessThanOrEqual(revert / 2);
     const block = readFileSync(join(root, 'deploy/Caddyfile.d2survivors'), 'utf8');
-    const site = block.slice(block.indexOf('\nd2survivors.example {'));
+    const site = block.slice(block.indexOf('\nd2s.smurfiez.com {'));
     expect(site).toContain('import /etc/caddy/d2survivors-aop*.caddy');
     expect(site).not.toMatch(/client_auth/);
     expect(readFileSync(join(root, 'deploy/update-site.sh'), 'utf8')).not.toContain('d2survivors-aop');

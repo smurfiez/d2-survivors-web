@@ -1,4 +1,4 @@
-# Runs on the server (deploy/stats.sh pipes it in): reads Caddy's JSON access log for d2survivors.example, current and
+# Runs on the server (deploy/stats.sh pipes it in): reads Caddy's JSON access log for d2s.smurfiez.com, current and
 # rolled, and prints a table per day. A visitor is a distinct client address that day; addresses are only counted.
 import glob, gzip, json, sys
 from collections import defaultdict
@@ -39,7 +39,7 @@ for path in sorted(glob.glob('/var/log/caddy/d2survivors*.log*')):
                     day['loads'] += 1
                 # Where they came from: not the landing's own link to the game.
                 ref = ((r.get('headers', {}).get('Referer') or ['direct'])[0].split('/')[2:3] or ['direct'])[0]
-                if ref != 'd2survivors.example':
+                if ref != 'd2s.smurfiez.com':
                     day['referrers'][ref] += 1
             elif uri.endswith('-mac-arm64.dmg') or uri.endswith('-mac-x64.dmg'):
                 day['mac'].add(ip)

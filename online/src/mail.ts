@@ -4,9 +4,9 @@
 
 import { ApiError } from './http.ts';
 
-export const FROM = 'sign-in@d2survivors.example';
+export const FROM = 'sign-in@d2s.smurfiez.com';
 /** Resend's sender where RESEND_FROM is unset: its own subdomain, verified at Resend, apart from Email Service's records. */
-export const RESEND_FROM = 'sign-in@mail.d2survivors.example';
+export const RESEND_FROM = 'sign-in@mail.d2s.smurfiez.com';
 /** Resend's API (https://resend.com/docs/api-reference/emails/send-email). */
 export const RESEND_URL = 'https://api.resend.com/emails';
 /** How long Resend's answer is waited for before Email Service is tried. */

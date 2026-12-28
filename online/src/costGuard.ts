@@ -96,7 +96,7 @@ export const wouldForeign = new WeakSet<Request>();
 export const ORIGIN_REFUSED = 'forbidden_origin';
 export const FOREIGN_REFUSED = 'official_app_needed';
 /** What a foreign client's player is told: plainly, once, and that nothing of theirs is lost. */
-export const FOREIGN_MESSAGE = 'Online play needs the official D2 Survivors app. Download it free at https://d2survivors.example/. Your heroes and saves are kept.';
+export const FOREIGN_MESSAGE = 'Online play needs the official D2 Survivors app. Download it free at https://d2s.smurfiez.com/. Your heroes and saves are kept.';
 
 /**
  * Whether a call is one from a browser page on an origin we don't serve, to /v1/: `refuse` with ORIGIN_EARLY at
