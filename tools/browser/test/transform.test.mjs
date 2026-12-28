@@ -14,6 +14,8 @@ import {
   keepOnlineOpen,
   missingGamePatches,
   removeHelpCheckRuns,
+  replaceKofiAssetLinks,
+  replaceKofiLinks,
   removeOnlineClosingNotice,
   rewriteApiBase,
   transformGameAsset,
@@ -381,6 +383,30 @@ test("transformGameAsset applies the right patches per asset name (case-sensitiv
   for (const name of ["Game-Xyz.css", "screens-AbC.js.map", "Screens-Xyz.js", "other.js"]) {
     assert.deepEqual(transformGameAsset(name, GAME_SRC), { source: GAME_SRC, applied: [] }, name);
   }
+});
+
+test("replaceKofiLinks swaps the wiki shell's Ko-fi button and footer link for Reddit", () => {
+  const html =
+    '<svg><symbol id="i-kofi" viewBox="0 0 24 24"><path d="old"/></symbol></svg>' +
+    '<a class="site-mark-btn site-kofi" href="https://ko-fi.com/framara" rel="noopener" title="Support on Ko-fi" aria-label="Support on Ko-fi" data-t-label="navKofi">' +
+    '<svg class="site-icon" aria-hidden="true"><use href="#i-kofi" /></svg><span data-t="navKofi">Support on Ko-fi</span></a>' +
+    '<a href="https://ko-fi.com/framara" rel="noopener">Ko-fi</a><span aria-hidden="true">·</span>';
+  const out = replaceKofiLinks(html);
+  assert.equal(/ko-fi\.com|i-kofi/i.test(out), false);
+  assert.ok(out.includes('<symbol id="i-reddit"'));
+  assert.ok(out.includes('class="site-mark-btn site-reddit"'));
+  assert.ok(out.includes('href="https://www.reddit.com/r/diablo2survivors/" rel="noopener">Reddit</a>'));
+  assert.throws(() => replaceKofiLinks('<a href="https://ko-fi.com/framara">tip</a>'), /unrecognized Ko-fi link/);
+  assert.equal(replaceKofiLinks("<p>plain</p>"), "<p>plain</p>");
+});
+
+test("replaceKofiAssetLinks rewrites Ko-fi URLs and disables the wiki Play prompt", () => {
+  const wiki = 'var str1 = `https://ko-fi.com/framara`;\nvar str5 = `a.site-play, a.cta-play`;';
+  const out = replaceKofiAssetLinks("wiki-abc.js", wiki);
+  assert.equal(out.includes("ko-fi.com"), false);
+  assert.ok(out.includes("var str1 = `https://www.reddit.com/r/diablo2survivors/`;"));
+  assert.ok(out.includes("var str5 = `[data-d2s-no-kofi]`;"));
+  assert.equal(replaceKofiAssetLinks("other.js", "no link"), "no link");
 });
 
 test("missingGamePatches lists required patches in order", () => {
