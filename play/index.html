@@ -22,6 +22,8 @@
     <!-- And Dark Reader keeps off (HOR-5825): its dark-theme check takes "only light" for a page with no dark theme of
          its own, and its dynamic theme then blanks the HUD's art, which is CSS backgrounds fed by --d2-* variables. -->
     <meta name="darkreader-lock" />
+    <!-- Hide the static HUD/controls until the game leaves body.no-run, with a black first paint before CSS loads. -->
+    <style>body.no-run #hud, body.no-run #ctrlpnl, body.no-run #touch { visibility: hidden; } html, body { background: #000; }</style>
     <!-- Umami (cookieless, self-hosted) on the live site only: not the dev server, not the desktop app (app://).
          Fetched with CORS (its server sends Access-Control-Allow-Origin: *), so an error thrown in it reaches the
          diagnostics with its message and line rather than as a bare "Script error." (HOR-2470). -->

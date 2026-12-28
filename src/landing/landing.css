@@ -1,7 +1,7 @@
 /* The landing (HOR-730, index.html), in Diablo II's own manner: a firelit dark, carved stone and cast gold, embers.
    The hero is light only, no picture: firelight from below, smoke and embers (fire.ts) under the logo; the real
    screenshots (public/landing/, tools/landing-shots.ts) come below, in three hooks and a gallery in iron-and-gold
-   frames, then two stone tablets, a few questions, the Discord and Ko-fi bands. The fonts, the colours, the header
+   frames, then two stone tablets, a few questions, the Discord and Reddit bands. The fonts, the colours, the header
    bar and the footer are site.css's. The stone's grain is SVG noise, drawn by the browser: no texture to download. */
 
 /* ---- The hero: firelight, the logo, the ways in ------------------------------------------------------------------ */
@@ -694,7 +694,7 @@ main > section {
   margin: 26px auto 0;
 }
 
-/* ---- The bands: Discord, and the Ko-fi when it's on --------------------------------------------------------------- */
+/* ---- The bands: Discord and Reddit -------------------------------------------------------------------------------- */
 
 .band {
   margin-top: clamp(64px, 8vw, 110px) !important;
@@ -768,8 +768,8 @@ main > section {
     0 14px 34px rgb(0 0 0 / 0.7);
 }
 
-/* SUPPORT ON KO-FI: gold like PLAY NOW, a size down, a cup in it. */
-.cta-kofi {
+/* JOIN ON REDDIT: gold like PLAY NOW, a size down, the Reddit mark in it. */
+.cta-reddit {
   flex-direction: row;
   gap: 12px;
   min-height: 70px;
@@ -790,18 +790,18 @@ main > section {
   text-shadow: 0 1px 0 rgb(255 240 200 / 0.55);
 }
 
-.cta-kofi .cta-label {
+.cta-reddit .cta-label {
   font-size: 22px;
 }
 
-.kofi-mark {
+.reddit-mark {
   width: 30px;
   height: 30px;
   fill: currentColor;
 }
 
-.cta-kofi:hover,
-.cta-kofi:focus-visible {
+.cta-reddit:hover,
+.cta-reddit:focus-visible {
   filter: brightness(1.08);
   outline: none;
 }

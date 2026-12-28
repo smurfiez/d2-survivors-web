@@ -93,11 +93,11 @@ export const QUESTIONS: Question[] = [
     id: 'online',
     en: [
       'What is online play?',
-      'PLAY ONLINE on the main menu. Your online heroes are kept on the server, so you can play them in any browser or the desktop app once you sign in, and only they rank on the boards. It is free, and offline play stays as it is. Online play closes on December 31, 2026, and online saves can be copied to offline play until January 31, 2027: PLAY ONLINE, ACCOUNT, COPY TO OFFLINE.',
+      'PLAY ONLINE on the main menu. Your online heroes are kept on the server, so you can play them in any browser or the desktop app once you sign in, and only they rank on the boards. It is free, and offline play stays as it is.',
     ],
     ko: [
       '온라인 플레이는 무엇인가요?',
-      '메인 메뉴의 온라인 플레이입니다. 온라인 영웅은 서버에 보관되므로 로그인하면 어느 브라우저나 데스크톱 앱에서든 플레이할 수 있고, 온라인 영웅만 순위표에 오릅니다. 무료이며, 오프라인 플레이는 그대로입니다. 온라인 플레이는 2026년 12월 31일에 종료되며, 온라인 저장 데이터는 2027년 1월 31일까지 온라인 플레이, 계정, 오프라인으로 복사에서 오프라인으로 복사할 수 있습니다.',
+      '메인 메뉴의 온라인 플레이입니다. 온라인 영웅은 서버에 보관되므로 로그인하면 어느 브라우저나 데스크톱 앱에서든 플레이할 수 있고, 온라인 영웅만 순위표에 오릅니다. 무료이며, 오프라인 플레이는 그대로입니다.',
     ],
   },
   {
@@ -207,11 +207,11 @@ export const QUESTIONS: Question[] = [
     id: 'lost-hero',
     en: [
       'My online hero or items are gone. Can they come back?',
-      'If a server fault lost them, we restore them from a backup, up to 30 days old, when we can: tell us on {link:https://discord.gg/YOUR-INVITE|Discord}. What play takes, as a Hardcore death, is not restored.',
+      'If a server fault lost them, we restore them from a backup, up to 30 days old, when we can: tell us on {link:https://discord.gg/QPdAMTSeNu|Discord}. What play takes, as a Hardcore death, is not restored.',
     ],
     ko: [
       '온라인 영웅이나 아이템이 사라졌습니다. 되찾을 수 있나요?',
-      '서버 장애로 잃었다면 가능할 때 최대 30일 전까지의 백업에서 되살립니다. {link:https://discord.gg/YOUR-INVITE|디스코드}로 알려 주세요. 하드코어의 죽음처럼 플레이로 잃은 것은 되살리지 않습니다.',
+      '서버 장애로 잃었다면 가능할 때 최대 30일 전까지의 백업에서 되살립니다. {link:https://discord.gg/QPdAMTSeNu|디스코드}로 알려 주세요. 하드코어의 죽음처럼 플레이로 잃은 것은 되살리지 않습니다.',
     ],
   },
   {
@@ -251,17 +251,17 @@ export const QUESTIONS: Question[] = [
     id: 'report',
     en: [
       'How do I report a bug or suggest an idea?',
-      'In the game: Esc → REPORT. Or on {link:https://discord.gg/YOUR-INVITE|Discord}, in #bug-reports and #ideas-and-wishlist.',
+      'In the game: Esc → REPORT. Or on {link:https://discord.gg/QPdAMTSeNu|Discord}, in #bug-reports and #ideas-and-wishlist.',
     ],
     ko: [
       '버그 제보나 아이디어는 어떻게 보내나요?',
-      '게임에서 Esc → 제보. 또는 {link:https://discord.gg/YOUR-INVITE|디스코드}의 #bug-reports, #ideas-and-wishlist 채널에 남겨 주세요.',
+      '게임에서 Esc → 제보. 또는 {link:https://discord.gg/QPdAMTSeNu|디스코드}의 #bug-reports, #ideas-and-wishlist 채널에 남겨 주세요.',
     ],
   },
   {
-    id: 'kofi',
-    en: ['What does a Ko-fi tip get me?', "Nothing in the game: it supports the developer's time. No game content is ever sold."],
-    ko: ['Ko-fi로 후원하면 무엇을 받나요?', '게임 안에서는 아무것도 없습니다. 개발자의 시간을 응원하는 것입니다. 게임 콘텐츠는 절대 판매하지 않습니다.'],
+    id: 'community',
+    en: ['Where is the community?', 'On {link:https://www.reddit.com/r/diablo2survivors/|Reddit} at r/diablo2survivors, and on {link:https://discord.gg/QPdAMTSeNu|Discord}.'],
+    ko: ['커뮤니티는 어디에 있나요?', '{link:https://www.reddit.com/r/diablo2survivors/|Reddit}의 r/diablo2survivors와 {link:https://discord.gg/QPdAMTSeNu|Discord}에 있습니다.'],
   },
   {
     id: 'platforms',

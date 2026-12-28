@@ -2,12 +2,12 @@
 // site's hosted files, the search, the Terror page's tier dial, and on the Uniques, Sets and Runewords pages their list
 // (items.ts, loaded only there). The pages' text is in their HTML in both languages (render.ts); nothing here writes any
 // of it but the dial's tiles. In the desktop app (HOR-8613, desktop/wiki.ts) the same pages draw from the player's own
-// extraction, and the bar keeps to the wiki: no Ko-fi, never in the app (HOR-7852), and no PLAY, the game being the
+// extraction, and the bar keeps to the wiki: no Reddit mark, never in the app (HOR-7852), and no PLAY, the game being the
 // window beside it.
 import { ownFilesInUse } from '../game/ownFiles/choice.ts';
 import { IN_APP } from '../game/ownFiles/moved.ts';
 import { readSite } from '../game/site.ts';
-import { KOFI } from '../landing/siteText.ts';
+import { REDDIT_URL } from '../landing/siteText.ts';
 import { startSite, type Lang } from '../landing/site.ts';
 import '../landing/site.css';
 import './wiki.css';
@@ -16,7 +16,7 @@ import './wiki.css';
 const ROOT = new URL('.', document.querySelector<HTMLAnchorElement>('.site-home')?.href ?? document.baseURI).href;
 
 if (IN_APP) {
-  for (const el of document.querySelectorAll(`.site-kofi, .site-play, a[href="${KOFI}"]`)) el.remove();
+  for (const el of document.querySelectorAll(`.site-reddit, .site-play, a[href="${REDDIT_URL}"]`)) el.remove();
   // The bar's home is the wiki's front page: the app has no landing.
   document.querySelector<HTMLAnchorElement>('.site-home')?.setAttribute('href', `${ROOT}wiki/`);
 }

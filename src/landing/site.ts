@@ -2,13 +2,11 @@
 // toggle here carries into the game, and the game's carries here), each data-t element's line in it, D2R's Korean
 // fonts for a Korean page, the EN / 한국어 switch in the header bar, and the bar's menu on a narrow screen (HOR-4051). chrome.ts draws the bar and the footer into the
 // HTML; siteText.ts holds their lines. A page passes its own lines too, and what else to redraw when the language
-// changes. A page that can't redraw itself (the setup, whose text is setup.ts's) reloads into the new language. The
-// website's PLAY may show the Ko-fi panel first (kofiPanel.ts, HOR-7852).
+// changes. A page that can't redraw itself (the setup, whose text is setup.ts's) reloads into the new language.
 
 // First: a preview build at /next/ keeps its own storage (src/game/previewStorage.ts), so its toggle never reaches the
 // live game's language.
 import '../game/previewStorage.ts';
-import { startKofiPanel } from './kofiPanel.ts';
 import { SITE_TEXT, type Lang } from './siteText.ts';
 
 export type { Lang };
@@ -112,12 +110,10 @@ export function startSite(options: SiteOptions = {}): Site {
   }
   apply();
   startMenu();
-  // The Ko-fi panel on PLAY, once a week (HOR-7852); kofiPanel.ts keeps it off the game's pages and the desktop app.
-  startKofiPanel(line);
   return { lang: () => lang, t: line };
 }
 
-/** The bar's menu on a narrow screen: the pages, Discord, Ko-fi and the language, under the bar's ☰. */
+/** The bar's menu on a narrow screen: the pages, Discord, Reddit and the language, under the bar's ☰. */
 function startMenu() {
   const bar = document.querySelector<HTMLElement>('.site-bar');
   const toggle = bar?.querySelector<HTMLButtonElement>('.site-menu-toggle');

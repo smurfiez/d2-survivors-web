@@ -1,13 +1,13 @@
 // The desktop app's installers, as the landing offers them: this machine's on the big button, the others beside it.
-// deploy/deploy.sh puts them under download/ by these fixed names (docs/release.md).
+// The Electrobun GitHub Releases host the installers directly; legacy /download/ paths forward to the same assets.
 
 export type DesktopOs = 'windows' | 'mac' | 'linux';
 
 /** Each system's installer: one x64 AppImage covers desktop Linux and the Steam Deck (HOR-1602). */
 export const DOWNLOADS: Record<DesktopOs, string> = {
-  windows: '/download/D2-Survivors-Setup-win-x64.exe',
-  mac: '/download/D2-Survivors-mac-arm64.dmg',
-  linux: '/download/D2-Survivors-linux-x64.AppImage',
+  windows: 'https://github.com/smurfiez/d2-survivors-web/releases/latest/download/win-x64-D2Survivors-Setup.zip',
+  mac: 'https://github.com/smurfiez/d2-survivors-web/releases/latest/download/macos-arm64-D2Survivors.dmg',
+  linux: 'https://github.com/smurfiez/d2-survivors-web/releases/latest/download/linux-x64-D2Survivors-Setup.tar.gz',
 };
 
 /** What the small links beside the button say: the systems' own names, the same in both languages. */

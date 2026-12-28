@@ -404,8 +404,8 @@ function sections(): Section[] {
           ko: `앱은 스스로 업데이트합니다. 새 빌드를 백그라운드에서 내려받고, 메뉴 구석에 “업데이트 준비 완료: 클릭하여 재시작”이 나옵니다. 설정, 게임 설정, 자동 업데이트로 확인을 끌 수 있습니다.`,
         },
         {
-          en: `While it’s open, the app helps check other players’ online runs. Options, GAME OPTIONS, HELP CHECK RUNS turns it off. This ends when online play closes on December 31, 2026.`,
-          ko: `앱이 열려 있는 동안 다른 플레이어의 온라인 기록 확인을 돕습니다. 설정, 게임 설정, ${ko('HELP CHECK RUNS', '기록 확인 돕기')}로 끌 수 있습니다. 2026년 12월 31일 온라인 플레이가 종료되면 이 기능도 끝납니다.`,
+          en: `While it’s open, the app helps check other players’ online runs.`,
+          ko: `앱이 열려 있는 동안 다른 플레이어의 온라인 기록 확인을 돕습니다.`,
         },
         {
           en: `Windows warns about the installer the first time, as it isn’t signed: choose More info, then Run anyway.`,

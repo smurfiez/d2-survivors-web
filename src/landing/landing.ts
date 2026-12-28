@@ -15,8 +15,8 @@ import { DISCORD_INVITE } from './siteText.ts';
 import './site.css';
 import './landing.css';
 
-/** The Ko-fi band: on, the user's call (HOR-730). Tips buy nothing in the game. */
-const SHOW_DONATE = true;
+/** The community band: r/diablo2survivors on Reddit. */
+const SHOW_COMMUNITY = true;
 /** How many of the newest build's lines the panel shows. */
 const NEWS_LINES = 4;
 
@@ -46,9 +46,9 @@ const TEXT: Record<Lang, Record<string, string>> = {
     discordTitle: 'Join the Discord',
     discordText: "Bug reports, ideas, and every build's changes as they land.",
     discordJoin: 'Join the server',
-    donateTitle: 'Keep the fires lit',
-    donateText: 'D2 Survivors is made by one person. If it gave you a good run, a coffee helps.',
-    donate: 'Support on Ko-fi',
+    donateTitle: 'Join the community',
+    donateText: 'Talk builds, share runs and ask questions with other players on r/diablo2survivors.',
+    donate: 'Join on Reddit',
     windows: 'for Windows',
     mac: 'for Mac (Apple silicon)',
     linux: 'for Linux and Steam Deck (beta)',
@@ -85,9 +85,9 @@ const TEXT: Record<Lang, Record<string, string>> = {
     discordTitle: '디스코드에 참여하세요',
     discordText: '버그 제보, 아이디어, 그리고 빌드마다 바뀌는 내용을 바로.',
     discordJoin: '서버 참여',
-    donateTitle: '불씨를 지켜 주세요',
-    donateText: 'D2 Survivors는 한 사람이 만듭니다. 즐거우셨다면 커피 한 잔이 힘이 됩니다.',
-    donate: 'Ko-fi로 후원하기',
+    donateTitle: '커뮤니티에 참여하세요',
+    donateText: '빌드와 판을 공유하고 질문은 r/diablo2survivors에서 다른 플레이어들과 나눠 보세요.',
+    donate: 'Reddit에서 참여하기',
     windows: 'Windows용',
     mac: 'Mac용 (Apple 실리콘)',
     linux: 'Linux·스팀 덱용 (베타)',
@@ -235,7 +235,7 @@ app.href = DOWNLOADS[os];
 // The other two systems' installers, small, beside it, named in the page's language (drawLanguage).
 const others = otherOses(os);
 document.querySelectorAll<HTMLAnchorElement>('.cta-other').forEach((link, i) => (link.href = DOWNLOADS[others[i]]));
-if (SHOW_DONATE) document.querySelector<HTMLElement>('.donate')!.hidden = false;
+if (SHOW_COMMUNITY) document.querySelector<HTMLElement>('.donate')!.hidden = false;
 let newsShown = false;
 markOrigin(); // the original's record (HOR-9404, src/provenance.ts)
 const site = startSite({ text: TEXT, onApply: drawLanguage });

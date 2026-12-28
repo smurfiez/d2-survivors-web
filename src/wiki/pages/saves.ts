@@ -422,8 +422,8 @@ function sections(): Section[] {
           ko: `온라인 플레이의 계정 화면에 있는 오프라인으로 복사는 온라인 저장 데이터를 이 기기의 오프라인 플레이로 복사합니다. 영웅과 장비, 보관함, 골드, 찰시의 업그레이드가 함께 옵니다. 온라인에서는 아무것도 바뀌지 않으며, 나중에 다시 복사할 수 있습니다.`,
         },
         {
-          en: `Online play closes on December 31, 2026. From then until January 31, 2027, PLAY ONLINE opens on the copy, Softcore and Hardcore, signing you in first. After that the online saves are gone, and PLAY ONLINE stays only where this device kept a copy from your last online play. It copies that one, and shows its date.`,
-          ko: `온라인 플레이는 2026년 12월 31일에 종료됩니다. 그때부터 2027년 1월 31일까지는 온라인 플레이를 누르면 소프트코어와 하드코어 복사 화면이 열리며, 먼저 로그인합니다. 그 뒤에는 온라인 저장 데이터가 사라지고, 마지막 온라인 플레이 때의 복사본이 이 기기에 남아 있을 때만 온라인 플레이가 메뉴에 남습니다. 그 복사본을 복사하며 날짜를 보여 줍니다.`,
+          en: `Online play stays open, so COPY TO OFFLINE remains available on PLAY ONLINE’s ACCOUNT screen.`,
+          ko: `온라인 플레이는 계속 열려 있으므로 온라인 플레이의 계정 화면에서 오프라인으로 복사를 언제든 쓸 수 있습니다.`,
         },
         {
           en: `Each mode goes to its own: online Softcore to offline Softcore, online Hardcore to offline Hardcore. A Hardcore hero who died online is dead offline too.`,

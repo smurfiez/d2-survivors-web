@@ -30,9 +30,35 @@ export function boardsOnline(search: string, siteText: string | null): boolean {
   }
 }
 
-/** The boards' base for an answer of the switch: the online server this build plays (or live's) under /v1/lb. */
-export const sourceOf = (online: boolean, api: string | null = onlineApi()): BoardsSource =>
-  online ? { base: `${api ?? LIVE_API}${ONLINE_BASE}`, online: true } : { base: API_BASE, online: false };
+/** The page's own origin, when there is one (a browser, not a test's bare Node global). */
+function pageOrigin(): string | null {
+  const origin = globalThis.location?.origin;
+  return typeof origin === 'string' && origin && origin !== 'null' ? origin : null;
+}
+
+/**
+ * The runtime API base injected by the web build (window.__d2ApiBase): undefined when the property is absent (the
+ * stock build and unit tests), a base when set, and this page's origin when the build injected an empty string (same
+ * origin), matching transformSiteAsset's `${__d2ApiBase || location.origin}/v1/lb` expression.
+ */
+function runtimeApiBase(): string | null | undefined {
+  const holder = globalThis as { __d2ApiBase?: unknown };
+  if (!Object.prototype.hasOwnProperty.call(holder, '__d2ApiBase')) return undefined;
+  const base = holder.__d2ApiBase;
+  if (typeof base === 'string' && base.trim()) return base.trim().replace(/\/+$/, '');
+  return pageOrigin();
+}
+
+/**
+ * The boards' base for an answer of the switch: under /v1/lb, at the runtime-configured API base or this origin, else
+ * the online server the build plays (or live's).
+ */
+export const sourceOf = (online: boolean, api: string | null = onlineApi()): BoardsSource => {
+  if (!online) return { base: API_BASE, online: false };
+  const runtime = runtimeApiBase();
+  const base = runtime !== undefined ? (runtime ?? LIVE_API) : (api ?? LIVE_API);
+  return { base: `${base}${ONLINE_BASE}`, online: true };
+};
 
 /** The page's source, read once as it starts: the query, else /site.json past every cache (3 s at most). */
 export async function readBoardsSource(search = location.search, get: typeof fetch = fetch): Promise<BoardsSource> {
