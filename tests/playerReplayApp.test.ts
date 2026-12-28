@@ -41,17 +41,12 @@ describe("GAME OPTIONS' HELP CHECK RUNS (HOR-8447)", () => {
   beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: CLOSING_DAY - 10 * 86_400_000 }));
   afterEach(() => void vi.useRealTimers());
 
-  test('the desktop app alone has it, after AUTO UPDATE, its words in Korean too', () => {
-    const rows = optionRows('game', { inGame: false, updates: true, files: false, replays: true });
-    const labels = rows.map((r) => r.label);
-    expect(labels.indexOf('HELP CHECK RUNS')).toBe(labels.indexOf('AUTO UPDATE') + 1);
-    expect(optionRows('game', { inGame: false, updates: false, files: true }).map((r) => r.label)).not.toContain('HELP CHECK RUNS');
-    const row = rows.find((r) => r.label === 'HELP CHECK RUNS')!;
-    expect(row.toggle).toBe('replays');
-    const k = ko as Record<string, string>;
-    for (const text of ['HELP CHECK RUNS', 'HELP CHECK RUNS: *', row.hint!]) expect(k[text], text).toBeTruthy();
-    // It says what and when, nothing of how (the owner words it; no anti-cheat details).
-    expect(row.hint).not.toMatch(/cheat|checksum|canary|hidden/i);
+  test('the fork hides HELP CHECK RUNS: replay checking stays always on', () => {
+    for (const where of [{ inGame: false, updates: true, files: false, replays: true }, { inGame: false, updates: false, files: true }]) {
+      const rows = optionRows('game', where);
+      expect(rows.map((r) => r.label)).not.toContain('HELP CHECK RUNS');
+      expect(rows.some((r) => r.toggle === 'replays')).toBe(false);
+    }
   });
 
   test('on by default, kept as turned, and the app told each change', () => {

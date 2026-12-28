@@ -93,10 +93,10 @@ describe("PLAY OFFLINE's screen (HOR-7547)", () => {
       const { c, frame } = context({ online });
       return frame(menuScreen(c)).map((d) => d.text).filter((t) => /^PLAY/.test(t));
     };
-    expect(labels({ here: false })).toEqual(['PLAY ONLINE', 'PLAY OFFLINE']);
+    expect(labels({ here: false })).toEqual(['PLAY ONLINE', 'PLAY OFFLINE', 'PLAY ON MOBILE']);
     vi.setSystemTime(CLOSED_FROM + 86_400_000);
-    expect(labels({ here: false })).toEqual(['PLAY OFFLINE', 'PLAY ONLINE']);
-    expect(labels()).toEqual(['PLAY']);
+    expect(labels({ here: false })).toEqual(['PLAY OFFLINE', 'PLAY ONLINE', 'PLAY ON MOBILE']);
+    expect(labels()).toEqual(['PLAY', 'PLAY ON MOBILE']);
   });
 
   test('the main menu: PLAY (or PLAY OFFLINE) opens this screen; no SAVES and no reminder there, even while due', () => {

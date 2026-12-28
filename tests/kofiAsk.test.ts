@@ -4,7 +4,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, expect, test, vi } from 'vitest';
 import { KOFI, KOFI_ASK, KOFI_ASK_GAP, KOFI_ASK_KEY, KOFI_ASK_THANKED, kofiAskDue, kofiAskPress, kofiThanked, openKofi } from '../src/game/frontend/kofiAsk.ts';
-import { KOFI as SITE_KOFI } from '../src/landing/siteText.ts';
 
 const NOW = Date.UTC(2026, 10, 29, 12);
 const HOUR = 60 * 60 * 1000;
@@ -42,13 +41,13 @@ test('after KO-FI it stays away 30 days; a clock moved back, or junk stored, ask
   expect(kofiAskPress('junk', NOW).show).toBe(true);
 });
 
-test('only the desktop app asks, and refused storage never does', () => {
+test('the fork never asks for Ko-fi, desktop or web, refused storage or not', () => {
   const store = storage();
   vi.stubGlobal('localStorage', store);
   expect(kofiAskDue(false, NOW)).toBe(false);
   expect(store.items.size).toBe(0);
   expect(kofiAskDue(true, NOW)).toBe(false);
-  expect(kofiAskDue(true, NOW + 1)).toBe(true);
+  expect(kofiAskDue(true, NOW + 1)).toBe(false);
   expect(kofiAskDue(true, NOW + 2)).toBe(false);
   vi.stubGlobal('localStorage', {
     getItem: () => {
@@ -58,8 +57,8 @@ test('only the desktop app asks, and refused storage never does', () => {
   expect(kofiAskDue(true, NOW)).toBe(false);
 });
 
-test("KO-FI opens the website's own Ko-fi link and keeps the ask away", () => {
-  expect(KOFI).toBe(SITE_KOFI);
+test('the legacy action opens the community Reddit link, never a tip page', () => {
+  expect(KOFI).toBe('https://www.reddit.com/r/diablo2survivors/');
   const store = storage();
   const open = vi.fn();
   vi.stubGlobal('localStorage', store);
@@ -67,16 +66,17 @@ test("KO-FI opens the website's own Ko-fi link and keeps the ask away", () => {
   openKofi(NOW);
   expect(open).toHaveBeenCalledWith(KOFI, '_blank');
   expect(store.items.get(KOFI_ASK_KEY)).toBe(kofiThanked(NOW));
+  expect(readFileSync('src/game/frontend/kofiAsk.ts', 'utf8')).not.toMatch(/ko-fi\.com/i);
 });
 
-test("the main menu's PLAY ONLINE asks, DISMISS the safe way; nothing else that opens PLAY ONLINE does", () => {
-  expect(KOFI_ASK.title).toBe('Made by one developer');
+test('the main menu carries no Ko-fi ask and credits D2 Survivors by framara', () => {
+  expect(KOFI_ASK.title).toBe('D2 Survivors by framara');
   const screens = readFileSync('src/game/frontend/screens.ts', 'utf8');
   expect(screens).toMatch(/stone\('PLAY ONLINE', nav\.playOnline \?\? nav\.online\)/);
+  expect(screens).toContain('https://github.com/framara');
   const front = readFileSync('src/game/frontend/index.ts', 'utf8');
-  expect(front).toMatch(/kofiAskDue\(IN_APP\)/);
-  expect(front).toMatch(/withNote\(this\.context, menuScreen\(this\.context\), KOFI_ASK, kofi, \{ label: 'DISMISS', press: go \}, undefined, 'KO-FI'\)/);
-  expect(front.match(/playOnline/g)).toHaveLength(1);
+  expect(front).not.toMatch(/kofiAskDue/);
+  expect(front).not.toMatch(/withNote\(this\.context, menuScreen/);
   // The desktop app hands a window.open of http(s) to the system's browser.
   expect(readFileSync('desktop/main.ts', 'utf8')).toMatch(/if \(\/\^https\?:\/\.test\(url\)\) void shell\.openExternal\(url\);/);
 });

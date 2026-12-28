@@ -79,9 +79,9 @@ test("the app checks no other players' runs once online play has closed", () => 
   expect(told.at(-1)!.server).toBeNull();
 });
 
-test('no donations asked for servers that are closing', () => {
+test('no donations asked: the fork disables the Ko-fi prompt at every moment', () => {
   items.set(KOFI_ASK_KEY, '0');
-  expect(kofiAskDue(true, KOFI_ASK_ENDS - DAY)).toBe(true);
+  expect(kofiAskDue(true, KOFI_ASK_ENDS - DAY)).toBe(false);
   items.set(KOFI_ASK_KEY, '0');
   expect(kofiAskDue(true, KOFI_ASK_ENDS)).toBe(false);
 });

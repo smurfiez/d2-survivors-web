@@ -107,7 +107,7 @@ function context(online?: { here: boolean }) {
     target: (label: string, x: number, y: number, width: number) => void stones.push({ label, x, y, width }),
     place: (field: Field, x: number, y: number, width: number, height: number) => void placed.push({ field, x, y, width, height }),
   };
-  const nav = { heroSelect: vi.fn(), online: vi.fn(), offline: vi.fn(), options: vi.fn(), saves: vi.fn(), news: vi.fn() };
+  const nav = { heroSelect: vi.fn(), online: vi.fn(), offline: vi.fn(), mobile: vi.fn(), options: vi.fn(), saves: vi.fn(), news: vi.fn() };
   const logo = { x: 150, y: 30, layers: [] };
   const manifest = { menu: 'menu.png', logo, buttons: { wide: ['w', 'w2'], medium: ['m', 'm2'] }, popup: undefined };
   const c = { surface, manifest, nav, ...(online && { online }) } as unknown as Context;
@@ -133,8 +133,8 @@ describe('the main menu', () => {
     expect(drawn).not.toContain('EXIT');
     // The column's wide stones (the corner's medium WEBSITE, DISCORD and NEWS aside): OPTIONS last, 20 lower.
     const stones = column(menu).filter((s) => s.width === 272);
-    expect(stones.map((s) => s.label)).toEqual(['PLAY ONLINE', 'PLAY OFFLINE', 'OPTIONS']);
-    expect(stones.slice(1).map((s, i) => s.y - stones[i].y)).toEqual([40, 60]);
+    expect(stones.map((s) => s.label)).toEqual(['PLAY ONLINE', 'PLAY OFFLINE', 'PLAY ON MOBILE', 'OPTIONS']);
+    expect(stones.slice(1).map((s, i) => s.y - stones[i].y)).toEqual([40, 40, 60]);
     // Esc does nothing: the main menu has no way back. Enter takes the first, PLAY ONLINE.
     expect(press(menu, 'Escape')).toBe(false);
     press(menu, 'Enter');
@@ -142,8 +142,8 @@ describe('the main menu', () => {
     expect(nav.offline).not.toHaveBeenCalled();
   });
 
-  test('the arrows walk the main menu top to bottom: PLAY ONLINE, PLAY OFFLINE, OPTIONS', () => {
-    for (const [downs, opens] of [[1, 'online'], [2, 'offline'], [3, 'options']] as const) {
+  test('the arrows walk the main menu top to bottom: PLAY ONLINE, PLAY OFFLINE, PLAY ON MOBILE, OPTIONS', () => {
+    for (const [downs, opens] of [[1, 'online'], [2, 'offline'], [3, 'mobile'], [4, 'options']] as const) {
       const { c, nav } = context({ here: false });
       const menu = menuScreen(c);
       for (let i = 0; i < downs; i++) press(menu, 'ArrowDown');
@@ -158,7 +158,7 @@ describe('the main menu', () => {
     expect(drawn).toContain('PLAY');
     expect(drawn).not.toContain('PLAY ONLINE');
     expect(drawn).not.toContain('EXIT');
-    expect(column(menuScreen(c)).filter((s) => s.width === 272).map((s) => s.label)).toEqual(['PLAY', 'OPTIONS']);
+    expect(column(menuScreen(c)).filter((s) => s.width === 272).map((s) => s.label)).toEqual(['PLAY', 'PLAY ON MOBILE', 'OPTIONS']);
   });
 
   test('an online page has no SAVES: the server holds the only copy', () => {
@@ -176,10 +176,10 @@ describe('the main menu', () => {
     const exit = vi.fn();
     const menu = menuScreen({ ...c, nav: { ...nav, exit } } as unknown as Context);
     const stones = column(menu).filter((s) => s.width === 272);
-    expect(stones.map((s) => s.label)).toEqual(['PLAY ONLINE', 'PLAY OFFLINE', 'OPTIONS', 'EXIT']);
-    expect(stones.slice(1).map((s, i) => s.y - stones[i].y)).toEqual([40, 60, 60]);
+    expect(stones.map((s) => s.label)).toEqual(['PLAY ONLINE', 'PLAY OFFLINE', 'PLAY ON MOBILE', 'OPTIONS', 'EXIT']);
+    expect(stones.slice(1).map((s, i) => s.y - stones[i].y)).toEqual([40, 40, 60, 60]);
     expect(press(menu, 'Escape')).toBe(false);
-    for (let i = 0; i < 4; i++) press(menu, 'ArrowDown');
+    for (let i = 0; i < 5; i++) press(menu, 'ArrowDown');
     press(menu, 'Enter');
     expect(exit).toHaveBeenCalledOnce();
   });
@@ -901,12 +901,13 @@ describe('Google and Discord (HOR-7092)', () => {
     expect(asked).not.toHaveBeenCalled();
   });
 
-  test("the account's panel says when online play closes, until it does (HOR-9749)", async () => {
+  test("the account's panel carries no closing notice: this fork's online play stays open", async () => {
     const { c, frame } = context({ here: false });
     const { client } = server({ id: 'a1', name: 'Deckard', created: 1, state: 'active', claimed: true });
     const screen = onlineScreen(c, { client, lang: () => 'en' as const, enter: vi.fn(), claims: () => [], turnstile: async () => '' }, () => {});
     await settled();
-    expect(frame(screen)).toEqual(expect.arrayContaining([CLOSING.soon, CLOSING.how]));
+    expect(frame(screen)).not.toContain(CLOSING.soon);
+    expect(frame(screen)).not.toContain(CLOSING.how);
     vi.setSystemTime(CLOSED_FROM + 86_400_000);
     expect(frame(screen)).not.toContain(CLOSING.soon);
   });
