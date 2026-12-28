@@ -28,6 +28,11 @@ export default {
     version: "0.1.0",
     description: "D2 Survivors browser port in an Electrobun desktop shell",
   },
+  scripts: {
+    // CEF helper .app bundles ship without Info.plist; mark them LSUIElement
+    // so macOS does not list them in the Dock or app switcher.
+    postWrap: "./scripts/post-wrap.mjs",
+  },
   build: {
     mainProcess: "bun",
     bun: { entrypoint: "src/bun/index.ts" },
