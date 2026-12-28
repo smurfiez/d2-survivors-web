@@ -25,9 +25,9 @@ jobs:
       - name: Verify tag matches electrobun.config.ts version
         run: node tools/electrobun/scripts/check-release-tag.mjs
 
-      - name: Run preload tests
+      - name: Run shell tests
         working-directory: tools/electrobun
-        run: node --test test/preload.test.mjs
+        run: node --test test/
 
   build:
     needs: check

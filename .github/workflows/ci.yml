@@ -49,3 +49,27 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx vitest run --shard ${{ matrix.part }}/3
+
+  # The fork's own tool suites (browser shim/build, Electrobun shell, leaderboard snapshot, Reddit tooling) are plain
+  # node:test scripts outside Vitest, so they run in their own job.
+  fork:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tools/browser/package-lock.json
+      - name: Install browser tool dependencies
+        working-directory: tools/browser
+        run: npm ci
+      - name: Electrobun shell tests
+        run: node --test tools/electrobun/test/
+      - name: Browser port tests
+        run: node --test tools/browser/test/
+      - name: Leaderboard tests
+        run: node --test tools/leaderboard/test/
+      - name: Reddit tooling tests
+        run: node --test reddit/test/

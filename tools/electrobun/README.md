@@ -3,11 +3,14 @@
 Electrobun desktop shell for the browser port, released through GitHub Releases.
 
 The app is a thin Chromium (CEF) window that loads the deployed game at
-`https://d2s.smurfiez.com/play/`. It ships no game or Diablo II files: the
-static site still comes from Cloudflare Pages, extracted game data stays in the
-app's persistent webview profile (OPFS) on the player's machine, and online
-play still uses the private server. `D2S_GAME_URL` overrides the start URL for
-local development.
+`https://d2s.smurfiez.com/play/`. It ships no web tree, game or Diablo II files:
+the static site is built from the upstream TypeScript source (`vite build`
+through `node tools/browser/lib/build-src.mjs`, then
+`node tools/browser/lib/build-web.mjs`) and deployed to Cloudflare Pages,
+extracted game data stays in the app's persistent webview profile (OPFS) on the
+player's machine, and online play still uses the private server. There is no
+de-minified tree or extracted desktop bundle in the shell or in the site build.
+`D2S_GAME_URL` overrides the start URL for local development.
 
 ## Background behavior
 
@@ -103,15 +106,17 @@ Requires [Hutch](https://electrobun.dev/electrobun/guides/hutch/) on `PATH`
 
    Check: exits 0 with `Checked ... installs ... (no changes)`.
 
-2. Run the preload tests:
+2. Run the shell tests:
 
    ```bash
-   node --test test/preload.test.mjs
+   node --test test/
    ```
 
-   Check: 14 tests pass (native rAF while visible, 60 Hz timer pump while
-   hidden, visibility spoof, cancellation, mode switching, error isolation,
-   and the picker handle/file-chunk bridge including cancel and error names).
+   Check: 22 tests pass — the external-browser sign-in bridge
+   (`test/auth.test.mjs`) and the preload's 15 tests (native rAF while visible,
+   60 Hz timer pump while hidden, visibility spoof, cancellation, mode
+   switching, error isolation, the picker handle/file-chunk bridge including
+   cancel and error names, and the sign-in bridge handoff).
 
 3. Start the app:
 
@@ -124,9 +129,15 @@ Requires [Hutch](https://electrobun.dev/electrobun/guides/hutch/) on `PATH`
    page, pressing **LOCATE DIABLO II…** opens a native **Open** folder dialog
    (the default profile shows setup until game data is extracted).
 
-   To point the shell at the local browser harness instead, run
-   `node tools/browser/serve.mjs --api-base https://d2s-api.smurfiez.com` in
-   another terminal, then:
+   To point the shell at the local browser harness instead, build the source
+   outputs and serve them in another terminal:
+
+   ```bash
+   node tools/browser/lib/build-src.mjs
+   node tools/browser/serve.mjs --api-base https://d2s-api.smurfiez.com --build dev
+   ```
+
+   then:
 
    ```bash
    D2S_GAME_URL=http://127.0.0.1:5299/play/ hutch run dev
@@ -158,12 +169,16 @@ Requires [Hutch](https://electrobun.dev/electrobun/guides/hutch/) on `PATH`
 | --- | --- |
 | `electrobun.config.ts` | App identity, CEF bundling and Chromium flags, signing switch, `release.baseUrl`. |
 | `src/bun/index.ts` | Window, link handling, application menu, GitHub Releases update check. |
-| `src/bun/preload.js` | Main-frame preload: visibility spoof + rAF pump, native folder/file picker bridge. |
+| `src/bun/auth.ts` | Main-process external-browser sign-in bridge: loopback listener + one-time code. |
+| `src/bun/preload.js` | Main-frame preload: visibility spoof + rAF pump, picker and sign-in host bridges. |
 | `src/bun/picker.ts` | Main-process side of the picker bridge: native dialog, root-confined list/stat/read. |
+| `src/shared/auth.ts` | Pure sign-in request validation, desktop start URL, loopback callback parsing. |
 | `src/shared/game.ts` | Default game URL, sign-in origin allowlist, navigation rules, popup URL parsing. |
 | `assets/` | App icon source (`icon.iconset`, `icon.ico`, `icon.png`) for all targets. |
-| `test/preload.test.mjs` | Deterministic `node:test` coverage of the preload and picker handle. |
+| `test/auth.test.mjs` | Deterministic `node:test` coverage of sign-in validation, URL building and the bridge. |
+| `test/preload.test.mjs` | Deterministic `node:test` coverage of the preload, picker handle and sign-in handoff. |
 | `scripts/check-release-tag.mjs` | CI gate: tag `electrobun/v<version>` equals `app.version`. |
+| `scripts/post-build.mjs` | macOS `postBuild` hook: `LSUIElement` `Info.plist` for every CEF helper bundle. |
 | `hutch.config.ts` / `hutch.lock` | Pinned Electrobun 2.0.8 build config and dependency lock. |
 
 ## GitHub Releases
@@ -171,7 +186,7 @@ Requires [Hutch](https://electrobun.dev/electrobun/guides/hutch/) on `PATH`
 `.github/workflows/electrobun-release.yml` runs on tags matching
 `electrobun/v*`:
 
-1. `check` verifies the tag matches `app.version` and runs the preload tests.
+1. `check` verifies the tag matches `app.version` and runs the shell tests (`node --test test/`).
 2. `build` builds every target in parallel: `macos-arm64`, `macos-x64`,
    `linux-x64`, `linux-arm64`, `win-x64`, `win-arm64` (CEF bundled). Tags
    containing `-canary.` build with `--env=canary`; all other tags build stable.
