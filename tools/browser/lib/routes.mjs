@@ -51,11 +51,6 @@ export function resolveRoute(pathname, opts) {
 
   if (pathname === "/") return { file: path.join(webDir, "play/index.html"), type: "text/html; charset=utf-8" };
 
-  // The website's old setup page is obsolete: the fork serves /setup.html from
-  // the source-built desktop setup (Pages _redirects sends /play/setup.html to
-  // /setup). Never serve a stale play/setup.html from the web tree.
-  if (pathname === "/play/setup.html" || pathname === "/play/setup") return null;
-
   if (pathname === "/play" || pathname === "/play/") rel = "play/index.html";
   else if (pathname.startsWith("/play/")) rel = pathname.slice(1);
   else if (pathname.startsWith("/assets/")) rel = pathname.slice(1);
@@ -78,7 +73,7 @@ export function resolveRoute(pathname, opts) {
     rel = pathname.slice("/lib/".length);
   } else {
     // root-level files of the web tree (favicon, manifest.json, fonts-*, ...)
-    if (!/^\/(favicon[^/]*|icon-[^/]+|apple-touch-icon\.png|manifest\.json|changelog\.json|site\.json|robots\.txt|sitemap\.xml|llms\.txt|LICENSE\.txt)$/.test(pathname)
+    if (!/^\/(favicon[^/]*|icon-[^/]+|apple-touch-icon\.png|manifest\.json|changelog\.json|site\.json|robots\.txt|sitemap\.xml|llms\.txt)$/.test(pathname)
         && !/^\/(fonts-ko|fonts-zh|fonts-zh-tw)\//.test(pathname)) return null;
     rel = pathname.slice(1);
   }

@@ -6,7 +6,6 @@ import net from "node:net";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
-import { injectSyncLink } from "../lib/transform.mjs";
 import {
   PACK_FILE_NAME,
   QuotaGateWorker,
@@ -1065,7 +1064,7 @@ test("serve.mjs injects runtime config into /shim/sync.html before its scripts",
   const serve = fs.readFileSync(path.join(here, "../serve.mjs"), "utf8");
   assert.match(
     serve,
-    /pathname === "\/shim\/sync\.html"[\s\S]*?injectRuntimeConfig\(body\.toString\("utf8"\)/,
+    /pathname === "\/shim\/sync\.html"[\s\S]*?injectRuntimeConfig\(body\.toString\("utf8"\), req\)/,
   );
   const port = await freePort();
   const child = spawn(
@@ -1130,15 +1129,17 @@ test("serve.mjs injects runtime config into /shim/sync.html before its scripts",
 
 test("smoke list: serve.mjs setup transform links to the sync page", () => {
   const serve = fs.readFileSync(path.join(here, "../serve.mjs"), "utf8");
-  const transform = fs.readFileSync(path.join(here, "../lib/transform.mjs"), "utf8");
-  assert.match(serve, /transformSetupHtml\(/);
-  assert.match(serve, /from "\.\/lib\/transform\.mjs"/);
-  assert.match(transform, /href="\/shim\/sync\.html"/);
-  assert.match(transform, /export function injectSyncLink\(html\)/);
-  assert.match(
-    transform,
-    /export function transformSetupHtml\(html, options = \{\}\)[\s\S]*injectSyncLink\(out\)/,
-  );
+  assert.match(serve, /href="\/shim\/sync\.html"/);
+  assert.match(serve, /function injectSyncLink\(html\)/);
+  assert.match(serve, /function transformSetupHtml\(html, req\)[\s\S]*injectSyncLink\(out\)/);
+  // Run the actual injected-link snippet from serve.mjs against setup-like HTML.
+  const constMatch = serve.match(/const SETUP_SYNC_LINK =\n[\s\S]*?;\n/);
+  const fnStart = serve.indexOf("function injectSyncLink(html)");
+  const fnEnd = serve.indexOf("\n}\n", fnStart);
+  assert.ok(constMatch && fnStart !== -1 && fnEnd !== -1, "injectSyncLink source found");
+  const snippet = `${constMatch[0]}\n${serve.slice(fnStart, fnEnd + 2)}`;
+  const injectSyncLink = vm.runInNewContext(`${snippet}\ninjectSyncLink`);
+  assert.equal(typeof injectSyncLink, "function");
 
   const setupHtml =
     '<!doctype html><html><body><div class="stage"><main><p class="legal">legal</p></main></div></body></html>';
@@ -1151,8 +1152,8 @@ test("smoke list: serve.mjs setup transform links to the sync page", () => {
   assert.match(noMain, /<\/body>/);
   assert.match(noMain, /href="\/shim\/sync\.html"/);
 
-  // Optional check against the local source-built setup page when present.
-  const setupPath = path.resolve(here, "../../../work/dist/setup/index.html");
+  // Optional check against the local extracted setup page when present.
+  const setupPath = path.resolve(here, "../../../extracted/desktop/dist/setup/index.html");
   if (fs.existsSync(setupPath)) {
     const realOut = injectSyncLink(fs.readFileSync(setupPath, "utf8"));
     assert.ok(realOut.indexOf('href="/shim/sync.html"') < realOut.indexOf('<p class="legal"'));

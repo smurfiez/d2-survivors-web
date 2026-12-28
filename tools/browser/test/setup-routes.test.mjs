@@ -1,10 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { headersFor, resolveSetupRoute, SETUP_DIR } from "../lib/setup-routes.mjs";
+import { headersFor, resolveSetupRoute } from "../lib/setup-routes.mjs";
 import {
   createSetupDeps,
   finalizeGeneration,
@@ -211,32 +208,14 @@ function inputFiles(extra = {}) {
 
 // --- setup routes / headers -------------------------------------------------
 
-function makeSetupFixture(t) {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "d2s-setup-routes-"));
-  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
-  const write = (rel, content = "x\n") => {
-    const file = path.join(tmp, rel);
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, content);
-  };
-  write("index.html", "<!doctype html>\n");
-  write("setup.js", "export {};\n");
-  write("setup.css", "body{}\n");
-  write("font-test.woff2");
-  write("missing-dir/keep.txt");
-  return tmp;
-}
-
-test("COOP/COEP on setup and the setup extractor worker only", (t) => {
-  const setupDir = makeSetupFixture(t);
-  assert.equal(SETUP_DIR, path.resolve(path.dirname(new URL(import.meta.url).pathname), "../../../work/dist/setup"));
+test("COOP/COEP on setup and the setup extractor worker only", () => {
   assert.equal(headersFor("/setup.html")["Cross-Origin-Embedder-Policy"], "require-corp");
   assert.equal(
     headersFor("/shim/extract/extractor.worker.js")["Cross-Origin-Embedder-Policy"],
     "require-corp",
   );
   assert.equal(headersFor("/play/index.html")["Cross-Origin-Embedder-Policy"], undefined);
-  assert.equal(resolveSetupRoute("/setup.html", setupDir).file, path.join(setupDir, "index.html"));
+  assert.match(resolveSetupRoute("/setup.html").file, /desktop\/dist\/setup\//);
 });
 
 test("headersFor adds both isolation headers to setup routes and extractor worker only", () => {
@@ -276,35 +255,33 @@ test("headersFor adds both isolation headers to setup routes and extractor worke
   }
 });
 
-test("resolveSetupRoute serves the source-built setup page and assets", (t) => {
-  const setupDir = makeSetupFixture(t);
-  const index = resolveSetupRoute("/setup.html", setupDir);
-  assert.equal(index.file, path.join(setupDir, "index.html"));
+test("resolveSetupRoute serves the desktop setup page and assets", () => {
+  const index = resolveSetupRoute("/setup.html");
+  assert.match(index.file, /extracted\/desktop\/dist\/setup\/index\.html$/);
   assert.equal(index.type, "text/html; charset=utf-8");
-  assert.deepEqual(resolveSetupRoute("/setup/", setupDir), index);
-  assert.deepEqual(resolveSetupRoute("/setup/index.html", setupDir), index);
+  assert.deepEqual(resolveSetupRoute("/setup/"), index);
+  assert.deepEqual(resolveSetupRoute("/setup/index.html"), index);
 
-  const js = resolveSetupRoute("/setup/setup.js", setupDir);
-  assert.equal(js.file, path.join(setupDir, "setup.js"));
+  const js = resolveSetupRoute("/setup/setup.js");
+  assert.match(js.file, /extracted\/desktop\/dist\/setup\/setup\.js$/);
   assert.match(js.type, /javascript/);
 
-  const css = resolveSetupRoute("/setup/setup.css", setupDir);
+  const css = resolveSetupRoute("/setup/setup.css");
   assert.match(css.type, /text\/css/);
 
-  const font = resolveSetupRoute("/setup/font-test.woff2", setupDir);
+  const font = resolveSetupRoute("/setup/Galmuri11-Bold-DIZAWR6A.woff2");
   assert.equal(font.type, "font/woff2");
 
-  assert.equal(resolveSetupRoute("/setup/missing.js", setupDir), null);
-  assert.equal(resolveSetupRoute("/play/index.html", setupDir), null);
-  assert.equal(resolveSetupRoute("/", setupDir), null);
-  assert.equal(resolveSetupRoute("/setup", setupDir), null);
+  assert.equal(resolveSetupRoute("/setup/missing.js"), null);
+  assert.equal(resolveSetupRoute("/play/index.html"), null);
+  assert.equal(resolveSetupRoute("/"), null);
+  assert.equal(resolveSetupRoute("/setup"), null);
 });
 
-test("resolveSetupRoute rejects traversal and unsafe paths", (t) => {
-  const setupDir = makeSetupFixture(t);
+test("resolveSetupRoute rejects traversal and unsafe paths", () => {
   for (const pathname of [
     "/setup/../main.cjs",
-    "/setup/../index.html",
+    "/setup/../../web/index.html",
     "/setup/%2e%2e/main.cjs",
     "/setup/%2e%2e%2fmain.cjs",
     "/setup/..%5cmain.cjs",
@@ -316,7 +293,7 @@ test("resolveSetupRoute rejects traversal and unsafe paths", (t) => {
     42,
     "",
   ]) {
-    assert.equal(resolveSetupRoute(pathname, setupDir), null, String(pathname));
+    assert.equal(resolveSetupRoute(pathname), null, String(pathname));
   }
 });
 

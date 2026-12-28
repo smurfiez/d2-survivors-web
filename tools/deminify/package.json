@@ -1,0 +1,15 @@
+{
+  "name": "d2s-deminify",
+  "private": true,
+  "type": "module",
+  "description": "Deminify the extracted D2 Survivors web bundle for local fork work (output is gitignored)",
+  "scripts": {
+    "deminify": "node deminify.mjs"
+  },
+  "dependencies": {
+    "@babel/generator": "^8.1.9",
+    "@babel/parser": "^8.1.9",
+    "@babel/traverse": "^8.1.8",
+    "webcrack": "^2.16.0"
+  }
+}

@@ -1,7 +1,7 @@
-// Anchor-checked in-memory lane seam for the source-built extractor bundle.
-// The file on disk (/extract-worker.cjs, from work/dist/extract-worker.cjs) is
-// never edited; applyLaneSeam() patches its source for browser lanes and fails
-// loudly if any anchor moves.
+// Anchor-checked in-memory lane seam for the shipped extractor bundle.
+// The file on disk (extracted/desktop/dist/extract-worker.cjs) is never edited;
+// applyLaneSeam() patches its source for browser lanes and fails loudly if any
+// anchor moves.
 
 function replaceOnce(source, name, anchor, replacement) {
   const count = source.split(anchor).length - 1;

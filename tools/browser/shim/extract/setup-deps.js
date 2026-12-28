@@ -38,7 +38,7 @@ const BROKER_STATUS_ERROR = 3;
 
 const encoder = new TextEncoder();
 
-// Classic Diablo II archives (mirrors desktop/main.ts and tools/install-check.ts).
+// Classic Diablo II archives (mirrors extracted/desktop/dist/main.cjs).
 export const BASE_MPQS = Object.freeze(["d2data.mpq", "d2char.mpq", "d2sfx.mpq"]);
 export const LOD_MPQS = Object.freeze(["d2exp.mpq"]);
 export const PATCH_MPQS = Object.freeze(["patch_d2.mpq"]);

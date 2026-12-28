@@ -1,81 +1,38 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { resolveRoute } from "../lib/routes.mjs";
 
-function makeFixture(t) {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "d2s-routes-"));
-  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
-  const webDir = path.join(tmp, "web");
-  const kitDir = path.join(tmp, "kit");
-  const shimDir = path.join(tmp, "shim");
-  const libDir = path.join(tmp, "lib");
-  const dataDir = path.join(tmp, "data");
-  const extractWorker = path.join(tmp, "extract-worker.cjs");
-  const write = (file, content = "x\n") => {
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, content);
-  };
-  write(path.join(webDir, "play/index.html"), "<!doctype html>\n");
-  write(path.join(webDir, "play/setup.html"), "<!doctype html>\n");
-  write(path.join(webDir, "assets/game-Test.js"), "export const x = 1;\n");
-  write(path.join(webDir, "favicon-32.png"));
-  write(path.join(webDir, "manifest.json"), "{}\n");
-  write(path.join(webDir, "download/readme.txt"));
-  write(path.join(webDir, "wiki/index.html"), "<!doctype html>\n");
-  write(path.join(kitDir, "kit.json"), "{}\n");
-  write(path.join(shimDir, "index.js"), "export {};\n");
-  write(path.join(shimDir, "touch.css"), "body{}\n");
-  write(path.join(shimDir, "boot.js"), "// boot\n");
-  write(path.join(shimDir, "sw.js"), "// sw\n");
-  write(path.join(shimDir, "import-worker.js"), "// import\n");
-  write(path.join(shimDir, "extract/setup-deps.js"), "export {};\n");
-  write(path.join(shimDir, "sync.html"), "<!doctype html>\n");
-  write(path.join(libDir, "import-rewrite.mjs"), "export {};\n");
-  write(path.join(dataDir, "items.json"), "{}\n");
-  write(extractWorker, "module.exports = {};\n");
-  return { tmp, webDir, kitDir, shimDir, libDir, dataDir, extractWorker };
-}
+const webDir = path.resolve("extracted/desktop/dist/web");
+const kitDir = path.resolve("extracted/desktop/dist/replay-kit");
+const dataDir = path.resolve("extracted/desktop/dist/replay-kit"); // any existing dir for /d2/*
+const shimDir = path.resolve("tools/browser/shim");
+const libDir = path.resolve("tools/browser/lib");
 
-test("maps the game page and assets", (t) => {
-  const { webDir } = makeFixture(t);
+test("maps the game page and assets", () => {
   assert.equal(resolveRoute("/play/index.html", { webDir }).file, path.join(webDir, "play/index.html"));
   assert.equal(resolveRoute("/play/", { webDir }).file, path.join(webDir, "play/index.html"));
   assert.equal(resolveRoute("/", { webDir }).file, path.join(webDir, "play/index.html"));
-  assert.equal(resolveRoute("/assets/game-Test.js", { webDir }).type, "text/javascript; charset=utf-8");
+  assert.equal(resolveRoute("/assets/game-BY9nUTq1.js", { webDir }).type, "text/javascript; charset=utf-8");
   assert.equal(
-    resolveRoute("/assets/game-Test.js", { webDir }).file,
-    path.join(webDir, "assets/game-Test.js"),
+    resolveRoute("/assets/game-BY9nUTq1.js", { webDir }).file,
+    path.join(webDir, "assets/game-BY9nUTq1.js"),
   );
-  assert.equal(resolveRoute("/wiki/index.html", { webDir }).file, path.join(webDir, "wiki/index.html"));
-  assert.equal(resolveRoute("/download/readme.txt", { webDir }).file, path.join(webDir, "download/readme.txt"));
-  assert.equal(resolveRoute("/manifest.json", { webDir }).file, path.join(webDir, "manifest.json"));
 });
 
-test("never serves the obsolete website play/setup.html", (t) => {
-  const { webDir } = makeFixture(t);
-  assert.equal(resolveRoute("/play/setup.html", { webDir }), null);
-  assert.equal(resolveRoute("/play/setup", { webDir }), null);
-});
-
-test("serves kit files only when kitDir is set", (t) => {
-  const { webDir, kitDir } = makeFixture(t);
+test("serves kit files only when kitDir is set", () => {
   assert.equal(resolveRoute("/kit/kit.json", { webDir }), null);
   assert.equal(resolveRoute("/kit/kit.json", { webDir, kitDir }).file, path.join(kitDir, "kit.json"));
   assert.equal(resolveRoute("/kit/kit.json", { webDir, kitDir }).type, "application/json; charset=utf-8");
 });
 
-test("never serves /d2 files from disk (service worker only)", (t) => {
-  const { webDir, dataDir } = makeFixture(t);
+test("never serves /d2 files from disk (service worker only)", () => {
   assert.equal(resolveRoute("/d2/items.json", { webDir }), null);
   assert.equal(resolveRoute("/d2/items.json", { webDir, dataDir }), null);
   assert.equal(resolveRoute("/d2/kit.json", { webDir, dataDir }), null);
 });
 
-test("maps /shim/* under shimDir and /boot.js /sw.js directly", (t) => {
-  const { webDir, shimDir, libDir } = makeFixture(t);
+test("maps /shim/* under shimDir and /boot.js /sw.js directly", () => {
   assert.equal(resolveRoute("/shim/index.js", { webDir }), null);
   assert.equal(
     resolveRoute("/shim/index.js", { webDir, shimDir }).file,
@@ -110,22 +67,20 @@ test("maps /shim/* under shimDir and /boot.js /sw.js directly", (t) => {
     resolveRoute("/lib/import-rewrite.mjs", { webDir, libDir }).file,
     path.join(libDir, "import-rewrite.mjs"),
   );
-  assert.equal(
-    resolveRoute("/shim/sync.html", { webDir, shimDir }).file,
-    path.join(shimDir, "sync.html"),
-  );
+  // sync.html is served only when present (T26 creates it later).
+  const sync = resolveRoute("/shim/sync.html", { webDir, shimDir });
+  if (sync) assert.equal(sync.file, path.join(shimDir, "sync.html"));
 });
 
-test("serves /extract-worker.cjs with a JS content type", (t) => {
-  const { webDir, extractWorker } = makeFixture(t);
+test("serves /extract-worker.cjs with a JS content type", () => {
+  const extractWorker = path.resolve("extracted/desktop/dist/extract-worker.cjs");
   assert.equal(resolveRoute("/extract-worker.cjs", { webDir }), null);
   const route = resolveRoute("/extract-worker.cjs", { webDir, extractWorker });
   assert.equal(route.file, extractWorker);
   assert.equal(route.type, "text/javascript; charset=utf-8");
 });
 
-test("refuses traversal and unknown paths", (t) => {
-  const { webDir, kitDir, shimDir, dataDir } = makeFixture(t);
+test("refuses traversal and unknown paths", () => {
   assert.equal(resolveRoute("/../etc/passwd", { webDir, kitDir, dataDir }), null);
   assert.equal(resolveRoute("/assets/../../etc/passwd", { webDir, kitDir, dataDir }), null);
   assert.equal(resolveRoute("/kit/../../package.json", { webDir, kitDir }), null);

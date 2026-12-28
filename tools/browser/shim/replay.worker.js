@@ -15,7 +15,7 @@
 // helpers; the worker starts only when globalThis.postMessage exists.
 
 import { createVfs } from "./kit-vfs.js";
-import { rewriteNodeImports } from "./import-rewrite.js";
+import { rewriteNodeImports } from "../lib/import-rewrite.mjs";
 import { setVfs } from "./node/fs.js";
 import { parentPort } from "./node/worker_threads.js";
 

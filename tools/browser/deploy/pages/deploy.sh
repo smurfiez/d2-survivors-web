@@ -8,9 +8,9 @@
 #
 # Environment equivalents: API_BASE, BUILD, PROJECT_NAME, PAGES_BRANCH (default
 # main, the Pages production branch).
-# Requires: Node 22+, the source checkout with npm dependencies installed, and
-# Wrangler authenticated (`npx wrangler login` or CLOUDFLARE_API_TOKEN). Builds
-# work/dist/{web,setup,extract-worker.cjs,kit} from TypeScript source first.
+# Requires: Node 26, the de-minified web tree at work/deminified/web
+# (produced by tools/deminify), extracted/desktop/dist/{setup,replay-kit,extract-worker.cjs},
+# and Wrangler authenticated (`npx wrangler login` or CLOUDFLARE_API_TOKEN).
 set -euo pipefail
 
 usage() {
@@ -88,11 +88,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
 cd "$REPO_ROOT"
 
-# api-base and build are deploy-time arguments: the same source tree can be
+# api-base and build are deploy-time arguments: the same de-minified tree can be
 # built for a staging or production API origin without editing any source.
-# build-src.mjs builds the replay kit from d2-replay, and build-web.mjs verifies
-# it against kit.lock.json before injecting its kitId.
-node tools/browser/lib/build-src.mjs --build "$BUILD_ID"
 node tools/browser/lib/build-web.mjs --api-base "$API_BASE" --build "$BUILD_ID"
 
 # work/build/web is a complete static tree (bundled _headers/_redirects included).

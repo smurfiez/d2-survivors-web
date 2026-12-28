@@ -9,31 +9,27 @@ browser. Node is only the development harness (`serve.mjs`), the private server
 never a runtime for game logic. Signaling is the only new server duty and relays
 only small JSON.
 
-## Source-built client rule
+## De-minified source rule
 
-- The client source is the upstream TypeScript source under `src/` (imported from
-  `d2-survivors-community/d2-survivors`), built with Vite. There is no
-  de-minifier tree and no dependency on `extracted/` or `work/deminified/`.
-- `node tools/browser/lib/build-src.mjs` builds all source artifacts into
-  `work/dist/`:
-  - `work/dist/web/` — the full site + game Vite build (`D2_HASHES=off`, `D2_IMPORT=off`),
-  - `work/dist/setup/` — the first-launch setup screen (`desktop/setupBuild.ts`),
-  - `work/dist/extract-worker.cjs` — the extraction worker (`desktop/extract-worker.ts`),
-  - `work/dist/kit/` — the replay kit (`tools/replay/kit.ts`; `--build <id>`).
-- `serve.mjs` and `build-web.mjs` default to those `work/dist/*` outputs. Never
-  commit game files: `work/`, `extracted/`, `data/`, `local/` are gitignored.
-- Never hand-edit `work/dist/` or `work/build/web`. Fork UI patches live in
-  TypeScript source: the **PLAY ON MOBILE** title-menu entry opens
-  `/shim/sync.html?mode=send&from=play` (`src/game/frontend/screens.ts`); the
-  **HELP CHECK RUNS** option is hidden because replay checks stay always on;
-  **GAME FILES** links resolve to root `/setup.html` on `location.origin`; the
-  sign-in screen offers Google and Discord (**SIGN IN WITH EMAIL** and
-  **SIGN IN WITH PASSKEY** hidden for now; the passkey path is
-  `/auth/passkey/start`); inside Electrobun (`__d2sElectrobunSignIn` from the
-  shell preload) the sign-in URL helper runs in the system browser with a
-  loopback redirect and exposes `cancelSignIn`. Runtime config reads
-  `window.__d2ApiBase` and `window.__d2Build` natively, so no bundle string
-  rewriting is needed.
+- The client JS source is the de-minified web tree `work/deminified/web`,
+  produced locally by `tools/deminify` (Babel scope-aware rename + webcrack
+  unminify; same file names/exports so `play/index.html` loads unchanged).
+- `serve.mjs` defaults to `work/deminified/web`; `build-web.mjs` requires it and
+  fails with `run tools/deminify first` when missing.
+- Never serve or deploy the shipped minified bundle; never commit game files.
+  `work/`, `extracted/`, `data/`, `local/` are gitignored (never stage
+  `work/` or `extracted/`).
+- Never hand-edit `work/deminified/web` or `work/build/web`. Fork patches are
+  anchor-checked transforms (`lib/transform.mjs`, `lib/build-web.mjs`) that throw
+  loudly when a game update moves an anchor. Game UI transforms patch
+  `screens-*.js` and `Game-*.js`: the **PLAY ON MOBILE** title-menu button opens
+  `/shim/sync.html?mode=send&from=play`; the Help **HELP CHECK RUNS** option is
+  removed because replay checks are always on in the browser port; **GAME FILES**
+  links resolve to root `/setup.html` on `location.origin`; the sign-in screen
+  gains **SIGN IN WITH PASSKEY** next to Google and Discord, using the private
+  server's `/auth/passkey/start` flow; inside Electrobun (`__d2sElectrobunSignIn`
+  exposed by the shell preload) the sign-in URL helper runs in the system
+  browser with a loopback redirect and exposes `cancelSignIn` while waiting.
 
 ## Run the dev harness
 
@@ -42,18 +38,18 @@ node tools/browser/serve.mjs [--port 5299] [--web <dir>] [--data <dir>]
   [--kit <dir>] [--api-base <url>] [--build <id>] [--replay-fixture <dir>]
 ```
 
-Defaults (after `node tools/browser/lib/build-src.mjs`):
+Defaults:
 
-- `--web`: `work/dist/web`.
-- `--setup`: `work/dist/setup`.
-- `--kit`: `work/dist/kit`.
-- `--extract-worker`: `work/dist/extract-worker.cjs`.
-- `--data`: accepted for backwards compatibility and ignored; `/d2/*` comes only
-  from the service worker's active OPFS generation.
+- `--web`: `work/deminified/web` if present, else `extracted/desktop/dist/web`.
+- `--data`: `D2_DATA_DIR` or `~/Library/Application Support/D2 Survivors CDP/d2`
+  (falls back to `.../D2 Survivors/d2` when present). Without a data dir,
+  `/d2/*` 404s.
+- `--kit`: `extracted/desktop/dist/replay-kit`.
 - `--port`: `PORT` or `5299`; listens on `http://127.0.0.1:5299`.
-- `--api-base <url>`: private server origin injected as `window.__d2ApiBase`
-  (also the dev proxy + signaling target). `--build <id>` injects
-  `window.__d2Build`.
+- `--api-base <url>`: private server origin the served JS API constant is
+  rewritten to (also the dev proxy + signaling target). When set and different
+  from the stock API host, startup fails if no `/assets/*.js` contains the stock
+  constant (game build changed). `--build <id>` sets `window.__d2Build`.
 - `--replay-fixture <dir>`: serve a local replay lease fixture for development.
 
 Routes (mirrored by the static Pages build's paths):
@@ -62,22 +58,22 @@ Routes (mirrored by the static Pages build's paths):
 GET /                  -> play/index.html
 GET /play/*            -> web/play/* (index.html transformed, see below)
 GET /assets/* /download/* /wiki/* -> as in web/
-GET /setup.html        -> work/dist/setup/index.html (transformed)
-GET /setup/*           -> work/dist/setup/*   (COOP/COEP only here)
-GET /kit/*             -> work/dist/kit/*
+GET /setup.html        -> extracted/desktop/dist/setup/index.html (transformed)
+GET /setup/*           -> extracted/desktop/dist/setup/*   (COOP/COEP only here)
+GET /kit/*             -> extracted/desktop/dist/replay-kit/*
 GET /sw.js /shim/* /boot.js -> tools/browser/shim/*
-GET /extract-worker.cjs -> work/dist/extract-worker.cjs
+GET /extract-worker.cjs -> extracted/desktop/dist/extract-worker.cjs
 GET /d2/*              -> service worker: active OPFS generation (no network fallback)
 ALL /v1/* /auth/*      -> dev proxy to --api-base (when set)
 WS  /ws-signal         -> dev signaling relay
 ```
 
-Play page transform: replaces the Vite game module tag
+Play page transform: replaces
 `<script type="module" crossorigin src="../assets/game-<hash>.js"></script>`
 with an inline `window.__d2GameModule` assignment plus
 `<script type="module" src="/boot.js"></script>`, injects
 `window.__d2Build` and runtime config (`window.__d2ApiBase`,
-`window.__d2SignalUrl`, `window.__d2KitId`) before `/boot.js`. `boot.js` routes `?sync=<code>` to
+`window.__d2SignalUrl`) before `/boot.js`. `boot.js` routes `?sync=<code>` to
 `/shim/sync.html` before the gate, otherwise calls `initShim()` and redirects to
 `/setup.html` when no active OPFS generation exists. Setup HTML rewrites relative
 assets to `/setup/*`, relaxes CSP for the inline config/bootstrap and API origin,
@@ -117,30 +113,46 @@ browser bridge normalizes `d2app.replays` with `on: true`, so a stale
 ## Build the static site
 
 ```bash
-node tools/browser/lib/build-src.mjs            # -> work/dist/{web,setup,extract-worker.cjs,kit}
 node tools/browser/lib/build-web.mjs --api-base <url> --build <id> \
-  [--input <dir>] [--output <dir>] [--no-verify-kit]
+  [--input <dir>] [--output <dir>]
 ```
 
-- Input defaults to the source-built tree: `work/dist/web`, `work/dist/setup`,
-  `work/dist/extract-worker.cjs`, `work/dist/kit`. Output default
-  `work/build/web` (gitignored, cleaned and recreated on every build).
-- `--no-verify-kit`: a source-built kit has new bytes, so its hashes differ from
-  the checked-in `kit.lock.json`; pass this to build without lock verification.
-  The lock's live server `kitId` is still injected so pages match
-  `d2-private-server`. Default verification fails loudly on drift.
-- Applies the page transforms: root `/?sync=` forward, play boot/config tag,
-  runtime config on every site HTML page and `shim/sync.html`, setup HTML asset
-  rewrite + CSP hardening + sync link + config/bootstrap, and assembles
-  `shim/**`, root `boot.js`/`sw.js`, `import/worker.js`, `setup/**`,
-  `setup.html`, `extract-worker.cjs`, `kit/**`, `LICENSE.txt` and Pages
-  `_headers`/`_redirects`.
-- Fails loudly on safety violations across built HTML/JS: any `ko-fi`/`kofi`
-  reference, `/cdn-cgi/`, a relative `setup.html` link, or missing
-  `microphone=(self)` in `_headers`.
+- Input default `work/deminified/web` (required; missing input errors with
+  `run tools/deminify first`). Output default `work/build/web` (gitignored build
+  artifact, cleaned and recreated on every build).
+- Deterministic: sorted walk, bytes copied unchanged except transforms, no
+  timestamps, stable `build.json` `{ "apiBase", "build" }` key order. Two builds
+  from the same inputs are byte-identical.
+- Copies the de-minified web tree; applies the game UI transforms above to
+  `/assets/**/*.js` and rewrites every asset containing the stock constant
+  `https://api.d2survivors.lol` to the normalized `--api-base` (other assets are
+  only UI-transformed when matched). The build fails loudly ("game build
+  changed") when required game UI patches are missing, or when `--api-base`
+  differs from the stock constant and no asset holds it.
+- Transforms `play/index.html` (`transformPlayHtml` + `injectBuild` + runtime
+  config), injects runtime config into `shim/sync.html`, and assembles the
+  complete static tree: `shim/**` plus root `boot.js`/`sw.js`,
+  `setup/**` plus transformed `setup.html`, `extract-worker.cjs`, `kit/**`, and
+  the Pages `_headers`/`_redirects` files at the output root.
+- Copies the vendored official site tree (`tools/browser/site`, `--site` not
+  exposed; `siteDir` option for tests) into the output: the landing page
+  `index.html`, `leaderboards/index.html`, `patch-notes/index.html`, their
+  hashed CSS/JS/fonts/item-words assets, and `download/latest.yml`. The FAQ,
+  privacy and legal pages are composed from the cleaned archived sources under
+  `site/docs/` (`title`, description, body attributes and `<main>`) into the
+  current game build's `wiki/index.html` shell, so their asset hashes always
+  match the build; the FAQ nav link gets `aria-current="page"`. Site HTML is
+  rejected if it still contains Cloudflare leftovers (`/cdn-cgi/`,
+  `cloudflareinsights`, `email-decode`). The home and leaderboard bundles get
+  the runtime config injected before `</head>` and their stock API expression
+  rewritten to `` `${window.__d2ApiBase || origin}/v1/lb` `` via
+  `transformSiteAsset` (anchor-checked; `/v1/lb` then uses `--api-base`).
 - Runtime config: `window.__d2ApiBase = <api-base>; window.__d2SignalUrl =
-  <wss://<api-host>/ws-signal>` when `--api-base` is set; kit id from the lock.
-  Real deployments pass `--api-base` and `--build`.
+  <wss://<api-host>/ws-signal>` when `--api-base` is set. When it is empty,
+  both are `""` and the game assets are left unmodified; `sync.js` derives the
+  API base and a same-origin `ws(s)://<location.host>/ws-signal` at runtime.
+  Real deployments always pass `--api-base` (deploy-time argument in
+  `deploy/pages/deploy.sh`).
 
 ## Deploy: Pages + Linux split
 
@@ -175,10 +187,9 @@ Deploy steps:
 
 1. Server: update/restart `d2s` per its `AGENTS.md`, ensure env origins, remove
    any leftover `/srv/d2/d2s/data/files`, run health smoke.
-2. Client: `node tools/browser/lib/build-src.mjs`, then
+2. Client: produce `work/deminified/web`, then
    `tools/browser/deploy/pages/deploy.sh --api-base https://d2s-api.smurfiez.com
-   --build <id> --project-name <name>` (deploy.sh passes `--no-verify-kit` for
-   the source-built kit).
+   --build <id> --project-name <name>`.
 3. Verify Pages headers: `/setup` (and `/setup.html`) plus
    `/shim/extract/extractor.worker.js` are cross-origin isolated, `/play/` is
    not, `/assets/*` is immutable; smoke `/play/`, `/setup`, `/shim/sync.html`.

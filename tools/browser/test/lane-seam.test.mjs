@@ -1,9 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { applyLaneSeam } from "../shim/extract/lane-seam.js";
-import { extractWorkerSource } from "./helpers/extract-worker-fixture.mjs";
 
-const source = await extractWorkerSource();
+const here = path.dirname(fileURLToPath(import.meta.url));
+const source = fs.readFileSync(
+  path.join(here, "../../../extracted/desktop/dist/extract-worker.cjs"),
+  "utf8",
+);
 
 test("lane seam disables the PNG pool but keeps lane scheduling", () => {
   const out = applyLaneSeam(source);
