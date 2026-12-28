@@ -467,6 +467,7 @@ import { minionsOf, minionsUp } from './minions.ts';
 import { compare, compareRows, KEEP_MIN, keepResult, keptResultNote, newSample, noteHit, noteSetup, SETTLE, windowDone, windowOpens, type KeptResult, type Measure, type WindowSample } from './trainingCompare.ts';
 import { bodiesOf } from './summonBodies.ts';
 import { decodeArgs, encodeArgs, namesGone, SCREEN_CALLS, SCREEN_EXITS, type Command, type GameCall, type ItemIndex, type ItemRef, type ScreenName } from './commands.ts';
+import { clampMoveVector, createScreenGuard, isIllegalMoveVector, stripDebugHandles } from './anticheatGuards.ts';
 import { ActRecorder, LOG_VERSION, quantizeIntent, type ActLog, type Seen } from './inputLog.ts';
 import { dataHash } from './dataHash.ts';
 import { sealedJson } from './saveSeal.ts';
@@ -1094,6 +1095,13 @@ export class Game {
   private treePick: ((page: number) => void) | null = null;
   /** The screens' buttons as the HUD was last handed them (HOR-7086): what a command presses, played or replayed. */
   private screenActs?: Map<ScreenName, Record<string, (...args: any[]) => unknown>>;
+  /** Set by the replay runner: gates the moved-vector and stale-screen checks and collects their fault codes. */
+  replayMode = false;
+  readonly replayFaults: string[] = [];
+  private readonly screenGuard = createScreenGuard();
+  private noteReplayFault(fault: string): void {
+    if (this.replayMode && !this.replayFaults.includes(fault)) this.replayFaults.push(fault);
+  }
   /** The game data's hash (dataHash.ts), once worked out for a recorded run. */
   private dataHashed = '';
   /** Where the hero stood as the last tick began, and how far the drawing stands into the next tick. */
@@ -1799,6 +1807,7 @@ export class Game {
   readonly renderScale: RenderScale | null;
 
   constructor(app: Application, assets: D2Assets, early: EarlyFrontend, renderScale: RenderScale | null = null) {
+    stripDebugHandles(globalThis as unknown as Record<string, unknown>, !import.meta.env.DEV);
     // Lights move with their sources as the drawing places them between ticks (HOR-7085, interpolate.ts).
     useDrawnShift((sprite) => this.interpolation.shiftOf(sprite));
     // Each guard failure counted for the online run's batches (HOR-8129, run.ts noteGuardFail): the owner's view alone.
@@ -5742,6 +5751,7 @@ export class Game {
     // its presses go unlogged, as its replay never shows it.
     const run = this.runId;
     const plain = actions as Record<string, unknown>;
+    if (screen === 'levelUp' || screen === 'boons') this.screenGuard.open(screen, 64);
     const kept: Record<string, (...args: any[]) => unknown> = {};
     const out: Record<string, unknown> = { ...plain };
     for (const call of SCREEN_CALLS[screen] as readonly string[]) {
@@ -5997,6 +6007,14 @@ export class Game {
       // does nothing, as on the page it shut nothing of the run's; any other press on it is the log's fault.
       if (!fn && SCREEN_EXITS[c.screen] === c.call) return undefined;
       if (!fn) throw new Error(`no ${c.screen} screen to press ${c.call} on`);
+      if (c.screen === 'levelUp' || c.screen === 'boons') {
+        if (this.state !== 'levelUp') this.screenGuard.close();
+        const allowed = this.screenGuard.consume(c.screen);
+        if (!allowed.ok) {
+          this.noteReplayFault(allowed.fault);
+          return undefined;
+        }
+      }
       return fn(...args);
     } finally {
       this.loggedInReplay = null;
@@ -6251,6 +6269,12 @@ export class Game {
     }
     let turn = this.heldView && !intent.view ? { ...intent, view: this.heldView } : intent;
     this.heldView = null;
+    if (this.replayMode) {
+      if (isIllegalMoveVector(turn.move)) this.noteReplayFault('illegal_move');
+    } else {
+      const clamped = clampMoveVector(turn.move);
+      if (clamped.x !== turn.move.x || clamped.y !== turn.move.y) turn = { ...turn, move: clamped };
+    }
     // What a press lands on, hit-tested here against what this page draws (pressHit, HOR-7757): in the turn the log and
     // the run's batches carry, so its replay goes where the player's press went. A replay's turn has it from the log.
     if (turn.press && !turn.hit && this.state === 'playing') turn = { ...turn, hit: this.pressHit(turn.press, !!turn.touch) };

@@ -66,7 +66,7 @@ function resolveKitId(injected) {
     }
   }
   try {
-    const globalKit = globalThis.__d2KitId;
+    const globalKit = globalThis.__d2KitId ?? globalThis.__d2LockId;
     if (typeof globalKit === "string" && globalKit.trim()) return globalKit.trim();
   } catch {
     // No global kit id available.

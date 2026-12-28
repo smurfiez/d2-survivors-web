@@ -15,6 +15,10 @@ import {
 } from "../shared/game";
 import { createAuthBridge } from "./auth";
 import { createPickerBridge } from "./picker";
+import { createReplayBridge, hardenProcessArgs } from "./replay-bridge.ts";
+
+// Production builds refuse --remote-debugging-port and DevTools unless D2S_DEVTOOLS=1.
+process.argv = hardenProcessArgs(process.argv);
 
 const WINDOW_TITLE = "D2 Survivors";
 const GAME_URL = resolveGameUrl();
@@ -49,6 +53,9 @@ const mainWindow = new BrowserWindow({
 const replyToPage = (script: string) => {
   mainWindow.webview.executeJavascript(script);
 };
+let replayForegroundActive = true;
+// Replay verification runs natively on @d2s/replay/bun-pool worker threads through replay-bridge.
+const replayBridge = createReplayBridge({ reply: replyToPage, frameGate: () => replayForegroundActive });
 const pickerBridge = createPickerBridge(replyToPage);
 // External-browser sign-in bridge: CEF has no platform authenticator, so the
 // system browser runs OAuth/passkey sign-in and this process receives the
@@ -61,11 +68,14 @@ Electrobun.events.on("host-message", (event: unknown) => {
   const detail = (event as { data?: { detail?: unknown } } | undefined)?.data?.detail;
   pickerBridge.handleMessage(detail);
   authBridge.handleMessage(detail);
+  replayBridge.handleMessage(detail);
 });
 
 // The game opens the wiki, Discord and Ko-fi with window.open(..., "_blank").
 // Open every popup request in the system browser; keep the game window on the
 // game and its sign-in flow.
+Electrobun.events.on("window-focus", () => { replayForegroundActive = true; });
+Electrobun.events.on("window-blur", () => { replayForegroundActive = false; });
 Electrobun.events.on("new-window-open", (event: unknown) => {
   const detail = (event as { data?: { detail?: unknown } } | undefined)?.data?.detail;
   const url = parseExternalUrl(detail);

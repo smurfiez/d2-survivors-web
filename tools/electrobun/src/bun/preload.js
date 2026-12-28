@@ -512,4 +512,24 @@
       // No host bridge; the pending request times out on the main side.
     }
   };
+  // --- native Bun replay pool bridge ---------------------------------------
+  let nextReplayRequest = 1;
+  const replayPending = new Map();
+  window.__d2sReplayResolve = (reqId, payload) => {
+    const entry = replayPending.get(reqId);
+    if (!entry) return;
+    replayPending.delete(reqId);
+    if (payload && payload.error !== undefined) entry.reject(new Error(String(payload.error)));
+    else entry.resolve(payload && payload.verdict !== undefined ? payload.verdict : payload);
+  };
+  window.__d2sElectrobunReplay = {
+    run(job, due) {
+      return new Promise((resolve, reject) => {
+        const reqId = nextReplayRequest++;
+        replayPending.set(reqId, { resolve, reject });
+        try { sendToHost({ type: "d2s:replay:run", reqId, job, due }); }
+        catch (error) { replayPending.delete(reqId); reject(error); }
+      });
+    },
+  };
 })();

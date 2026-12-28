@@ -7,6 +7,7 @@
 import { onlineBuild, onlinePage } from './config.ts';
 import { ONLINE_BASE } from '../../leaderboard/api.ts';
 import type { UnrankedCause } from './unranked.ts';
+import { applyPatch, essencesIn, heroGrowth, itemsOf } from './runPatch.ts';
 
 /** A call's answer: its status and JSON body; `status` null when no answer came (offline, the server unreachable). */
 export interface Answer<T = Record<string, unknown>> {
@@ -129,6 +130,172 @@ export function sameSite(page: string, server: string): boolean {
  * config.ts onlinePage, HOR-8106). `memory` (the beta's client for live, HOR-8709): a bearer token held there, in this
  * page's memory alone, never stored, and no cookie sent or taken, so live's session in the live game is never touched.
  */
+/** SHA-256 of the empty turn stream's base64 (replayTurnsHash([])), used for the initial offer seed. */
+const EMPTY_TURNS_HASH = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
+
+interface WsRunState {
+  mode: 'softcore' | 'hardcore';
+  cls: string;
+  runId: string;
+  epochIdx: number;
+  ticks: number;
+  version: number;
+  save: unknown;
+  initialSave: unknown;
+}
+
+let wsRunState: WsRunState | null = null;
+
+function wsClient(): any {
+  return (globalThis as unknown as { d2app?: { wsRun?: unknown } }).d2app?.wsRun ?? null;
+}
+
+/** The structured claimed summary from the run's copy at its end (server ws-runs.ts onRunFinish). */
+function claimedSummary(save: unknown, initial: unknown, cls: string) {
+  let xp = 0;
+  let startXp = 0;
+  let level = 1;
+  try {
+    const growth = heroGrowth(save, cls);
+    xp = growth.xp;
+    level = growth.level;
+    startXp = heroGrowth(initial, cls).xp;
+  } catch { /* empty copy */ }
+  let essences: Record<string, number> = {};
+  try {
+    const startEssences = essencesIn(initial) ?? {};
+    for (const [kind, count] of Object.entries(essencesIn(save) ?? {})) {
+      const delta = Number(count) - Number(startEssences[kind] ?? 0);
+      if (delta > 0) essences[kind] = delta;
+    }
+  } catch { /* no essences */ }
+  let items: unknown[] = [];
+  try { items = [...itemsOf(save).values()].map((v) => v.item); } catch { /* no items */ }
+  const startGold = Number((initial as { gold?: unknown } | null)?.gold) || 0;
+  const gold = Math.max(0, (Number((save as { gold?: unknown } | null)?.gold) || 0) - startGold);
+  return {
+    gold,
+    essences,
+    xp: Math.max(0, xp - startXp),
+    level,
+    tier: Number((save as { tier?: unknown } | null)?.tier) || 0,
+    items,
+  };
+}
+
+function emptyAnswer(status: number | null, body: unknown): Answer {
+  return { status, body: body as Answer['body'] };
+}
+
+/**
+ * The /ws-game run channel (Win2/W4B). When the shim has installed `window.d2app.wsRun`, online run mutations stream
+ * over the WebSocket (/ws-game): run_start -> epoch_commit every 300 ticks -> run_finish, instead of the retired HTTP
+ * /v1/run/* mutation endpoints (which answer 426 ws_required). Read-only GET /v1/run/* still goes over HTTP.
+ */
+async function wsRunCall(method: Method, path: string, body: unknown, build: string): Promise<Answer<any> | null> {
+  const ws = wsClient();
+  if (!ws || method !== 'POST') return null;
+  const match = /^\/v1\/run\/(softcore|hardcore)\/(start|batch|tail|end)$/.exec(path);
+  if (!match) return null;
+  const mode = match[1] as 'softcore' | 'hardcore';
+  const action = match[2];
+  let payload: any = body;
+  if (typeof payload === 'string') {
+    try { payload = JSON.parse(payload); } catch { payload = null; }
+  }
+  if (action === 'start') {
+    const ask = payload && typeof payload === 'object' ? payload : {};
+    try {
+      const ack = await ws.startRun({
+        mode, cls: ask.cls, kind: ask.kind, difficulty: ask.difficulty,
+        tier: Number.isFinite(Number(ask.tier)) ? Number(ask.tier) : 0, dataHash: String(ask.data ?? ''),
+      });
+      wsRunState = {
+        mode, cls: String(ask.cls ?? ''), runId: String(ack.runId), epochIdx: 0, ticks: 0,
+        version: Number((ack.save as { version?: unknown } | undefined)?.version ?? 0),
+        save: ack.save ?? {},
+        initialSave: ack.save ?? {},
+      };
+      try {
+        await ws.requestOfferSeed({ runId: wsRunState.runId, seq: 0, tick: 0, turnsHash: EMPTY_TURNS_HASH });
+      } catch { /* offer seeds are optional until the first offer rolls */ }
+      const ticket: RunTicket = {
+        run: wsRunState.runId, cls: String(ask.cls ?? ''), kind: (ask.kind ?? 'run') as RunAsk['kind'], mode,
+        difficulty: String(ask.difficulty ?? 'normal'), tier: ask.tier ?? null,
+        seed: Number(ack.seed0), act: { n: 1, seed: Number(ack.seed0) }, now: Date.now(), build,
+        data: String(ask.data ?? ''), every: 10_000, silence: 60_000,
+        pause: Number(ack.pauseBudgetMs ?? 600_000), chain: '',
+      };
+      return emptyAnswer(200, ticket);
+    } catch (err) {
+      const code = (err as { code?: string; message?: string })?.code ?? (err as Error)?.message ?? 'offline';
+      return emptyAnswer(code === 'offline' ? null : 400, { error: code });
+    }
+  }
+  if (!wsRunState || wsRunState.mode !== mode) return emptyAnswer(409, { error: 'no_run' });
+  const state = wsRunState;
+  if (action === 'tail') return emptyAnswer(200, { stored: true, locked: false });
+  if (action === 'end') {
+    try {
+      await ws.finishRun('quit', claimedSummary(state.save, state.initialSave, state.cls), { runId: state.runId });
+      wsRunState = null;
+      return emptyAnswer(200, {});
+    } catch (err) {
+      const code = (err as { code?: string; message?: string })?.code ?? (err as Error)?.message ?? 'refused';
+      return emptyAnswer(400, { error: code });
+    }
+  }
+  const batch = payload && typeof payload === 'object' ? payload : {};
+  if (Array.isArray(batch.patch?.ops)) {
+    try {
+      const patched = applyPatch(state.save, batch.patch.ops);
+      if (patched.ok) state.save = patched.save;
+    } catch { /* keep the last copy */ }
+  }
+  if (batch.end) {
+    try {
+      await ws.finishRun(String(batch.end), claimedSummary(state.save, state.initialSave, state.cls), { runId: state.runId });
+      const answer: BatchAnswer = {
+        n: Number(batch.n), chain: String(batch.prev ?? ''), ticks: Number(batch.ticks ?? 0),
+        version: state.version, hash: String(batch.hash ?? ''), ranked: true,
+        pauseLeft: 600_000, ended: { reason: batch.end, ranked: true, locked: false },
+      };
+      wsRunState = null;
+      return emptyAnswer(200, answer);
+    } catch (err) {
+      const code = (err as { code?: string; message?: string })?.code ?? (err as Error)?.message ?? 'refused';
+      return emptyAnswer(400, { error: code });
+    }
+  }
+  try {
+    const tickEnd = Number(batch.ticks ?? state.ticks);
+    const res = await ws.commitEpoch({
+      runId: state.runId, epochIdx: state.epochIdx, act: Number(batch.act ?? 1),
+      tickStart: state.ticks, tickEnd,
+      turnsB64: String(batch.turns ?? ''), checkpoints: [{
+        act: Number(batch.act ?? 1), count: Number(batch.count ?? 0), sum: batch.sum,
+        ...(batch.check !== undefined ? { check: batch.check } : {}),
+        ...(batch.log !== undefined ? { log: batch.log } : {}),
+        ...(batch.events !== undefined ? { events: batch.events } : {}),
+      }],
+      ...(batch.next ? { actCompleted: true } : {}),
+    });
+    state.epochIdx += 1;
+    state.ticks = tickEnd;
+    const answer: BatchAnswer = {
+      n: Number(batch.n), chain: String(batch.prev ?? ''), ticks: tickEnd, version: state.version,
+      hash: String(batch.hash ?? ''), ranked: true, pauseLeft: 600_000,
+      ...(batch.next && res?.nextActSeed !== undefined
+        ? { next: { n: Number(batch.act ?? 1) + 1, seed: Number(res.nextActSeed) } }
+        : {}),
+    };
+    return emptyAnswer(200, answer);
+  } catch (err) {
+    const code = (err as { code?: string; message?: string })?.code ?? (err as Error)?.message ?? 'refused';
+    return emptyAnswer(400, { error: code });
+  }
+}
+
 export function webTransport(base: string, build = onlineBuild(), page = globalThis.location?.hostname ?? '', self: string | null = onlinePage(), memory: { token: string | null } | null = null): Transport {
   const bearer = !!memory || !sameSite(page, new URL(base).hostname);
   const token = memory
@@ -175,6 +342,8 @@ export function webTransport(base: string, build = onlineBuild(), page = globalT
       const held = bearer ? token.get() : null;
       const sent = bearer && SIGN_INS.includes(path) && body && typeof body === 'object' ? { ...body, session: 'bearer' } : body;
       const text = sent === undefined ? undefined : JSON.stringify(sent);
+      const wsAnswer = await wsRunCall(method, path, sent, build);
+      if (wsAnswer) return wsAnswer;
       // Given up on after CALL_WAIT_MS, its answer's reading too (a stall can come mid-answer).
       const giveUp = typeof AbortController === 'function' ? new AbortController() : null;
       const timer = giveUp ? setTimeout(() => giveUp.abort(), CALL_WAIT_MS) : null;
@@ -215,6 +384,8 @@ export function desktopTransport(base: string, build = onlineBuild()): Transport
   const online = app.online.bind(app);
   return {
     async call(method, path, body) {
+      const wsAnswer = await wsRunCall(method, path, body, build);
+      if (wsAnswer) return wsAnswer;
       try {
         const answer = await online(base, build, method, path, body === undefined ? undefined : JSON.stringify(body));
         return { status: answer.status, body: parse(answer.body) };

@@ -103,7 +103,7 @@ function resolveBuild(deps, target) {
 }
 
 function resolveKitId(deps, target) {
-  return resolveStringOption(deps.kitId) ?? resolveTargetString(target, "__d2KitId") ?? globalString("__d2KitId");
+  return resolveStringOption(deps.kitId) ?? resolveTargetString(target, "__d2KitId") ?? resolveTargetString(target, "__d2LockId") ?? globalString("__d2KitId") ?? globalString("__d2LockId");
 }
 
 function resolveToken(deps, target) {

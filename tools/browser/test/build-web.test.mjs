@@ -9,10 +9,28 @@ import { buildWeb, DEFAULTS, REPO_ROOT, STOCK_API } from "../lib/build-web.mjs";
 
 const API = "https://d2s-api.example.com";
 const BUILD = "20261222.1-fork.1";
+const REPLAY_WORKER_SOURCE = "// pre-bundled replay worker\n";
 
 function write(file, content) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, content);
+}
+
+function writeReplayLock(fx, { build = BUILD, ...overrides } = {}) {
+  const workerSha256 = createHash("sha256")
+    .update(fs.readFileSync(fx.replayWorker))
+    .digest("hex");
+  const lock = {
+    build,
+    replayCommit: "abc1234",
+    workerSha256,
+    protocolSha256: "a".repeat(64),
+    guardsSha256: "b".repeat(64),
+    lockId: `${build}-abc1234-${workerSha256.slice(0, 12)}`,
+    ...overrides,
+  };
+  write(fx.replayLockPath, `${JSON.stringify(lock, null, 2)}\n`);
+  return lock;
 }
 
 const PLAY_ORIGINAL =
@@ -139,7 +157,8 @@ function makeFixture(t) {
     setup: path.join(tmp, "setup"),
     shim: path.join(tmp, "shim"),
     extractWorker: path.join(tmp, "extract-worker.cjs"),
-    kit: path.join(tmp, "kit"),
+    replayWorker: path.join(tmp, "replay-worker.js"),
+    replayLockPath: path.join(tmp, "replay.lock.json"),
     pages: path.join(tmp, "pages"),
     site: path.join(tmp, "site"),
     output: path.join(tmp, "out/web"),
@@ -177,11 +196,14 @@ function makeFixture(t) {
   write(path.join(fx.shim, "extract/setup-deps.js"), "export const deps = 1;\n");
 
   write(fx.extractWorker, "module.exports = {};\n");
-  write(path.join(fx.kit, "kit.json"), '{"format":"d2s-replay-kit/1"}\n');
-  write(path.join(fx.kit, "public/site.json"), '{"ok":true}\n');
-  write(path.join(fx.kit, "tools/replay/worker.mjs"), "// worker\n");
+  write(fx.replayWorker, REPLAY_WORKER_SOURCE);
+  fx.lock = writeReplayLock(fx);
 
-  write(path.join(fx.pages, "_headers"), "# fixture\n/setup.html\n  Cross-Origin-Opener-Policy: same-origin\n");
+  write(
+    path.join(fx.pages, "_headers"),
+    "# fixture\n/setup.html\n  Cross-Origin-Opener-Policy: same-origin\n" +
+      "/shim/sync.html\n  Permissions-Policy: camera=(), microphone=(self), geolocation=(), payment=(), usb=()\n",
+  );
   write(path.join(fx.pages, "_redirects"), "/ /play/ 302\n");
 
   // Vendored official site tree: home, leaderboard, patch notes, doc sources
@@ -216,7 +238,8 @@ function optionsFor(fx, extra = {}) {
     shimDir: fx.shim,
     setupDir: fx.setup,
     extractWorker: fx.extractWorker,
-    kitDir: fx.kit,
+    replayWorker: fx.replayWorker,
+    replayLockPath: fx.replayLockPath,
     pagesDir: fx.pages,
     siteDir: fx.site,
     apiBase: API,
@@ -324,7 +347,9 @@ test("builds a complete Pages tree with all transforms", (t) => {
   assert.equal(result.build, BUILD);
   assert.equal(result.rewrittenAssets, 2);
   assert.equal(result.rewrittenSiteAssets, 2);
+  assert.equal(result.lockId, fx.lock.lockId);
   assert.equal(fs.existsSync(path.join(fx.output, "stale.txt")), false);
+  assert.equal(fs.existsSync(path.join(fx.output, "kit")), false);
 
   // Input tree is copied; untouched files keep exact bytes.
   assert.equal(read(fx.output, "play/keep.json"), '{"keep":true}\n');
@@ -374,6 +399,8 @@ test("builds a complete Pages tree with all transforms", (t) => {
   assert.match(play, /window\.__d2GameModule = "\/assets\/game-AbC123\.js"/);
   assert.match(play, /<style[^>]*>[\s\S]*?body\.no-run #hud[^{]*\{[^}]*visibility:\s*hidden/);
   assert.match(play, /window\.__d2Build = "20261222\.1-fork\.1"/);
+  assert.ok(play.includes(`window.__d2LockId = "${fx.lock.lockId}";`));
+  assert.ok(!play.includes("window.__d2KitId"));
   assert.match(play, CONFIG_RE_API);
   assert.equal(play.includes('src="../assets/game-'), false);
   assert.equal(play.split('<script type="module" src="/boot.js"></script>').length - 1, 1);
@@ -408,7 +435,7 @@ test("builds a complete Pages tree with all transforms", (t) => {
   assert.equal(read(fx.output, "setup/setup.js"), "export const setup = 1;\n");
   assert.equal(read(fx.output, "setup/index.html"), setup);
 
-  // Shim, root boot/sw, sync runtime config, extract worker, replay kit.
+  // Shim, root boot/sw, sync runtime config, extract worker, replay worker.
   assert.equal(read(fx.output, "shim/boot.js"), "// boot\n");
   assert.equal(read(fx.output, "boot.js"), "// boot\n");
   assert.equal(read(fx.output, "sw.js"), "// sw\n");
@@ -423,9 +450,7 @@ test("builds a complete Pages tree with all transforms", (t) => {
   assert.equal(read(fx.output, "shim/vendor/qrcode.js"), "// qr\n");
   assert.equal(read(fx.output, "shim/extract/setup-deps.js"), "export const deps = 1;\n");
   assert.equal(read(fx.output, "extract-worker.cjs"), "module.exports = {};\n");
-  assert.equal(read(fx.output, "kit/kit.json"), '{"format":"d2s-replay-kit/1"}\n');
-  assert.equal(read(fx.output, "kit/public/site.json"), '{"ok":true}\n');
-  assert.equal(read(fx.output, "kit/tools/replay/worker.mjs"), "// worker\n");
+  assert.equal(read(fx.output, "shim/replay-worker.js"), REPLAY_WORKER_SOURCE);
   const sync = read(fx.output, "shim/sync.html");
   assert.match(sync, CONFIG_RE_API);
   const yConfig = sync.indexOf("window.__d2ApiBase");
@@ -439,7 +464,7 @@ test("builds a complete Pages tree with all transforms", (t) => {
   // shell; runtime config injected before </head>; site bundles use it as
   // their API base; vendored assets, fonts and latest.yml are copied.
   const siteConfig =
-    `<script>window.__d2ApiBase = "${API}"; window.__d2SignalUrl = "wss://${API_HOST}/ws-signal";</script>`;
+    `<script>window.__d2ApiBase = "${API}"; window.__d2SignalUrl = "wss://${API_HOST}/ws-signal"; window.__d2LockId = "${fx.lock.lockId}";</script>`;
   const homeHtml = read(fx.output, "index.html");
   assert.ok(homeHtml.includes("<h1>Home page</h1>"));
   assert.ok(homeHtml.includes('location.replace("/play/" + location.search + location.hash)'));
@@ -495,13 +520,14 @@ test("builds a complete Pages tree with all transforms", (t) => {
   // Pages files and deterministic build metadata.
   assert.equal(
     read(fx.output, "_headers"),
-    "# fixture\n/setup.html\n  Cross-Origin-Opener-Policy: same-origin\n",
+    "# fixture\n/setup.html\n  Cross-Origin-Opener-Policy: same-origin\n" +
+      "/shim/sync.html\n  Permissions-Policy: camera=(), microphone=(self), geolocation=(), payment=(), usb=()\n",
   );
   assert.equal(read(fx.output, "_redirects"), "/ /play/ 302\n");
   const rawBuild = read(fx.output, "build.json");
   assert.ok(rawBuild.endsWith("\n"));
   assert.equal(rawBuild.startsWith('{\n  "apiBase": "'), true);
-  assert.deepEqual(JSON.parse(rawBuild), { apiBase: API, build: BUILD });
+  assert.deepEqual(JSON.parse(rawBuild), { apiBase: API, build: BUILD, lockId: fx.lock.lockId });
 });
 
 test("repeated builds are byte-identical and clean stale files", (t) => {
@@ -521,6 +547,7 @@ test("repeated builds are byte-identical and clean stale files", (t) => {
 
 test("empty api base leaves assets and signal URL unset for runtime derivation", (t) => {
   const fx = makeFixture(t);
+  const lock = writeReplayLock(fx, { build: "build-empty" });
   const result = buildWeb(optionsFor(fx, { apiBase: "", build: "build-empty" }));
   assert.equal(result.apiBase, "");
   assert.equal(result.rewrittenAssets, 0);
@@ -529,17 +556,23 @@ test("empty api base leaves assets and signal URL unset for runtime derivation",
   assert.equal(read(fx.output, "assets/nested/deep-Test.js"), DEEP_ASSET);
   // The site bundles still use the runtime config, which is empty here.
   assert.ok(readAsset(fx.output, "assets/home-Test123").includes('globalThis.__d2ApiBase || (globalThis.location?.origin ?? "")'));
+  const lockPart = ` window.__d2LockId = "${lock.lockId}";`;
   const play = read(fx.output, "play/index.html");
-  assert.match(play, /<script>window\.__d2ApiBase = ""; window\.__d2SignalUrl = "";<\/script>/);
+  assert.ok(play.includes(`<script>window.__d2ApiBase = ""; window.__d2SignalUrl = "";${lockPart}</script>`));
   const setup = read(fx.output, "setup.html");
   assert.match(setup, /script-src 'self' 'unsafe-inline'/);
   assert.equal(setup.includes("connect-src"), false);
-  assert.match(setup, /<script>window\.__d2ApiBase = ""; window\.__d2SignalUrl = ""; window\.__d2Build = "build-empty";<\/script>/);
+  assert.ok(
+    setup.includes(
+      `<script>window.__d2ApiBase = ""; window.__d2SignalUrl = ""; window.__d2Build = "build-empty";${lockPart}</script>`,
+    ),
+  );
   const sync = read(fx.output, "shim/sync.html");
-  assert.match(sync, /<script>window\.__d2ApiBase = ""; window\.__d2SignalUrl = "";<\/script>/);
+  assert.ok(sync.includes(`<script>window.__d2ApiBase = ""; window.__d2SignalUrl = "";${lockPart}</script>`));
   assert.deepEqual(JSON.parse(read(fx.output, "build.json")), {
     apiBase: "",
     build: "build-empty",
+    lockId: lock.lockId,
   });
 });
 
@@ -570,6 +603,7 @@ test("setup CSP transform adds unsafe-inline to an existing script-src and allow
 
 test("stock api base keeps assets unchanged and derives the stock signal URL", (t) => {
   const fx = makeFixture(t);
+  const lock = writeReplayLock(fx, { build: "build-stock" });
   const result = buildWeb(optionsFor(fx, { apiBase: `${STOCK_API}/`, build: "build-stock" }));
   assert.equal(result.apiBase, STOCK_API);
   assert.equal(result.rewrittenAssets, 2);
@@ -580,9 +614,10 @@ test("stock api base keeps assets unchanged and derives the stock signal URL", (
   assert.equal(homeJs.includes(STOCK_API), false);
   assert.ok(homeJs.includes("globalThis.__d2ApiBase"));
   const play = read(fx.output, "play/index.html");
-  assert.match(
-    play,
-    /<script>window\.__d2ApiBase = "https:\/\/api\.d2survivors\.lol"; window\.__d2SignalUrl = "wss:\/\/api\.d2survivors\.lol\/ws-signal";<\/script>/,
+  assert.ok(
+    play.includes(
+      `<script>window.__d2ApiBase = "https://api.d2survivors.lol"; window.__d2SignalUrl = "wss://api.d2survivors.lol/ws-signal"; window.__d2LockId = "${lock.lockId}";</script>`,
+    ),
   );
 });
 
@@ -741,6 +776,130 @@ test("fails loudly when play or setup anchors are missing", (t) => {
   assert.throws(() => buildWeb(optionsFor(fx)), /setup script tag not found/);
 });
 
+test("safety assertions reject Ko-fi, /cdn-cgi/, relative setup.html, placeholders and missing microphone policy", (t) => {
+  const kofiTxt = makeFixture(t);
+  write(path.join(kofiTxt.web, "extra/notes.txt"), "Support us on Ko-fi\n");
+  assert.throws(() => buildWeb(optionsFor(kofiTxt)), /forbidden Ko-fi reference in extra\/notes\.txt/);
+
+  const kofiJs = makeFixture(t);
+  write(path.join(kofiJs.web, "assets/landing-Test123.js"), 'var s = "Support on Ko-fi";\n');
+  assert.throws(() => buildWeb(optionsFor(kofiJs)), /forbidden Ko-fi reference in assets\/landing-Test123\.js/);
+
+  const cdn = makeFixture(t);
+  write(
+    path.join(cdn.web, "extra/index.html"),
+    '<!doctype html><html><head></head><body><script src="/cdn-cgi/scripts/x.js"></script></body></html>\n',
+  );
+  assert.throws(() => buildWeb(optionsFor(cdn)), /forbidden Cloudflare path \/cdn-cgi\//);
+
+  const relativeSetup = makeFixture(t);
+  write(
+    path.join(relativeSetup.web, "extra/index.html"),
+    '<!doctype html><html><head></head><body><script>location.assign(new URL(`setup.html`, document.baseURI));</script></body></html>\n',
+  );
+  assert.throws(
+    () => buildWeb(optionsFor(relativeSetup)),
+    /relative setup\.html link .* remains in extra\/index\.html/,
+  );
+
+  const headers = makeFixture(t);
+  write(path.join(headers.pages, "_headers"), "# no microphone policy\n/*\n  Permissions-Policy: microphone=()\n");
+  assert.throws(() => buildWeb(optionsFor(headers)), /missing Permissions-Policy microphone=\(self\)/);
+
+  const placeholderHtml = makeFixture(t);
+  write(
+    path.join(placeholderHtml.web, "extra/index.html"),
+    '<!doctype html><html><head></head><body>Run by OPERATOR NAME</body></html>\n',
+  );
+  assert.throws(
+    () => buildWeb(optionsFor(placeholderHtml)),
+    /forbidden upstream placeholder OPERATOR NAME in extra\/index\.html/,
+  );
+
+  const placeholderJs = makeFixture(t);
+  write(path.join(placeholderJs.web, "assets/game-AbC123.js"), 'export const host = "analytics.example";\n');
+  assert.throws(
+    () => buildWeb(optionsFor(placeholderJs)),
+    /forbidden upstream placeholder analytics\.example in assets\/game-AbC123\.js/,
+  );
+
+  const placeholderTxt = makeFixture(t);
+  write(path.join(placeholderTxt.web, "llms.txt"), "Home: https://d2survivors.example/\n");
+  assert.throws(
+    () => buildWeb(optionsFor(placeholderTxt)),
+    /forbidden upstream placeholder d2survivors\.example in llms\.txt/,
+  );
+});
+
+test("shim relative import verification passes on real DEFAULTS.shimDir and rejects broken relative imports", (t) => {
+  const realShim = makeFixture(t);
+  buildWeb(optionsFor(realShim, { shimDir: DEFAULTS.shimDir }));
+  assert.equal(fs.existsSync(path.join(realShim.output, "shim/import-rewrite.js")), true);
+  assert.match(read(realShim.output, "shim/replay.worker.js"), /from "\.\/import-rewrite\.js"/);
+  assert.equal(fs.existsSync(path.join(realShim.output, "kit")), false);
+
+  const brokenShim = makeFixture(t);
+  write(
+    path.join(brokenShim.shim, "bad.js"),
+    'import { x } from "../lib/missing.mjs";\nexport { x };\n',
+  );
+  assert.throws(
+    () => buildWeb(optionsFor(brokenShim)),
+    /build-web: broken relative import \.\.\/lib\/missing\.mjs in shim\/bad\.js/,
+  );
+});
+
+test("replay.lock verification copies shim/replay-worker.js, injects __d2LockId and can be opted out explicitly", (t) => {
+  const fx = makeFixture(t);
+  const lock = writeReplayLock(fx);
+
+  const out = path.join(fx.tmp, "out-lock");
+  const result = buildWeb(optionsFor(fx, { output: out }));
+  assert.equal(result.lockId, lock.lockId);
+  assert.equal(read(out, "shim/replay-worker.js"), REPLAY_WORKER_SOURCE);
+  assert.equal(fs.existsSync(path.join(out, "kit")), false);
+  for (const page of ["play/index.html", "setup.html", "shim/sync.html", "index.html"]) {
+    assert.match(read(out, page), new RegExp(`window\\.__d2LockId = "${escapeRe(lock.lockId)}"`), page);
+  }
+  assert.deepEqual(JSON.parse(read(out, "build.json")), {
+    apiBase: API,
+    build: BUILD,
+    lockId: lock.lockId,
+  });
+
+  // Rebuilt worker bytes fail loudly.
+  write(fx.replayWorker, "// rebuilt worker\n");
+  assert.throws(
+    () => buildWeb(optionsFor(fx, { output: path.join(fx.tmp, "out-drift") })),
+    /replay worker drift .*workerSha256/,
+  );
+
+  // Lock build must match --build.
+  write(fx.replayWorker, REPLAY_WORKER_SOURCE);
+  writeReplayLock(fx, { build: "20261222.1" });
+  assert.throws(
+    () => buildWeb(optionsFor(fx, { output: path.join(fx.tmp, "out-build") })),
+    /replay worker drift .*build/,
+  );
+
+  // Missing lock fails unless verification is explicitly disabled.
+  fs.rmSync(fx.replayLockPath);
+  assert.throws(
+    () => buildWeb(optionsFor(fx, { output: path.join(fx.tmp, "out-missing-lock") })),
+    /missing replay\.lock\.json/,
+  );
+  const optedOut = buildWeb(
+    optionsFor(fx, { output: path.join(fx.tmp, "out-no-verify"), verifyLock: false }),
+  );
+  assert.equal(optedOut.lockId, null);
+  assert.equal(read(path.join(fx.tmp, "out-no-verify"), "shim/replay-worker.js"), REPLAY_WORKER_SOURCE);
+  assert.equal(read(path.join(fx.tmp, "out-no-verify"), "play/index.html").includes("__d2LockId"), false);
+  assert.deepEqual(JSON.parse(read(path.join(fx.tmp, "out-no-verify"), "build.json")), {
+    apiBase: API,
+    build: BUILD,
+  });
+});
+
 test("deploy assets: Pages headers, deploy script and Linux notes", () => {
   const pagesDir = DEFAULTS.pagesDir;
   const headers = fs.readFileSync(path.join(pagesDir, "_headers"), "utf8");
@@ -784,7 +943,7 @@ test("deploy assets: Pages headers, deploy script and Linux notes", () => {
   assert.match(help.stdout, /--api-base/);
   const sh = fs.readFileSync(deploySh, "utf8");
   assert.match(sh, /set -euo pipefail/);
-  assert.match(sh, /node tools\/browser\/lib\/build-web\.mjs --api-base "\$API_BASE" --build "\$BUILD_ID"/);
+  assert.match(sh, /node tools\/browser\/lib\/build-web\.mjs --api-base "\$API_BASE" --build "\$BUILD_ID" --verify-lock/);
   assert.match(sh, /npx wrangler pages deploy work\/build\/web --project-name "\$PROJECT_NAME" --branch "\$\{PAGES_BRANCH:-main\}"/);
 
   const redirects = fs.readFileSync(path.join(pagesDir, "_redirects"), "utf8");
@@ -931,6 +1090,7 @@ test("deploy.sh resolves the repo root and invokes build-web and wrangler from i
     API,
     "--build",
     BUILD,
+    "--verify-lock",
   ]);
   const npxLog = fs.readFileSync(path.join(capture, "npx.log"), "utf8").trimEnd().split("\n");
   assert.equal(npxLog[0], REPO_ROOT);

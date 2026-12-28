@@ -1,0 +1,41 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { createReplayBridge, devToolsAllowed, hardenProcessArgs } from "../src/bun/replay-bridge.ts";
+const root = new URL("../", import.meta.url);
+const read = (rel) => readFileSync(new URL(rel, root), "utf8");
+test("replay bridge dispatches host messages and replies via executeJavascript", async () => {
+  const replies = []; const calls = [];
+  const pool = { async run(job, opts) { calls.push({ job, opts }); return { verdict: { id: job.id, agreed: [1] } }; } };
+  const bridge = createReplayBridge({ reply: (s) => replies.push(s), pool, frameGate: () => true });
+  assert.equal(bridge.handleMessage({ type: "d2s:replay:run", reqId: 7, job: { id: "J1" }, due: Date.now() + 5000 }), true);
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(calls.length, 1); assert.equal(calls[0].job.id, "J1");
+  assert.equal(replies.length, 1); assert.match(replies[0], /__d2sReplayResolve/); assert.match(replies[0], /"id":"J1"/);
+  assert.equal(bridge.handleMessage({ type: "other" }), false);
+});
+test("replay bridge is throttled by FrameGate while backgrounded", async () => {
+  let foreground = false; const replies = []; let ran = 0;
+  const bridge = createReplayBridge({ reply: (s) => replies.push(s), pollMs: 10, frameGate: () => foreground, pool: { async run() { ran++; return { verdict: { id: "J" } }; } } });
+  bridge.handleMessage({ type: "d2s:replay:run", reqId: 1, job: { id: "J" }, due: Date.now() + 5000 });
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(ran, 0); assert.equal(replies.length, 0);
+  foreground = true;
+  await new Promise((r) => setTimeout(r, 40));
+  assert.equal(ran, 1); assert.equal(replies.length, 1);
+  await bridge.dispose();
+});
+test("production hardening refuses remote debugging and drives devtools from D2S_DEVTOOLS", () => {
+  const argv = ["bun", "main.ts", "--remote-debugging-port=9222", "--remote-debugging-pipe", "--keep"];
+  assert.deepEqual(hardenProcessArgs(argv, { D2S_PACKAGED: "1" }, true), ["bun", "main.ts", "--keep"]);
+  assert.deepEqual(hardenProcessArgs(argv, { D2S_PACKAGED: "1", D2S_DEVTOOLS: "1" }, true), argv);
+  assert.equal(devToolsAllowed({ D2S_PACKAGED: "1" }, true), false);
+  assert.equal(devToolsAllowed({ D2S_PACKAGED: "1", D2S_DEVTOOLS: "1" }, true), true);
+  const index = read("src/bun/index.ts"); const config = read("electrobun.config.ts");
+  assert.match(index, /--remote-debugging-port/); assert.match(index, /D2S_DEVTOOLS/);
+  assert.match(index, /createReplayBridge/); assert.match(index, /FrameGate|frameGate/);
+  assert.match(index, /sandbox:\s*true/); assert.match(index, /@d2s\/replay\/bun-pool/);
+  assert.ok(config.includes("satisfies ElectrobunConfig"));
+  const preload = read("src/bun/preload.js");
+  assert.match(preload, /__d2sElectrobunReplay/); assert.match(preload, /__d2sReplayResolve/);
+});

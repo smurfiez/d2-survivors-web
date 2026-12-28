@@ -71,9 +71,6 @@
 /extract-worker.cjs
   Cache-Control: no-cache
 
-/kit/*
-  Cache-Control: no-cache
-
 /manifest.json
   Cache-Control: no-cache
 

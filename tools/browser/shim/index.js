@@ -11,6 +11,8 @@ import { installDesktopBridge } from "./bridge-desktop.js";
 import { createOnline } from "./online.js";
 import { shouldEnableTouch, installTouch } from "./touch.js";
 import { createReplayManager, FrameGate } from "./replay-manager.js";
+import { createWsTransport } from "./ws-transport.js";
+import { createWsRunClient } from "./ws-run-client.js";
 import { ensureValidatorKey } from "./validator-key.js";
 import { createSetupDeps } from "./extract/setup-deps.js?v=3";
 
@@ -29,19 +31,16 @@ function targetBuild(target) {
 }
 
 function targetKitId(target) {
-  try {
-    if (typeof target?.__d2KitId === "string" && target.__d2KitId.trim()) {
-      return target.__d2KitId.trim();
-    }
-  } catch {
-    // No target kit id available.
-  }
-  try {
-    if (typeof globalThis.__d2KitId === "string" && globalThis.__d2KitId.trim()) {
-      return globalThis.__d2KitId.trim();
-    }
-  } catch {
-    // No global kit id available.
+  for (const read of [
+    () => target?.__d2KitId,
+    () => target?.__d2LockId,
+    () => globalThis.__d2KitId,
+    () => globalThis.__d2LockId,
+  ]) {
+    try {
+      const value = read();
+      if (typeof value === "string" && value.trim()) return value.trim();
+    } catch { /* ignore blocked accessor */ }
   }
   return null;
 }
@@ -424,15 +423,138 @@ export function createReplayTransport({ target, apiBase, online, fetch: fetchOve
   };
 }
 
-// Spawns the real module worker /shim/replay.worker.js.
+// Resolves the /ws-game endpoint from the runtime API base, else same origin.
+function wsGameUrlFor(target) {
+  const raw = String(target?.__d2ApiBase ?? "").trim() || String(target?.location?.origin ?? "").trim();
+  if (!raw) return "/ws-game";
+  try {
+    const url = new URL(raw, target?.location?.href || "http://localhost");
+    url.protocol = url.protocol === "https:" || url.protocol === "wss:" ? "wss:" : "ws:";
+    url.pathname = "/ws-game";
+    url.search = "";
+    url.hash = "";
+    return url.toString();
+  } catch {
+    return "/ws-game";
+  }
+}
+
+// Push-only replay transport: verdicts and drops go back over /ws-game instead
+// of polling HTTP leases.
+function createPushReplayTransport(wsRun) {
+  return {
+    async lease() {
+      return null;
+    },
+    async kit() {
+      return new Uint8Array();
+    },
+    async verdict(leaseOrPayload, legacyVerdict) {
+      let lease = null;
+      let verdict = null;
+      if (typeof leaseOrPayload === "string") {
+        lease = leaseOrPayload;
+        verdict = legacyVerdict ?? {};
+      } else if (leaseOrPayload && typeof leaseOrPayload === "object") {
+        lease = leaseOrPayload.leaseId ?? leaseOrPayload.lease ?? null;
+        verdict = leaseOrPayload;
+      }
+      if (typeof lease !== "string" || !lease) throw new Error("replay verdict needs a leaseId");
+      await wsRun.sendVerdict(lease, verdict);
+      return {};
+    },
+    async drop(lease, reason = "dropped") {
+      await wsRun.dropLease(lease, reason);
+    },
+  };
+}
+
+function createWsRuntime({ target, online, onPush, WebSocket: WebSocketImpl }) {
+  const wsTransport = createWsTransport({
+    wsUrl: wsGameUrlFor(target),
+    getAuth: () => {
+      let token = null;
+      try {
+        token = online?.token?.() ?? null;
+      } catch {
+        token = null;
+      }
+      const lockId =
+        typeof target?.__d2LockId === "string" && target.__d2LockId.trim()
+          ? target.__d2LockId.trim()
+          : "dev";
+      return {
+        token: token || "",
+        build: targetBuild(target),
+        lockId,
+        engineFamily: target?.__d2sElectrobunReplay ? "electrobun" : "browser",
+      };
+    },
+    onPush: (msg) => {
+      if (!msg || typeof msg !== "object") return;
+      if (typeof onPush === "function") onPush(msg);
+      if (
+        msg.type === "run_finalized" ||
+        msg.type === "save_restored" ||
+        msg.type === "hc_grace"
+      ) {
+        try {
+          target.__d2sLastPush = msg;
+        } catch {
+          // A frozen target may reject writes; the push was still handled.
+        }
+      }
+    },
+    WebSocket: WebSocketImpl,
+  });
+  const wsRun = createWsRunClient(wsTransport, { target });
+  try {
+    wsRun.attachVisibilityPause(target?.document);
+  } catch {
+    // A minimal target may not expose a document yet.
+  }
+  return { wsTransport, wsRun };
+}
+
+// Prefers Electrobun's native Bun pool bridge when present; otherwise spawns
+// the pre-bundled @d2s/replay browser worker at /shim/replay-worker.js.
 function createReplaySpawn(target, WorkerImpl) {
+  const nativeBridge = target?.__d2sElectrobunReplay;
+  if (nativeBridge && typeof nativeBridge.run === "function") {
+    return (handlers) => {
+      let alive = true;
+      return {
+        postMessage(message) {
+          if (!alive || !message || message.type !== "run") return;
+          Promise.resolve()
+            .then(() => nativeBridge.run(message.job, message.due))
+            .then(
+              (verdict) => {
+                if (alive) handlers.onMessage({ type: "verdict", verdict });
+              },
+              (error) => {
+                if (alive) {
+                  handlers.onMessage({
+                    type: "error",
+                    message: error?.message ?? String(error),
+                  });
+                }
+              },
+            );
+        },
+        terminate() {
+          alive = false;
+        },
+      };
+    };
+  }
   return (handlers) => {
     const Ctor =
       WorkerImpl ??
       target?.Worker ??
       (typeof globalThis !== "undefined" ? globalThis.Worker : undefined);
     if (typeof Ctor !== "function") throw new Error("replay: Web Workers are not available");
-    const worker = new Ctor("/shim/replay.worker.js", { type: "module" });
+    const worker = new Ctor("/shim/replay-worker.js", { type: "module" });
     const onMessage = (event) => {
       const message =
         event && typeof event === "object" && "data" in event ? event.data : event;
@@ -515,6 +637,18 @@ export async function initSetup(options = {}) {
     options.setupDeps ??
     installers.createSetupDeps({ root: options.root, build, apiBase, online });
   installers.installDesktopBridge(target, setupDeps);
+
+  try {
+    if (target?.d2app && typeof target.d2app === "object") {
+      const { wsTransport, wsRun } = createWsRuntime({
+        target,
+        online,
+        WebSocket: options.WebSocket,
+      });
+      target.d2app.wsRun = wsRun;
+      target.d2app.wsTransport = wsTransport;
+    }
+  } catch { /* WS transport optional during boot */ }
   installTouchIfNeeded(target, options, installers.installTouch);
   await loading;
   return setupDeps;
@@ -593,6 +727,23 @@ export async function initShim(options = {}) {
   const replayOpts = options.replay ?? {};
   const kitId = targetKitId(target);
 
+  let manager;
+  let wsRuntime = null;
+  try {
+    wsRuntime = createWsRuntime({
+      target,
+      online,
+      WebSocket: replayOpts.WebSocket ?? options.WebSocket,
+      onPush: (msg) => {
+        if (msg.type === "verify_job" && msg.job) {
+          manager?.handlePushedLease?.(msg);
+        }
+      },
+    });
+  } catch {
+    wsRuntime = null;
+  }
+
   // Silent validator-key bootstrap on signed-in initShim: best-effort, never
   // blocks play, and yields null (unsigned verdicts) when WebCrypto/IDB are
   // unavailable or when the player is signed out.
@@ -665,17 +816,21 @@ export async function initShim(options = {}) {
     }
   }
 
-  let manager;
   let replayGate = null;
   if (typeof replayOpts.setState === "function") {
     // Prebuilt manager seam for tests.
     manager = replayOpts;
   } else {
     replayGate = replayOpts.gate ?? createReplayGate();
+    const legacyHttpPolling =
+      replayOpts.pollLeases === true || typeof replayOpts.fetch === "function";
+    const transport =
+      replayOpts.transport ??
+      (legacyHttpPolling || !wsRuntime
+        ? createReplayTransport({ target, apiBase, online, fetch: replayOpts.fetch })
+        : createPushReplayTransport(wsRuntime.wsRun));
     manager = createReplayManager({
-      transport:
-        replayOpts.transport ??
-        createReplayTransport({ target, apiBase, online, fetch: replayOpts.fetch }),
+      transport,
       spawn: replayOpts.spawn ?? createReplaySpawn(target, replayOpts.Worker),
       gate: replayGate,
       now: replayOpts.now ?? (() => Date.now()),
@@ -694,6 +849,7 @@ export async function initShim(options = {}) {
         }),
       validatorKey,
       kitId: () => targetKitId(target),
+      pollLeases: legacyHttpPolling,
       navigator: target?.navigator ?? (typeof globalThis !== "undefined" ? globalThis.navigator : undefined),
       ...(replayOpts.userAgent !== undefined ? { userAgent: replayOpts.userAgent } : {}),
       publicDir: replayOpts.publicDir,
@@ -723,6 +879,15 @@ export async function initShim(options = {}) {
     facts,
     report,
   });
+  if (wsRuntime && target.d2app && typeof target.d2app === "object") {
+    target.d2app.wsRun = wsRuntime.wsRun;
+    target.d2app.wsTransport = wsRuntime.wsTransport;
+    const explicitSocket = replayOpts.WebSocket ?? options.WebSocket;
+    const realBrowser = typeof globalThis.window !== "undefined" && target === globalThis.window;
+    if (explicitSocket || realBrowser) {
+      void wsRuntime.wsTransport.connect().catch(() => {});
+    }
+  }
   installers.installDesktopBridge(target, setupDeps);
 
   installTouchIfNeeded(target, options, installers.installTouch);

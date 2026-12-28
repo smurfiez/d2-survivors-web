@@ -7,7 +7,8 @@
 //   start: the acts before it are played through and checked on the way (HOR-7086), so one job proves acts 1 to N.
 // - **The verdict** says where the replay first parted from a batch's checksum, if it did; whether the hero died and
 //   when; and the items she held at the checkpoints, so a batch's item that no replay made is a forged one.
-import type { Mode } from './env.ts';
+/** The online modes the job names (online/src/env.ts's union, repeated so the root tsconfig needs no Worker types). */
+type Mode = 'softcore' | 'hardcore';
 import type { BatchCheck, StepTrail, Trail } from './batchCheck.ts';
 import { stableJson, textHash } from './saveHash.ts';
 
@@ -133,6 +134,9 @@ export interface ReplayJob {
    * `sums`: a tick the run never sent a checksum for, and each blind batch's last. Never in a box's job.
    */
   sumsAt?: number[];
+  /** Server commit-reveal seeds per 10s epoch and per offer sequence. */
+  epochSeeds?: Record<number, { seed: number; turnsHash: string }>;
+  offerSeeds?: Record<number, { tick: number; seed: number; turnsHash: string }>;
 }
 
 /** What the replay saw: the service's answer. */
@@ -225,6 +229,12 @@ export interface ReplayVerdict {
   /** Her gold and experience gained since the run's start at its last checkpoint (runPatch.ts gainsOf), the most seen. */
   gold: number;
   xp: number;
+  /** Hard-reject fault codes found during replay: illegal_move, stale_screen_cmd, offer_seed_mismatch, epoch_seed_mismatch. */
+  faults?: string[];
+  /** Exact simulated essence delta map between start and end saves. */
+  essences?: Record<string, number>;
+  /** Exact simulated gold gain. */
+  goldDelta?: number;
   /**
    * The most of each of what the hero had reached at the run's start or any checkpoint (runPatch.ts progressOf: her
    * level, her build's points, the difficulties and Terror tiers opened...). Absent from a build before HOR-7090's audit.
@@ -361,6 +371,8 @@ export interface RunClaims {
   siege?: SiegePlace;
   /** True for a Hardcore tail's job: whether she died is the replay's to say. */
   tail: boolean;
+  /** Claimed essence deltas for the Milestone 2 essence check (optional). */
+  essences?: Record<string, number>;
 }
 
 /** The account object's reading of a verdict. */
@@ -406,6 +418,18 @@ export function judge(verdict: ReplayVerdict, claims: RunClaims): Judgment {
   if (verdict.error) return { kind: 'error', why: verdict.error };
   if (verdict.parted) return { kind: 'refused', act: verdict.parted.act, tick: verdict.parted.tick, why: verdict.parted.why };
   const last = claims.upTo;
+  if (Array.isArray(verdict.faults) && verdict.faults.length > 0) {
+    return { kind: 'refused', act: last, tick: verdict.ticks, why: `replay fault: ${verdict.faults.join(', ')}` };
+  }
+  if (claims.essences && verdict.essences) {
+    for (const [k, claimed] of Object.entries(claims.essences)) {
+      const replayed = Number(verdict.essences[k] ?? 0);
+      if (claimed > replayed + 1e-9) return { kind: 'refused', act: last, tick: verdict.ticks, why: `${claimed} ${k} essence claimed, ${replayed} replayed` };
+    }
+  }
+  if (verdict.goldDelta !== undefined && claims.gold > verdict.goldDelta + 1e-6) {
+    return { kind: 'refused', act: last, tick: verdict.ticks, why: `${claims.gold} gold claimed, ${verdict.goldDelta} replayed` };
+  }
   for (const item of claims.items) {
     if (verdict.items[item.id]?.includes(item.hash) || backAsItBegan(verdict, claims, item)) continue;
     return { kind: 'refused', act: item.act, tick: verdict.ticks, why: `item ${item.id} was never made as claimed` };

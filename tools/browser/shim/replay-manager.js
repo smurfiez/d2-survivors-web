@@ -81,6 +81,7 @@ export function detectEngineFamily(source) {
 
 export function createReplayManager(deps) {
   const { transport, spawn, now, timers, log } = deps;
+  const pollLeases = deps.pollLeases !== false;
   const gate = deps.gate ?? {
     ok(frameP95) {
       if (typeof frameP95 === "number" && frameP95 > 0) gateState.report(frameP95, true, now());
@@ -141,13 +142,13 @@ export function createReplayManager(deps) {
     }
     if (typeof fromDep === "string" && fromDep.trim()) return fromDep.trim();
     try {
-      const targetKit = deps.target?.__d2KitId;
+      const targetKit = deps.target?.__d2KitId ?? deps.target?.__d2LockId;
       if (typeof targetKit === "string" && targetKit.trim()) return targetKit.trim();
     } catch {
       // Ignore blocked target accessors.
     }
     try {
-      const globalKit = globalThis.__d2KitId;
+      const globalKit = globalThis.__d2KitId ?? globalThis.__d2LockId;
       if (typeof globalKit === "string" && globalKit.trim()) return globalKit.trim();
     } catch {
       // No global kit id available.
@@ -356,7 +357,7 @@ export function createReplayManager(deps) {
   }
 
   async function maybeAsk() {
-    if (stopped) return;
+    if (stopped || !pollLeases) return;
     if (!state.on || !state.free || !state.server || asking) return;
     const t = now();
     if (t < nextAsk) return schedule(nextAsk - t);
@@ -409,7 +410,16 @@ export function createReplayManager(deps) {
     }
   }
 
+  function handlePushedLease(lease) {
+    if (stopped || !lease || !lease.lease || !lease.job) return false;
+    if (!state.on || !state.free || !state.server || current) { maybeDropLate(lease); return false; }
+    if (!gate.ok(state.frameP95)) { maybeDropLate(lease); return false; }
+    startJob(lease, state.server, state.build);
+    return true;
+  }
+
   return {
+    handlePushedLease,
     setState(next) {
       const merged = { ...state, ...next };
       state = merged;

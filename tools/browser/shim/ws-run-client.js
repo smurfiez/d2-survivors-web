@@ -1,0 +1,84 @@
+// Client-side /ws-game run protocol wrapper: epochs, commit-reveal offer seeds, pauses, silent tamper attachment.
+import { EPOCH_TICKS, WS_PROTO_VERSION } from "./ws-game-protocol.js";
+export { EPOCH_TICKS };
+export function collectTamperSignals(target = globalThis) {
+  try {
+    const fn = target?.__d2DiagTamper ?? globalThis.__d2DiagTamper;
+    if (typeof fn !== "function") return undefined;
+    const raw = fn();
+    if (!raw || typeof raw !== "object") return undefined;
+    const out = {};
+    for (const [k, v] of Object.entries(raw)) if (v !== undefined && v !== null && v !== false) out[k] = v;
+    return Object.keys(out).length ? out : undefined;
+  } catch { return undefined; }
+}
+function bytesToBase64(bytes) {
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(binary);
+}
+function normalizeTurns(turns) {
+  if (typeof turns === "string") return turns;
+  if (turns instanceof Uint8Array) return bytesToBase64(turns);
+  return bytesToBase64(new TextEncoder().encode(JSON.stringify(turns ?? [])));
+}
+async function sha256Hex(text) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+export function createWsRunClient(wsTransport, { target = globalThis, now = () => Date.now() } = {}) {
+  let runId = null, nextEpochIdx = 0, offerSeq = 0;
+  const request = (msg) => (typeof wsTransport.request === "function" ? wsTransport.request(msg) : wsTransport.send(msg));
+  async function tamperField() {
+    const signals = collectTamperSignals(target);
+    return signals ? { tamperSignals: signals } : {};
+  }
+  return {
+    get runId() { return runId; },
+    get nextEpochIdx() { return nextEpochIdx; },
+    async startRun({ mode, cls, kind = "run", difficulty = "normal", tier = 0, dataHash = "" }) {
+      const res = await request({ v: WS_PROTO_VERSION, type: "run_start", mode, cls, kind, difficulty, tier, dataHash });
+      runId = res?.runId ?? runId; nextEpochIdx = 0; offerSeq = 0;
+      return res;
+    },
+    async commitEpoch({ runId: id = runId, epochIdx = nextEpochIdx, act = 1, tickStart, tickEnd, turns, turnsHash, checkpoints = [], actCompleted, turnsB64 } = {}) {
+      if (!id) throw new Error("commitEpoch: no run");
+      const b64 = turnsB64 ?? normalizeTurns(turns);
+      const hash = turnsHash ?? await sha256Hex(b64);
+      const tEnd = tickEnd ?? tickStart + EPOCH_TICKS;
+      const res = await request({ v: WS_PROTO_VERSION, type: "epoch_commit", runId: id, epochIdx, act, tickStart, tickEnd: tEnd, turnsB64: b64, turnsHash: hash, checkpoints, ...(actCompleted !== undefined ? { actCompleted: !!actCompleted } : {}), ...(await tamperField()) });
+      nextEpochIdx = Math.max(nextEpochIdx, epochIdx + 1);
+      return res;
+    },
+    async requestOfferSeed({ runId: id = runId, seq = offerSeq, tick, turnsHash }) {
+      if (!id) throw new Error("requestOfferSeed: no run");
+      const hash = turnsHash ?? await sha256Hex(`${id}:${seq}:${tick}:${now()}`);
+      const res = await request({ v: WS_PROTO_VERSION, type: "offer_commit", runId: id, seq, tick, turnsHash: hash });
+      offerSeq = Math.max(offerSeq, seq + 1);
+      return res;
+    },
+    async pauseStart(reason = "menu", id = runId) { if (!id) return null; return request({ v: WS_PROTO_VERSION, type: "pause_start", runId: id, reason }); },
+    async pauseEnd(id = runId) { if (!id) return null; return request({ v: WS_PROTO_VERSION, type: "pause_end", runId: id }); },
+    async finishRun(endReason, claimedSummary = {}, { runId: id = runId, tamperSignals } = {}) {
+      if (!id) throw new Error("finishRun: no run");
+      const signals = tamperSignals ?? collectTamperSignals(target);
+      return request({ v: WS_PROTO_VERSION, type: "run_finish", runId: id, endReason, claimedSummary: { gold: 0, essences: {}, xp: 0, level: 1, tier: 0, items: [], ...claimedSummary }, ...(signals ? { tamperSignals: signals } : {}) });
+    },
+    async sendTownAction(mode, clientRev, action, payload = {}) { return request({ v: WS_PROTO_VERSION, type: "town_action", mode, clientRev, action, payload }); },
+    async workerReady(maxConcurrent = 1, engineFamily = "browser") { return request({ v: WS_PROTO_VERSION, type: "worker_ready", maxConcurrent, engineFamily }); },
+    async sendVerdict(lease, verdict) {
+      const msg = { v: WS_PROTO_VERSION, type: "verify_verdict", lease, verdict };
+      return typeof wsTransport.send === "function" ? wsTransport.send(msg) : request(msg);
+    },
+    async dropLease(lease, reason = "dropped") {
+      const msg = { v: WS_PROTO_VERSION, type: "verify_drop", lease, reason };
+      return typeof wsTransport.send === "function" ? wsTransport.send(msg) : request(msg);
+    },
+    attachVisibilityPause(doc = globalThis.document) {
+      if (!doc || typeof doc.addEventListener !== "function") return () => {};
+      const onChange = () => { if (doc.hidden) void this.pauseStart("hidden"); else void this.pauseEnd(); };
+      doc.addEventListener("visibilitychange", onChange);
+      return () => doc.removeEventListener("visibilitychange", onChange);
+    },
+  };
+}

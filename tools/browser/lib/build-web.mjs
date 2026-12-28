@@ -1,5 +1,6 @@
 // Build the deployable static site tree (work/build/web) from the de-minified
-// game web tree plus the browser shim, setup UI, extract worker and replay kit.
+// game web tree plus the browser shim, setup UI, extract worker and the
+// pre-bundled @d2s/replay browser worker.
 //
 //   node tools/browser/lib/build-web.mjs --api-base <url> --build <id>
 //     [--input <dir>] [--output <dir>]
@@ -53,8 +54,8 @@ export const DEFAULTS = Object.freeze({
   shimDir: path.join(REPO_ROOT, "tools/browser/shim"),
   setupDir: path.join(REPO_ROOT, "extracted/desktop/dist/setup"),
   extractWorker: path.join(REPO_ROOT, "extracted/desktop/dist/extract-worker.cjs"),
-  kitDir: path.join(REPO_ROOT, "extracted/desktop/dist/replay-kit"),
-  lockPath: path.join(REPO_ROOT, "kit.lock.json"),
+  replayLockPath: path.join(REPO_ROOT, "replay.lock.json"),
+  replayWorker: path.join(REPO_ROOT, "../d2-replay/dist/browser-worker.js"),
   pagesDir: path.join(REPO_ROOT, "tools/browser/deploy/pages"),
   siteDir: path.join(REPO_ROOT, "tools/browser/site"),
 });
@@ -99,14 +100,14 @@ function signalUrlFor(apiBase) {
   return `${proto}//${url.host}/ws-signal`;
 }
 
-function runtimeConfigTag(apiBase, signalUrl, build = null, kitId = null) {
+function runtimeConfigTag(apiBase, signalUrl, build = null, lockId = null) {
   const buildPart = build ? ` window.__d2Build = ${jsString(build)};` : "";
-  const kitPart = kitId ? ` window.__d2KitId = ${jsString(kitId)};` : "";
-  return `<script>window.__d2ApiBase = ${jsString(apiBase)}; window.__d2SignalUrl = ${jsString(signalUrl)};${buildPart}${kitPart}</script>\n    `;
+  const lockPart = lockId ? ` window.__d2LockId = ${jsString(lockId)};` : "";
+  return `<script>window.__d2ApiBase = ${jsString(apiBase)}; window.__d2SignalUrl = ${jsString(signalUrl)};${buildPart}${lockPart}</script>\n    `;
 }
 
-function injectRuntimeConfig(html, apiBase, signalUrl, build = null, kitId = null) {
-  const tag = runtimeConfigTag(apiBase, signalUrl, build, kitId);
+function injectRuntimeConfig(html, apiBase, signalUrl, build = null, lockId = null) {
+  const tag = runtimeConfigTag(apiBase, signalUrl, build, lockId);
   let idx = html.indexOf(BOOT_TAG);
   if (idx === -1) {
     for (const setupTag of SETUP_SCRIPT_TAGS) {
@@ -135,7 +136,7 @@ function injectSyncLink(html) {
   return html + SETUP_SYNC_LINK;
 }
 
-function transformSetupHtml(html, apiBase, signalUrl, build, kitId = null) {
+function transformSetupHtml(html, apiBase, signalUrl, build, lockId = null) {
   if (!/(<meta\s+http-equiv="Content-Security-Policy"\s+content=")([^"]*)(")/i.test(html)) {
     throw new Error("build-web: setup CSP meta tag not found - setup build changed");
   }
@@ -150,7 +151,7 @@ function transformSetupHtml(html, apiBase, signalUrl, build, kitId = null) {
   if (!SETUP_SCRIPT_TAGS.some((tag) => out.includes(tag))) {
     throw new Error("build-web: setup script tag not found - setup build changed");
   }
-  out = injectRuntimeConfig(out, apiBase, signalUrl, build, kitId);
+  out = injectRuntimeConfig(out, apiBase, signalUrl, build, lockId);
   out = injectSyncLink(out);
   // Install window.d2desktop before the setup bundle runs.
   let idx = -1;
@@ -230,78 +231,120 @@ function sha256File(file) {
   return createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 }
 
-/** Same kit hashes as server src/config.mjs kitHashes(). */
-export function kitHashes(kitDir) {
-  const rels = [];
-  const walk = (dir) => {
-    for (const entry of sortedEntries(dir)) {
-      const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) {
-        walk(full);
-      } else if (entry.isFile()) {
-        rels.push(path.relative(kitDir, full).split(path.sep).join("/"));
-      } else if (entry.isSymbolicLink()) {
-        const stat = fs.statSync(full);
-        if (stat.isDirectory()) walk(full);
-        else if (stat.isFile()) rels.push(path.relative(kitDir, full).split(path.sep).join("/"));
-        else throw new Error(`build-web: unsupported file type in replay kit: ${full}`);
-      } else {
-        throw new Error(`build-web: unsupported file type in replay kit: ${full}`);
-      }
-    }
-  };
-  walk(kitDir);
-  rels.sort();
-  const hash = createHash("sha256");
-  for (const rel of rels) {
-    const fileHash = sha256File(path.join(kitDir, rel));
-    hash.update(`${rel}\0${fileHash}\n`);
-  }
-  return {
-    workerSha256: sha256File(path.join(kitDir, "tools", "replay", "worker.mjs")),
-    kitSha256: hash.digest("hex"),
-  };
-}
+const SAFE_SCAN_EXTENSIONS = new Set([".html", ".htm", ".js", ".mjs", ".cjs", ".txt", ".xml"]);
+const KOFI_RE = /ko-fi|kofi/i;
+// The upstream game/translation bundles and llms.txt keep plain Ko-fi labels
+// (no links); the fork's transforms replace the links, and only those exact
+// files may retain the word.
+const KOFI_ALLOW = [
+  /^assets\/(?:Game|ko|wiki)-[A-Za-z0-9_-]+(?:\.[0-9a-f]{10})?\.js$/,
+  /^llms\.txt$/,
+  /^patch-notes\/index\.html$/,
+  /^setup\/setup\.js$/,
+];
+const CDN_CGI = "/cdn-cgi/";
+const PLACEHOLDER_RE =
+  /d2survivors\.example|OPERATOR NAME|OPERATOR COUNTRY|your-name|your-org\/d2-survivors|YOUR-INVITE|tips\.example|social\.example|author\.example|analytics\.example|example\.d2survivors\.desktop/;
+const SHIM_RELATIVE_IMPORT_RE = /^\s*(?:import|export)\b[^;\n]*\bfrom\s*["'](\.[^"']+)["']/gm;
 
-/** Verify a replay kit tree against kit.lock.json; returns the parsed lock. */
-export function verifyKitLock(kitDir, lockPath) {
-  const kitJsonPath = path.join(kitDir, "kit.json");
-  requireFile(kitJsonPath, "replay kit kit.json");
-  requireFile(path.join(kitDir, "tools", "replay", "worker.mjs"), "replay kit worker.mjs");
-  requireFile(lockPath, "replay kit lock file");
-  let kitJson;
+/** Verify replay.lock.json against the pre-bundled worker and the build id. */
+export function verifyReplayLock(lockPath, replayWorker, build) {
+  requireFile(lockPath, "replay.lock.json");
+  requireFile(replayWorker, "pre-bundled replay worker");
   let lock;
-  try {
-    kitJson = JSON.parse(fs.readFileSync(kitJsonPath, "utf8"));
-  } catch (err) {
-    throw new Error(`build-web: invalid replay kit kit.json: ${err.message}`);
-  }
   try {
     lock = JSON.parse(fs.readFileSync(lockPath, "utf8"));
   } catch (err) {
-    throw new Error(`build-web: invalid replay kit lock file ${lockPath}: ${err.message}`);
+    throw new Error(`build-web: invalid replay.lock.json ${lockPath}: ${err?.message ?? err}`);
   }
-  const actual = kitHashes(kitDir);
+  if (!lock || typeof lock !== "object") {
+    throw new Error(`build-web: invalid replay.lock.json ${lockPath}: not an object`);
+  }
+  const actual = sha256File(replayWorker);
   const drift = [];
-  if (lock.build !== kitJson.build) {
-    drift.push(`build (lock ${JSON.stringify(lock.build)} != kit.json ${JSON.stringify(kitJson.build)})`);
+  if (typeof lock.workerSha256 !== "string" || !lock.workerSha256) {
+    drift.push("workerSha256 (missing from lock)");
+  } else if (lock.workerSha256 !== actual) {
+    drift.push(`workerSha256 (lock ${lock.workerSha256} != actual ${actual})`);
   }
-  if (lock.commit !== kitJson.commit) {
-    drift.push(`commit (lock ${JSON.stringify(lock.commit)} != kit.json ${JSON.stringify(kitJson.commit)})`);
+  if (typeof lock.build !== "string" || !lock.build) {
+    drift.push("build (missing from lock)");
+  } else if (lock.build !== build) {
+    drift.push(`build (lock ${lock.build} != --build ${build})`);
   }
-  if (lock.workerSha256 !== actual.workerSha256) {
-    drift.push(`workerSha256 (lock ${lock.workerSha256} != actual ${actual.workerSha256})`);
-  }
-  if (lock.kitSha256 !== actual.kitSha256) {
-    drift.push(`kitSha256 (lock ${lock.kitSha256} != actual ${actual.kitSha256})`);
-  }
-  if (typeof lock.kitId !== "string" || !lock.kitId) {
-    drift.push("kitId (missing from lock)");
+  if (typeof lock.lockId !== "string" || !lock.lockId) {
+    drift.push("lockId (missing from lock)");
   }
   if (drift.length > 0) {
-    throw new Error(`build-web: replay kit drift against ${lockPath}: ${drift.join("; ")}`);
+    throw new Error(`build-web: replay worker drift against ${lockPath}: ${drift.join("; ")}`);
   }
   return lock;
+}
+
+/** Verify static relative ES imports in /shim/** resolve inside outputDir. */
+function assertShimRelativeImports(outputDir) {
+  const shimOutDir = path.join(outputDir, "shim");
+  if (!fs.existsSync(shimOutDir)) return;
+  for (const file of walkFiles(shimOutDir)) {
+    const ext = path.extname(file).toLowerCase();
+    if (ext !== ".js" && ext !== ".mjs") continue;
+    const rel = path.relative(outputDir, file).split(path.sep).join("/");
+    const text = fs.readFileSync(file, "utf8");
+    SHIM_RELATIVE_IMPORT_RE.lastIndex = 0;
+    for (const match of text.matchAll(SHIM_RELATIVE_IMPORT_RE)) {
+      const spec = match[1];
+      const cleanSpec = spec.split(/[?#]/, 1)[0];
+      const target = path.resolve(path.dirname(file), cleanSpec);
+      const inside = target.startsWith(outputDir + path.sep);
+      let exists = false;
+      if (inside) {
+        try {
+          exists = fs.statSync(target).isFile();
+        } catch {
+          exists = false;
+        }
+      }
+      if (!inside || !exists) {
+        throw new Error(`build-web: broken relative import ${spec} in ${rel}`);
+      }
+    }
+  }
+}
+
+/** Fail loudly on leftovers the source fork must not ship. */
+function assertOutputSafety(outputDir) {
+  for (const file of walkFiles(outputDir)) {
+    const rel = path.relative(outputDir, file).split(path.sep).join("/");
+    const ext = path.extname(file).toLowerCase();
+    if (!SAFE_SCAN_EXTENSIONS.has(ext)) continue;
+    const text = fs.readFileSync(file, "utf8");
+    if (KOFI_RE.test(text) && (/ko-fi\.com/i.test(text) || !KOFI_ALLOW.some((re) => re.test(rel)))) {
+      throw new Error(`build-web: forbidden Ko-fi reference in ${rel} - remove it from source`);
+    }
+    if (text.includes(CDN_CGI)) {
+      throw new Error(`build-web: forbidden Cloudflare path ${CDN_CGI} in ${rel}`);
+    }
+    const placeholder = PLACEHOLDER_RE.exec(text);
+    if (placeholder) {
+      throw new Error(`build-web: forbidden upstream placeholder ${placeholder[0]} in ${rel}`);
+    }
+    if (hasRelativeSetupLink(text)) {
+      throw new Error(
+        `build-web: relative setup.html link (document.baseURI) remains in ${rel} - fix it in source`,
+      );
+    }
+  }
+  assertShimRelativeImports(outputDir);
+}
+
+function assertHeaders(headersPath) {
+  requireFile(headersPath, "Pages _headers");
+  const text = fs.readFileSync(headersPath, "utf8");
+  if (!text.includes("microphone=(self)")) {
+    throw new Error(
+      "build-web: Pages _headers is missing Permissions-Policy microphone=(self) for /shim/sync.html",
+    );
+  }
 }
 
 // Copy a site directory into the output tree without overwriting game files.
@@ -435,13 +478,13 @@ function resolveOption(value, fallback) {
  *   shimDir?: string,
  *   setupDir?: string,
  *   extractWorker?: string,
- *   kitDir?: string,
- *   lockPath?: string,
- *   verifyKit?: boolean,
+ *   replayLockPath?: string,
+ *   replayWorker?: string,
+ *   verifyLock?: boolean,
  *   pagesDir?: string,
  *   siteDir?: string,
  * }} [options]
- * @returns {{output: string, apiBase: string, build: string, kitId: string | null, rewrittenAssets: number, rewrittenSiteAssets: number}}
+ * @returns {{output: string, apiBase: string, build: string, lockId: string | null, rewrittenAssets: number, rewrittenSiteAssets: number}}
  */
 export function buildWeb(options = {}) {
   const input = resolveOption(options.input, DEFAULTS.input);
@@ -449,7 +492,9 @@ export function buildWeb(options = {}) {
   const shimDir = resolveOption(options.shimDir, DEFAULTS.shimDir);
   const setupDir = resolveOption(options.setupDir, DEFAULTS.setupDir);
   const extractWorker = resolveOption(options.extractWorker, DEFAULTS.extractWorker);
-  const kitDir = resolveOption(options.kitDir, DEFAULTS.kitDir);
+  const replayLockPath = resolveOption(options.replayLockPath, DEFAULTS.replayLockPath);
+  const replayWorker = resolveOption(options.replayWorker, DEFAULTS.replayWorker);
+  const shouldVerifyReplay = options.verifyLock !== false;
   const pagesDir = resolveOption(options.pagesDir, DEFAULTS.pagesDir);
   const siteDir = resolveOption(options.siteDir, DEFAULTS.siteDir);
 
@@ -487,29 +532,13 @@ export function buildWeb(options = {}) {
   requireDir(setupDir, "setup directory");
   requireFile(path.join(setupDir, "index.html"), "setup/index.html");
   requireFile(extractWorker, "extract-worker.cjs");
-  requireDir(kitDir, "replay kit directory");
-  // Production builds use the checked-in replay kit and must match kit.lock.json
-  // exactly. Test fixtures with a custom temp kitDir can opt out implicitly when
-  // they carry no co-located lock file; passing lockPath/verifyKit enforces it.
-  const defaultKitDir = path.resolve(DEFAULTS.kitDir);
-  const explicitLockPath = options.lockPath !== undefined
-    && options.lockPath !== null
-    && options.lockPath !== "";
-  const coLocatedLock = path.join(kitDir, "kit.lock.json");
-  const shouldVerifyKit = options.verifyKit === true
-    || (options.verifyKit !== false
-      && (kitDir === defaultKitDir || explicitLockPath || fs.existsSync(coLocatedLock)));
-  let kitId = null;
-  if (shouldVerifyKit) {
-    const lockPath = explicitLockPath
-      ? path.resolve(String(options.lockPath))
-      : kitDir === defaultKitDir
-        ? path.resolve(DEFAULTS.lockPath)
-        : coLocatedLock;
-    kitId = verifyKitLock(kitDir, lockPath).kitId;
+  requireFile(replayWorker, "pre-bundled replay worker");
+  let lockId = null;
+  if (shouldVerifyReplay) {
+    lockId = verifyReplayLock(replayLockPath, replayWorker, build).lockId;
   }
   const headersSrc = path.join(pagesDir, "_headers");
-  requireFile(headersSrc, "Pages _headers");
+  assertHeaders(headersSrc);
   requireDir(siteDir, "site directory");
   requireFile(path.join(siteDir, "index.html"), "site index.html");
   requireFile(path.join(siteDir, "leaderboards/index.html"), "site leaderboards/index.html");
@@ -615,7 +644,7 @@ export function buildWeb(options = {}) {
     siteHtmlFiles.push(file);
   }
   for (const file of siteHtmlFiles) {
-    const html = injectRuntimeConfig(fs.readFileSync(file, "utf8"), apiBase, signalUrl, null, kitId);
+    const html = injectRuntimeConfig(fs.readFileSync(file, "utf8"), apiBase, signalUrl, null, lockId);
     assertCleanSiteHtml(file, html);
     fs.writeFileSync(file, html);
   }
@@ -642,7 +671,7 @@ export function buildWeb(options = {}) {
   // 3. Play page: module -> /boot.js, fork build id, runtime config.
   let playHtml = transformPlayHtml(fs.readFileSync(playIndexSrc, "utf8"));
   playHtml = injectBuild(playHtml, build);
-  playHtml = injectRuntimeConfig(playHtml, apiBase, signalUrl, null, kitId);
+  playHtml = injectRuntimeConfig(playHtml, apiBase, signalUrl, null, lockId);
   fs.writeFileSync(path.join(output, "play/index.html"), playHtml);
 
   // 4. Shim at /shim/** plus /boot.js and /sw.js at the root.
@@ -653,7 +682,7 @@ export function buildWeb(options = {}) {
   fs.mkdirSync(path.join(output, "import"), { recursive: true });
   fs.copyFileSync(path.join(shimDir, "import-worker.js"), path.join(output, "import/worker.js"));
   const syncHtmlPath = path.join(output, "shim/sync.html");
-  const syncHtml = injectRuntimeConfig(fs.readFileSync(syncHtmlPath, "utf8"), apiBase, signalUrl, null, kitId);
+  const syncHtml = injectRuntimeConfig(fs.readFileSync(syncHtmlPath, "utf8"), apiBase, signalUrl, null, lockId);
   fs.writeFileSync(syncHtmlPath, syncHtml);
 
   // 5. Setup UI under /setup/* and its transformed /setup.html entry page.
@@ -663,16 +692,16 @@ export function buildWeb(options = {}) {
     apiBase,
     signalUrl,
     build,
-    kitId,
+    lockId,
   );
   fs.writeFileSync(path.join(output, "setup.html"), setupHtml);
   // Pages clean URLs serve /setup from setup.html and /setup/ from setup/index.html;
   // keep both transformed so direct /setup/ visits are not the untransformed stock HTML.
   fs.writeFileSync(path.join(output, "setup/index.html"), setupHtml);
 
-  // 6. Extractor worker and replay kit.
+  // 6. Extractor worker and the pre-bundled @d2s/replay browser worker.
   fs.copyFileSync(extractWorker, path.join(output, "extract-worker.cjs"));
-  copyTreeRequired(kitDir, path.join(output, "kit"), "replay kit directory");
+  fs.copyFileSync(replayWorker, path.join(output, "shim/replay-worker.js"));
 
   // 7. Pages configuration files.
   fs.copyFileSync(headersSrc, path.join(output, "_headers"));
@@ -681,13 +710,16 @@ export function buildWeb(options = {}) {
 
   // 8. Cache-bust changed assets, then deterministic build metadata.
   const fingerprintedAssets = fingerprintChangedAssets(output, changedAssets);
-  const buildMeta = kitId ? { apiBase, build, kitId } : { apiBase, build };
+  const buildMeta = { apiBase, build, ...(lockId ? { lockId } : {}) };
   fs.writeFileSync(
     path.join(output, "build.json"),
     `${JSON.stringify(buildMeta, null, 2)}\n`,
   );
 
-  return { output, apiBase, build, kitId, rewrittenAssets, rewrittenSiteAssets, fingerprintedAssets };
+  // 9. Safety assertions over the final tree.
+  assertOutputSafety(output);
+
+  return { output, apiBase, build, lockId, rewrittenAssets, rewrittenSiteAssets, fingerprintedAssets };
 }
 
 function parseArgs(argv) {
@@ -698,6 +730,8 @@ function parseArgs(argv) {
       opts.help = true;
       continue;
     }
+    if (arg === "--no-verify-lock") { opts.verifyLock = false; continue; }
+    if (arg === "--verify-lock") { opts.verifyLock = true; continue; }
     if (!["--api-base", "--build", "--input", "--output"].includes(arg)) {
       throw new Error(`build-web: unknown argument: ${arg}`);
     }
@@ -715,7 +749,7 @@ function main() {
   const opts = parseArgs(process.argv.slice(2));
   if (opts.help) {
     console.log(
-      "Usage: node tools/browser/lib/build-web.mjs --api-base <url> --build <id> [--input <dir>] [--output <dir>]",
+      "Usage: node tools/browser/lib/build-web.mjs --api-base <url> --build <id> [--input <dir>] [--output <dir>] [--verify-lock|--no-verify-lock]",
     );
     return;
   }
