@@ -65,3 +65,4 @@ online/.wrangler/
 online/.dev.vars
 .load/
 .bench/
+.vitest/

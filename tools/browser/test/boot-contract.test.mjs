@@ -3,49 +3,33 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "../../..");
 
-function gameAssetDir() {
-  for (const rel of ["work/deminified/web/assets", "extracted/desktop/dist/web/assets"]) {
-    const dir = path.join(repoRoot, rel);
-    if (fs.existsSync(dir)) return dir;
-  }
-  return null;
+function write(file, content) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, content);
 }
 
-function findAsset(dir, prefix) {
-  return fs
-    .readdirSync(dir)
-    .find((name) => name.startsWith(prefix) && name.endsWith(".js")) ?? null;
-}
+test("game source keeps the gate anchors the shim targets", () => {
+  const gate = fs.readFileSync(path.join(repoRoot, "src/game/ownFiles/gate.ts"), "utf8");
+  const choice = fs.readFileSync(path.join(repoRoot, "src/game/ownFiles/choice.ts"), "utf8");
+  const importer = fs.readFileSync(path.join(repoRoot, "src/game/ownFiles/importer.ts"), "utf8");
 
-test("stock game module keeps the gate anchors the shim targets", () => {
-  const dir = gameAssetDir();
-  assert.ok(dir, "game assets directory present");
-  const game = findAsset(dir, "game-");
-  const choice = findAsset(dir, "choice-");
-  const saveTransfer = findAsset(dir, "saveTransfer-");
-  assert.ok(game && choice && saveTransfer, "game/choice/saveTransfer assets present");
-  const gameSrc = fs.readFileSync(path.join(dir, game), "utf8");
-  const choiceSrc = fs.readFileSync(path.join(dir, choice), "utf8");
-  const saveSrc = fs.readFileSync(path.join(dir, saveTransfer), "utf8");
-
-  // Boot gate + 404/setup redirect + fetch wrapper.
-  assert.match(gameSrc, /hostedFiles/);
-  assert.match(gameSrc, /setup\.html/);
-  assert.match(gameSrc, /serviceWorker\.controller/);
-  assert.match(gameSrc, /serviceWorker\.register/);
-  assert.match(gameSrc, /choice_t\(\)/);
-  assert.match(gameSrc, /choice_n\(\)/);
-  // own-files choice + SW controller requirement.
-  assert.match(choiceSrc, /d2s:files/);
-  assert.match(choiceSrc, /navigator\.serviceWorker\?\.controller/);
+  // Boot gate + setup redirect + fetch wrapper.
+  assert.match(gate, /hostedFiles/);
+  assert.match(gate, /\/setup\.html/);
+  assert.match(gate, /serviceWorker\.register/);
+  assert.match(gate, /serviceWorker\.controller/);
+  // Own-files choice + SW controller requirement.
+  assert.match(choice, /d2s:files/);
+  assert.match(choice, /navigator\.serviceWorker\?\.controller/);
   // Stock import worker status check.
-  assert.match(saveSrc, /import\/worker\.js/);
+  assert.match(importer, /import\/worker\.js/);
 });
 
 function freePort() {
@@ -59,19 +43,67 @@ function freePort() {
   });
 }
 
-test("serve.mjs imports and uses the game UI transforms", () => {
+const PLAY_ORIGINAL =
+  '<!doctype html><html><head>\n' +
+  '<script type="module" crossorigin src="../assets/game-Test123.js"></script>\n' +
+  '</head><body class="no-run"><div id="hud"></div></body></html>\n';
+const SETUP_ORIGINAL =
+  '<!doctype html><html><head>\n' +
+  '<meta http-equiv="Content-Security-Policy" content="default-src \'self\'; style-src \'self\' \'unsafe-inline\'; font-src \'self\'" />\n' +
+  '<link rel="stylesheet" href="setup.css" />\n' +
+  '<script type="module" src="setup.js"></script>\n' +
+  '</head><body><main><p class="legal">legal</p></main></body></html>\n';
+
+function makeServeFixture(t) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "d2s-serve-"));
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const web = path.join(tmp, "web");
+  const setup = path.join(tmp, "setup");
+  const kit = path.join(tmp, "kit");
+  const extractWorker = path.join(tmp, "extract-worker.cjs");
+  write(path.join(web, "play/index.html"), PLAY_ORIGINAL);
+  write(
+    path.join(web, "assets/game-Test123.js"),
+    'const hostedFiles = true; // source-built game chunk\n',
+  );
+  write(path.join(setup, "index.html"), SETUP_ORIGINAL);
+  write(path.join(setup, "setup.js"), "export const setup = 1;\n");
+  write(path.join(setup, "setup.css"), "body{}\n");
+  write(path.join(kit, "kit.json"), '{"build":"test"}\n');
+  write(extractWorker, "module.exports = {};\n");
+  return { tmp, web, setup, kit, extractWorker };
+}
+
+test("serve.mjs imports the page transforms and no longer patches minified game assets", () => {
   const serve = fs.readFileSync(path.join(here, "../serve.mjs"), "utf8");
-  assert.match(serve, /import\s*\{[\s\S]*?\btransformGameAsset\b[\s\S]*?\bmissingGamePatches\b[\s\S]*?\}\s*from\s*"\.\/lib\/transform\.mjs"/);
-  assert.match(serve, /transformGameAsset\(/);
-  assert.match(serve, /missingGamePatches\(/);
+  assert.match(serve, /import\s*\{[\s\S]*?\btransformPlayHtml\b[\s\S]*?\btransformSetupHtml\b[\s\S]*?\}\s*from\s*"\.\/lib\/transform\.mjs"/);
+  assert.equal(serve.includes("transformGameAsset"), false);
+  assert.equal(serve.includes("missingGamePatches"), false);
+  assert.equal(serve.includes("work/deminified"), false);
+  assert.equal(serve.includes("extracted/desktop/dist"), false);
 });
 
-test("serve.mjs keeps the boot contract and fails closed for /d2 without a service worker", async () => {
+test("serve.mjs keeps the boot contract and fails closed for /d2 without a service worker", async (t) => {
+  const fx = makeServeFixture(t);
   const port = await freePort();
   const buildId = "20261222.1-fork.1";
   const child = spawn(
     process.execPath,
-    [path.join(here, "../serve.mjs"), "--port", String(port), "--build", buildId],
+    [
+      path.join(here, "../serve.mjs"),
+      "--port",
+      String(port),
+      "--build",
+      buildId,
+      "--web",
+      fx.web,
+      "--setup",
+      fx.setup,
+      "--extract-worker",
+      fx.extractWorker,
+      "--kit",
+      fx.kit,
+    ],
     { cwd: repoRoot, stdio: ["ignore", "ignore", "pipe"] },
   );
   let stderr = "";
@@ -96,51 +128,16 @@ test("serve.mjs keeps the boot contract and fails closed for /d2 without a servi
     }
     assert.ok(playHtml, `serve did not answer /play/ (stderr: ${stderr.slice(0, 400)})`);
     assert.match(playHtml, /<style[^>]*>[\s\S]*?body\.no-run #hud[^{]*\{[^}]*visibility:\s*hidden/);
-    assert.match(playHtml, /<script>window\.__d2GameModule = "\/assets\/game-[A-Za-z0-9_-]+\.js";<\/script>/);
+    assert.match(playHtml, /<script>window\.__d2GameModule = "\/assets\/game-Test123\.js";<\/script>/);
     assert.match(playHtml, /<script type="module" src="\/boot\.js"><\/script>/);
     assert.equal(playHtml.includes('src="../assets/game-'), false);
+    assert.match(playHtml, new RegExp(`window\\.__d2ApiBase = ""; window\\.__d2SignalUrl = "ws://127\\.0\\.0\\.1:${port}/ws-signal";`));
+    assert.match(playHtml, new RegExp(`window\\.__d2Build = "${buildId.replace(/\./g, "\\.")}"`));
 
     const moduleMatch = playHtml.match(/window\.__d2GameModule = "([^"]+)"/);
     const gameRes = await fetch(`${base}${moduleMatch[1]}`);
     assert.equal(gameRes.status, 200);
-    const gameSrc = await gameRes.text();
-    assert.match(gameSrc, /hostedFiles/);
-    assert.match(gameSrc, /setup\.html/);
-    assert.match(gameSrc, /serviceWorker\.controller/);
-    assert.match(gameSrc, /choice_t\(\)/);
-
-    // Game UI transforms are applied to served screens-* and Game-* assets.
-    const deminifiedAssets = path.join(repoRoot, "work/deminified/web/assets");
-    if (fs.existsSync(deminifiedAssets)) {
-      const screensName = findAsset(deminifiedAssets, "screens-");
-      const gameUiName = fs
-        .readdirSync(deminifiedAssets)
-        .find((name) => /^Game-.*\.js$/.test(name));
-      assert.ok(screensName, "screens-*.js asset present");
-      assert.ok(gameUiName, "Game-*.js asset present");
-
-      const screensRes = await fetch(`${base}/assets/${screensName}`);
-      assert.equal(screensRes.status, 200);
-      const screensSrc = await screensRes.text();
-      assert.ok(screensSrc.includes("PLAY ON MOBILE"));
-      assert.equal(screensSrc.includes("HELP CHECK RUNS"), false);
-      assert.ok(screensSrc.includes("new URL(`/setup.html`, location.origin)"));
-      assert.equal(
-        /new URL\(`[^`]*setup\.html[^`]*`, document\.baseURI\)/.test(screensSrc),
-        false,
-      );
-
-      const gameUiRes = await fetch(`${base}/assets/${gameUiName}`);
-      assert.equal(gameUiRes.status, 200);
-      const gameUiSrc = await gameUiRes.text();
-      assert.ok(
-        gameUiSrc.includes(
-          "mobile: () => lang_g(() => location.assign(new URL(`/shim/sync.html?mode=send&from=play`, location.origin))),",
-        ),
-      );
-      assert.ok(gameUiSrc.includes("new URL(`/setup.html`, location.origin)"));
-      assert.ok(gameUiSrc.includes("new URL(`/setup.html?use=hosted`, location.origin)"));
-    }
+    assert.equal(await gameRes.text(), 'const hostedFiles = true; // source-built game chunk\n');
 
     const swRes = await fetch(`${base}/sw.js`);
     assert.equal(swRes.status, 200);
@@ -171,8 +168,8 @@ test("serve.mjs keeps the boot contract and fails closed for /d2 without a servi
     // /d2/* is service-worker only in the dev harness: raw HTTP fails closed.
     const d2Res = await fetch(`${base}/d2/items.json`);
     assert.equal(d2Res.status, 404);
-    const setupRes = await fetch(`${base}/play/setup.html`);
-    assert.equal(setupRes.status, 404);
+    const obsoleteSetup = await fetch(`${base}/play/setup.html`);
+    assert.equal(obsoleteSetup.status, 404);
 
     // Dev setup output hardens CSP (inline bootstrap + same-origin touch.css).
     const setupHtml = await fetch(`${base}/setup.html`);
@@ -181,9 +178,12 @@ test("serve.mjs keeps the boot contract and fails closed for /d2 without a servi
     assert.match(setupText, /script-src 'self' 'unsafe-inline'/);
     assert.match(setupText, /style-src 'self' 'unsafe-inline'/);
     assert.match(setupText, /import \{ initSetup \} from "\/shim\/index\.js\?v=3"/);
+    assert.match(setupText, /src="\/setup\/setup\.js"/);
+    assert.ok(setupText.includes('href="/shim/sync.html"'));
     assert.equal(setupHtml.headers.get("cross-origin-opener-policy"), "same-origin");
     assert.equal(setupHtml.headers.get("cross-origin-embedder-policy"), "require-corp");
     assert.match(setupText, new RegExp(`window\\.__d2Build = "${buildId.replace(/\./g, "\\.")}";`));
+
     // The setup page is cross-origin isolated, so Chrome only loads its module
     // worker when the worker script response itself carries COEP.
     const extractWorker = await fetch(`${base}/shim/extract/extractor.worker.js`);
@@ -192,6 +192,15 @@ test("serve.mjs keeps the boot contract and fails closed for /d2 without a servi
     assert.equal(extractWorker.headers.get("cross-origin-embedder-policy"), "require-corp");
     const touchCss = await fetch(`${base}/shim/touch.css`);
     assert.equal(touchCss.status, 200);
+
+    // Extract worker and replay kit routes point at the source-built outputs.
+    const workerFile = await fetch(`${base}/extract-worker.cjs`);
+    assert.equal(workerFile.status, 200);
+    assert.match(workerFile.headers.get("content-type"), /javascript/);
+    assert.equal(await workerFile.text(), "module.exports = {};\n");
+    const kitJson = await fetch(`${base}/kit/kit.json`);
+    assert.equal(kitJson.status, 200);
+    assert.equal(await kitJson.text(), '{"build":"test"}\n');
   } finally {
     try {
       child.kill("SIGTERM");

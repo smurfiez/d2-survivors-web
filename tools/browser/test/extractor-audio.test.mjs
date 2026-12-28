@@ -20,6 +20,7 @@ import {
   encodeWavFallback,
 } from "../shim/audio-aac.js";
 import { fakeDirHandle } from "./helpers/fake-opfs.mjs";
+import { extractWorkerSource } from "./helpers/extract-worker-fixture.mjs";
 
 const dec = new TextDecoder();
 
@@ -378,6 +379,29 @@ test("applyAudioSeam replaces the afconvert/ffmpeg block and delegates to the se
   // Missing anchors fail loudly instead of silently spawning system encoders.
   assert.throws(() => applyAudioSeam("// tools/extract-all.ts\n"), /audio seam/);
   assert.throws(() => applyAudioSeam("// tools/encode.ts\nvar MUSIC_BITRATE = 1;\n"), /audio seam/);
+});
+
+test("source-built extract-worker.cjs matches the audio seam anchors", async () => {
+  const source = await extractWorkerSource();
+  const seamed = applyAudioSeam(source);
+  assert.equal(seamed.includes("afconvert"), false);
+  assert.equal(seamed.includes("ffmpeg"), false);
+  assert.match(seamed, /__audioSeam\.writeAudio/);
+  assert.match(seamed, /__audioSeam\.audioWritten/);
+  assert.match(seamed, /var audioEncoder = \(\) => __audioSeam\.aac \? \{ name: "m4a", ext: "m4a" \} : null;/);
+  assert.doesNotThrow(
+    () =>
+      new Function(
+        "require",
+        "module",
+        "exports",
+        "__dirname",
+        "__filename",
+        "process",
+        "__audioSeam",
+        seamed,
+      ),
+  );
 });
 
 test("generation output: uses provided gen, allocates via newGeneration otherwise, never writes active.json", async () => {

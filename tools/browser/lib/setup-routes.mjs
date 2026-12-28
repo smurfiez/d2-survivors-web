@@ -1,9 +1,9 @@
 // Routes and isolation headers for the desktop setup UI served by the browser
-// dev harness. The setup page lives in the repo-local desktop extract at
-// extracted/desktop/dist/setup/; COOP/COEP are required there (and on its
-// extractor worker script, which Chrome blocks under COEP without its own
-// header) for the SharedArrayBuffer extraction broker and must not leak to
-// /play or other shim scripts.
+// dev harness. The setup page is built from desktop/setupBuild.ts into
+// work/dist/setup/; COOP/COEP are required there (and on its extractor worker
+// script, which Chrome blocks under COEP without its own header) for the
+// SharedArrayBuffer extraction broker and must not leak to /play or other shim
+// scripts.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,8 +11,8 @@ import { contentType, safeJoin } from "./routes.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
-/** Repo-local setup page directory: extracted/desktop/dist/setup/. */
-export const SETUP_DIR = path.resolve(HERE, "../../../extracted/desktop/dist/setup");
+/** Source-built setup page directory: work/dist/setup/. */
+export const SETUP_DIR = path.resolve(HERE, "../../../work/dist/setup");
 
 /** Isolation headers required for SharedArrayBuffer on the setup page only. */
 export const SETUP_ISOLATION_HEADERS = Object.freeze({
@@ -67,13 +67,14 @@ export function headersFor(pathname) {
 }
 
 /**
- * Map /setup.html and /setup/* to files under extracted/desktop/dist/setup/.
+ * Map /setup.html and /setup/* to files under the source-built setup dir.
  * /setup.html and /setup/ resolve to setup/index.html; traversal, NUL,
  * backslashes and missing files return null.
  * @param {string} pathname
+ * @param {string} [setupDir]
  * @returns {{ file: string, type: string } | null}
  */
-export function resolveSetupRoute(pathname) {
+export function resolveSetupRoute(pathname, setupDir = SETUP_DIR) {
   const decoded = decodePathname(pathname);
   if (decoded === null) return null;
   if (decoded !== "/setup.html" && !decoded.startsWith("/setup/")) return null;
@@ -86,7 +87,7 @@ export function resolveSetupRoute(pathname) {
   const parts = rel.split("/");
   if (parts.some((part) => part === "" || part === "." || part === "..")) return null;
 
-  const full = safeJoin(SETUP_DIR, rel);
+  const full = safeJoin(setupDir, rel);
   if (!full) return null;
   try {
     const stat = fs.statSync(full);

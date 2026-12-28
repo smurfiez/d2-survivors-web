@@ -1,5 +1,5 @@
 // Dev-harness replay lease fixture: answers /v1/replays/* against a fixture dir.
-// Mirrors the replay manager protocol in extracted/desktop/dist/main.cjs:
+// Mirrors the replay manager protocol in desktop/replays.ts and desktop/gateway.ts:
 //   GET  /v1/replays/kit/:build      -> kit.pack bytes
 //   POST /v1/replays/lease           -> { lease, job, due } (job from job.json)
 //   POST /v1/replays/lease/:id       -> record { verdict }, answer { again: 5 }

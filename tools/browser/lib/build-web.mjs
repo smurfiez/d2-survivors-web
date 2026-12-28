@@ -1,66 +1,56 @@
-// Build the deployable static site tree (work/build/web) from the de-minified
-// game web tree plus the browser shim, setup UI, extract worker and replay kit.
+// Build the deployable static site tree (work/build/web) from the source-built
+// artifacts produced by tools/browser/lib/build-src.mjs:
+//   work/dist/web                 Vite site + game tree (landing, play, faq,
+//                                 legal, privacy, leaderboards, wiki, assets)
+//   work/dist/setup               setup screen + assets
+//   work/dist/extract-worker.cjs  browser extractor
+//   work/dist/kit                 replay kit
 //
 //   node tools/browser/lib/build-web.mjs --api-base <url> --build <id>
-//     [--input <dir>] [--output <dir>]
+//     [--input <dir>] [--output <dir>] [--no-verify-kit]
 //
-// Defaults: --input  work/deminified/web  (must come from tools/deminify)
+// Defaults: --input  work/dist/web
 //           --output work/build/web
 //
-// Transforms mirror tools/browser/serve.mjs: the play page is rewritten to boot
-// through /boot.js and gets the fork build id plus runtime config; JS assets
-// holding the stock API constant are rewritten to --api-base; the setup page is
-// served as /setup.html with /setup/* assets, relaxed CSP, runtime config, the
-// sync page link and the setup bootstrap; shim/sync.html gets the same runtime
-// config. Anchors are verified and missing anchors fail loudly. Output is
-// deterministic (clean recreate, sorted walk, no timestamps).
+// The fork's game/landing/wiki features live in TypeScript source, so no
+// minified-bundle regex patching is done here. This step only copies the
+// Vite tree and applies page-level wiring: the root /?sync= forward, play
+// boot shim + build id, runtime config on every HTML page and sync.html, setup
+// HTML rewrite/CSP/sync link/bootstrap, shim/boot/sw/import worker, extract
+// worker, replay kit and Pages _headers/_redirects. Safety assertions fail
+// loudly if the built output still contains Ko-fi references, /cdn-cgi/, a
+// relative setup.html link (document.baseURI + setup.html), or if _headers
+// lost microphone=(self).
+//
+// The replay kit is verified against kit.lock.json by default; a hash/commit
+// mismatch fails the build. --no-verify-kit opts out explicitly for local
+// verification when the lock has not been updated yet.
 import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import {
   transformPlayHtml,
-  rewriteApiBase,
   injectBuild,
-  transformGameAsset,
-  missingGamePatches,
+  injectRuntimeConfig,
+  transformSetupHtml,
   hasRelativeSetupLink,
-  transformSiteAsset,
-  replaceKofiLinks,
-  replaceKofiAssetLinks,
 } from "./transform.mjs";
-import { hardenSetupCsp } from "./csp.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = path.resolve(HERE, "../../..");
 
-export const STOCK_API = "https://api.d2survivors.lol";
-const BOOT_TAG = '<script type="module" src="/boot.js"></script>';
-const SETUP_SCRIPT_TAGS = [
-  '<script type="module" src="setup.js"></script>',
-  '<script type="module" src="/setup/setup.js"></script>',
-];
-const SETUP_BOOTSTRAP_TAG =
-  '<script type="module">import { initSetup } from "/shim/index.js?v=3"; await initSetup();</script>\n    ';
-const SETUP_SYNC_LINK =
-  '<p id="d2s-sync-link" style="margin: calc(10 * var(--u, 1px)) 0 0; font-size: calc(12 * var(--u, 1px));">' +
-  '<a href="/shim/sync.html" style="color: var(--gold, #d9b867);">Send/receive files from another device</a>' +
-  "</p>\n    ";
-
 export const DEFAULTS = Object.freeze({
-  input: path.join(REPO_ROOT, "work/deminified/web"),
+  input: path.join(REPO_ROOT, "work/dist/web"),
   output: path.join(REPO_ROOT, "work/build/web"),
   shimDir: path.join(REPO_ROOT, "tools/browser/shim"),
-  setupDir: path.join(REPO_ROOT, "extracted/desktop/dist/setup"),
-  extractWorker: path.join(REPO_ROOT, "extracted/desktop/dist/extract-worker.cjs"),
-  kitDir: path.join(REPO_ROOT, "extracted/desktop/dist/replay-kit"),
+  setupDir: path.join(REPO_ROOT, "work/dist/setup"),
+  extractWorker: path.join(REPO_ROOT, "work/dist/extract-worker.cjs"),
+  kitDir: path.join(REPO_ROOT, "work/dist/kit"),
   lockPath: path.join(REPO_ROOT, "kit.lock.json"),
   pagesDir: path.join(REPO_ROOT, "tools/browser/deploy/pages"),
-  siteDir: path.join(REPO_ROOT, "tools/browser/site"),
 });
 
-const SITE_DOCS = ["faq", "privacy", "legal"];
-const SITE_FORBIDDEN = ["/cdn-cgi/", "cloudflareinsights", "email-decode"];
 // The landing page owns "/", so legacy /?sync=<code> links are forwarded to
 // /play/ where boot.js routes them to the sync page before the setup gate.
 const ROOT_SYNC_FORWARD =
@@ -73,8 +63,6 @@ function injectRootSyncForward(html) {
   const at = head.index + head[0].length;
   return `${html.slice(0, at)}\n    ${ROOT_SYNC_FORWARD}${html.slice(at)}`;
 }
-
-const jsString = (value) => JSON.stringify(String(value ?? "")).replace(/</g, "\\u003c");
 
 function normalizeApiBase(raw) {
   const base = String(raw ?? "").trim().replace(/\/+$/, "");
@@ -97,74 +85,6 @@ function signalUrlFor(apiBase) {
   const url = new URL(apiBase);
   const proto = url.protocol === "https:" || url.protocol === "wss:" ? "wss:" : "ws:";
   return `${proto}//${url.host}/ws-signal`;
-}
-
-function runtimeConfigTag(apiBase, signalUrl, build = null, kitId = null) {
-  const buildPart = build ? ` window.__d2Build = ${jsString(build)};` : "";
-  const kitPart = kitId ? ` window.__d2KitId = ${jsString(kitId)};` : "";
-  return `<script>window.__d2ApiBase = ${jsString(apiBase)}; window.__d2SignalUrl = ${jsString(signalUrl)};${buildPart}${kitPart}</script>\n    `;
-}
-
-function injectRuntimeConfig(html, apiBase, signalUrl, build = null, kitId = null) {
-  const tag = runtimeConfigTag(apiBase, signalUrl, build, kitId);
-  let idx = html.indexOf(BOOT_TAG);
-  if (idx === -1) {
-    for (const setupTag of SETUP_SCRIPT_TAGS) {
-      const found = html.indexOf(setupTag);
-      if (found !== -1) {
-        idx = found;
-        break;
-      }
-    }
-  }
-  if (idx === -1) idx = html.indexOf("</head>");
-  if (idx === -1) {
-    throw new Error("build-web: runtime config anchor not found in HTML");
-  }
-  return html.slice(0, idx) + tag + html.slice(idx);
-}
-
-// Same placement rule as serve.mjs: inside <main> before the legal footer so
-// the setup CSS (which pins .stage to the viewport) cannot hide it.
-function injectSyncLink(html) {
-  if (html.includes('href="/shim/sync.html"')) return html;
-  for (const marker of ['<p class="legal"', "</main>", "</body>"]) {
-    const idx = html.indexOf(marker);
-    if (idx !== -1) return html.slice(0, idx) + SETUP_SYNC_LINK + html.slice(idx);
-  }
-  return html + SETUP_SYNC_LINK;
-}
-
-function transformSetupHtml(html, apiBase, signalUrl, build, kitId = null) {
-  if (!/(<meta\s+http-equiv="Content-Security-Policy"\s+content=")([^"]*)(")/i.test(html)) {
-    throw new Error("build-web: setup CSP meta tag not found - setup build changed");
-  }
-  let out = html.replace(
-    /(<(?:link|script|img)\b[^>]*?\b(?:href|src)=")(?!\/|https?:|data:|#|\?)([^"]*)(")/gi,
-    (_, pre, rel, post) => `${pre}/setup/${rel}${post}`,
-  );
-  out = out.replace(
-    /(<meta\s+http-equiv="Content-Security-Policy"\s+content=")([^"]*)(")/i,
-    (match, pre, policy, post) => `${pre}${hardenSetupCsp(policy, { apiBase })}${post}`,
-  );
-  if (!SETUP_SCRIPT_TAGS.some((tag) => out.includes(tag))) {
-    throw new Error("build-web: setup script tag not found - setup build changed");
-  }
-  out = injectRuntimeConfig(out, apiBase, signalUrl, build, kitId);
-  out = injectSyncLink(out);
-  // Install window.d2desktop before the setup bundle runs.
-  let idx = -1;
-  for (const setupTag of SETUP_SCRIPT_TAGS) {
-    const found = out.indexOf(setupTag);
-    if (found !== -1) {
-      idx = found;
-      break;
-    }
-  }
-  if (idx === -1) {
-    throw new Error("build-web: setup script tag not found - setup build changed");
-  }
-  return out.slice(0, idx) + SETUP_BOOTSTRAP_TAG + out.slice(idx);
 }
 
 function sortedEntries(dir) {
@@ -299,130 +219,52 @@ export function verifyKitLock(kitDir, lockPath) {
     drift.push("kitId (missing from lock)");
   }
   if (drift.length > 0) {
-    throw new Error(`build-web: replay kit drift against ${lockPath}: ${drift.join("; ")}`);
+    throw new Error(
+      `build-web: replay kit drift against ${lockPath}: ${drift.join("; ")} ` +
+        "(update kit.lock.json from the rebuilt kit, or pass --no-verify-kit for a non-release build)",
+    );
   }
   return lock;
-}
-
-// Copy a site directory into the output tree without overwriting game files.
-function copyTreeNoOverwrite(srcDir, destDir) {
-  fs.mkdirSync(destDir, { recursive: true });
-  for (const entry of sortedEntries(srcDir)) {
-    const src = path.join(srcDir, entry.name);
-    const dest = path.join(destDir, entry.name);
-    if (entry.isDirectory()) {
-      copyTreeNoOverwrite(src, dest);
-    } else if (entry.isFile()) {
-      if (fs.existsSync(dest)) {
-        throw new Error(`build-web: site file collides with an existing game file: ${dest}`);
-      }
-      fs.copyFileSync(src, dest);
-    } else {
-      throw new Error(`build-web: unsupported file type in site tree: ${src}`);
-    }
-  }
-}
-
-function assertCleanSiteHtml(file, html) {
-  for (const needle of SITE_FORBIDDEN) {
-    if (html.includes(needle)) {
-      throw new Error(`build-web: site page still contains ${needle} (Cloudflare leftovers): ${file}`);
-    }
-  }
-}
-
-// Compose a doc page (FAQ, privacy, legal): keep the cleaned archived page's
-// title, description, body attributes and <main>, and wrap them in the game
-// build's wiki shell (head assets, symbols, header, footer) so asset hashes
-// always match the current build.
-function composeDocPage(name, docHtml, wikiHtml) {
-  const docMain = docHtml.match(/<main\b[^>]*>[\s\S]*?<\/main>/);
-  const docBody = docHtml.match(/<body\b[^>]*>/);
-  const docTitle = docHtml.match(/<title>[\s\S]*?<\/title>/);
-  const docDesc = docHtml.match(/<meta\s+name="description"\s+content="([^"]*)"\s*\/?>/);
-  if (!docMain || !docBody || !docTitle || !docDesc) {
-    throw new Error(`build-web: site doc ${name} is missing its main, title, description or body tag`);
-  }
-  const mainIdx = wikiHtml.indexOf("<main");
-  const mainClose = wikiHtml.indexOf("</main>");
-  if (mainIdx === -1 || mainClose === -1) {
-    throw new Error("build-web: wiki shell changed - <main> not found in wiki/index.html");
-  }
-  let before = wikiHtml.slice(0, mainIdx);
-  if (!/<body\b[^>]*>/.test(before) || !/<header class="site-bar"/.test(before)) {
-    throw new Error("build-web: wiki shell changed - header or body not found in wiki/index.html");
-  }
-  before = before.replace(/<body\b[^>]*>/, () => docBody[0]);
-  before = before.replace(/<title>[\s\S]*?<\/title>/, () => docTitle[0]);
-  before = before.replace(
-    /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/,
-    () => `<meta name="description" content="${docDesc[1]}" />`,
-  );
-  before = before.replace(/\s+aria-current="page"/g, "");
-  if (name === "faq") {
-    before = before.replace(/(<a\b[^>]*\bhref="\.\.\/faq\/")/, (_match) => `${_match} aria-current="page"`);
-  }
-  return before + docMain[0] + wikiHtml.slice(mainClose + "</main>".length);
-}
-
-// Text files that may reference fingerprinted asset basenames.
-const REFERENCE_TEXT_EXTENSIONS = new Set([
-  ".js",
-  ".mjs",
-  ".cjs",
-  ".html",
-  ".htm",
-  ".css",
-  ".json",
-  ".webmanifest",
-  ".xml",
-  ".txt",
-  ".yml",
-  ".yaml",
-  ".svg",
-]);
-const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-// Build output reuses upstream-hashed asset names even when fork transforms
-// change their bytes. A custom domain (and browsers) can keep the old bytes
-// under that same URL because /assets/* is cached immutable, so give every
-// changed asset a shared content-fingerprint suffix and rewrite all references.
-function fingerprintChangedAssets(outputDir, changedFiles) {
-  const files = [...new Set(changedFiles)].filter((file) => fs.existsSync(file));
-  if (files.length === 0) return 0;
-  const relOf = (file) => path.relative(outputDir, file).split(path.sep).join("/");
-  files.sort((a, b) => (relOf(a) < relOf(b) ? -1 : relOf(a) > relOf(b) ? 1 : 0));
-  const hash = createHash("sha256");
-  for (const file of files) {
-    hash.update(relOf(file));
-    hash.update("\0");
-    hash.update(fs.readFileSync(file));
-    hash.update("\0");
-  }
-  const suffix = hash.digest("hex").slice(0, 10);
-  const mapping = new Map();
-  for (const file of files) {
-    const ext = path.extname(file);
-    const oldName = path.basename(file);
-    const newName = `${path.basename(file, ext)}.${suffix}${ext}`;
-    fs.renameSync(file, path.join(path.dirname(file), newName));
-    mapping.set(oldName, newName);
-  }
-  const names = [...mapping.keys()].sort((a, b) => b.length - a.length);
-  const pattern = new RegExp(names.map(escapeRegExp).join("|"), "g");
-  for (const file of walkFiles(outputDir)) {
-    const ext = path.extname(file).toLowerCase();
-    if (!REFERENCE_TEXT_EXTENSIONS.has(ext)) continue;
-    const text = fs.readFileSync(file, "utf8");
-    const next = text.replace(pattern, (name) => mapping.get(name) ?? name);
-    if (next !== text) fs.writeFileSync(file, next);
-  }
-  return mapping.size;
 }
 
 function resolveOption(value, fallback) {
   if (value === undefined || value === null || value === "") return fallback;
   return path.resolve(String(value));
+}
+
+const SAFE_SCAN_EXTENSIONS = new Set([".html", ".htm", ".js", ".mjs", ".cjs"]);
+const KOFI_RE = /ko-fi|kofi/i;
+const CDN_CGI = "/cdn-cgi/";
+
+/** Fail loudly on leftovers the source fork must not ship. */
+function assertOutputSafety(outputDir) {
+  for (const file of walkFiles(outputDir)) {
+    const rel = path.relative(outputDir, file).split(path.sep).join("/");
+    const ext = path.extname(file).toLowerCase();
+    if (!SAFE_SCAN_EXTENSIONS.has(ext)) continue;
+    const text = fs.readFileSync(file, "utf8");
+    if (KOFI_RE.test(text)) {
+      throw new Error(`build-web: forbidden Ko-fi reference in ${rel} - remove it from source`);
+    }
+    if (text.includes(CDN_CGI)) {
+      throw new Error(`build-web: forbidden Cloudflare path ${CDN_CGI} in ${rel}`);
+    }
+    if (hasRelativeSetupLink(text)) {
+      throw new Error(
+        `build-web: relative setup.html link (document.baseURI) remains in ${rel} - fix it in source`,
+      );
+    }
+  }
+}
+
+function assertHeaders(headersPath) {
+  requireFile(headersPath, "Pages _headers");
+  const text = fs.readFileSync(headersPath, "utf8");
+  if (!text.includes("microphone=(self)")) {
+    throw new Error(
+      "build-web: Pages _headers is missing Permissions-Policy microphone=(self) for /shim/sync.html",
+    );
+  }
 }
 
 /**
@@ -439,9 +281,8 @@ function resolveOption(value, fallback) {
  *   lockPath?: string,
  *   verifyKit?: boolean,
  *   pagesDir?: string,
- *   siteDir?: string,
  * }} [options]
- * @returns {{output: string, apiBase: string, build: string, kitId: string | null, rewrittenAssets: number, rewrittenSiteAssets: number}}
+ * @returns {{output: string, apiBase: string, build: string, kitId: string | null}}
  */
 export function buildWeb(options = {}) {
   const input = resolveOption(options.input, DEFAULTS.input);
@@ -451,16 +292,19 @@ export function buildWeb(options = {}) {
   const extractWorker = resolveOption(options.extractWorker, DEFAULTS.extractWorker);
   const kitDir = resolveOption(options.kitDir, DEFAULTS.kitDir);
   const pagesDir = resolveOption(options.pagesDir, DEFAULTS.pagesDir);
-  const siteDir = resolveOption(options.siteDir, DEFAULTS.siteDir);
 
   let inputStat;
   try {
     inputStat = fs.statSync(input);
   } catch {
-    throw new Error(`build-web: de-minified input not found: ${input} - run tools/deminify first`);
+    throw new Error(
+      `build-web: source-built web input not found: ${input} - run node tools/browser/lib/build-src.mjs first`,
+    );
   }
   if (!inputStat.isDirectory()) {
-    throw new Error(`build-web: de-minified input is not a directory: ${input} - run tools/deminify first`);
+    throw new Error(
+      `build-web: source-built web input is not a directory: ${input} - run node tools/browser/lib/build-src.mjs first`,
+    );
   }
   if (
     output === input ||
@@ -477,8 +321,7 @@ export function buildWeb(options = {}) {
 
   const playIndexSrc = path.join(input, "play/index.html");
   requireFile(playIndexSrc, "play/index.html");
-  const assetsInputDir = path.join(input, "assets");
-  requireDir(assetsInputDir, "assets directory");
+  requireDir(path.join(input, "assets"), "assets directory");
   requireDir(shimDir, "shim directory");
   requireFile(path.join(shimDir, "boot.js"), "shim/boot.js");
   requireFile(path.join(shimDir, "sw.js"), "shim/sw.js");
@@ -492,13 +335,13 @@ export function buildWeb(options = {}) {
   // exactly. Test fixtures with a custom temp kitDir can opt out implicitly when
   // they carry no co-located lock file; passing lockPath/verifyKit enforces it.
   const defaultKitDir = path.resolve(DEFAULTS.kitDir);
-  const explicitLockPath = options.lockPath !== undefined
-    && options.lockPath !== null
-    && options.lockPath !== "";
+  const explicitLockPath =
+    options.lockPath !== undefined && options.lockPath !== null && options.lockPath !== "";
   const coLocatedLock = path.join(kitDir, "kit.lock.json");
-  const shouldVerifyKit = options.verifyKit === true
-    || (options.verifyKit !== false
-      && (kitDir === defaultKitDir || explicitLockPath || fs.existsSync(coLocatedLock)));
+  const shouldVerifyKit =
+    options.verifyKit === true ||
+    (options.verifyKit !== false &&
+      (kitDir === defaultKitDir || explicitLockPath || fs.existsSync(coLocatedLock)));
   let kitId = null;
   if (shouldVerifyKit) {
     const lockPath = explicitLockPath
@@ -509,141 +352,26 @@ export function buildWeb(options = {}) {
     kitId = verifyKitLock(kitDir, lockPath).kitId;
   }
   const headersSrc = path.join(pagesDir, "_headers");
-  requireFile(headersSrc, "Pages _headers");
-  requireDir(siteDir, "site directory");
-  requireFile(path.join(siteDir, "index.html"), "site index.html");
-  requireFile(path.join(siteDir, "leaderboards/index.html"), "site leaderboards/index.html");
-  requireFile(path.join(siteDir, "patch-notes/index.html"), "site patch-notes/index.html");
-  requireDir(path.join(siteDir, "assets"), "site assets directory");
-  for (const name of SITE_DOCS) {
-    requireFile(path.join(siteDir, "docs", `${name}.html`), `site docs/${name}.html`);
-  }
+  assertHeaders(headersSrc);
 
   // Clean recreate: deterministic output with no stale files from older builds.
   fs.rmSync(output, { recursive: true, force: true });
   fs.mkdirSync(output, { recursive: true });
 
-  // 1. Copy the de-minified web tree byte-for-byte.
+  // 1. Copy the source-built Vite tree byte-for-byte.
   copyTree(input, output);
 
-  // 2. Apply anchor-checked game UI transforms to /assets/**/*.js and rewrite
-  // only files holding the stock API constant when --api-base is configured.
-  let rewrittenAssets = 0;
-  const appliedPatches = new Set();
-  const changedAssets = [];
-  const assetsOutDir = path.join(output, "assets");
-  for (const file of walkFiles(assetsOutDir)) {
-    if (!file.endsWith(".js")) continue;
-    const source = fs.readFileSync(file, "utf8");
-    const transformed = transformGameAsset(path.basename(file), source);
-    if (hasRelativeSetupLink(transformed.source)) {
-      const rel = path.relative(assetsOutDir, file).split(path.sep).join("/");
-      throw new Error(
-        `build-web: game build changed - relative setup link remains in /assets/${rel}`,
-      );
-    }
-    for (const name of transformed.applied) appliedPatches.add(name);
-    let next = transformed.source;
-    if (apiBase && source.includes(STOCK_API)) {
-      next = rewriteApiBase(next, apiBase);
-      rewrittenAssets += 1;
-    }
-    next = replaceKofiAssetLinks(path.basename(file), next);
-    if (next !== source) {
-      fs.writeFileSync(file, next);
-      changedAssets.push(file);
-    }
-  }
-  const missingPatches = missingGamePatches(appliedPatches);
-  if (missingPatches.length > 0) {
-    throw new Error(
-      `build-web: game build changed - missing game transforms: ${missingPatches.join(", ")}`,
-    );
-  }
-  if (apiBase && apiBase !== STOCK_API && rewrittenAssets === 0) {
-    throw new Error(
-      `build-web: no /assets/**/*.js contains ${STOCK_API} - game build changed; cannot apply --api-base ${apiBase}`,
-    );
-  }
-
-  // 2b. Vendored official site pages and assets: the landing page, leaderboard,
-  // patch notes, and the doc pages (FAQ, privacy, legal) composed into the
-  // game build's wiki shell. Copied after the game asset pass so the stock API
-  // rewrite never touches the site bundles (transformSiteAsset handles them).
-  const wikiIndexSrc = path.join(output, "wiki/index.html");
-  requireFile(wikiIndexSrc, "wiki/index.html (for the site doc shell)");
-  const wikiHtml = fs.readFileSync(wikiIndexSrc, "utf8");
-  const siteHtmlFiles = [];
-  const writeSiteHtml = (file, html) => {
-    assertCleanSiteHtml(file, html);
-    fs.writeFileSync(file, html);
-    siteHtmlFiles.push(file);
-  };
-  writeSiteHtml(
-    path.join(output, "index.html"),
-    injectRootSyncForward(fs.readFileSync(path.join(siteDir, "index.html"), "utf8")),
-  );
-  for (const dir of ["leaderboards", "patch-notes"]) {
-    copyTreeNoOverwrite(path.join(siteDir, dir), path.join(output, dir));
-  }
-  const copiedSiteAssets = [];
-  const siteAssetsDir = path.join(siteDir, "assets");
-  for (const file of walkFiles(siteAssetsDir)) {
-    const rel = path.relative(siteAssetsDir, file);
-    const dest = path.join(output, "assets", rel);
-    if (fs.existsSync(dest)) {
-      throw new Error(`build-web: site asset collides with a game asset: assets/${rel.split(path.sep).join("/")}`);
-    }
-    fs.mkdirSync(path.dirname(dest), { recursive: true });
-    fs.copyFileSync(file, dest);
-    copiedSiteAssets.push(dest);
-  }
-  if (fs.existsSync(path.join(siteDir, "download"))) {
-    copyTreeNoOverwrite(path.join(siteDir, "download"), path.join(output, "download"));
-  }
-  for (const name of SITE_DOCS) {
-    const docHtml = fs.readFileSync(path.join(siteDir, "docs", `${name}.html`), "utf8");
-    assertCleanSiteHtml(path.join(siteDir, "docs", `${name}.html`), docHtml);
-    fs.mkdirSync(path.join(output, name), { recursive: true });
-    writeSiteHtml(path.join(output, name, "index.html"), composeDocPage(name, docHtml, wikiHtml));
-  }
-  for (const file of [
-    path.join(output, "leaderboards/index.html"),
-    path.join(output, "patch-notes/index.html"),
-  ]) {
-    assertCleanSiteHtml(file, fs.readFileSync(file, "utf8"));
-    siteHtmlFiles.push(file);
-  }
-  for (const file of siteHtmlFiles) {
-    const html = injectRuntimeConfig(fs.readFileSync(file, "utf8"), apiBase, signalUrl, null, kitId);
-    assertCleanSiteHtml(file, html);
-    fs.writeFileSync(file, html);
-  }
-  let rewrittenSiteAssets = 0;
-  for (const file of copiedSiteAssets) {
-    if (!file.endsWith(".js")) continue;
-    const source = fs.readFileSync(file, "utf8");
-    const next = transformSiteAsset(path.basename(file), source);
-    if (next !== source) {
-      fs.writeFileSync(file, next);
-      changedAssets.push(file);
-      rewrittenSiteAssets += 1;
-    }
-  }
-  // Remove Ko-fi links from the copied game wiki shell across every HTML page
-  // (including the doc pages composed from it) and replace them with Reddit.
-  for (const file of walkFiles(output)) {
-    if (!file.endsWith(".html")) continue;
-    const html = fs.readFileSync(file, "utf8");
-    const next = replaceKofiLinks(html);
-    if (next !== html) fs.writeFileSync(file, next);
-  }
+  // 2. Root sync forward on the landing page.
+  const rootIndexPath = path.join(output, "index.html");
+  requireFile(rootIndexPath, "site index.html");
+  fs.writeFileSync(rootIndexPath, injectRootSyncForward(fs.readFileSync(rootIndexPath, "utf8")));
 
   // 3. Play page: module -> /boot.js, fork build id, runtime config.
   let playHtml = transformPlayHtml(fs.readFileSync(playIndexSrc, "utf8"));
   playHtml = injectBuild(playHtml, build);
   playHtml = injectRuntimeConfig(playHtml, apiBase, signalUrl, null, kitId);
-  fs.writeFileSync(path.join(output, "play/index.html"), playHtml);
+  const playOutPath = path.join(output, "play/index.html");
+  fs.writeFileSync(playOutPath, playHtml);
 
   // 4. Shim at /shim/** plus /boot.js and /sw.js at the root.
   copyTreeRequired(shimDir, path.join(output, "shim"), "shim directory");
@@ -653,22 +381,29 @@ export function buildWeb(options = {}) {
   fs.mkdirSync(path.join(output, "import"), { recursive: true });
   fs.copyFileSync(path.join(shimDir, "import-worker.js"), path.join(output, "import/worker.js"));
   const syncHtmlPath = path.join(output, "shim/sync.html");
-  const syncHtml = injectRuntimeConfig(fs.readFileSync(syncHtmlPath, "utf8"), apiBase, signalUrl, null, kitId);
+  const syncHtml = injectRuntimeConfig(
+    fs.readFileSync(syncHtmlPath, "utf8"),
+    apiBase,
+    signalUrl,
+    null,
+    kitId,
+  );
   fs.writeFileSync(syncHtmlPath, syncHtml);
 
   // 5. Setup UI under /setup/* and its transformed /setup.html entry page.
   copyTreeRequired(setupDir, path.join(output, "setup"), "setup directory");
-  const setupHtml = transformSetupHtml(
-    fs.readFileSync(path.join(setupDir, "index.html"), "utf8"),
+  const setupHtml = transformSetupHtml(fs.readFileSync(path.join(setupDir, "index.html"), "utf8"), {
     apiBase,
     signalUrl,
     build,
     kitId,
-  );
-  fs.writeFileSync(path.join(output, "setup.html"), setupHtml);
+  });
+  const setupOutPath = path.join(output, "setup.html");
+  fs.writeFileSync(setupOutPath, setupHtml);
   // Pages clean URLs serve /setup from setup.html and /setup/ from setup/index.html;
-  // keep both transformed so direct /setup/ visits are not the untransformed stock HTML.
-  fs.writeFileSync(path.join(output, "setup/index.html"), setupHtml);
+  // keep both transformed so direct /setup/ visits are not the untransformed HTML.
+  const setupIndexPath = path.join(output, "setup/index.html");
+  fs.writeFileSync(setupIndexPath, setupHtml);
 
   // 6. Extractor worker and replay kit.
   fs.copyFileSync(extractWorker, path.join(output, "extract-worker.cjs"));
@@ -679,15 +414,27 @@ export function buildWeb(options = {}) {
   const redirectsSrc = path.join(pagesDir, "_redirects");
   if (fs.existsSync(redirectsSrc)) fs.copyFileSync(redirectsSrc, path.join(output, "_redirects"));
 
-  // 8. Cache-bust changed assets, then deterministic build metadata.
-  const fingerprintedAssets = fingerprintChangedAssets(output, changedAssets);
+  // 8. Runtime config on every other HTML page (landing, FAQ, legal, privacy,
+  // leaderboards, wiki...) before </head>. play/setup/sync already have it.
+  const handledHtml = new Set([playOutPath, setupOutPath, setupIndexPath, syncHtmlPath]);
+  for (const file of walkFiles(output)) {
+    if (!file.endsWith(".html") || handledHtml.has(file)) continue;
+    const html = fs.readFileSync(file, "utf8");
+    if (html.includes("window.__d2ApiBase")) continue;
+    fs.writeFileSync(file, injectRuntimeConfig(html, apiBase, signalUrl, null, kitId));
+  }
+
+  // 9. Safety assertions over the final tree.
+  assertOutputSafety(output);
+
+  // 10. Deterministic build metadata.
   const buildMeta = kitId ? { apiBase, build, kitId } : { apiBase, build };
   fs.writeFileSync(
     path.join(output, "build.json"),
     `${JSON.stringify(buildMeta, null, 2)}\n`,
   );
 
-  return { output, apiBase, build, kitId, rewrittenAssets, rewrittenSiteAssets, fingerprintedAssets };
+  return { output, apiBase, build, kitId };
 }
 
 function parseArgs(argv) {
@@ -696,6 +443,10 @@ function parseArgs(argv) {
     const arg = argv[i];
     if (arg === "--help" || arg === "-h") {
       opts.help = true;
+      continue;
+    }
+    if (arg === "--no-verify-kit") {
+      opts.verifyKit = false;
       continue;
     }
     if (!["--api-base", "--build", "--input", "--output"].includes(arg)) {
@@ -715,16 +466,15 @@ function main() {
   const opts = parseArgs(process.argv.slice(2));
   if (opts.help) {
     console.log(
-      "Usage: node tools/browser/lib/build-web.mjs --api-base <url> --build <id> [--input <dir>] [--output <dir>]",
+      "Usage: node tools/browser/lib/build-web.mjs --api-base <url> --build <id> " +
+        "[--input <dir>] [--output <dir>] [--no-verify-kit]",
     );
     return;
   }
   const result = buildWeb(opts);
   console.log(
     `build-web: wrote ${path.relative(process.cwd(), result.output) || result.output} ` +
-      `(build ${result.build}, api ${result.apiBase || "same-origin"}, ` +
-      `rewrote ${result.rewrittenAssets} asset(s), ${result.rewrittenSiteAssets} site asset(s), ` +
-      `fingerprinted ${result.fingerprintedAssets} asset(s))`,
+      `(build ${result.build}, api ${result.apiBase || "same-origin"}${result.kitId ? `, kit ${result.kitId}` : ""})`,
   );
 }
 

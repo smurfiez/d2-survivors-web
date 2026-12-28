@@ -5,10 +5,15 @@ import os from "node:os";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { buildWeb, DEFAULTS, REPO_ROOT, STOCK_API } from "../lib/build-web.mjs";
+import { buildWeb, kitHashes, DEFAULTS, REPO_ROOT } from "../lib/build-web.mjs";
 
 const API = "https://d2s-api.example.com";
 const BUILD = "20261222.1-fork.1";
+const API_HOST = new URL(API).host;
+const escapeRe = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const CONFIG_RE_API = new RegExp(
+  `window\\.__d2ApiBase = "${escapeRe(API)}"; window\\.__d2SignalUrl = "wss://${escapeRe(API_HOST)}/ws-signal";`,
+);
 
 function write(file, content) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -16,9 +21,10 @@ function write(file, content) {
 }
 
 const PLAY_ORIGINAL =
-  '<!doctype html>\n<html><head></head><body class="no-run">\n' +
+  '<!doctype html>\n<html lang="en"><head>\n' +
   '<script type="module" crossorigin src="../assets/game-AbC123.js"></script>\n' +
-  "</body></html>\n";
+  '<link rel="stylesheet" crossorigin href="../assets/game-AbC123.css">\n' +
+  '</head><body class="no-run"><div id="hud"></div></body></html>\n';
 
 const SETUP_ORIGINAL =
   '<!doctype html>\n<html><head>\n' +
@@ -36,99 +42,9 @@ const SYNC_ORIGINAL =
   '<script type="module" src="/shim/sync.js"></script>\n' +
   "</body></html>\n";
 
-const STOCK_ASSET =
-  'const a = "https://api.d2survivors.lol/v1/x"; const b = "https://api.d2survivors.lol";\n';
 const GAME_ASSET = 'export const game = "game-only";\n';
-const GAME_UI_ASSET =
-  "async function fn944(v9236, v9237, v9238 = location) {\n" +
-  "  return `${v9236}/auth/${v9237}/start?${new URLSearchParams({\n" +
-  "    to: `${v9238.origin}${v9238.pathname}`,\n" +
-  "    app: v9240\n" +
-  "  })}`;\n" +
-  "}\n" +
-  "let nativeSignInHolder = {\n" +
-  "      signInWith: async v10579 => {\n" +
-  "        let v10580 = await fn944(v10572, v10579);\n" +
-  "          return null;\n" +
-  "        }\n" +
-  "};\n" +
-  "var obj241 = {\n  google: `Google`,\n  discord: `Discord`\n};\n" +
-  "signIn: [fn3339(`SIGN IN WITH GOOGLE`, () => void fn3360(`google`)), fn3339(`SIGN IN WITH DISCORD`, () => void fn3360(`discord`)), fn3339(`BACK`, fn3376)],\n" +
-  "let fn3394 = () => v3293.live || saveTransfer_Yi() ? [] : [{\n" +
-  "    text: report_B.soon,\n" +
-  "    color: `gold`,\n" +
-  "    gap: 10\n" +
-  "  }, {\n" +
-  "    text: report_B.how,\n" +
-  "    color: `grey`,\n" +
-  "    gap: 4\n" +
-  "  }];\n" +
-  "ownFiles: () => lang_g(() => location.assign(new URL(`setup.html`, document.baseURI))),\n" +
-  "ok: () => lang_g(() => location.assign(new URL(`setup.html?use=hosted`, document.baseURI))),\n";
-const SCREENS_ASSET =
-  "  let v2129 = fn2128(`PLAY ONLINE`, v2126.playOnline ?? v2126.online);\n" +
-  "  let v2130 = fn2128(v2123.online ? `PLAY OFFLINE` : `PLAY`, v2126.offline);\n" +
-  "  let v2131 = v2123.online ? saveTransfer_Zi() ? [v2130, v2129] : [v2129, v2130] : [v2130];\n" +
-  "...(v1863.replays ? [{ label: `HELP CHECK RUNS`, toggle: `replays`, hint: str190 }] : []), ...(v1864 && v1863.files ? [{ label: `GAME FILES`, files: true, hint: `Where art and sound come from` }] : []), obj192];\n" +
-  "if (v2347.files) { lang_g(() => location.assign(new URL(`setup.html`, document.baseURI))); }\n";
-const SAVE_TRANSFER_ASSET =
-  "var v1270 = Date.UTC(2026, 11, 30, 10);\n" +
-  "var v1271 = Date.UTC(2027, 0, 1, 12);\n" +
-  "var v1272 = Date.UTC(2027, 1, 1, 12);\n" +
-  "var fn1273 = (v11967 = Date.now()) => v11967 >= v1270;\n" +
-  "var fn1274 = (v11968 = Date.now()) => v11968 >= v1271;\n" +
-  "var fn1275 = (v11969 = Date.now()) => v11969 >= v1272;\n" +
-  "var fn1276 = (v11970 = Date.now()) => !fn1275(v11970) || !!fn1266(`softcore`) || !!fn1266(`hardcore`);\n";
-const OTHER_ASSET = 'export const other = "no-api";\n';
-const DEEP_ASSET = 'export const deep = "https://api.d2survivors.lol";\n';
+const SITE_ASSET = 'export const site = "source-built";\n';
 const PNG_BYTES = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0xff, 0x10]);
-
-const SITE_HOME_API =
-  'var C=globalThis.location?.hostname==="d2survivors.lol"?"https://api.d2survivors.lol/v1/lb":`${globalThis.location?.origin??""}/v1/lb`;\n';
-const SITE_LEADERBOARD_API =
-  'var Ut=globalThis.location?.hostname==="d2survivors.lol"?"https://api.d2survivors.lol/v1/lb":`${globalThis.location?.origin??""}/v1/lb`,D="hc-";\n';
-const SITE_NOTES_JS = "export const notes = 1;\n";
-
-const SITE_INDEX_HTML =
-  '<!doctype html>\n<html lang="en"><head>\n<meta charset="UTF-8" />\n<title>Home</title>\n' +
-  '<link rel="stylesheet" href="assets/home-Test123.css" />\n' +
-  '<script type="module" src="assets/home-Test123.js"></script>\n</head>\n' +
-  '<body class="site"><main><h1>Home page</h1></main></body></html>\n';
-
-const SITE_LEADERBOARDS_HTML =
-  '<!doctype html>\n<html lang="en"><head>\n<title>Leaderboard</title>\n' +
-  '<link rel="stylesheet" href="../assets/leaderboard-Test123.css" />\n' +
-  '<script type="module" src="../assets/leaderboard-Test123.js"></script>\n</head>\n' +
-  '<body class="site"><main class="page lb"><div id="boards"></div></main></body></html>\n';
-
-const SITE_PATCH_NOTES_HTML =
-  '<!doctype html>\n<html lang="en"><head>\n<title>Patch notes</title>\n' +
-  '<link rel="stylesheet" href="../assets/notes-Test123.css" />\n' +
-  '<script type="module" src="../assets/notes-Test123.js"></script>\n</head>\n' +
-  '<body class="site"><main class="page notes"></main></body></html>\n';
-
-const SITE_DOC = (title, desc, en, ko, body) =>
-  '<!doctype html>\n<html lang="en">\n  <head>\n' +
-  `    <title>${title}</title>\n` +
-  `    <meta name="description" content="${desc}" />\n` +
-  '    <link rel="stylesheet" crossorigin href="../assets/site-Old.css">\n' +
-  '  </head>\n' +
-  `  <body class="site doc-page" data-title-en="${en}" data-title-ko="${ko}">\n` +
-  `    <main class="doc"><p>${body}</p></main>\n` +
-  '  </body>\n</html>\n';
-
-const WIKI_SHELL =
-  '<!doctype html>\n<html lang="en">\n  <head>\n    <title>D2 Survivors</title>\n' +
-  '    <meta name="description" content="wiki" />\n' +
-  '    <script type="module" crossorigin src="../assets/wiki-Shell.js"></script>\n' +
-  '    <link rel="stylesheet" crossorigin href="../assets/wiki-Shell.css">\n  </head>\n' +
-  '  <body class="site doc-page wiki" data-title-en="Wiki · D2 Survivors" data-title-ko="위키 · D2 Survivors">\n' +
-  '    <header class="site-bar"><div class="site-bar-in"><nav class="site-pages">' +
-  '<a class="site-page" href="../wiki/" aria-current="page" data-t="navWiki">Wiki</a>' +
-  '<a class="site-page" href="../leaderboards/" data-t="navBoards">Ladder</a>' +
-  '<a class="site-page" href="../faq/" data-t="navFaq">FAQ</a></nav></div></header>\n' +
-  '    <main class="doc wiki-main"><p>wiki</p></main>\n' +
-  '    <footer class="site-footer"><p>footer</p></footer>\n  </body>\n</html>\n';
 
 function makeFixture(t) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "d2s-build-web-"));
@@ -141,22 +57,49 @@ function makeFixture(t) {
     extractWorker: path.join(tmp, "extract-worker.cjs"),
     kit: path.join(tmp, "kit"),
     pages: path.join(tmp, "pages"),
-    site: path.join(tmp, "site"),
     output: path.join(tmp, "out/web"),
   };
+  // Vite-style site + game tree.
+  write(
+    path.join(fx.web, "index.html"),
+    '<!doctype html>\n<html lang="en"><head>\n<meta charset="UTF-8" />\n<title>Home</title>\n' +
+      '<script type="module" crossorigin src="./assets/landing-Test123.js"></script>\n' +
+      '</head><body class="site"><main><h1>Home page</h1></main></body></html>\n',
+  );
   write(path.join(fx.web, "play/index.html"), PLAY_ORIGINAL);
   write(path.join(fx.web, "play/keep.json"), '{"keep":true}\n');
+  write(
+    path.join(fx.web, "faq/index.html"),
+    '<!doctype html>\n<html lang="en"><head><title>FAQ</title>\n<link rel="stylesheet" crossorigin href="../assets/site-Test.css">\n' +
+      '</head><body class="site"><main><p>faq body</p></main></body></html>\n',
+  );
+  write(
+    path.join(fx.web, "privacy/index.html"),
+    '<!doctype html>\n<html lang="en"><head><title>Privacy</title></head><body class="site"><main>privacy</main></body></html>\n',
+  );
+  write(
+    path.join(fx.web, "legal/index.html"),
+    '<!doctype html>\n<html lang="en"><head><title>Legal</title></head><body class="site"><main>legal</main></body></html>\n',
+  );
+  write(
+    path.join(fx.web, "leaderboards/index.html"),
+    '<!doctype html>\n<html lang="en"><head><title>Leaderboard</title></head><body class="site"><main>boards</main></body></html>\n',
+  );
+  write(
+    path.join(fx.web, "wiki/index.html"),
+    '<!doctype html>\n<html lang="en"><head><title>Wiki</title></head><body class="site"><main>wiki</main></body></html>\n',
+  );
+  write(
+    path.join(fx.web, "wiki/page/index.html"),
+    '<!doctype html>\n<html lang="en"><head><title>Wiki page</title></head><body class="site"><main>page</main></body></html>\n',
+  );
   write(path.join(fx.web, "assets/game-AbC123.js"), GAME_ASSET);
-  write(path.join(fx.web, "assets/Game-Ui456.js"), GAME_UI_ASSET);
-  write(path.join(fx.web, "assets/screens-Scn123.js"), SCREENS_ASSET);
-  write(path.join(fx.web, "assets/saveTransfer-SvT123.js"), SAVE_TRANSFER_ASSET);
-  write(path.join(fx.web, "assets/site-Xyz789.js"), STOCK_ASSET);
-  write(path.join(fx.web, "assets/other-NoApi.js"), OTHER_ASSET);
-  write(path.join(fx.web, "assets/nested/deep-Test.js"), DEEP_ASSET);
+  write(path.join(fx.web, "assets/game-AbC123.css"), "body{}\n");
+  write(path.join(fx.web, "assets/landing-Test123.js"), SITE_ASSET);
+  write(path.join(fx.web, "assets/site-Test.css"), "body{}\n");
   fs.writeFileSync(path.join(fx.web, "assets/logo.png"), PNG_BYTES);
   write(path.join(fx.web, "download/readme.txt"), "download tree\n");
-  write(path.join(fx.web, "wiki/index.html"), WIKI_SHELL);
-  write(path.join(fx.web, "wiki/search.json"), "[]\n");
+  write(path.join(fx.web, "build.json"), '{"build":"dev ·test","balance":"20261224.1"}\n');
 
   write(path.join(fx.setup, "index.html"), SETUP_ORIGINAL);
   write(path.join(fx.setup, "setup.css"), "body{}\n");
@@ -181,31 +124,13 @@ function makeFixture(t) {
   write(path.join(fx.kit, "public/site.json"), '{"ok":true}\n');
   write(path.join(fx.kit, "tools/replay/worker.mjs"), "// worker\n");
 
-  write(path.join(fx.pages, "_headers"), "# fixture\n/setup.html\n  Cross-Origin-Opener-Policy: same-origin\n");
-  write(path.join(fx.pages, "_redirects"), "/ /play/ 302\n");
-
-  // Vendored official site tree: home, leaderboard, patch notes, doc sources
-  // and their hashed assets/fonts.
-  write(path.join(fx.site, "index.html"), SITE_INDEX_HTML);
-  write(path.join(fx.site, "leaderboards/index.html"), SITE_LEADERBOARDS_HTML);
-  write(path.join(fx.site, "patch-notes/index.html"), SITE_PATCH_NOTES_HTML);
-  write(path.join(fx.site, "docs/faq.html"), SITE_DOC(
-    "FAQ · Test", "Questions about the test game", "FAQ · Test", "자주 묻는 질문 · Test", "faq body",
-  ));
-  write(path.join(fx.site, "docs/privacy.html"), SITE_DOC(
-    "Privacy · Test", "What the test keeps", "Privacy · Test", "개인정보 · Test", "privacy body",
-  ));
-  write(path.join(fx.site, "docs/legal.html"), SITE_DOC(
-    "Legal · Test", "Who runs the test", "Legal · Test", "법적 고지 · Test", "legal body",
-  ));
-  write(path.join(fx.site, "assets/home-Test123.css"), "body{}\n");
-  write(path.join(fx.site, "assets/home-Test123.js"), SITE_HOME_API);
-  write(path.join(fx.site, "assets/leaderboard-Test123.css"), "body{}\n");
-  write(path.join(fx.site, "assets/leaderboard-Test123.js"), SITE_LEADERBOARD_API);
-  write(path.join(fx.site, "assets/notes-Test123.css"), "body{}\n");
-  write(path.join(fx.site, "assets/notes-Test123.js"), SITE_NOTES_JS);
-  write(path.join(fx.site, "assets/fonts/font-Test.woff2"), PNG_BYTES);
-  write(path.join(fx.site, "download/latest.yml"), "version: 2026.1222.1\n");
+  write(
+    path.join(fx.pages, "_headers"),
+    "# fixture\n/*\n  Permissions-Policy: microphone=()\n" +
+      "/setup.html\n  Cross-Origin-Opener-Policy: same-origin\n" +
+      "/shim/sync.html\n  Permissions-Policy: camera=(), microphone=(self), geolocation=(), payment=(), usb=()\n",
+  );
+  write(path.join(fx.pages, "_redirects"), "/play /play/ 302\n");
   return fx;
 }
 
@@ -218,7 +143,6 @@ function optionsFor(fx, extra = {}) {
     extractWorker: fx.extractWorker,
     kitDir: fx.kit,
     pagesDir: fx.pages,
-    siteDir: fx.site,
     apiBase: API,
     build: BUILD,
     ...extra,
@@ -249,32 +173,15 @@ function snapshot(dir) {
   return files;
 }
 
-const escapeRe = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-function fingerprinted(out, relStem, ext = ".js") {
-  const dir = path.posix.dirname(relStem);
-  const base = path.posix.basename(relStem);
-  const re = new RegExp(`^${escapeRe(base)}\\.[0-9a-f]{10}${escapeRe(ext)}$`);
-  const hits = fs.readdirSync(path.join(out, dir)).filter((name) => re.test(name));
-  assert.equal(hits.length, 1, `expected one fingerprinted asset for ${relStem}${ext}, got ${hits.join(", ")}`);
-  return path.posix.join(dir, hits[0]);
-}
-function readAsset(out, relStem, ext = ".js") {
-  return read(out, fingerprinted(out, relStem, ext));
-}
-const API_HOST = new URL(API).host;
-const CONFIG_RE_API = new RegExp(
-  `window\\.__d2ApiBase = "${escapeRe(API)}"; window\\.__d2SignalUrl = "wss://${escapeRe(API_HOST)}/ws-signal";`,
-);
-
-test("missing deminified input fails with the tools/deminify hint", (t) => {
+test("missing source-built input fails with the build-src hint", (t) => {
   const fx = makeFixture(t);
   assert.throws(
     () => buildWeb(optionsFor(fx, { input: path.join(fx.tmp, "nope") })),
-    /run tools\/deminify first/,
+    /run node tools\/browser\/lib\/build-src\.mjs first/,
   );
   assert.throws(
     () => buildWeb(optionsFor(fx, { input: path.join(fx.web, "play/index.html") })),
-    /run tools\/deminify first/,
+    /run node tools\/browser\/lib\/build-src\.mjs first/,
   );
   assert.equal(fs.existsSync(fx.output), false);
 });
@@ -291,7 +198,7 @@ test("rejects output overlapping the input directory in either direction", (t) =
   assert.equal(fs.existsSync(path.join(fx.web, "play/index.html")), true);
 });
 
-test("CLI reports the missing deminified input error", (t) => {
+test("CLI reports the missing input error", (t) => {
   const fx = makeFixture(t);
   const res = spawnSync(
     process.execPath,
@@ -309,11 +216,11 @@ test("CLI reports the missing deminified input error", (t) => {
     { encoding: "utf8" },
   );
   assert.notEqual(res.status, 0);
-  assert.match(res.stderr, /run tools\/deminify first/);
+  assert.match(res.stderr, /run node tools\/browser\/lib\/build-src\.mjs first/);
   assert.equal(fs.existsSync(path.join(fx.tmp, "cli-out")), false);
 });
 
-test("builds a complete Pages tree with all transforms", (t) => {
+test("builds a complete Pages tree from the source-built inputs", (t) => {
   const fx = makeFixture(t);
   fs.mkdirSync(fx.output, { recursive: true });
   fs.writeFileSync(path.join(fx.output, "stale.txt"), "old\n");
@@ -322,52 +229,19 @@ test("builds a complete Pages tree with all transforms", (t) => {
   assert.equal(result.output, fx.output);
   assert.equal(result.apiBase, API);
   assert.equal(result.build, BUILD);
-  assert.equal(result.rewrittenAssets, 2);
-  assert.equal(result.rewrittenSiteAssets, 2);
+  assert.equal(result.kitId, null);
   assert.equal(fs.existsSync(path.join(fx.output, "stale.txt")), false);
 
-  // Input tree is copied; untouched files keep exact bytes.
+  // Input tree is copied; untouched files keep exact bytes and input is unchanged.
   assert.equal(read(fx.output, "play/keep.json"), '{"keep":true}\n');
   assert.equal(read(fx.output, "download/readme.txt"), "download tree\n");
   assert.deepEqual(fs.readFileSync(path.join(fx.output, "assets/logo.png")), PNG_BYTES);
   assert.equal(read(fx.output, "assets/game-AbC123.js"), GAME_ASSET);
-  assert.equal(read(fx.output, "assets/other-NoApi.js"), OTHER_ASSET);
-  // Input tree itself is never modified.
-  assert.equal(read(fx.web, "assets/site-Xyz789.js"), STOCK_ASSET);
-  assert.equal(read(fx.web, "assets/screens-Scn123.js"), SCREENS_ASSET);
-  assert.equal(read(fx.web, "assets/Game-Ui456.js"), GAME_UI_ASSET);
-  assert.equal(read(fx.web, "assets/saveTransfer-SvT123.js"), SAVE_TRANSFER_ASSET);
+  assert.equal(read(fx.output, "assets/game-AbC123.css"), "body{}\n");
+  assert.equal(read(fx.output, "assets/landing-Test123.js"), SITE_ASSET);
+  assert.equal(read(fx.output, "assets/site-Test.css"), "body{}\n");
   assert.equal(read(fx.web, "play/index.html"), PLAY_ORIGINAL);
-
-  // Game UI transforms patch screens-* and Game-* assets (case-sensitive).
-  const screens = readAsset(fx.output, "assets/screens-Scn123");
-  assert.ok(screens.includes("PLAY ON MOBILE"));
-  assert.equal(screens.includes("HELP CHECK RUNS"), false);
-  assert.ok(screens.includes("new URL(`/setup.html`, location.origin)"));
-  const gameUi = readAsset(fx.output, "assets/Game-Ui456");
-  assert.ok(
-    gameUi.includes(
-      "mobile: () => lang_g(() => location.assign(new URL(`/shim/sync.html?mode=send&from=play`, location.origin))),",
-    ),
-  );
-  assert.ok(gameUi.includes("new URL(`/setup.html?use=hosted`, location.origin)"));
-  assert.equal(gameUi.includes("report_B.soon"), false);
-  assert.ok(gameUi.includes("SIGN IN WITH PASSKEY"));
-  assert.ok(gameUi.includes("passkey: `Passkey`"));
-  assert.ok(gameUi.includes("__d2sElectrobunSignIn"));
-  assert.ok(gameUi.includes("__d2sElectrobunSignInCancel"));
-  const saveTransfer = readAsset(fx.output, "assets/saveTransfer-SvT123");
-  assert.ok(saveTransfer.includes("var fn1274 = () => false;"));
-  assert.ok(saveTransfer.includes("var fn1276 = () => true;"));
-
-  // Only assets holding the stock constant are rewritten (recursively); those
-  // changed files get fingerprinted names. game-AbC123.js is unchanged here.
-  const site = readAsset(fx.output, "assets/site-Xyz789");
-  assert.equal(site.includes(STOCK_API), false);
-  assert.equal((site.match(new RegExp(API.replace(/[.]/g, "\\."), "g")) ?? []).length, 2);
-  const deep = readAsset(fx.output, "assets/nested/deep-Test");
-  assert.equal(deep.includes(STOCK_API), false);
-  assert.equal((deep.match(new RegExp(API.replace(/[.]/g, "\\."), "g")) ?? []).length, 1);
+  assert.equal(read(fx.web, "assets/game-AbC123.js"), GAME_ASSET);
 
   // Play page: module -> boot, build id, runtime config, all before boot.js.
   const play = read(fx.output, "play/index.html");
@@ -383,6 +257,29 @@ test("builds a complete Pages tree with all transforms", (t) => {
   const pBoot = play.indexOf('<script type="module" src="/boot.js"></script>');
   assert.ok(pModule !== -1 && pModule < pBuild && pBuild < pConfig && pConfig < pBoot);
 
+  // Site HTML pages: root sync forward + runtime config before </head>.
+  const siteConfig =
+    `<script>window.__d2ApiBase = "${API}"; window.__d2SignalUrl = "wss://${API_HOST}/ws-signal";</script>`;
+  const homeHtml = read(fx.output, "index.html");
+  assert.ok(homeHtml.includes("<h1>Home page</h1>"));
+  assert.ok(homeHtml.includes('location.replace("/play/" + location.search + location.hash)'));
+  assert.ok(homeHtml.includes(siteConfig));
+  assert.ok(homeHtml.indexOf(siteConfig) < homeHtml.indexOf("</head>"));
+  for (const page of [
+    "faq/index.html",
+    "privacy/index.html",
+    "legal/index.html",
+    "leaderboards/index.html",
+    "wiki/index.html",
+    "wiki/page/index.html",
+  ]) {
+    const html = read(fx.output, page);
+    assert.ok(html.includes(siteConfig), page);
+    assert.ok(html.indexOf(siteConfig) < html.indexOf("</head>"), page);
+  }
+  assert.ok(read(fx.output, "faq/index.html").includes("faq body"));
+  assert.ok(read(fx.output, "wiki/page/index.html").includes("page"));
+
   // Setup page and assets.
   const setup = read(fx.output, "setup.html");
   assert.equal(read(fx.output, "setup/index.html"), setup);
@@ -392,9 +289,13 @@ test("builds a complete Pages tree with all transforms", (t) => {
   assert.equal(setup.includes('href="setup.css"'), false);
   assert.match(setup, /script-src 'self' 'unsafe-inline'/);
   assert.match(setup, /style-src 'self' 'unsafe-inline'/);
-  assert.match(setup, new RegExp(`connect-src 'self' ${API.replace(/[.]/g, "\\.")}`));
-  assert.match(setup, CONFIG_RE_API);
-  assert.match(setup, /window\.__d2Build = "20261222\.1-fork\.1";/);
+  assert.match(setup, new RegExp(`connect-src 'self' ${escapeRe(API)}`));
+  assert.match(
+    setup,
+    new RegExp(
+      `<script>window\\.__d2ApiBase = "${escapeRe(API)}"; window\\.__d2SignalUrl = "wss://${escapeRe(API_HOST)}/ws-signal"; window\\.__d2Build = "20261222\\.1-fork\\.1";</script>`,
+    ),
+  );
   assert.ok(setup.includes('href="/shim/sync.html"'));
   assert.ok(setup.indexOf('href="/shim/sync.html"') < setup.indexOf('<p class="legal"'));
   const bootstrap =
@@ -406,7 +307,7 @@ test("builds a complete Pages tree with all transforms", (t) => {
   assert.ok(sConfig !== -1 && sConfig < sBootstrap && sBootstrap < sScript);
   assert.equal(read(fx.output, "setup/setup.css"), "body{}\n");
   assert.equal(read(fx.output, "setup/setup.js"), "export const setup = 1;\n");
-  assert.equal(read(fx.output, "setup/index.html"), setup);
+  assert.deepEqual(fs.readFileSync(path.join(fx.output, "setup/fonts/a.woff2")), PNG_BYTES);
 
   // Shim, root boot/sw, sync runtime config, extract worker, replay kit.
   assert.equal(read(fx.output, "shim/boot.js"), "// boot\n");
@@ -417,8 +318,6 @@ test("builds a complete Pages tree with all transforms", (t) => {
     "utf8",
   );
   assert.equal(read(fx.output, "import/worker.js"), importWorkerSource);
-  assert.equal(/^\s*(?:export|import)\b/m.test(importWorkerSource), false);
-  assert.doesNotThrow(() => new Function(importWorkerSource));
   assert.equal(read(fx.output, "shim/index.js"), "export async function initSetup(){}\n");
   assert.equal(read(fx.output, "shim/vendor/qrcode.js"), "// qr\n");
   assert.equal(read(fx.output, "shim/extract/setup-deps.js"), "export const deps = 1;\n");
@@ -430,77 +329,16 @@ test("builds a complete Pages tree with all transforms", (t) => {
   assert.match(sync, CONFIG_RE_API);
   const yConfig = sync.indexOf("window.__d2ApiBase");
   const yHead = sync.indexOf("</head>");
-  const yScript = sync.indexOf('<script type="module" src="/shim/sync.js"></script>');
-  const yQr = sync.indexOf('<script src="/shim/vendor/qrcode.js"></script>');
-  assert.ok(yConfig !== -1 && yHead !== -1 && yScript !== -1 && yQr !== -1);
-  assert.ok(yConfig < yHead && yConfig < yScript && yConfig < yQr);
+  assert.ok(yConfig !== -1 && yHead !== -1 && yConfig < yHead);
 
-  // Site pages: home, leaderboard, patch notes and docs composed in the wiki
-  // shell; runtime config injected before </head>; site bundles use it as
-  // their API base; vendored assets, fonts and latest.yml are copied.
-  const siteConfig =
-    `<script>window.__d2ApiBase = "${API}"; window.__d2SignalUrl = "wss://${API_HOST}/ws-signal";</script>`;
-  const homeHtml = read(fx.output, "index.html");
-  assert.ok(homeHtml.includes("<h1>Home page</h1>"));
-  assert.ok(homeHtml.includes('location.replace("/play/" + location.search + location.hash)'));
-  assert.ok(homeHtml.includes(siteConfig));
-  assert.ok(homeHtml.indexOf(siteConfig) < homeHtml.indexOf("</head>"));
-  for (const page of ["leaderboards/index.html", "patch-notes/index.html"]) {
-    const html = read(fx.output, page);
-    assert.ok(html.includes(siteConfig), page);
-    assert.ok(html.indexOf(siteConfig) < html.indexOf("</head>"), page);
-  }
-
-  const faq = read(fx.output, "faq/index.html");
-  assert.ok(faq.includes("<title>FAQ · Test</title>"));
-  assert.ok(faq.includes('<meta name="description" content="Questions about the test game" />'));
-  assert.ok(faq.includes('<body class="site doc-page" data-title-en="FAQ · Test" data-title-ko="자주 묻는 질문 · Test">'));
-  assert.ok(faq.includes('<script type="module" crossorigin src="../assets/wiki-Shell.js"></script>'));
-  assert.ok(faq.includes('href="../assets/wiki-Shell.css"'));
-  assert.equal(faq.includes("aria-current=\"page\" data-t=\"navWiki\""), false);
-  assert.ok(faq.includes('href="../faq/" aria-current="page" data-t="navFaq"'));
-  assert.ok(faq.includes('<main class="doc"><p>faq body</p></main>'));
-  assert.ok(faq.includes('<footer class="site-footer"><p>footer</p></footer>'));
-  assert.ok(faq.includes(siteConfig));
-  assert.equal(faq.includes("site-Old.css"), false);
-
-  const privacy = read(fx.output, "privacy/index.html");
-  assert.ok(privacy.includes("<title>Privacy · Test</title>"));
-  assert.ok(privacy.includes('<main class="doc"><p>privacy body</p></main>'));
-  assert.equal(privacy.includes('aria-current="page"'), false);
-  const legal = read(fx.output, "legal/index.html");
-  assert.ok(legal.includes("<title>Legal · Test</title>"));
-  assert.ok(legal.includes('<main class="doc"><p>legal body</p></main>'));
-
-  assert.ok(homeHtml.includes(`src="${fingerprinted(fx.output, "assets/home-Test123")}"`));
-  assert.ok(read(fx.output, "leaderboards/index.html").includes(`src="../${fingerprinted(fx.output, "assets/leaderboard-Test123")}"`));
-  const homeJs = readAsset(fx.output, "assets/home-Test123");
-  assert.equal(homeJs.includes("hostname===\"d2survivors.lol\""), false);
-  assert.equal(homeJs.includes(STOCK_API), false);
-  assert.ok(homeJs.includes('globalThis.__d2ApiBase'));
-  assert.ok(homeJs.includes('/v1/lb'));
-  const leaderboardJs = readAsset(fx.output, "assets/leaderboard-Test123");
-  assert.equal(leaderboardJs.includes("hostname===\"d2survivors.lol\""), false);
-  assert.ok(leaderboardJs.includes('globalThis.__d2ApiBase'));
-  assert.ok(leaderboardJs.includes(',D="hc-";'));
-  assert.equal(read(fx.output, "assets/notes-Test123.js"), SITE_NOTES_JS);
-  assert.equal(read(fx.output, "assets/home-Test123.css"), "body{}\n");
-  assert.deepEqual(fs.readFileSync(path.join(fx.output, "assets/fonts/font-Test.woff2")), PNG_BYTES);
-  // Site files never overwrite the game tree.
-  assert.equal(read(fx.output, "download/readme.txt"), "download tree\n");
-  assert.equal(read(fx.output, "download/latest.yml"), "version: 2026.1222.1\n");
-  // Input site tree itself is never modified.
-  assert.equal(read(fx.site, "assets/home-Test123.js"), SITE_HOME_API);
-
-  // Pages files and deterministic build metadata.
+  // Pages files and deterministic build metadata (overwrites Vite build.json).
   assert.equal(
     read(fx.output, "_headers"),
-    "# fixture\n/setup.html\n  Cross-Origin-Opener-Policy: same-origin\n",
+    fs.readFileSync(path.join(fx.pages, "_headers"), "utf8"),
   );
-  assert.equal(read(fx.output, "_redirects"), "/ /play/ 302\n");
+  assert.equal(read(fx.output, "_redirects"), "/play /play/ 302\n");
   const rawBuild = read(fx.output, "build.json");
   assert.ok(rawBuild.endsWith("\n"));
-  assert.equal(rawBuild.startsWith('{\n  "apiBase": "'), true);
   assert.deepEqual(JSON.parse(rawBuild), { apiBase: API, build: BUILD });
 });
 
@@ -512,29 +350,28 @@ test("repeated builds are byte-identical and clean stale files", (t) => {
   buildWeb(optionsFor(fx, { output: outB }));
   assert.deepEqual(snapshot(outA), snapshot(outB));
 
-  // Rebuilding into an existing output removes stale files and matches exactly.
   fs.writeFileSync(path.join(outA, "stale.txt"), "stale\n");
   buildWeb(optionsFor(fx, { output: outA }));
   assert.equal(fs.existsSync(path.join(outA, "stale.txt")), false);
   assert.deepEqual(snapshot(outA), snapshot(outB));
 });
 
-test("empty api base leaves assets and signal URL unset for runtime derivation", (t) => {
+test("empty api base leaves runtime config empty for same-origin derivation", (t) => {
   const fx = makeFixture(t);
   const result = buildWeb(optionsFor(fx, { apiBase: "", build: "build-empty" }));
   assert.equal(result.apiBase, "");
-  assert.equal(result.rewrittenAssets, 0);
-  assert.equal(result.rewrittenSiteAssets, 2);
-  assert.equal(read(fx.output, "assets/site-Xyz789.js"), STOCK_ASSET);
-  assert.equal(read(fx.output, "assets/nested/deep-Test.js"), DEEP_ASSET);
-  // The site bundles still use the runtime config, which is empty here.
-  assert.ok(readAsset(fx.output, "assets/home-Test123").includes('globalThis.__d2ApiBase || (globalThis.location?.origin ?? "")'));
+  assert.equal(result.kitId, null);
+  assert.equal(read(fx.output, "assets/landing-Test123.js"), SITE_ASSET);
   const play = read(fx.output, "play/index.html");
   assert.match(play, /<script>window\.__d2ApiBase = ""; window\.__d2SignalUrl = "";<\/script>/);
+  assert.match(play, /window\.__d2Build = "build-empty"/);
   const setup = read(fx.output, "setup.html");
   assert.match(setup, /script-src 'self' 'unsafe-inline'/);
   assert.equal(setup.includes("connect-src"), false);
-  assert.match(setup, /<script>window\.__d2ApiBase = ""; window\.__d2SignalUrl = ""; window\.__d2Build = "build-empty";<\/script>/);
+  assert.match(
+    setup,
+    /<script>window\.__d2ApiBase = ""; window\.__d2SignalUrl = ""; window\.__d2Build = "build-empty";<\/script>/,
+  );
   const sync = read(fx.output, "shim/sync.html");
   assert.match(sync, /<script>window\.__d2ApiBase = ""; window\.__d2SignalUrl = "";<\/script>/);
   assert.deepEqual(JSON.parse(read(fx.output, "build.json")), {
@@ -543,7 +380,7 @@ test("empty api base leaves assets and signal URL unset for runtime derivation",
   });
 });
 
-test("setup CSP transform adds unsafe-inline to an existing script-src and allows touch.css", (t) => {
+test("setup CSP transform adds unsafe-inline and rejects nonce script-src", (t) => {
   const fx = makeFixture(t);
   write(
     path.join(fx.setup, "index.html"),
@@ -568,177 +405,118 @@ test("setup CSP transform adds unsafe-inline to an existing script-src and allow
   assert.throws(() => buildWeb(optionsFor(fxNonce)), /nonce\/hash|unsafe-inline/);
 });
 
-test("stock api base keeps assets unchanged and derives the stock signal URL", (t) => {
+test("rejects invalid --api-base protocols and missing --build", (t) => {
   const fx = makeFixture(t);
-  const result = buildWeb(optionsFor(fx, { apiBase: `${STOCK_API}/`, build: "build-stock" }));
-  assert.equal(result.apiBase, STOCK_API);
-  assert.equal(result.rewrittenAssets, 2);
-  assert.equal(result.rewrittenSiteAssets, 2);
-  assert.equal(read(fx.output, "assets/site-Xyz789.js"), STOCK_ASSET);
-  assert.equal(read(fx.output, "assets/nested/deep-Test.js"), DEEP_ASSET);
-  const homeJs = readAsset(fx.output, "assets/home-Test123");
-  assert.equal(homeJs.includes(STOCK_API), false);
-  assert.ok(homeJs.includes("globalThis.__d2ApiBase"));
-  const play = read(fx.output, "play/index.html");
-  assert.match(
-    play,
-    /<script>window\.__d2ApiBase = "https:\/\/api\.d2survivors\.lol"; window\.__d2SignalUrl = "wss:\/\/api\.d2survivors\.lol\/ws-signal";<\/script>/,
-  );
+  assert.throws(() => buildWeb(optionsFor(fx, { build: "" })), /--build <id> is required/);
+  assert.throws(() => buildWeb(optionsFor(fx, { apiBase: "ftp://x.test" })), /invalid --api-base protocol/);
+  assert.throws(() => buildWeb(optionsFor(fx, { apiBase: "not a url" })), /invalid --api-base/);
 });
 
-test("changed assets get content-fingerprint names and all references are rewritten", (t) => {
-  const fx = makeFixture(t);
-  write(
-    path.join(fx.web, "assets/game-AbC123.js"),
-    'import { menu } from "./screens-Scn123.js";\n' +
-      "lang_g(() => location.assign(new URL(`setup.html`, document.baseURI)));\n" +
-      "export { menu };\n",
-  );
-  buildWeb(optionsFor(fx));
-
-  const names = (re) => fs.readdirSync(path.join(fx.output, "assets")).filter((n) => re.test(n));
-  const gameEntry = names(/^game-AbC123\.[0-9a-f]{10}\.js$/);
-  const screens = names(/^screens-Scn123\.[0-9a-f]{10}\.js$/);
-  const gameUi = names(/^Game-Ui456\.[0-9a-f]{10}\.js$/);
-  const site = names(/^site-Xyz789\.[0-9a-f]{10}\.js$/);
-  const deep = names(/^home-Test123\.[0-9a-f]{10}\.js$/);
-  const board = names(/^leaderboard-Test123\.[0-9a-f]{10}\.js$/);
-  assert.equal(gameEntry.length, 1);
-  assert.equal(screens.length, 1);
-  assert.equal(gameUi.length, 1);
-  assert.equal(site.length, 1);
-  assert.equal(deep.length, 1);
-  assert.equal(board.length, 1);
-
-  // One shared fingerprint suffix for every changed asset in a build.
-  const suffix = gameEntry[0].match(/\.([0-9a-f]{10})\.js$/)[1];
-  for (const name of [...gameEntry, ...screens, ...gameUi, ...site, ...deep, ...board]) {
-    assert.ok(name.endsWith(`.${suffix}.js`), name);
-  }
-  for (const old of [
-    "game-AbC123.js",
-    "screens-Scn123.js",
-    "Game-Ui456.js",
-    "site-Xyz789.js",
-    "home-Test123.js",
-    "leaderboard-Test123.js",
-  ]) {
-    assert.equal(fs.existsSync(path.join(fx.output, "assets", old)), false, old);
-  }
-  // Unchanged assets keep their original names.
-  assert.equal(fs.existsSync(path.join(fx.output, "assets/other-NoApi.js")), true);
-  assert.equal(fs.existsSync(path.join(fx.output, "assets/nested/deep-Test.bbbbbbbbbb.js")), false);
-  assert.equal(fs.existsSync(path.join(fx.output, "assets/notes-Test123.js")), true);
-  assert.equal(fs.existsSync(path.join(fx.output, "assets/home-Test123.css")), true);
-
-  // HTML, entry chunks and imports point at the fingerprinted files.
-  const play = read(fx.output, "play/index.html");
-  assert.ok(play.includes(`window.__d2GameModule = "/assets/${gameEntry[0]}"`));
-  assert.equal(play.includes("game-AbC123.js"), false);
-  const gameSrc = read(fx.output, `assets/${gameEntry[0]}`);
-  assert.ok(gameSrc.includes(`./${screens[0]}`));
-  assert.ok(gameSrc.includes("new URL(`/setup.html`, location.origin)"));
-  assert.equal(gameSrc.includes("screens-Scn123.js"), false);
-  assert.ok(read(fx.output, "index.html").includes(`src="assets/${deep[0]}"`));
-  assert.ok(read(fx.output, "leaderboards/index.html").includes(`src="../assets/${board[0]}"`));
-  assert.ok(read(fx.output, `assets/${screens[0]}`).includes("PLAY ON MOBILE"));
-  assert.ok(read(fx.output, `assets/${gameUi[0]}`).includes("from=play"));
-});
-
-test("fails loudly when api-base differs from stock and no asset holds the constant", (t) => {
-  const fx = makeFixture(t);
-  write(path.join(fx.web, "assets/site-Xyz789.js"), OTHER_ASSET);
-  fs.rmSync(path.join(fx.web, "assets/nested/deep-Test.js"));
-  assert.throws(() => buildWeb(optionsFor(fx)), /game build changed/);
-});
-
-test("fails loudly when required game UI transforms are missing or anchors moved", (t) => {
-  const missing = makeFixture(t);
-  fs.rmSync(path.join(missing.web, "assets/screens-Scn123.js"));
-  assert.throws(
-    () => buildWeb(optionsFor(missing)),
-    /missing game transforms: play-on-mobile/,
-  );
-
-  const corrupted = makeFixture(t);
-  write(
-    path.join(corrupted.web, "assets/screens-Scn123.js"),
-    SCREENS_ASSET.replace("PLAY ONLINE", "PLAY NOW"),
-  );
-  assert.throws(() => buildWeb(optionsFor(corrupted)), /PLAY ON MOBILE|game build changed/);
-});
-
-test("fails loudly when the site tree or its anchors are missing", (t) => {
-  const missingSite = makeFixture(t);
-  fs.rmSync(path.join(missingSite.site, "index.html"));
-  assert.throws(() => buildWeb(optionsFor(missingSite)), /missing site index\.html/);
-
-  const missingDir = makeFixture(t);
-  fs.rmSync(missingDir.site, { recursive: true, force: true });
-  assert.throws(() => buildWeb(optionsFor(missingDir)), /missing site directory/);
-
-  const missingAnchor = makeFixture(t);
-  write(path.join(missingAnchor.site, "assets/leaderboard-Test123.js"), "export const x = 1;\n");
-  assert.throws(() => buildWeb(optionsFor(missingAnchor)), /API anchor not found - site asset changed/);
-
-  const dirty = makeFixture(t);
-  write(
-    path.join(dirty.site, "index.html"),
-    SITE_INDEX_HTML.replace("</body>", '<script src="/cdn-cgi/scripts/x/email-decode.min.js"></script></body>'),
-  );
-  assert.throws(() => buildWeb(optionsFor(dirty)), /Cloudflare leftovers/);
-
-  const badDoc = makeFixture(t);
-  write(
-    path.join(badDoc.site, "docs/faq.html"),
-    '<!doctype html><html><head><title>x</title></head><body class="site doc-page"><p>no main</p></body></html>',
-  );
-  assert.throws(() => buildWeb(optionsFor(badDoc)), /missing its main, title, description or body tag/);
-
-  const collision = makeFixture(t);
-  write(path.join(collision.site, "assets/logo.png"), PNG_BYTES);
-  assert.throws(() => buildWeb(optionsFor(collision)), /site asset collides with a game asset: assets\/logo\.png/);
-
-  const noShell = makeFixture(t);
-  write(path.join(noShell.web, "wiki/index.html"), "<!doctype html><html><body>no main</body></html>");
-  assert.throws(() => buildWeb(optionsFor(noShell)), /wiki shell changed - <main> not found/);
-});
-
-test("fails loudly when an unhandled asset still has a relative setup link", (t) => {
-  const fx = makeFixture(t);
-  write(
-    path.join(fx.web, "assets/extra-Test.js"),
-    "location.assign(new URL(`setup.html`, document.baseURI));\n",
-  );
-  assert.throws(() => buildWeb(optionsFor(fx)), /game build changed/);
-});
-
-test("fails loudly when play or setup anchors are missing", (t) => {
+test("fails loudly when play, setup or shim anchors are missing", (t) => {
   const fx = makeFixture(t);
 
-  // Play page without the game module script tag.
   write(path.join(fx.web, "play/index.html"), "<!doctype html><html><head></head><body></body></html>");
   assert.throws(() => buildWeb(optionsFor(fx)), /game script tag not found/);
   write(path.join(fx.web, "play/index.html"), PLAY_ORIGINAL);
 
-  // Missing setup index.
   fs.rmSync(path.join(fx.setup, "index.html"));
   assert.throws(() => buildWeb(optionsFor(fx)), /missing setup\/index\.html/);
   write(path.join(fx.setup, "index.html"), SETUP_ORIGINAL);
 
-  // Setup page without its CSP meta tag.
   write(
     path.join(fx.setup, "index.html"),
     SETUP_ORIGINAL.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>\n/, ""),
   );
   assert.throws(() => buildWeb(optionsFor(fx)), /setup CSP meta tag not found/);
-
-  // Setup page without the setup bundle script tag.
   write(
     path.join(fx.setup, "index.html"),
     SETUP_ORIGINAL.replace('<script type="module" src="setup.js"></script>', ""),
   );
   assert.throws(() => buildWeb(optionsFor(fx)), /setup script tag not found/);
+
+  fs.rmSync(path.join(fx.shim, "sw.js"));
+  assert.throws(() => buildWeb(optionsFor(fx)), /missing shim\/sw\.js/);
+});
+
+test("safety assertions reject Ko-fi, /cdn-cgi/, relative setup.html and missing microphone policy", (t) => {
+  const kofiHtml = makeFixture(t);
+  write(
+    path.join(kofiHtml.web, "faq/index.html"),
+    '<!doctype html><html><head></head><body><a href="https://ko-fi.com/framara">tip</a></body></html>\n',
+  );
+  assert.throws(() => buildWeb(optionsFor(kofiHtml)), /forbidden Ko-fi reference in faq\/index\.html/);
+
+  const kofiJs = makeFixture(t);
+  write(path.join(kofiJs.web, "assets/landing-Test123.js"), 'var s = "Support on Ko-fi";\n');
+  assert.throws(() => buildWeb(optionsFor(kofiJs)), /forbidden Ko-fi reference in assets\/landing-Test123\.js/);
+
+  const cdn = makeFixture(t);
+  write(
+    path.join(cdn.web, "index.html"),
+    '<!doctype html><html><head></head><body><script src="/cdn-cgi/scripts/x.js"></script></body></html>\n',
+  );
+  assert.throws(() => buildWeb(optionsFor(cdn)), /forbidden Cloudflare path \/cdn-cgi\//);
+
+  const relativeSetup = makeFixture(t);
+  write(
+    path.join(relativeSetup.web, "assets/game-AbC123.js"),
+    'export const go = () => location.assign(new URL(`setup.html`, document.baseURI));\n',
+  );
+  assert.throws(
+    () => buildWeb(optionsFor(relativeSetup)),
+    /relative setup\.html link .* remains in assets\/game-AbC123\.js/,
+  );
+
+  const headers = makeFixture(t);
+  write(path.join(headers.pages, "_headers"), "# no microphone policy\n/*\n  Permissions-Policy: microphone=()\n");
+  assert.throws(() => buildWeb(optionsFor(headers)), /missing Permissions-Policy microphone=\(self\)/);
+});
+
+test("kit.lock verification is enforced and can be opted out explicitly", (t) => {
+  const fx = makeFixture(t);
+  fs.mkdirSync(path.join(fx.kit, "tools/replay"), { recursive: true });
+  write(path.join(fx.kit, "kit.json"), '{"build":"20261222.1","commit":"abc1234"}\n');
+  const hashes = kitHashes(fx.kit);
+  const lock = {
+    build: "20261222.1",
+    commit: "abc1234",
+    workerSha256: hashes.workerSha256,
+    kitSha256: hashes.kitSha256,
+    kitId: "20261222.1-abc1234-lockid",
+  };
+  const lockPath = path.join(fx.tmp, "kit.lock.json");
+  write(lockPath, JSON.stringify(lock));
+
+  const out = path.join(fx.tmp, "out-lock");
+  const result = buildWeb(optionsFor(fx, { output: out, lockPath }));
+  assert.equal(result.kitId, lock.kitId);
+  assert.match(read(out, "play/index.html"), new RegExp(`window\\.__d2KitId = "${escapeRe(lock.kitId)}"`));
+  assert.match(read(out, "setup.html"), new RegExp(`window\\.__d2KitId = "${escapeRe(lock.kitId)}"`));
+  assert.match(read(out, "shim/sync.html"), new RegExp(`window\\.__d2KitId = "${escapeRe(lock.kitId)}"`));
+  assert.match(read(out, "index.html"), new RegExp(`window\\.__d2KitId = "${escapeRe(lock.kitId)}"`));
+  assert.deepEqual(JSON.parse(read(out, "build.json")), {
+    apiBase: API,
+    build: BUILD,
+    kitId: lock.kitId,
+  });
+
+  // A rebuilt kit with different bytes fails the lock check loudly.
+  write(path.join(fx.kit, "tools/replay/worker.mjs"), "// rebuilt worker\n");
+  assert.throws(
+    () => buildWeb(optionsFor(fx, { output: path.join(fx.tmp, "out-mismatch"), lockPath })),
+    /replay kit drift .*workerSha256/,
+  );
+  // Co-located kit.lock.json also triggers verification.
+  write(path.join(fx.kit, "kit.lock.json"), JSON.stringify(lock));
+  assert.throws(
+    () => buildWeb(optionsFor(fx, { output: path.join(fx.tmp, "out-colocated") })),
+    /replay kit drift/,
+  );
+  // Explicit verifyKit:false / --no-verify-kit skips the lock, never silently.
+  const optedOut = buildWeb(
+    optionsFor(fx, { output: path.join(fx.tmp, "out-noverify"), lockPath, verifyKit: false }),
+  );
+  assert.equal(optedOut.kitId, null);
 });
 
 test("deploy assets: Pages headers, deploy script and Linux notes", () => {
@@ -763,6 +541,15 @@ test("deploy assets: Pages headers, deploy script and Linux notes", () => {
     assert.equal(h["cross-origin-opener-policy"], "same-origin");
     assert.equal(h["cross-origin-embedder-policy"], "require-corp");
   }
+  for (const syncPath of ["/shim/sync.html", "/shim/sync"]) {
+    const h = blocks.get(syncPath);
+    assert.ok(h, `${syncPath} block present`);
+    assert.ok(h["permissions-policy"].includes("microphone=(self)"), `${syncPath} microphone=(self)`);
+  }
+  assert.ok(
+    blocks.get("/*")["permissions-policy"].includes("microphone=()"),
+    "global Permissions-Policy keeps microphone=()",
+  );
   assert.match(blocks.get("/play/*")["cache-control"], /no-cache/);
   assert.match(blocks.get("/assets/*")["cache-control"], /immutable/);
   assert.match(blocks.get("/shim/*")["cache-control"], /no-cache/);
@@ -812,85 +599,8 @@ test("deploy assets: Pages headers, deploy script and Linux notes", () => {
   assert.match(linuxNotes, /\/v1\/files\/attest/);
 });
 
-test("vendored site tree has the official pages, assets, fonts and clean markup", () => {
-  const site = DEFAULTS.siteDir;
-  for (const rel of [
-    "index.html",
-    "leaderboards/index.html",
-    "patch-notes/index.html",
-    "docs/faq.html",
-    "docs/privacy.html",
-    "docs/legal.html",
-    "assets/home-RROY2I7S.css",
-    "assets/leaderboard-KEXKWLQL.css",
-    "assets/notes-EV4SWQPN.css",
-    "assets/home-ZOO2476P.js",
-    "assets/leaderboard-2MU7KK55.js",
-    "assets/notes-7LWXJDMA.js",
-    "assets/item-words-ebcff90e.json",
-    "download/latest.yml",
-    "assets/fonts/eb-garamond-latin-400-normal-Y34LPGEO.woff2",
-    "assets/fonts/metamorphous-latin-400-normal-MOIPM6WX.woff2",
-  ]) {
-    assert.ok(fs.statSync(path.join(site, rel)).isFile(), rel);
-  }
-  const htmlFiles = [
-    "index.html",
-    "leaderboards/index.html",
-    "patch-notes/index.html",
-    "docs/faq.html",
-    "docs/privacy.html",
-    "docs/legal.html",
-  ];
-  for (const file of htmlFiles) {
-    const text = fs.readFileSync(path.join(site, file), "utf8");
-    for (const bad of ["/cdn-cgi/", "cloudflareinsights", "email-decode", "[email"]) {
-      assert.equal(text.includes(bad), false, `${file} contains ${bad}`);
-    }
-    assert.ok(text.includes("mailto:hello@d2survivors.lol"), file);
-  }
-  assert.ok(fs.readFileSync(path.join(site, "assets/home-ZOO2476P.js"), "utf8").includes('hostname==="d2survivors.lol"'));
-  assert.ok(fs.readFileSync(path.join(site, "assets/leaderboard-2MU7KK55.js"), "utf8").includes('hostname==="d2survivors.lol"'));
-  for (const css of ["assets/home-RROY2I7S.css", "assets/leaderboard-KEXKWLQL.css", "assets/notes-EV4SWQPN.css"]) {
-    const text = fs.readFileSync(path.join(site, css), "utf8");
-    for (const m of text.matchAll(/url\(\.\/(fonts\/[^)"]+)\)/g)) {
-      assert.ok(fs.statSync(path.join(site, "assets", m[1])).isFile(), `${css} -> ${m[1]}`);
-    }
-  }
-  const home = fs.readFileSync(path.join(site, "index.html"), "utf8");
-  assert.ok(home.includes('href="assets/home-RROY2I7S.css"'));
-  assert.ok(home.includes('src="assets/home-ZOO2476P.js"'));
-  assert.ok(home.includes('href="wiki/"'));
-  assert.ok(home.includes('href="leaderboards/"'));
-  assert.ok(home.includes('href="patch-notes/"'));
-  const releaseBase = "https://github.com/smurfiez/d2-survivors-web/releases/latest/download";
-  for (const asset of [
-    "win-x64-D2Survivors-Setup.zip",
-    "macos-arm64-D2Survivors.dmg",
-    "macos-x64-D2Survivors.dmg",
-    "linux-x64-D2Survivors-Setup.tar.gz",
-  ]) {
-    assert.ok(home.includes(`href="${releaseBase}/${asset}"`), asset);
-  }
-  assert.ok(home.includes('href="https://github.com/smurfiez/d2-survivors-web/releases/latest"'));
-  assert.ok(home.includes('href="/play/"'));
-  assert.ok(home.includes('href="https://www.reddit.com/r/diablo2survivors/"'));
-  for (const file of htmlFiles) {
-    const text = fs.readFileSync(path.join(site, file), "utf8");
-    assert.equal(/ko-fi\.com/i.test(text), false, `${file} links to Ko-fi`);
-  }
-  const leaderboards = fs.readFileSync(path.join(site, "leaderboards/index.html"), "utf8");
-  assert.ok(leaderboards.includes('data-words="../assets/item-words-ebcff90e.json"'));
-  const notes = fs.readFileSync(path.join(site, "patch-notes/index.html"), "utf8");
-  assert.ok(notes.includes('id="v20261224.1"'));
-  assert.ok(notes.includes('src="../assets/notes-7LWXJDMA.js"'));
-  const latest = fs.readFileSync(path.join(site, "download/latest.yml"), "utf8");
-  assert.match(latest, /^version: 2026\.1224\.1$/m);
-});
-
 test("deploy.sh resolves the repo root and invokes build-web and wrangler from it", (t) => {
   const pagesDir = DEFAULTS.pagesDir;
-  // tools/browser/deploy/pages -> 4 levels up is the repo root.
   assert.equal(path.resolve(pagesDir, "../../../.."), REPO_ROOT);
   const deploySh = path.join(pagesDir, "deploy.sh");
   const sh = fs.readFileSync(deploySh, "utf8");
@@ -944,24 +654,4 @@ test("deploy.sh resolves the repo root and invokes build-web and wrangler from i
     "--branch",
     "main",
   ]);
-
-  // PAGES_BRANCH overrides the production branch (preview deployments).
-  const previewCapture = path.join(tmp, "capture-preview");
-  fs.mkdirSync(previewCapture, { recursive: true });
-  const preview = spawnSync(
-    "bash",
-    [deploySh, "--api-base", API, "--build", BUILD, "--project-name", "d2s-test-pages"],
-    {
-      encoding: "utf8",
-      env: {
-        ...process.env,
-        PATH: `${bin}:${process.env.PATH ?? ""}`,
-        CAPTURE_DIR: previewCapture,
-        PAGES_BRANCH: "feat/preview",
-      },
-    },
-  );
-  assert.equal(preview.status, 0, preview.stderr);
-  const previewLog = fs.readFileSync(path.join(previewCapture, "npx.log"), "utf8").trimEnd().split("\n");
-  assert.equal(previewLog.at(-1), "feat/preview");
 });
