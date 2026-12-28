@@ -66,3 +66,5 @@ online/.dev.vars
 .load/
 .bench/
 .vitest/
+
+docs/plans/bun-anticheat-swarm/
