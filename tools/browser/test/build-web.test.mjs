@@ -647,6 +647,7 @@ test("deploy.sh resolves the repo root and invokes build-web and wrangler from i
     API,
     "--build",
     BUILD,
+    "--no-verify-kit",
   ]);
   const npxLog = fs.readFileSync(path.join(capture, "npx.log"), "utf8").trimEnd().split("\n");
   assert.equal(npxLog[0], REPO_ROOT);
