@@ -13,6 +13,7 @@ import {
   parseExternalUrl,
   resolveGameUrl,
 } from "../shared/game";
+import { createAuthBridge } from "./auth";
 import { createPickerBridge } from "./picker";
 
 const WINDOW_TITLE = "D2 Survivors";
@@ -45,12 +46,21 @@ const mainWindow = new BrowserWindow({
 // Native folder picker bridge: CEF on macOS cannot show Chromium's own file
 // dialogs. The preload pages this bridge through host-message events and
 // executeJavascript; listing/reading is confined to the folder the user picked.
-const pickerBridge = createPickerBridge((script) => {
+const replyToPage = (script: string) => {
   mainWindow.webview.executeJavascript(script);
+};
+const pickerBridge = createPickerBridge(replyToPage);
+// External-browser sign-in bridge: CEF has no platform authenticator, so the
+// system browser runs OAuth/passkey sign-in and this process receives the
+// loopback code.
+const authBridge = createAuthBridge({
+  reply: replyToPage,
+  openExternal: (url) => Utils.openExternal(url),
 });
 Electrobun.events.on("host-message", (event: unknown) => {
   const detail = (event as { data?: { detail?: unknown } } | undefined)?.data?.detail;
   pickerBridge.handleMessage(detail);
+  authBridge.handleMessage(detail);
 });
 
 // The game opens the wiki, Discord and Ko-fi with window.open(..., "_blank").

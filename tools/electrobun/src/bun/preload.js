@@ -461,4 +461,55 @@
       true,
     );
   }
+
+  // --- external-browser sign-in bridge -------------------------------------
+  // CEF has no platform authenticator/passkey UI, so sign-in is handed to the
+  // system browser; the main process listens on loopback and returns the
+  // one-time code (or an error) through __d2sAuthResolve.
+  let nextAuthRequest = 1;
+  const authPending = new Map();
+
+  window.__d2sAuthResolve = (id, payload) => {
+    const entry = authPending.get(id);
+    if (!entry) return;
+    authPending.delete(id);
+    if (payload && typeof payload.code === "string") {
+      entry.resolve({ code: payload.code });
+    } else if (payload && typeof payload.error === "string") {
+      entry.resolve({ error: payload.error });
+    } else {
+      entry.resolve({ error: "failed" });
+    }
+  };
+
+  window.__d2sElectrobunSignIn = (request) => {
+    if (!request || typeof request !== "object") {
+      return Promise.resolve({ error: "failed" });
+    }
+    return new Promise((resolve) => {
+      const id = nextAuthRequest++;
+      authPending.set(id, { resolve });
+      try {
+        sendToHost({
+          d2sAuth: 1,
+          id,
+          op: "signIn",
+          base: String(request.base || ""),
+          provider: String(request.provider || ""),
+          challenge: String(request.challenge || ""),
+        });
+      } catch {
+        authPending.delete(id);
+        resolve({ error: "failed" });
+      }
+    });
+  };
+
+  window.__d2sElectrobunSignInCancel = () => {
+    try {
+      sendToHost({ d2sAuth: 1, op: "cancel" });
+    } catch {
+      // No host bridge; the pending request times out on the main side.
+    }
+  };
 })();

@@ -11,7 +11,7 @@ const SOURCE = readFileSync(
 // Minimal DOM/timer harness: just enough of Document, rAF, timers and the
 // Electrobun host-message bridge for the preload, with a controllable "native"
 // visibility and frame clock.
-function createPage({ picker = false } = {}) {
+function createPage({ picker = false, host = false } = {}) {
   const state = {
     hidden: false,
     clock: 0,
@@ -67,7 +67,7 @@ function createPage({ picker = false } = {}) {
       state.timers.delete(id);
     },
   };
-  if (picker) {
+  if (picker || host) {
     sandbox.__electrobunSendToHost = (message) => state.requests.push(message);
   }
   sandbox.window = sandbox;
@@ -353,4 +353,44 @@ test("rejects entry names that would escape the directory", async () => {
 test("picker bridge stays inactive without an Electrobun host bridge", () => {
   const page = createPage();
   assert.equal(page.sandbox.__d2sPickerResolve, undefined);
+  assert.equal(page.sandbox.__d2sElectrobunSignIn, undefined);
+  assert.equal(page.sandbox.__d2sElectrobunSignInCancel, undefined);
+});
+
+test("exposes the native sign-in bridge and resolves host replies", async () => {
+  const page = createPage({ host: true });
+  assert.equal(typeof page.sandbox.__d2sElectrobunSignIn, "function");
+  assert.equal(typeof page.sandbox.__d2sElectrobunSignInCancel, "function");
+
+  const pending = page.sandbox.__d2sElectrobunSignIn({
+    base: "https://d2s-api.smurfiez.com",
+    provider: "google",
+    challenge: "challenge",
+  });
+  const request = page.takeRequest();
+  assert.deepEqual(request, {
+    d2sAuth: 1,
+    id: 1,
+    op: "signIn",
+    base: "https://d2s-api.smurfiez.com",
+    provider: "google",
+    challenge: "challenge",
+  });
+  page.sandbox.__d2sAuthResolve(request.id, { code: "C".repeat(43) });
+  assert.deepEqual(JSON.parse(JSON.stringify(await pending)), { code: "C".repeat(43) });
+
+  const failed = page.sandbox.__d2sElectrobunSignIn({
+    base: "https://d2s-api.smurfiez.com",
+    provider: "passkey",
+    challenge: "challenge",
+  });
+  const second = page.takeRequest();
+  page.sandbox.__d2sAuthResolve(second.id, { error: "cancelled" });
+  assert.deepEqual(JSON.parse(JSON.stringify(await failed)), { error: "cancelled" });
+
+  const rejected = page.sandbox.__d2sElectrobunSignIn(null);
+  assert.deepEqual(JSON.parse(JSON.stringify(await rejected)), { error: "failed" });
+
+  page.sandbox.__d2sElectrobunSignInCancel();
+  assert.deepEqual(page.takeRequest(), { d2sAuth: 1, op: "cancel" });
 });

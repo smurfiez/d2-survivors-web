@@ -45,6 +45,20 @@ this app therefore produces compressed Opus audio at roughly the AAC size.
 Generations extracted before that check existed contain silent AAC `.m4a`
 audio and must be re-extracted once from the setup page.
 
+## Sign-in and passkeys
+
+CEF in this build has no platform authenticator (`PublicKeyCredential` exists but
+`isUserVerifyingPlatformAuthenticatorAvailable()` is false), so Google/Apple
+passkeys cannot complete inside the app window. The preload exposes
+`__d2sElectrobunSignIn` / `__d2sElectrobunSignInCancel`; the game's browser
+sign-in helper calls them when present. The Bun main process opens the system
+browser at `/auth/<provider>/start?to=desktop:<port>&app=<challenge>`, listens
+on an ephemeral `127.0.0.1` port for `/d2s-signin?code=...|error=...`, returns
+the result to the page, and the window reloads with `#d2s-signin=<code>` so the
+normal handoff stores the bearer session. Google, Discord and the fork's own
+passkey flow all run in the system browser, where passkeys work. The server must
+allow desktop loopback redirects (`D2S_ALLOW_DESKTOP_REDIRECT=1`).
+
 ## Native folder and file pickers
 
 Electrobun 2.0.8's macOS CEF build has no `CefDialogHandler`, so Chromium's own
