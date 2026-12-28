@@ -26,6 +26,8 @@ import {
   missingGamePatches,
   hasRelativeSetupLink,
   transformSiteAsset,
+  replaceKofiLinks,
+  replaceKofiAssetLinks,
 } from "./transform.mjs";
 import { hardenSetupCsp } from "./csp.mjs";
 
@@ -546,6 +548,7 @@ export function buildWeb(options = {}) {
       next = rewriteApiBase(next, apiBase);
       rewrittenAssets += 1;
     }
+    next = replaceKofiAssetLinks(path.basename(file), next);
     if (next !== source) {
       fs.writeFileSync(file, next);
       changedAssets.push(file);
@@ -626,6 +629,14 @@ export function buildWeb(options = {}) {
       changedAssets.push(file);
       rewrittenSiteAssets += 1;
     }
+  }
+  // Remove Ko-fi links from the copied game wiki shell across every HTML page
+  // (including the doc pages composed from it) and replace them with Reddit.
+  for (const file of walkFiles(output)) {
+    if (!file.endsWith(".html")) continue;
+    const html = fs.readFileSync(file, "utf8");
+    const next = replaceKofiLinks(html);
+    if (next !== html) fs.writeFileSync(file, next);
   }
 
   // 3. Play page: module -> /boot.js, fork build id, runtime config.

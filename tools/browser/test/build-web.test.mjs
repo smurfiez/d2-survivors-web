@@ -844,6 +844,12 @@ test("vendored site tree has the official pages, assets, fonts and clean markup"
   assert.ok(home.includes('href="wiki/"'));
   assert.ok(home.includes('href="leaderboards/"'));
   assert.ok(home.includes('href="patch-notes/"'));
+  assert.ok(home.includes('href="/play/"'));
+  assert.ok(home.includes('href="https://www.reddit.com/r/diablo2survivors/"'));
+  for (const file of htmlFiles) {
+    const text = fs.readFileSync(path.join(site, file), "utf8");
+    assert.equal(/ko-fi\.com/i.test(text), false, `${file} links to Ko-fi`);
+  }
   const leaderboards = fs.readFileSync(path.join(site, "leaderboards/index.html"), "utf8");
   assert.ok(leaderboards.includes('data-words="../assets/item-words-ebcff90e.json"'));
   const notes = fs.readFileSync(path.join(site, "patch-notes/index.html"), "utf8");
