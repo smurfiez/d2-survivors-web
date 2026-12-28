@@ -35,11 +35,10 @@ bash reddit/render.sh                    # renders out/*.png and runs checks
 python3 reddit/lib/check_assets.py       # crop/size checks alone
 ```
 
-Then make the 256×256 icon Reddit's uploader wants (from the 512 render):
-
-```bash
-python3 -c 'from PIL import Image; Image.open("reddit/out/icon-512.png").convert("RGB").resize((256,256), Image.LANCZOS).save("reddit/out/icon-256.png")'
-```
+Then `bash reddit/render.sh` renders all four templates, derives the 256×256
+upload icon (`out/icon-256.png`) from the 512 render, and runs
+`check_assets.py` (which asserts sizes for all five files plus icon/banner
+crop safety).
 
 `reddit/preview.html` shows all four assets in a mock subreddit header/sidebar;
 open it in a browser.
@@ -53,8 +52,10 @@ The scripts use the operator's logged-in Reddit web session
 node reddit/lib/chrome-cookies.mjs
 ```
 
-Writes only to `/tmp` (`reddit_cookie_header.txt`, `reddit_cookies.json`).
-Never commit those files; they are not referenced by any repo file.
+Writes only to `/tmp` (`reddit_cookie_header.txt`, `reddit_cookies.json`),
+both mode `0600`. It decrypts from a private (`0700`) temp copy of Chrome's
+cookie DB and deletes that copy in a `finally` block. Never commit the
+session files; they are not referenced by any repo file.
 
 ## Apply
 
@@ -69,8 +70,16 @@ node reddit/verify.mjs                     # full read-back verification
 node --test reddit/test/                   # unit tests
 ```
 
-All apply commands are idempotent: rerunning them makes no duplicates and
-converges to the spec copy.
+All apply commands are idempotent and converge: when a rerun finds state that
+already matches the spec they report no changes and make no writes; a partial
+or drifted state (edited/misordered rules, wrong flair colors, extra link
+flairs, wrong welcome-post flair/pin) is repaired to the spec on the next run.
+`images` is instructions-only and needs no session.
+
+Failure modes: session missing/expired, login redirects, HTTP 403 blocks,
+HTTP 429 rate limits (with `Retry-After`), HTML/captcha interstitials, and
+timeouts raise distinct errors; requests time out after 30 s and cookie
+values never appear in errors or logs.
 
 ## What is UI-only (and why)
 
@@ -149,13 +158,23 @@ shown on old Reddit). Two sidebar widgets were added in Edit Widgets:
   primary_color mirror, posting open (old Reddit `type=public`), and that the
   fetched icon/banner/mobile image bytes are PNGs at 256×256, 5:1 ≥1920 wide,
   and 1600×480.
-- Rules: 5 rules in order with exact names and descriptions.
-- Flairs: 6 link-flair templates with exact texts and background colors.
-- Welcome post: unique, stickied, mod-distinguished, `News` flair, first line
-  is Reddit's rich-text image node `![img](<mediaId>)`, the same mediaId
-  resolves to JPEG bytes at `https://i.redd.it/<mediaId>.jpeg`, and the body
-  contains the required sections (rich-text save normalizes `##` headings to
-  `#`). `copy.mjs` keeps the spec's `##` headings for re-creation.
+- Rules: 5 rules in order with exact names and descriptions (converges by
+  keeping the longest matching prefix, deleting the rest and re-adding the
+  desired suffix in order).
+- Flairs: 6 link-flair templates with exact texts and background colors (mod
+  colors/`mod_only` mismatches are updated, extras deleted). Legacy flair HTML
+  omits `mod_only`, so that property is set at creation time and noted rather
+  than independently readable; if a page exposes it, verify checks it.
+- Welcome post: located across all new-post pages plus the slot-1 sticky
+  (`/about/sticky.json` redirect) so an old pinned post stays found; exactly
+  one match, stickied, pinned to slot 1, mod-distinguished, `News` flair,
+  first line is Reddit's rich-text image node `![img](<mediaId>)`, the same
+  mediaId resolves to JPEG/PNG bytes at `https://i.redd.it/<mediaId>.<ext>`,
+  and the body contains the required sections (rich-text save normalizes `##`
+  headings to `#`). `copy.mjs` keeps the spec's `##` headings for re-creation.
+
+A network or endpoint error in one verify section is reported as a FAIL and
+the remaining sections still run.
 
 `reddit/shots/` holds the final logged-in screenshots: new Reddit feed, the
 pinned welcome post, and old Reddit (title, sidebar intro, rules).

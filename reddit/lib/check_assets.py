@@ -17,6 +17,7 @@ OUT = ROOT / "out"
 
 EXPECTED = {
     "icon-512.png": (512, 512),
+    "icon-256.png": (256, 256),
     "banner-1920x384.png": (1920, 384),
     "banner-mobile-1600x480.png": (1600, 480),
     "welcome-card-1200x630.png": (1200, 630),

@@ -39,4 +39,14 @@ render banner.html 1920 384 banner-1920x384
 render banner-mobile.html 1600 480 banner-mobile-1600x480
 render welcome-card.html 1200 630 welcome-card-1200x630
 
+# Reddit's community-icon uploader requires exactly 256x256.
+python3 - "$OUT" <<'PY'
+import sys
+from PIL import Image
+out = sys.argv[1]
+Image.open(f"{out}/icon-512.png").convert("RGB").resize((256, 256), Image.LANCZOS).save(
+    f"{out}/icon-256.png"
+)
+PY
+
 python3 "$HERE/lib/check_assets.py"

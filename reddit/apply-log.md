@@ -45,9 +45,11 @@ Operator: u/AggressiveMonk (mod)
 
 ## Verification (final)
 
-`node --test reddit/test/` → 23/23 pass.
-`node reddit/verify.mjs` → ALL CHECKS PASSED (settings, images, rules, flairs, welcome post).
-Idempotency: every `apply.mjs` command rerun with 0 changes (only `settings` re-sent
-`site_admin` for the stale legacy `restrict_posting` flag) and verify stayed green.
+`node --test reddit/test/` → 38 pass / 0 fail.
+`node reddit/verify.mjs` → ALL CHECKS PASSED (settings, images, rules, flairs,
+welcome post incl. pinned slot 1).
+Idempotency: every `apply.mjs` command rerun with 0 changes and 0 writes
+(`settings: (none)`, `rules: 0/0`, `flairs: 0/0/0`, `post: need* false`) and
+verify stayed green.
 
 Screenshots: `shots/new-subreddit.png`, `shots/welcome-post.png`, `shots/old-reddit.png`.

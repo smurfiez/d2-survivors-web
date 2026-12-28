@@ -176,3 +176,80 @@ test("loadSession returns modhash, user and cookie from me.json", async () => {
   assert.equal(s.user, "AggressiveMonk");
   assert.equal(s.cookie, "reddit_session=fake; token_v2=t");
 });
+
+test("formPost reports rate limiting distinctly and never leaks the cookie", async () => {
+  const srv = await startServer((req, res) => {
+    res.writeHead(429, { "content-type": "application/json", "retry-after": "30" });
+    res.end(JSON.stringify({ message: "Too Many Requests" }));
+  });
+  try {
+    await assert.rejects(
+      () => formPost(`${srv.url}/api/x`, {}, { cookie: "reddit_session=SECRET", modhash: "m" }),
+      (err) => {
+        assert.match(err.message, /rate limit/i);
+        assert.match(err.message, /30/);
+        assert.equal(err.message.includes("SECRET"), false);
+        return true;
+      },
+    );
+  } finally {
+    await srv.close();
+  }
+});
+
+test("formPost reports 403 blocks and login redirects distinctly", async () => {
+  const blocked = await startServer((req, res) => {
+    res.writeHead(403, { "content-type": "text/html" });
+    res.end("<html>blocked</html>");
+  });
+  const redirect = await startServer((req, res) => {
+    res.writeHead(302, { location: "https://www.reddit.com/login", "content-type": "text/html" });
+    res.end("");
+  });
+  try {
+    await assert.rejects(
+      () => formPost(`${blocked.url}/api/x`, {}, { cookie: "reddit_session=SECRET", modhash: "m" }),
+      (e) => /403|blocked|captcha/i.test(e.message) && !e.message.includes("SECRET"),
+    );
+    await assert.rejects(
+      () => formPost(`${redirect.url}/api/x`, {}, { cookie: "c", modhash: "m" }),
+      (e) => /redirect|login|expired/i.test(e.message),
+    );
+  } finally {
+    await blocked.close();
+    await redirect.close();
+  }
+});
+
+test("formPost passes an abort signal to fetch", async () => {
+  let signal = null;
+  const fetchImpl = async (_url, init) => {
+    signal = init.signal;
+    return new Response(JSON.stringify({ json: { errors: [] } }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  };
+  await formPost("https://old.reddit.com/api/x", {}, { cookie: "c", modhash: "m", fetchImpl });
+  assert.ok(signal instanceof AbortSignal);
+});
+
+test("loadSession reports network failures as a session check failure", async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "d2s-reddit-"));
+  const cookieFile = path.join(dir, "cookie.txt");
+  writeFileSync(cookieFile, "reddit_session=fake");
+  const fetchImpl = async () => {
+    throw new TypeError("fetch failed");
+  };
+  await assert.rejects(
+    () => loadSession({ cookieFile, fetchImpl }),
+    (e) => /session check failed/i.test(e.message) && /fetch failed/.test(e.message),
+  );
+});
+
+test("loadSession missing-file error does not expose the temp path", async () => {
+  await assert.rejects(
+    () => loadSession({ cookieFile: "/tmp/definitely-missing-cookie-file.txt" }),
+    (e) => /chrome-cookies\.mjs/.test(e.message) && !e.message.includes("/tmp/"),
+  );
+});

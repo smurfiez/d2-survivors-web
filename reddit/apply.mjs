@@ -6,7 +6,6 @@
 // through the operator's real Chrome (Look and Feel -> Community appearance);
 // this script applies everything the legacy mod endpoints accept (settings,
 // rules, flairs, welcome-post metadata) and verifies the whole result.
-import { readFile } from "node:fs/promises";
 import { loadSession } from "./lib/session.mjs";
 import { formPost, getJson, RedditError, UA } from "./lib/api.mjs";
 import {
@@ -14,8 +13,9 @@ import {
   classifyKeyColor,
   rulesPlan,
   flairsPlan,
-  findExistingWelcome,
   parseFlairTemplates,
+  parseWelcomeImageLine,
+  parseStickyRedirect,
 } from "./lib/plan.mjs";
 import { COPY } from "./copy.mjs";
 
@@ -27,6 +27,9 @@ const EDIT_URL = `${WWW}/r/${SR}/about/edit.json?raw_json=1`;
 const RULES_URL = `${WWW}/r/${SR}/about/rules.json`;
 const FLAIR_PAGE = `${OLD}/r/${SR}/about/flair/`;
 const OLD_EDIT_PAGE = `${OLD}/r/${SR}/about/edit/`;
+const STICKY_URL = `${WWW}/r/${SR}/about/sticky.json`;
+const LIST_URL = `${WWW}/r/${SR}/.json?limit=100`;
+const TIMEOUT_MS = 30000;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const unescapeHtml = (s) => String(s ?? "").replace(/&amp;/g, "&");
@@ -39,13 +42,17 @@ async function getAbout(session) {
 async function fetchText(url, cookie, accept = "text/html") {
   const res = await fetch(url, {
     headers: { "User-Agent": UA, Accept: accept, Cookie: cookie },
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (!res.ok) throw new RedditError(`GET ${url} -> HTTP ${res.status}`);
   return res.text();
 }
 
 async function fetchBytes(url) {
-  const res = await fetch(url, { headers: { "User-Agent": UA } });
+  const res = await fetch(url, {
+    headers: { "User-Agent": UA },
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
   const buf = Buffer.from(await res.arrayBuffer());
   return { status: res.status, type: res.headers.get("content-type") || "", buf };
 }
@@ -56,10 +63,56 @@ function pngSize(buf) {
 }
 
 async function getNewPosts(session) {
-  const j = await getJson(`${WWW}/r/${SR}/.json?limit=100&t=${Date.now()}`, {
-    cookie: session.cookie,
-  });
+  const j = await getJson(`${LIST_URL}&t=${Date.now()}`, { cookie: session.cookie });
   return j.data.children.map((c) => c.data);
+}
+
+async function listAllPosts(session, maxPages = 10) {
+  const out = [];
+  const seen = new Set();
+  let after = null;
+  for (let page = 0; page < maxPages; page++) {
+    const url = `${LIST_URL}${after ? `&after=${encodeURIComponent(after)}` : ""}&t=${Date.now()}`;
+    const j = await getJson(url, { cookie: session.cookie });
+    for (const c of j.data.children) {
+      if (!seen.has(c.data.id)) {
+        seen.add(c.data.id);
+        out.push(c.data);
+      }
+    }
+    after = j.data.after;
+    if (!after) break;
+  }
+  return out;
+}
+
+async function getStickySlot1Id(session) {
+  const res = await fetch(STICKY_URL, {
+    headers: { "User-Agent": UA, Accept: "application/json", Cookie: session.cookie },
+    redirect: "manual",
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (res.status >= 300 && res.status < 400) return parseStickyRedirect(res.headers.get("location"));
+  if (res.status === 200) {
+    const j = await res.json();
+    return j?.data?.children?.[0]?.data?.id ?? null;
+  }
+  if (res.status === 404) return null; // no stickied post
+  throw new RedditError(`sticky lookup failed (HTTP ${res.status})`);
+}
+
+async function findWelcomeState(session) {
+  const stickyId = await getStickySlot1Id(session);
+  const byId = new Map((await listAllPosts(session)).map((p) => [p.id, p]));
+  if (stickyId && !byId.has(stickyId)) {
+    const j = await getJson(`${WWW}/r/${SR}/comments/${stickyId}/.json?limit=1&t=${Date.now()}`, {
+      cookie: session.cookie,
+    });
+    const p = (Array.isArray(j) ? j[0] : j).data.children[0]?.data;
+    if (p) byId.set(stickyId, p);
+  }
+  const matches = [...byId.values()].filter((p) => p.title === COPY.welcomePost.title);
+  return { stickyId, matches };
 }
 
 async function getFlairTemplates(session) {
@@ -69,13 +122,22 @@ async function getFlairTemplates(session) {
 
 // ---------- apply ----------
 
-function siteAdminFields(edit, session) {
+function siteAdminFields(edit) {
   const fields = {};
   for (const [k, v] of Object.entries(edit)) {
     if (
-      ["default_set", "subreddit_id", "subreddit_type", "content_options", "domain",
-       "suggested_comment_sort", "welcome_message_text"].includes(k)
-    ) continue;
+      [
+        "default_set",
+        "subreddit_id",
+        "subreddit_type",
+        "content_options",
+        "domain",
+        "suggested_comment_sort",
+        "welcome_message_text",
+      ].includes(k)
+    ) {
+      continue;
+    }
     if (v === null || v === undefined) continue;
     fields[k] = typeof v === "object" ? JSON.stringify(v) : String(v);
   }
@@ -92,11 +154,10 @@ async function applySettings(session, { dryRun }) {
   console.log("settings changes:", changes.length ? "\n  " + changes.join("\n  ") : "(none)");
   if (dryRun || changes.length === 0) return;
   const edit = (await getJson(`${EDIT_URL}&t=${Date.now()}`, { cookie: session.cookie })).data;
-  const fields = siteAdminFields(edit, session);
+  const fields = siteAdminFields(edit);
   fields.title = COPY.title;
   fields.public_description = COPY.publicDescription;
   fields.description = COPY.sidebarDescription;
-  fields.restrict_posting = String(COPY.settings.restrictPosting);
   fields.key_color = COPY.settings.keyColor;
   try {
     await formPost(`${OLD}/api/site_admin`, fields, session);
@@ -104,8 +165,7 @@ async function applySettings(session, { dryRun }) {
   } catch (e) {
     if (classifyKeyColor(e) === "skip") {
       console.log(`settings: key_color skipped (${e.message})`);
-      const fallback = { ...fields, key_color: "" };
-      await formPost(`${OLD}/api/site_admin`, fallback, session);
+      await formPost(`${OLD}/api/site_admin`, { ...fields, key_color: "" }, session);
     } else throw e;
   }
   console.log(
@@ -145,27 +205,48 @@ async function applyRules(session, { dryRun }) {
   }
 }
 
+function flairFields(f) {
+  const fields = {
+    flair_type: "LINK_FLAIR",
+    text: f.text,
+    background_color: f.background,
+    text_color: "light",
+    mod_only: String(f.modOnly),
+    allowable_content: "all",
+    text_editable: "false",
+    css_class: "",
+  };
+  if (f.id) fields.flair_template_id = f.id;
+  return fields;
+}
+
 async function applyFlairs(session, { dryRun }) {
   const existing = await getFlairTemplates(session);
   const plan = flairsPlan(existing, COPY.flairs);
-  console.log(`flairs: ${plan.create.length} to create`, plan.create.map((f) => f.text));
+  const changed = plan.delete.length + plan.update.length + plan.create.length;
+  console.log(
+    `flairs: ${plan.delete.length} to delete, ${plan.update.length} to update, ${plan.create.length} to create`,
+  );
   if (dryRun) return;
-  for (const f of plan.create) {
-    const res = await formPost(
-      `${OLD}/r/${SR}/api/flairtemplate_v2`,
-      {
-        flair_type: "LINK_FLAIR",
-        text: f.text,
-        background_color: f.background,
-        text_color: "light",
-        mod_only: String(f.modOnly),
-        allowable_content: "all",
-        text_editable: "false",
-        css_class: "",
-      },
+  if (changed === 0) {
+    console.log("flairs: already up to date");
+    return;
+  }
+  for (const t of plan.delete) {
+    await formPost(
+      `${OLD}/r/${SR}/api/deleteflairtemplate`,
+      { flair_template_id: t.id },
       session,
     );
-    console.log(`flairs: created ${f.text} (${res.id})`);
+    await sleep(1300);
+  }
+  for (const f of [...plan.update, ...plan.create]) {
+    const res = await formPost(
+      `${OLD}/r/${SR}/api/flairtemplate_v2`,
+      flairFields(f),
+      session,
+    );
+    console.log(`flairs: ${f.id ? "updated" : "created"} ${f.text} (${res.id})`);
     await sleep(1300);
   }
   await formPost(
@@ -183,21 +264,29 @@ async function applyFlairs(session, { dryRun }) {
 }
 
 async function applyPost(session, { dryRun }) {
-  const posts = await getNewPosts(session);
-  const post = findExistingWelcome(posts, COPY.welcomePost.title);
-  if (!post) {
+  const { stickyId, matches } = await findWelcomeState(session);
+  if (matches.length === 0) {
     throw new Error(
       "Welcome post not found. Create it with the welcome-card image embedded through " +
         "Reddit's editor (media upload API is UI-only) — see reddit/README.md.",
     );
   }
+  if (matches.length > 1) {
+    throw new Error(
+      `Multiple welcome posts found (${matches.map((p) => p.id).join(", ")}); remove duplicates by hand.`,
+    );
+  }
+  const post = matches[0];
   const fullname = post.name || `t3_${post.id}`;
-  const needFlair = post.link_flair_text !== "News";
-  const needDist = post.distinguished !== "moderator";
-  const needSticky = !post.stickied;
-  console.log("post:", fullname, { needFlair, needDist, needSticky });
+  const state = {
+    needFlair: post.link_flair_text !== "News",
+    needDist: post.distinguished !== "moderator",
+    needSticky: !post.stickied,
+    needPinSlot1: stickyId !== post.id,
+  };
+  console.log("post:", fullname, state);
   if (dryRun) return;
-  if (needFlair) {
+  if (state.needFlair) {
     const templates = await getFlairTemplates(session);
     const news = templates.find((t) => t.text === "News");
     if (!news?.id) throw new Error("News flair template not found");
@@ -208,11 +297,11 @@ async function applyPost(session, { dryRun }) {
     );
     await sleep(1300);
   }
-  if (needDist) {
+  if (state.needDist) {
     await formPost(`${OLD}/api/distinguish`, { id: fullname, how: "yes" }, session);
     await sleep(1300);
   }
-  if (needSticky) {
+  if (state.needSticky || state.needPinSlot1) {
     await formPost(
       `${OLD}/api/set_subreddit_sticky`,
       { id: fullname, state: "true", num: "1" },
@@ -242,7 +331,7 @@ function makeChecker() {
   return { results, check, ok: () => results.every((r) => r.ok) };
 }
 
-export async function verifySettings(session, log = console.log) {
+export async function verifySettings(session) {
   const { results, check, ok } = makeChecker();
   const about = await getAbout(session);
   check("title", about.title === COPY.title, about.title);
@@ -261,7 +350,9 @@ export async function verifySettings(session, log = console.log) {
   const oldEdit = await fetchText(`${OLD_EDIT_PAGE}?t=${Date.now()}`, session.cookie);
   check(
     "posting open (old.reddit type=public)",
-    /name="type"[^>]*value="public"[^>]*checked|checked[^>]*name="type"[^>]*value="public"/.test(oldEdit),
+    /name="type"[^>]*value="public"[^>]*checked|checked[^>]*name="type"[^>]*value="public"/.test(
+      oldEdit,
+    ),
     "type=public not selected",
   );
 
@@ -314,12 +405,23 @@ export async function verifyFlairs(session) {
   const { results, check, ok } = makeChecker();
   const templates = await getFlairTemplates(session);
   check("link flair count", templates.length === COPY.flairs.length, `${templates.length}`);
+  let modOnlyExposed = true;
   for (const want of COPY.flairs) {
     const matches = templates.filter((t) => t.text === want.text);
+    const got = matches[0];
     check(
       `flair: ${want.text}`,
-      matches.length === 1 && lower(matches[0].background) === lower(want.background),
+      matches.length === 1 && lower(got.background) === lower(want.background),
       matches.map((m) => m.background).join(",") || "missing",
+    );
+    if (got && got.modOnly === undefined) modOnlyExposed = false;
+    else if (got) {
+      check(`flair: ${want.text} mod-only=${want.modOnly}`, got.modOnly === want.modOnly, String(got.modOnly));
+    }
+  }
+  if (!modOnlyExposed) {
+    console.log(
+      "note: legacy flair HTML does not expose mod_only; templates are created with modOnly per copy.mjs",
     );
   }
   const news = templates.filter((t) => t.text === "News");
@@ -329,18 +431,18 @@ export async function verifyFlairs(session) {
 
 export async function verifyPost(session) {
   const { results, check, ok } = makeChecker();
-  const posts = await getNewPosts(session);
-  const matches = posts.filter((p) => p.title === COPY.welcomePost.title);
+  const { stickyId, matches } = await findWelcomeState(session);
   check("welcome post count", matches.length === 1, `${matches.length}`);
   const p = matches[0];
   if (!p) return { ok: false, results };
   check("welcome post stickied", p.stickied === true);
+  check("welcome post pinned to slot 1", stickyId === p.id, `slot1=${stickyId ?? "none"}`);
   check("welcome post moderated", p.distinguished === "moderator", p.distinguished);
   check("welcome post flair News", p.link_flair_text === "News", p.link_flair_text);
   const firstLine = (p.selftext || "").split("\n")[0].trim();
   // Rich-text media posts serialize the inline image as ![img](<mediaId>).
-  const mediaMatch = /^!\[img\]\(([a-z0-9]+)\)$/.exec(firstLine);
-  check("welcome card is Reddit-hosted image at top", !!mediaMatch, firstLine.slice(0, 60));
+  const mediaId = parseWelcomeImageLine(firstLine);
+  check("welcome card is Reddit-hosted image at top", !!mediaId, firstLine.slice(0, 60));
   check(
     "welcome post body sections",
     // The rich-text editor normalizes "## X" headings to "# X".
@@ -348,14 +450,20 @@ export async function verifyPost(session) {
       (p.selftext || "").includes(s),
     ),
   );
-  if (mediaMatch) {
-    // Canonical media host for the same mediaId Reddit embeds at the top.
-    const url = `https://i.redd.it/${mediaMatch[1]}.jpeg`;
-    const { status, type, buf } = await fetchBytes(url);
+  if (mediaId) {
+    let resolved = null;
+    for (const ext of ["jpeg", "jpg", "png"]) {
+      const url = `https://i.redd.it/${mediaId}.${ext}`;
+      const { status, type, buf } = await fetchBytes(url);
+      if (status === 200 && type.startsWith("image/") && buf.length > 5000) {
+        resolved = { url, type, bytes: buf.length };
+        break;
+      }
+    }
     check(
       "welcome card URL resolves to image",
-      status === 200 && type.startsWith("image/") && buf.length > 5000,
-      `status=${status} type=${type} bytes=${buf.length}`,
+      !!resolved,
+      resolved ? `${resolved.type} ${resolved.bytes}B` : `no image for media id ${mediaId}`,
     );
   }
   return { ok: ok(), results };
@@ -373,8 +481,13 @@ export async function runVerifyAll(session, log = console.log) {
   let allOk = true;
   for (const [name, fn] of parts) {
     log(`--- ${name} ---`);
-    const r = await fn(session, log);
-    if (!r.ok) allOk = false;
+    try {
+      const r = await fn(session, log);
+      if (!r.ok) allOk = false;
+    } catch (e) {
+      log(`FAIL ${name}: ${e.message}`);
+      allOk = false;
+    }
   }
   log(allOk ? "ALL CHECKS PASSED" : "SOME CHECKS FAILED");
   return allOk;
@@ -385,45 +498,57 @@ const isMain = process.argv[1] && import.meta.url === new URL(`file://${process.
 if (isMain) {
   const cmd = process.argv[2];
   const dryRun = process.argv.includes("--dry-run");
-  try {
-    const session = await loadSession();
-    switch (cmd) {
-      case "settings":
-        await applySettings(session, { dryRun });
-        break;
-      case "rules":
-        await applyRules(session, { dryRun });
-        break;
-      case "flairs":
-        await applyFlairs(session, { dryRun });
-        break;
-      case "post":
-        await applyPost(session, { dryRun });
-        break;
-      case "images":
-        await applyImages();
-        break;
-      case "verify-settings":
-        if (!(await verifySettings(session)).ok) process.exitCode = 1;
-        break;
-      case "verify-rules":
-        if (!(await verifyRules(session)).ok) process.exitCode = 1;
-        break;
-      case "verify-flairs":
-        if (!(await verifyFlairs(session)).ok) process.exitCode = 1;
-        break;
-      case "verify-post":
-        if (!(await verifyPost(session)).ok) process.exitCode = 1;
-        break;
-      default:
-        console.error(
-          "usage: node reddit/apply.mjs <settings|rules|flairs|post|images|" +
-            "verify-settings|verify-rules|verify-flairs|verify-post> [--dry-run]",
-        );
-        process.exitCode = 2;
+  const usage =
+    "usage: node reddit/apply.mjs <settings|rules|flairs|post|images|" +
+    "verify-settings|verify-rules|verify-flairs|verify-post> [--dry-run]";
+  if (cmd === "images") {
+    await applyImages();
+  } else if (
+    ![
+      "settings",
+      "rules",
+      "flairs",
+      "post",
+      "verify-settings",
+      "verify-rules",
+      "verify-flairs",
+      "verify-post",
+    ].includes(cmd)
+  ) {
+    console.error(usage);
+    process.exitCode = 2;
+  } else {
+    try {
+      const session = await loadSession();
+      switch (cmd) {
+        case "settings":
+          await applySettings(session, { dryRun });
+          break;
+        case "rules":
+          await applyRules(session, { dryRun });
+          break;
+        case "flairs":
+          await applyFlairs(session, { dryRun });
+          break;
+        case "post":
+          await applyPost(session, { dryRun });
+          break;
+        case "verify-settings":
+          if (!(await verifySettings(session)).ok) process.exitCode = 1;
+          break;
+        case "verify-rules":
+          if (!(await verifyRules(session)).ok) process.exitCode = 1;
+          break;
+        case "verify-flairs":
+          if (!(await verifyFlairs(session)).ok) process.exitCode = 1;
+          break;
+        case "verify-post":
+          if (!(await verifyPost(session)).ok) process.exitCode = 1;
+          break;
+      }
+    } catch (e) {
+      console.error(`error: ${e.message}`);
+      process.exitCode = 1;
     }
-  } catch (e) {
-    console.error(`error: ${e.message}`);
-    process.exitCode = 1;
   }
 }
