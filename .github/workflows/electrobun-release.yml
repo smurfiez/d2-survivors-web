@@ -1,0 +1,120 @@
+name: Electrobun Release
+
+on:
+  push:
+    tags:
+      - "electrobun/v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: electrobun-release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+
+      - name: Verify tag matches electrobun.config.ts version
+        run: node tools/electrobun/scripts/check-release-tag.mjs
+
+      - name: Run preload tests
+        working-directory: tools/electrobun
+        run: node --test test/preload.test.mjs
+
+  build:
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-26
+            target: macos-arm64
+          - runner: macos-15-intel
+            target: macos-x64
+          - runner: ubuntu-24.04
+            target: linux-x64
+          - runner: ubuntu-24.04-arm
+            target: linux-arm64
+          - runner: windows-2025
+            target: win-x64
+          - runner: windows-11-arm
+            target: win-arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install Hutch on macOS or Linux
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          installer="$RUNNER_TEMP/install-hutch.sh"
+          curl --proto '=https' --tlsv1.2 --fail --silent --show-error --location \
+            https://hutch.blackboard.sh/hutch/install.sh --output "$installer"
+          sh "$installer" --channel production --no-modify-path
+          echo "$HOME/.hutch/bin" >> "$GITHUB_PATH"
+
+      - name: Install Hutch on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $script = irm https://hutch.blackboard.sh/hutch/install.ps1
+          & ([scriptblock]::Create($script)) -Channel production
+          "$HOME\.hutch\bin" | Out-File $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Select release channel
+        id: channel
+        shell: bash
+        run: |
+          if [[ "${{ github.ref_name }}" == *"-canary."* ]]; then
+            echo "value=canary" >> "$GITHUB_OUTPUT"
+          else
+            echo "value=stable" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install dependencies
+        working-directory: tools/electrobun
+        run: hutch run install
+
+      - name: Build release
+        working-directory: tools/electrobun
+        env:
+          ELECTROBUN_DEVELOPER_ID: ${{ secrets.ELECTROBUN_DEVELOPER_ID }}
+          ELECTROBUN_APPLEID: ${{ secrets.ELECTROBUN_APPLEID }}
+          ELECTROBUN_APPLEIDPASS: ${{ secrets.ELECTROBUN_APPLEIDPASS }}
+          ELECTROBUN_TEAMID: ${{ secrets.ELECTROBUN_TEAMID }}
+        run: hutch electrobun build --env=${{ steps.channel.outputs.value }}
+
+      - name: Stage target artifacts
+        uses: actions/upload-artifact@v6
+        with:
+          name: release-${{ matrix.target }}
+          path: tools/electrobun/artifacts/*
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Collect target artifacts
+        uses: actions/download-artifact@v7
+        with:
+          pattern: release-*
+          path: release-artifacts
+          merge-multiple: true
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-artifacts/*
+          generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-canary.') }}

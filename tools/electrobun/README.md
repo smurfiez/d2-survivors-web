@@ -1,0 +1,217 @@
+# tools/electrobun
+
+Electrobun desktop shell for the browser port, released through GitHub Releases.
+
+The app is a thin Chromium (CEF) window that loads the deployed game at
+`https://d2s.smurfiez.com/play/`. It ships no game or Diablo II files: the
+static site still comes from Cloudflare Pages, extracted game data stays in the
+app's persistent webview profile (OPFS) on the player's machine, and online
+play still uses the private server. `D2S_GAME_URL` overrides the start URL for
+local development.
+
+## Background behavior
+
+The game must keep running when the window is unfocused, covered by another
+window, minimized, or hidden - the same requirement the Electron build met with
+`backgroundThrottling: false`, plus no self-pause.
+
+Two layers enforce it:
+
+1. `electrobun.config.ts` bundles CEF on macOS, Windows and Linux and sets
+   `chromiumFlags` on each platform: `disable-background-timer-throttling`,
+   `disable-renderer-backgrounding`, `disable-backgrounding-occluded-windows`,
+   `disable-background-mode`, and `autoplay-policy=no-user-gesture-required`.
+2. `src/bun/preload.js` is installed as the main-frame preload. It keeps
+   `document.hidden === false` and `document.visibilityState === "visible"` so
+   the game's `visibilitychange` handler never pauses the run, and it replaces
+   `requestAnimationFrame` with a hybrid pump: native rAF while the window is on
+   screen, an unthrottled 60 Hz `setTimeout` pump while Chromium reports the page
+   hidden (Chromium stops rAF for hidden pages even with timer throttling off).
+   Cancellation and frame ordering are preserved; callbacks scheduled during a
+   frame run on the next frame.
+
+The system sleep state still suspends the whole process, as it does in any app;
+this covers window focus, occlusion, minimize and hide.
+
+## Native folder and file pickers
+
+Electrobun 2.0.8's macOS CEF build has no `CefDialogHandler`, so Chromium's own
+file choosers never resolve there: `showDirectoryPicker()` stays pending and
+`<input type=file>` never opens. The preload works around it without turning
+off the window sandbox:
+
+- `window.showDirectoryPicker` is replaced with a lazy `FileSystemDirectoryHandle`
+  backed by host messages. The main process (`src/bun/picker.ts`) opens the
+  native folder dialog with `Utils.openFileDialog({ canChooseDirectory: true })`,
+  then serves directory listings, sizes and bounded read-at-offset chunks only
+  inside the folder the user picked (real paths are checked against the picked
+  root, so symlinks cannot escape).
+- Clicks on `<input type=file>` are intercepted in the capture phase before
+  CEF sees them. The same native dialog picks files; the input then carries a
+  lazy `File`-like object whose `stream()`, `slice()` and `arrayBuffer()` read
+  chunks through the bridge. This covers the sync page's **Import .zip File**
+  and setup's `<input webkitdirectory>` fallback.
+- Replies travel back with `webview.executeJavascript` calling
+  `window.__d2sPickerResolve`; the window keeps `sandbox: true`, so the remote
+  page still gets no Electrobun RPC.
+
+## Run locally
+
+Requires [Hutch](https://electrobun.dev/electrobun/guides/hutch/) on `PATH`
+(`hutch` 0.31.0 is pinned in `hutch.config.ts` with Electrobun 2.0.8).
+
+1. Install dependencies and confirm the lockfile is unchanged:
+
+   ```bash
+   cd tools/electrobun
+   hutch run install
+   ```
+
+   Check: exits 0 with `Checked ... installs ... (no changes)`.
+
+2. Run the preload tests:
+
+   ```bash
+   node --test test/preload.test.mjs
+   ```
+
+   Check: 14 tests pass (native rAF while visible, 60 Hz timer pump while
+   hidden, visibility spoof, cancellation, mode switching, error isolation,
+   and the picker handle/file-chunk bridge including cancel and error names).
+
+3. Start the app:
+
+   ```bash
+   hutch run dev
+   ```
+
+   Check: a window titled **D2 Survivors** opens at 4:3 and shows the game or
+   its setup page after loading `https://d2s.smurfiez.com/play/`. On the setup
+   page, pressing **LOCATE DIABLO II…** opens a native **Open** folder dialog
+   (the default profile shows setup until game data is extracted).
+
+   To point the shell at the local browser harness instead, run
+   `node tools/browser/serve.mjs --api-base https://d2s-api.smurfiez.com` in
+   another terminal, then:
+
+   ```bash
+   D2S_GAME_URL=http://127.0.0.1:5299/play/ hutch run dev
+   ```
+
+   `D2S_GAME_URL` must be an `http(s)` URL without credentials; the window's
+   navigation allowlist is built from that URL plus the sign-in origins in
+   `src/shared/game.ts`.
+
+4. Check background running: start a run, switch to another application for
+   30 s, switch back. Check: no pause dialog appeared and the run timer advanced
+   by the time spent away. Minimize the window for 60 s and restore it. Check:
+   the run timer advanced by ~60 s with no pause. When unfocused the game's
+   input state clears on `blur` as before, but the simulation does not pause.
+
+5. Build a local release:
+
+   ```bash
+   hutch run build
+   ```
+
+   Build on the target OS (it cannot cross-build). Check: `artifacts/` contains
+   the installer, the compressed update bundle, `stable-<os>-<arch>-checksum.json`
+   and `stable-<os>-<arch>-update.json` for the host target.
+
+## File layout
+
+| Path | Role |
+| --- | --- |
+| `electrobun.config.ts` | App identity, CEF bundling and Chromium flags, signing switch, `release.baseUrl`. |
+| `src/bun/index.ts` | Window, link handling, application menu, GitHub Releases update check. |
+| `src/bun/preload.js` | Main-frame preload: visibility spoof + rAF pump, native folder/file picker bridge. |
+| `src/bun/picker.ts` | Main-process side of the picker bridge: native dialog, root-confined list/stat/read. |
+| `src/shared/game.ts` | Default game URL, sign-in origin allowlist, navigation rules, popup URL parsing. |
+| `assets/` | App icon source (`icon.iconset`, `icon.ico`, `icon.png`) for all targets. |
+| `test/preload.test.mjs` | Deterministic `node:test` coverage of the preload and picker handle. |
+| `scripts/check-release-tag.mjs` | CI gate: tag `electrobun/v<version>` equals `app.version`. |
+| `hutch.config.ts` / `hutch.lock` | Pinned Electrobun 2.0.8 build config and dependency lock. |
+
+## GitHub Releases
+
+`.github/workflows/electrobun-release.yml` runs on tags matching
+`electrobun/v*`:
+
+1. `check` verifies the tag matches `app.version` and runs the preload tests.
+2. `build` builds every target in parallel: `macos-arm64`, `macos-x64`,
+   `linux-x64`, `linux-arm64`, `win-x64`, `win-arm64` (CEF bundled). Tags
+   containing `-canary.` build with `--env=canary`; all other tags build stable.
+3. `publish` uploads the merged `artifacts/` to a GitHub Release
+   (`prerelease: true` for canary tags) with generated release notes.
+
+Stable builds point `release.baseUrl` at
+`https://github.com/smurfiez/d2-survivors-web/releases/latest/download`, so
+**Check for Updates…** in the app menu (macOS and Windows) downloads
+`stable-<os>-<arch>-update.json` and its bundle from the latest stable release
+and restarts into it. GitHub excludes prereleases from `/releases/latest`, so
+canary builds are installed manually from the release page. Linux has no
+Electrobun application menu; download updated installers from Releases.
+
+### Cut a release
+
+1. Edit `app.version` in `tools/electrobun/electrobun.config.ts` (for example
+   `0.1.0` -> `0.2.0`) and commit it.
+2. Run `node tools/electrobun/scripts/check-release-tag.mjs electrobun/v0.2.0`
+   locally; check it prints the match.
+3. Tag and push:
+
+   ```bash
+   git tag electrobun/v0.2.0
+   git push origin electrobun/v0.2.0
+   ```
+
+   For a canary, use a prerelease version such as `0.2.0-canary.1` and tag
+   `electrobun/v0.2.0-canary.1`.
+4. Watch the **Electrobun Release** workflow. Check: all six build jobs pass,
+   the publish job creates the release, and the release page lists installers
+   (`macos-<arch>-D2Survivors.dmg`, `win-<arch>-D2Survivors-Setup.zip`,
+   `linux-<arch>-D2Survivors-Setup.tar.gz`), `*-update.json`, `*-checksum.json`
+   and `.tar.zst` bundles for each target.
+5. Install the release on each platform and smoke-test the checklist below.
+
+Never rename the files in `artifacts/`: the updater derives exact filenames from
+the channel, OS and architecture.
+
+### macOS signing
+
+Unsigned builds work: on first launch macOS needs right-click -> **Open**.
+Signing and notarization switch on automatically in `electrobun.config.ts` when
+the repository secrets are present:
+
+| Secret | Used when |
+| --- | --- |
+| `ELECTROBUN_DEVELOPER_ID` | Enables `codesign` for macOS canary/stable builds. |
+| `ELECTROBUN_APPLEID`, `ELECTROBUN_APPLEIDPASS`, `ELECTROBUN_TEAMID` | Enables notarization with an Apple ID app-specific password. |
+| `ELECTROBUN_APPLEAPIKEY`, `ELECTROBUN_APPLEAPIKEYPATH` | Alternative notarization credentials (path must exist on the runner). |
+
+With no secrets set, the workflow still builds and publishes unsigned DMGs.
+
+### Manual smoke checklist
+
+Run once per release on macOS, Windows and Linux:
+
+- [ ] Launch the installer; the app opens **D2 Survivors** and loads `/play/`.
+- [ ] On the setup page, **LOCATE DIABLO II…** opens the native folder dialog;
+      cancelling leaves the page usable, picking a Diablo II / D2R folder shows
+      its verdict (or the missing-file message for a wrong folder).
+- [ ] On `/shim/sync.html`, **Import .zip File** opens the native file dialog
+      and a valid `.zip` pack imports to a new generation.
+- [ ] Sign in with Discord or Google; the OAuth redirect leaves and returns to
+      `/shim/signin.html`, then to the game, without the window getting stuck
+      on a blocked navigation.
+- [ ] Click the title-menu wiki or Discord link; it opens in the system
+      browser and the game window stays on the game.
+- [ ] Start a run, switch to another app for 30 s, switch back: the run timer
+      advanced and the game is not paused.
+- [ ] Minimize for 60 s, restore: the run timer advanced by ~60 s and the game
+      is not paused.
+- [ ] Quit and relaunch: extracted game data (OPFS) and saves are still present,
+      so the setup gate does not reappear.
+- [ ] On macOS/Windows, with the previous stable installed, use
+      **Check for Updates…** against the new release: it downloads, restarts and
+      the new version is running.

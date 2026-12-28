@@ -16,6 +16,7 @@ scripts). Design and implementation plan live under `docs/superpowers/`.
 - Current implementation plan (v3, 27 tasks): [`docs/superpowers/plans/2026-12-24-browser-port-v3-plan.md`](docs/superpowers/plans/2026-12-24-browser-port-v3-plan.md)
 - Original plan (v1, historical): [`docs/superpowers/plans/2026-12-24-browser-port.md`](docs/superpowers/plans/2026-12-24-browser-port.md)
 - Browser tooling, build, deploy and test docs: [`tools/browser/README.md`](tools/browser/README.md)
+- Electrobun desktop shell and GitHub Releases: [`tools/electrobun/README.md`](tools/electrobun/README.md)
 - De-minifier notes: [`tools/deminify/README.md`](tools/deminify/README.md)
 
 ## Ground rules
@@ -49,6 +50,8 @@ scripts). Design and implementation plan live under `docs/superpowers/`.
 ```
 tools/browser/          dev harness, shim, service worker, extractor, replay worker,
                         build-web, deploy scripts and tests
+tools/electrobun/       Electrobun desktop shell (loads the deployed /play/, CEF,
+                        background-running preload) + GitHub Releases build
 tools/deminify/         local deminifier for the extracted web bundle (output gitignored)
 tools/replay/           replay kit sources and worker
 docs/superpowers/       design specs and implementation plans

@@ -1,0 +1,15 @@
+{
+	"name": "d2s-electrobun",
+	"private": true,
+	"version": "0.1.0",
+	"description": "Electrobun desktop shell for the D2 Survivors browser port",
+	"scripts": {
+		"dev": "hutch run dev",
+		"start": "hutch run start",
+		"build": "hutch run build",
+		"test": "node --test test/"
+	},
+	"devDependencies": {
+		"@types/bun": "latest"
+	}
+}
