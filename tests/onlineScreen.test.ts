@@ -516,7 +516,7 @@ describe("PLAY ONLINE's screens (HOR-7092's design)", () => {
 describe('Google and Discord (HOR-7092)', () => {
   const account = { id: 'a2', name: null, created: 1, state: 'active' as const, claimed: false };
 
-  test("the desktop app: the three ways in, the browser's wait naming its provider, then the name", async () => {
+  test("the desktop app: the two ways in (EMAIL and PASSKEY hidden for now), the browser's wait naming its provider, then the name", async () => {
     const { c, frame } = context({ here: false });
     const { client, calls } = server(null);
     let finish: (answer: { status: number; body: Record<string, unknown> }) => void = () => {};
@@ -526,10 +526,10 @@ describe('Google and Discord (HOR-7092)', () => {
     const screen = onlineScreen(c, menu as never, () => {});
     await settle();
     const ways = frame(screen);
-    expect(ways).toEqual(expect.arrayContaining([SIGN_IN.line, SIGN_IN.email, 'SIGN IN WITH GOOGLE', 'SIGN IN WITH DISCORD', 'BACK']));
-    expect(ways).not.toContain('SEND CODE');
-    // Down to SIGN IN WITH DISCORD, the third stone.
-    for (let i = 0; i < 3; i++) press(screen, 'ArrowDown');
+    expect(ways).toEqual(expect.arrayContaining([SIGN_IN.line, 'SIGN IN WITH GOOGLE', 'SIGN IN WITH DISCORD', 'BACK']));
+    for (const hidden of [SIGN_IN.email, 'SIGN IN WITH PASSKEY', 'SEND CODE']) expect(ways).not.toContain(hidden);
+    // Down to SIGN IN WITH DISCORD, the second stone.
+    for (let i = 0; i < 2; i++) press(screen, 'ArrowDown');
     press(screen, 'Enter');
     await settle();
     expect(signInWith).toHaveBeenCalledWith('discord');
@@ -576,43 +576,35 @@ describe('Google and Discord (HOR-7092)', () => {
     expect(frame(screen)).toContain(SIGN_IN.signingIn);
   });
 
-  test('the three ways in (HOR-7547): the address only behind EMAIL, its BACK and Esc to the three, theirs out', async () => {
+  test('the sign-in screen (HOR-7547): Google and Discord alone, EMAIL and PASSKEY hidden for now, BACK out', async () => {
     const { c, frame } = context({ here: false });
     const { client } = server(null);
     const back = vi.fn();
     const screen = onlineScreen(c, { client, lang: () => 'en' as const, enter: vi.fn(), claims: () => [], turnstile: async () => 'token', signInWith: vi.fn(async () => null) } as never, back);
     await settle();
     const ways = frame(screen);
-    expect(ways).toEqual(expect.arrayContaining([SIGN_IN.title, SIGN_IN.line, SIGN_IN.email, 'SIGN IN WITH GOOGLE', 'SIGN IN WITH DISCORD', 'BACK']));
-    for (const hidden of [SIGN_IN.hint, 'SEND CODE']) expect(ways).not.toContain(hidden);
+    expect(ways).toEqual(expect.arrayContaining([SIGN_IN.title, SIGN_IN.line, 'SIGN IN WITH GOOGLE', 'SIGN IN WITH DISCORD', 'BACK']));
+    for (const hidden of [SIGN_IN.email, 'SIGN IN WITH PASSKEY', SIGN_IN.hint, 'SEND CODE']) expect(ways).not.toContain(hidden);
     expect(fields[0].style.display).toBe('none');
-    // EMAIL, the first stone: the address, its field and SEND CODE.
-    press(screen, 'ArrowDown');
+    // The third stone is BACK: three downs and Enter leave.
+    for (let i = 0; i < 3; i++) press(screen, 'ArrowDown');
     press(screen, 'Enter');
-    const email = frame(screen);
-    expect(email).toEqual(expect.arrayContaining([SIGN_IN.email, SIGN_IN.hint, 'SEND CODE', 'BACK']));
-    expect(email).not.toContain('SIGN IN WITH GOOGLE');
-    expect(fields[0].style.display).toBe('');
-    // Esc in the field, then on the screen: back to the three, then out.
-    fields[0].keydown!({ key: 'Escape', stopPropagation: () => {} });
-    expect(frame(screen)).toContain('SIGN IN WITH GOOGLE');
-    expect(back).not.toHaveBeenCalled();
-    press(screen, 'Escape');
     expect(back).toHaveBeenCalled();
+    // Esc leaves too.
+    press(screen, 'Escape');
+    expect(back).toHaveBeenCalledTimes(2);
   });
 
-  test('the code step goes back to the address, and signing out comes back to the three ways in', async () => {
+  test('the code step goes back to the address, and signing out comes back to the ways in', async () => {
     const { c, frame } = context({ here: false });
     const { client } = server(null);
-    const screen = onlineScreen(c, { client, lang: () => 'en' as const, enter: vi.fn(), claims: () => [], turnstile: async () => 'token', signInWith: vi.fn(async () => null) } as never, () => {});
+    const screen = onlineScreen(c, { client, lang: () => 'en' as const, enter: vi.fn(), claims: () => [], turnstile: async () => 'token' }, () => {});
     await settle();
-    press(screen, 'ArrowDown');
-    press(screen, 'Enter');
     const [field] = fields;
     await enter(field, 'hero@example.com');
     expect(frame(screen)).toContain(CODE.title);
     press(screen, 'Escape');
-    expect(frame(screen)).toEqual(expect.arrayContaining([SIGN_IN.email, 'SEND CODE']));
+    expect(frame(screen)).toEqual(expect.arrayContaining([SIGN_IN.title, SIGN_IN.hint, 'SEND CODE']));
     expect(field.value).toBe('hero@example.com');
   });
 
@@ -637,7 +629,8 @@ describe('Google and Discord (HOR-7092)', () => {
     press(screen, 'Enter');
     await settled();
     expect(calls).toContain('signOut');
-    expect(frame(screen)).toEqual(expect.arrayContaining([SIGN_IN.line, SIGN_IN.email, 'SIGN IN WITH GOOGLE']));
+    expect(frame(screen)).toEqual(expect.arrayContaining([SIGN_IN.line, 'SIGN IN WITH GOOGLE', 'SIGN IN WITH DISCORD']));
+    expect(frame(screen)).not.toContain(SIGN_IN.email);
   });
 
   test('COPY TO OFFLINE (HOR-8632): the mode picked, the offline save it replaces said first where it holds any, then staged and reloaded into that mode', async () => {
@@ -1258,7 +1251,6 @@ describe("the beta's invite code (HOR-7814)", () => {
     const signInWith = vi.fn(async () => ({ status: 200, body: { account, created: false } }));
     const screen = onlineScreen(c, { client, lang: () => 'ko' as const, enter: vi.fn(), claims: () => [], turnstile: async () => '', signInWith, cancelSignIn: vi.fn() } as never, () => {});
     await settle();
-    press(screen, 'ArrowDown');
     press(screen, 'ArrowDown');
     press(screen, 'Enter');
     await settled();

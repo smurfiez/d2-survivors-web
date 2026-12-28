@@ -187,6 +187,13 @@ type Step = 'checking' | 'unreachable' | 'closed' | 'old' | 'banned' | 'signIn' 
 /** Each provider's name, as it signs itself. */
 const PROVIDER_NAME: Record<SignInProvider, string> = { google: 'Google', discord: 'Discord', passkey: 'Passkey' };
 
+/**
+ * Hidden for now (the owner's ask): the sign-in screen offers Google and Discord alone, while EMAIL and PASSKEY keep
+ * their paths in the code. Flip a flag back on to restore its stone.
+ */
+const SHOW_EMAIL_SIGN_IN = false;
+const SHOW_PASSKEY_SIGN_IN = false;
+
 /** The panel's width, its room inside, and its top in landscape (under the logo). */
 const PANEL_WIDTH = 480;
 const PAD = 24;
@@ -955,12 +962,12 @@ export function onlineScreen(c: Context, menu: OnlineMenu, back: () => void, acc
     },
     old: oldStones(),
     banned: [stone('SIGN OUT', () => void signOut()), stone('BACK', () => leave(back))],
-    // The three ways in (HOR-7547): the address only behind EMAIL.
+    // The ways in (HOR-7547): EMAIL and PASSKEY hidden for now, leaving Google and Discord.
     signIn: [
-      stone(SIGN_IN.email, () => ((line = null), go('address'))),
+      ...(SHOW_EMAIL_SIGN_IN ? [stone(SIGN_IN.email, () => ((line = null), go('address')))] : []),
       stone('SIGN IN WITH GOOGLE', () => void withProvider('google')),
       stone('SIGN IN WITH DISCORD', () => void withProvider('discord')),
-      stone('SIGN IN WITH PASSKEY', () => void withProvider('passkey')),
+      ...(SHOW_PASSKEY_SIGN_IN ? [stone('SIGN IN WITH PASSKEY', () => void withProvider('passkey'))] : []),
       stone('BACK', signInBack),
     ],
     // BACK is the way to the three, or out where the address is the only way in.

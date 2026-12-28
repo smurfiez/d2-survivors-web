@@ -27,8 +27,9 @@ only small JSON.
   `/shim/sync.html?mode=send&from=play` (`src/game/frontend/screens.ts`); the
   **HELP CHECK RUNS** option is hidden because replay checks stay always on;
   **GAME FILES** links resolve to root `/setup.html` on `location.origin`; the
-  sign-in screen offers **SIGN IN WITH PASSKEY** beside Google and Discord
-  (`/auth/passkey/start`); inside Electrobun (`__d2sElectrobunSignIn` from the
+  sign-in screen offers Google and Discord (**SIGN IN WITH EMAIL** and
+  **SIGN IN WITH PASSKEY** hidden for now; the passkey path is
+  `/auth/passkey/start`); inside Electrobun (`__d2sElectrobunSignIn` from the
   shell preload) the sign-in URL helper runs in the system browser with a
   loopback redirect and exposes `cancelSignIn`. Runtime config reads
   `window.__d2ApiBase` and `window.__d2Build` natively, so no bundle string

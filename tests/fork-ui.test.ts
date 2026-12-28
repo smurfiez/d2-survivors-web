@@ -185,7 +185,7 @@ describe('online schedule stays open', () => {
 });
 
 describe('passkey sign-in', () => {
-  test('the provider label map knows Passkey and the sign-in screen offers SIGN IN WITH PASSKEY', async () => {
+  test('the sign-in screen hides EMAIL and PASSKEY for now, while the provider label map still knows Passkey', async () => {
     const { c, frame } = screenContext({ online: { here: false } });
     const account: OnlineAccount = { id: 'a1', name: 'Deckard', created: 1, state: 'active', claimed: true };
     let calls = 0;
@@ -199,12 +199,15 @@ describe('passkey sign-in', () => {
     const signInWith = vi.fn(async () => null);
     const screen = onlineScreen(c, { client, lang: () => 'en' as const, enter: vi.fn(), claims: () => [], turnstile: async () => '', signInWith }, () => {});
     await settled();
-    expect(frame(screen)).toContain('SIGN IN WITH PASSKEY');
-    // EMAIL, GOOGLE, DISCORD, PASSKEY, BACK: four downs to PASSKEY, Enter runs the same sign-in flow with 'passkey'.
-    for (let i = 0; i < 4; i++) press(screen, 'ArrowDown');
+    const shown = frame(screen);
+    expect(shown).toEqual(expect.arrayContaining(['SIGN IN WITH GOOGLE', 'SIGN IN WITH DISCORD', 'BACK']));
+    expect(shown).not.toContain('SIGN IN WITH PASSKEY');
+    expect(shown).not.toContain('SIGN IN WITH EMAIL');
+    // GOOGLE, DISCORD, BACK: two downs to DISCORD, Enter runs the same sign-in flow with 'discord'.
+    for (let i = 0; i < 2; i++) press(screen, 'ArrowDown');
     press(screen, 'Enter');
     await settled();
-    expect(signInWith).toHaveBeenCalledWith('passkey');
+    expect(signInWith).toHaveBeenCalledWith('discord');
 
     // The account's panel labels the method Passkey too (PROVIDER_NAME[/passkey/]).
     const { c: c2, frame: frame2 } = screenContext({ online: { here: false } });

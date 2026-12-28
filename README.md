@@ -22,7 +22,7 @@ The fork now builds directly from the upstream **TypeScript source** imported at
 
 - `src/`, `desktop/`, `tools/`, `play/`, `tests/` and `vite.config.ts` hold the upstream TypeScript source. The game runs in the browser (or inside the Electrobun CEF shell) through Vite's production build; `node tools/browser/lib/build-src.mjs` produces the source-built web tree (`work/dist/web`), setup screen (`work/dist/setup`), extractor worker (`work/dist/extract-worker.cjs`) and replay kit (`work/dist/kit`).
 - `node tools/browser/lib/build-web.mjs` assembles the deployable static site (`work/build/web`) from those source-built outputs plus the fork shim, Pages headers and site pages. No extracted desktop bundle or de-minified tree is used.
-- The shipped game bundle is no longer patched at serve time; fork UI changes (PLAY ON MOBILE, hidden HELP CHECK RUNS, root-relative `/setup.html` links, PASSKEY sign-in, Electrobun sign-in bridge, Reddit links and framara credit) live in the TypeScript source.
+- The shipped game bundle is no longer patched at serve time; fork UI changes (PLAY ON MOBILE, hidden HELP CHECK RUNS, root-relative `/setup.html` links, hidden EMAIL/PASSKEY sign-in, Electrobun sign-in bridge, Reddit links and framara credit) live in the TypeScript source.
 
 ### Browser runtime shim, extraction and OPFS
 
@@ -39,7 +39,7 @@ The fork now builds directly from the upstream **TypeScript source** imported at
 
 ### Online play, passkeys and Electrobun
 
-- Online play uses the private server at `d2s-api.smurfiez.com` for auth, saves, runs, leaderboard, replay leases/verdicts, attestation and `/ws-signal`. Sign-in offers Google, Discord and **SIGN IN WITH PASSKEY**; clients are build-matched to the server's accepted build.
+- Online play uses the private server at `d2s-api.smurfiez.com` for auth, saves, runs, leaderboard, replay leases/verdicts, attestation and `/ws-signal`. Sign-in offers Google and Discord; **SIGN IN WITH EMAIL** and **SIGN IN WITH PASSKEY** are hidden for now (their paths stay in the code); clients are build-matched to the server's accepted build.
 - `tools/electrobun/` is the Electrobun CEF desktop shell. It loads the deployed game at `https://d2s.smurfiez.com/play/` and ships no game files or web tree; releases package only the shell, CEF and icons. Its preload keeps the game running while hidden and bridges `showDirectoryPicker()` / `<input type=file>` to a native folder/file picker. Because CEF has no platform authenticator, sign-in (including passkeys) opens in the system browser and returns the one-time code through a `127.0.0.1` loopback listener (`tools/electrobun/src/bun/auth.ts`, `tools/electrobun/src/bun/preload.js`, `tools/electrobun/src/shared/auth.ts`). The macOS `postBuild` hook writes `LSUIElement` property lists for CEF helper bundles so they stay out of the Dock.
 - The upstream Electron desktop sources remain in `desktop/`; see its docs for the Electron app build.
 

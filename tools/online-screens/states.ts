@@ -86,9 +86,10 @@ function states(c: Context, game: any): Record<string, () => Shown> {
   });
   const note = (popup: L.Popup): Shown => ({ front: async () => c.surface.show(withNote(c, menuScreen(c), popup, () => {})) });
   const signedOut = { me: async () => ({ status: 401, body: { error: 'unauthorized' } }) };
-  /** SIGN IN WITH EMAIL, the first of the three ways in (HOR-7547). */
-  const email = () => keys('ArrowDown', 'Enter');
-  const atCode = (answers: Record<string, (...args: unknown[]) => unknown>, then: () => Promise<void> = async () => {}) => play({ ...signedOut, ...answers }, async () => (await email(), await type(ADDRESS), await then()));
+  /** EMAIL hidden for now: its path opens at once where the build has no Google or Discord sign-in. */
+  const emailOnly = { signInWith: undefined };
+  const atCode = (answers: Record<string, (...args: unknown[]) => unknown>, then: () => Promise<void> = async () => {}) =>
+    play({ ...signedOut, ...answers }, async () => (await type(ADDRESS), await then()), emailOnly);
   const signedInAs = { me: async () => ({ status: 200, body: { account: account(), methods: ['email', 'google'] } }) };
   /** A hidden and junk-loot account's standing (HOR-9453): hidden by the replays a week ago, junk loot since yesterday. */
   const MARKED = { hidden: true, hiddenSince: Date.now() - 7 * 86_400_000, hiddenWhy: 'replay', junk: true, junkSince: Date.now() - 86_400_000, junkWhy: 'moderator', appealed: null, nextAppeal: null };
@@ -151,13 +152,12 @@ function states(c: Context, game: any): Record<string, () => Shown> {
     'menu-online': () => ({ front: async () => c.surface.show(menuScreen({ ...c, online: { here: true } })) }),
     connecting: () => play({ me: never }),
     'sign-in': () => play(signedOut),
-    'sign-in-email': () => play(signedOut, email),
+    'sign-in-email': () => play(signedOut, async () => {}, emailOnly),
     'sign-in-cancelled': () => play(signedOut, async () => {}, { returned: () => Promise.resolve({ status: 401, body: { error: 'cancelled', provider: 'google' } }) } as never),
     turnstile: () =>
       play(signedOut, async () => {
-        await email();
         await type(ADDRESS);
-      }, { turnstile: (ask) => (ask?.(standInBox()), never()) }),
+      }, { ...emailOnly, turnstile: (ask) => (ask?.(standInBox()), never()) }),
     'browser-wait': () => play(signedOut, async () => keys('ArrowDown', 'ArrowDown', 'Enter'), { signInWith: () => never(), cancelSignIn: () => {} } as never),
     code: () => atCode({}),
     'code-new': () => atCode({}, async () => keys('ArrowDown', 'ArrowDown', 'Enter')),
