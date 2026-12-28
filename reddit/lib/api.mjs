@@ -40,7 +40,14 @@ export async function getJson(url, { cookie, fetchImpl = fetch } = {}) {
 export async function formPost(url, fields, { file, cookie, modhash, fetchImpl = fetch } = {}) {
   const all = { api_type: "json", r: "diablo2survivors", ...fields };
   if (modhash) all.uh = modhash;
-  const headers = { "User-Agent": UA, Accept: "application/json", Cookie: cookie };
+  const headers = {
+    "User-Agent": UA,
+    Accept: "application/json",
+    Cookie: cookie,
+    Origin: "https://www.reddit.com",
+    Referer: "https://www.reddit.com/r/diablo2survivors/",
+  };
+  if (modhash) headers["X-Modhash"] = modhash;
   let body;
   if (file) {
     const fd = new FormData();

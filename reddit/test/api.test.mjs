@@ -33,7 +33,15 @@ function json(res, status, obj) {
 test("formPost injects api_type, uh, r and parses JSON", async () => {
   let seen = null;
   const srv = await startServer((req, res, body) => {
-    seen = { method: req.method, url: req.url, body, ct: req.headers["content-type"] };
+    seen = {
+      method: req.method,
+      url: req.url,
+      body,
+      ct: req.headers["content-type"],
+      modhash: req.headers["x-modhash"],
+      origin: req.headers.origin,
+      referer: req.headers.referer,
+    };
     json(res, 200, { json: { errors: [] }, data: { ok: true } });
   });
   try {
@@ -50,6 +58,9 @@ test("formPost injects api_type, uh, r and parses JSON", async () => {
     assert.equal(params.get("r"), "diablo2survivors");
     assert.equal(params.get("title"), "D2 Survivors");
     assert.match(seen.ct, /application\/x-www-form-urlencoded/);
+    assert.equal(seen.modhash, "mh123");
+    assert.equal(seen.origin, "https://www.reddit.com");
+    assert.match(seen.referer, /reddit\.com\/r\/diablo2survivors/);
   } finally {
     await srv.close();
   }

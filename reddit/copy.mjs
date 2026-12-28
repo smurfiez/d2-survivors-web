@@ -110,7 +110,10 @@ export const COPY = {
   ],
 
   settings: {
-    primaryColor: "#d6a84e",
+    // Base color (#d6a84e) is set in Look and Feel -> Community appearance ->
+    // Base color; the API only exposes the key color (buttons/links), which
+    // New Reddit stores in about.json as primary_color.
+    baseColor: "#d6a84e",
     keyColor: "#a87a2c",
     restrictPosting: false,
   },
