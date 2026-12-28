@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { createClient, DEFAULT_BASE_URL } from "./api.mjs";
@@ -5,8 +6,10 @@ import { openStore } from "./store.mjs";
 import { planSweep } from "./plan.mjs";
 
 const DEFAULT_DB_PATH = path.join("work", "leaderboard", "leaderboards.sqlite");
-const USAGE =
-  "usage: node tools/leaderboard/snapshot.mjs sweep [--full] [--db <path>] [--concurrency <n>]";
+const USAGE = [
+  "usage: node tools/leaderboard/snapshot.mjs sweep [--full] [--db <path>] [--concurrency <n>]",
+  "       node tools/leaderboard/snapshot.mjs status [--db <path>]",
+].join("\n");
 
 function parseArgs(args) {
   if (args.length === 0) return { error: "missing command" };
@@ -33,6 +36,23 @@ function parseArgs(args) {
           return { error: "--concurrency must be a positive integer" };
         }
         opts.concurrency = Number(value);
+        i += 1;
+      } else {
+        return { error: "unknown argument: " + arg };
+      }
+    }
+    return { command, opts };
+  }
+  if (command === "status") {
+    const opts = { db: null };
+    for (let i = 1; i < args.length; i += 1) {
+      const arg = args[i];
+      if (arg === "--db") {
+        const value = args[i + 1];
+        if (value === undefined || value.startsWith("--")) {
+          return { error: "--db requires a path" };
+        }
+        opts.db = value;
         i += 1;
       } else {
         return { error: "unknown argument: " + arg };
@@ -216,6 +236,56 @@ export async function main(argv, deps = {}) {
       return 1;
     } finally {
       store.close();
+    }
+  }
+
+  if (parsed.command === "status") {
+    const dbPath = path.resolve(parsed.opts.db ?? DEFAULT_DB_PATH);
+    let store;
+    try {
+      store = openStore(dbPath);
+    } catch (err) {
+      writeOut(stderr, "failed to open database: " + (err?.message ?? err) + "\n");
+      return 1;
+    }
+    let st;
+    try {
+      st = store.status();
+    } catch (err) {
+      writeOut(stderr, "status error: " + (err?.message ?? err) + "\n");
+      store.close();
+      return 1;
+    }
+    // Close first so SQLite checkpoints the WAL and the reported size is final.
+    store.close();
+    {
+      const lines = [];
+      lines.push(
+        st.lastCompleteSweep
+          ? "last complete sweep: #" + st.lastCompleteSweep.id + " " +
+            st.lastCompleteSweep.kind + " finished " + st.lastCompleteSweep.finishedAt
+          : "last complete sweep: none",
+      );
+      if (st.openSweep) {
+        const pending = st.openSweep.total - st.openSweep.done;
+        lines.push(
+          "open sweep: #" + st.openSweep.id + " " + st.openSweep.kind + " " +
+            st.openSweep.done + "/" + st.openSweep.total + " tasks, " + pending + " pending",
+        );
+      } else {
+        lines.push("open sweep: none");
+      }
+      lines.push("runs: " + st.counts.runs);
+      lines.push("board snapshots: " + st.counts.boardSnapshots);
+      lines.push(
+        "board changes: " + st.counts.boardChanges + " (last sweep: " + st.lastSweepChanges + ")",
+      );
+      lines.push("ladder snapshots: " + st.counts.ladderSnapshots);
+      lines.push("top snapshots: " + st.counts.topSnapshots);
+      const bytes = fs.statSync(dbPath).size;
+      lines.push("database: " + dbPath + " (" + bytes + " bytes)");
+      writeOut(stdout, lines.join("\n") + "\n");
+      return 0;
     }
   }
 
