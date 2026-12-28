@@ -30,8 +30,9 @@ export default {
   },
   scripts: {
     // CEF helper .app bundles ship without Info.plist; mark them LSUIElement
-    // so macOS does not list them in the Dock or app switcher.
-    postWrap: "./scripts/post-wrap.mjs",
+    // so macOS does not list them in the Dock or app switcher. Runs after the
+    // full .app wrapper exists and before update packaging.
+    postBuild: "./scripts/post-build.mjs",
   },
   build: {
     mainProcess: "bun",

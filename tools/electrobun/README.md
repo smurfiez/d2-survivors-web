@@ -33,6 +33,14 @@ Two layers enforce it:
 The system sleep state still suspends the whole process, as it does in any app;
 this covers window focus, occlusion, minimize and hide.
 
+## Helper bundles in the Dock
+
+Electrobun ships the CEF helper `.app` folders without an `Info.plist`, so macOS
+can treat them as foreground apps. The `postBuild` hook
+(`scripts/post-build.mjs`) writes `LSUIElement` plists for every helper in
+`Contents/Frameworks/` before signing and update packaging, keeping the helpers
+out of the Dock and app switcher.
+
 ## Audio format
 
 Electrobun's CEF build includes an AAC encoder (WebCodecs `AudioEncoder`) but

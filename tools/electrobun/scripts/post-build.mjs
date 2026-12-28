@@ -1,21 +1,24 @@
-// postWrap build hook: Electrobun packages the CEF helpers as bare .app
-// folders without an Info.plist, so macOS registers them as foreground apps
-// and they can surface in the Dock/taskbar and app switcher. Write the same
-// LSUIElement plist Electron uses for its helpers; this runs before signing,
-// hashing and archive creation so packaged updates ship the fixed bundles.
+// postBuild hook: Electrobun packages the CEF helpers as bare .app folders
+// without an Info.plist, so macOS registers them as foreground apps and they
+// can surface in the Dock/taskbar and app switcher. Write the same LSUIElement
+// plist Electron uses for its helpers. postBuild runs after the full macOS
+// .app wrapper (including Contents/Frameworks) exists and before update
+// packaging/signing, so release artifacts carry the fixed helper bundles.
 import { existsSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 if (process.env.ELECTROBUN_OS === "macos") {
-  const bundlePath = process.env.ELECTROBUN_WRAPPER_BUNDLE_PATH;
-  if (!bundlePath) {
-    throw new Error("post-wrap: ELECTROBUN_WRAPPER_BUNDLE_PATH is not set");
+  const buildDir = process.env.ELECTROBUN_BUILD_DIR;
+  const appName = process.env.ELECTROBUN_APP_NAME;
+  if (!buildDir || !appName) {
+    throw new Error("post-build: ELECTROBUN_BUILD_DIR and ELECTROBUN_APP_NAME must be set");
   }
+  const bundlePath = path.join(buildDir, `${appName}.app`);
   const identifier = process.env.ELECTROBUN_APP_IDENTIFIER || "dev.smurf.d2-survivors";
   const version = process.env.ELECTROBUN_APP_VERSION || "0.0.0";
   const frameworks = path.join(bundlePath, "Contents", "Frameworks");
   if (!existsSync(frameworks)) {
-    throw new Error(`post-wrap: missing Frameworks directory at ${frameworks}`);
+    throw new Error(`post-build: missing Frameworks directory at ${frameworks}`);
   }
 
   const escapeXml = (value) =>
@@ -29,18 +32,18 @@ if (process.env.ELECTROBUN_OS === "macos") {
     (entry) => entry.isDirectory() && entry.name.endsWith(".app"),
   );
   if (helpers.length === 0) {
-    throw new Error(`post-wrap: no helper .app bundles found under ${frameworks}`);
+    throw new Error(`post-build: no helper .app bundles found under ${frameworks}`);
   }
 
   for (const helper of helpers) {
     const contents = path.join(frameworks, helper.name, "Contents");
     const macos = path.join(contents, "MacOS");
     if (!existsSync(macos)) {
-      throw new Error(`post-wrap: helper ${helper.name} has no Contents/MacOS`);
+      throw new Error(`post-build: helper ${helper.name} has no Contents/MacOS`);
     }
     const executables = readdirSync(macos).filter((name) => !name.startsWith("."));
     if (executables.length !== 1) {
-      throw new Error(`post-wrap: helper ${helper.name} has an unexpected executable layout`);
+      throw new Error(`post-build: helper ${helper.name} has an unexpected executable layout`);
     }
     const executable = executables[0];
     const displayName = helper.name.slice(0, -".app".length);
@@ -73,5 +76,5 @@ if (process.env.ELECTROBUN_OS === "macos") {
 `;
     writeFileSync(path.join(contents, "Info.plist"), plist);
   }
-  console.log(`post-wrap: wrote LSUIElement Info.plist for ${helpers.length} helper bundles`);
+  console.log(`post-build: wrote LSUIElement Info.plist for ${helpers.length} helper bundles`);
 }
