@@ -23,6 +23,7 @@ export const REQUIRED_GAME_PATCHES = Object.freeze([
   "keep-online-open",
   "hide-online-closing-notice",
   "passkey-sign-in",
+  "electrobun-sign-in",
 ]);
 
 const SCREENS_ASSET_RE = /^screens-[A-Za-z0-9_-]+\.js$/;
@@ -90,6 +91,20 @@ const PROVIDER_LABELS_SOURCE =
 const PASSKEY_SIGN_IN_BUTTON_SOURCE =
   "([A-Za-z_$][\\w$]*)\\(`SIGN IN WITH DISCORD`,\\s*\\(\\)\\s*=>\\s*void\\s+([A-Za-z_$][\\w$]*)\\(`discord`\\)\\),\\s*" +
   "\\1\\(`BACK`,\\s*([A-Za-z_$][\\w$]*)\\)";
+
+// Electrobun CEF has no platform authenticator/passkey UI, so its preload
+// exposes __d2sElectrobunSignIn/__d2sElectrobunSignInCancel (system browser +
+// loopback). Route the game's browser sign-in URL helper through that bridge
+// when present and expose cancelSignIn so the waiting screen can be cancelled.
+const SIGN_IN_URL_SOURCE =
+  "return `\\$\\{([A-Za-z_$][\\w$]*)}/auth/\\$\\{([A-Za-z_$][\\w$]*)}/start\\?\\$\\{new URLSearchParams\\(\\{\\n" +
+  "    to: `\\$\\{([A-Za-z_$][\\w$]*)\\.origin}\\$\\{([A-Za-z_$][\\w$]*)\\.pathname}`,\\n" +
+  "    app: ([A-Za-z_$][\\w$]*)\\n" +
+  '  \\}\\)}`;';
+
+const BROWSER_SIGN_IN_CANCEL_SOURCE =
+  "\\n([ \\t]*)signInWith: async ([A-Za-z_$][\\w$]*) => \\{\\n" +
+  "\\1  let ([A-Za-z_$][\\w$]*) = await fn944\\(";
 
 const OWN_FILES_SOURCE =
   "^([ \\t]*)ownFiles:\\s*\\(\\)\\s*=>\\s*lang_g\\(\\(\\)\\s*=>\\s*location\\.assign\\(" +
@@ -222,6 +237,34 @@ export function addPasskeySignIn(source) {
 }
 
 /**
+ * Route the browser sign-in step through Electrobun's system-browser bridge
+ * when its preload exposes it, and add cancelSignIn for the waiting screen.
+ * @param {string} source
+ * @returns {string}
+ */
+export function addElectrobunSignIn(source) {
+  let out = replaceExactlyOne(source, SIGN_IN_URL_SOURCE, "", "addElectrobunSignIn", (match, base, provider, originVar, pathVar, appVar) => {
+    if (originVar !== pathVar) {
+      throw new Error("addElectrobunSignIn: location anchor changed - game build changed");
+    }
+    return [
+      "if (typeof globalThis.__d2sElectrobunSignIn === \"function\") {",
+      `    let nativeResult = await globalThis.__d2sElectrobunSignIn({ base: ${base}, provider: ${provider}, challenge: ${appVar} });`,
+      "    let nativeCode = nativeResult && typeof nativeResult.code === \"string\" ? nativeResult.code : \"\";",
+      "    let nativeError = nativeResult && typeof nativeResult.error === \"string\" ? nativeResult.error : \"failed\";",
+      '    return `' + "${" + originVar + '.origin}${' + pathVar + '.pathname}?d2s_signin=1#` + (nativeCode ? `d2s-signin=${encodeURIComponent(nativeCode)}` : `d2s-signin-error=${encodeURIComponent(nativeError)}`);',
+      "  }",
+      `  ${match}`,
+    ].join("\n");
+  });
+  out = replaceExactlyOne(out, BROWSER_SIGN_IN_CANCEL_SOURCE, "", "addElectrobunSignIn", (match, indent, signIn, urlVar) => (
+    `\n${indent}...(typeof globalThis.__d2sElectrobunSignInCancel === "function" ? { cancelSignIn: () => void globalThis.__d2sElectrobunSignInCancel() } : {}),` +
+    `\n${indent}signInWith: async ${signIn} => {\n${indent}  let ${urlVar} = await fn944(`
+  ));
+  return out;
+}
+
+/**
  * Add nav.mobile after ownFiles (expects fixSetupLinks applied first).
  * @param {string} source
  * @returns {string}
@@ -261,6 +304,8 @@ export function transformGameAsset(fileName, source) {
     applied.push("mobile-nav");
     out = addPasskeySignIn(out);
     applied.push("passkey-sign-in");
+    out = addElectrobunSignIn(out);
+    applied.push("electrobun-sign-in");
   }
   if (SAVE_TRANSFER_ASSET_RE.test(fileName)) {
     out = keepOnlineOpen(out);

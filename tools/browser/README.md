@@ -27,7 +27,9 @@ only small JSON.
   removed because replay checks are always on in the browser port; **GAME FILES**
   links resolve to root `/setup.html` on `location.origin`; the sign-in screen
   gains **SIGN IN WITH PASSKEY** next to Google and Discord, using the private
-  server's `/auth/passkey/start` flow.
+  server's `/auth/passkey/start` flow; inside Electrobun (`__d2sElectrobunSignIn`
+  exposed by the shell preload) the sign-in URL helper runs in the system
+  browser with a loopback redirect and exposes `cancelSignIn` while waiting.
 
 ## Run the dev harness
 

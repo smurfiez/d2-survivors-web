@@ -4,6 +4,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import {
   REQUIRED_GAME_PATCHES,
+  addElectrobunSignIn,
   addMobileNav,
   addPasskeySignIn,
   addPlayOnMobileButton,
@@ -41,7 +42,40 @@ const GAME_NOTICE_SRC = [
   "  }];",
 ].join("\n");
 
+const GAME_NATIVE_SIGN_IN_SRC = [
+  "var str941 = `d2s:online-signin`;",
+  "var str942 = `d2s:online-signin-provider`;",
+  "async function fn944(v9236, v9237, v9238 = location) {",
+  "  let v9239 = fn943(crypto.getRandomValues(new Uint8Array(32)));",
+  "  try {",
+  "    sessionStorage.setItem(str941, v9239);",
+  "    sessionStorage.setItem(str942, v9237);",
+  "  } catch {",
+  "    return null;",
+  "  }",
+  "  let v9240 = fn943(new Uint8Array(await crypto.subtle.digest(`SHA-256`, new TextEncoder().encode(v9239))));",
+  "  return `${v9236}/auth/${v9237}/start?${new URLSearchParams({",
+  "    to: `${v9238.origin}${v9238.pathname}`,",
+  "    app: v9240",
+  "  })}`;",
+  "}",
+  "function fn10562(v10571, v10572, v10573, v10574) {",
+  "  if (moved_n) {",
+  "    return v10575.signInWith && {};",
+  "  } else {",
+  "    return {",
+  "      signInWith: async v10579 => {",
+  "        let v10580 = await fn944(v10572, v10579);",
+  "          return null;",
+  "        },",
+  "      other: true",
+  "    };",
+  "  }",
+  "}",
+].join("\n");
+
 const GAME_SIGN_IN_SRC = [
+  GAME_NATIVE_SIGN_IN_SRC,
   "var obj241 = {",
   "  google: `Google`,",
   "  discord: `Discord`",
@@ -243,6 +277,68 @@ test("addPasskeySignIn adds the passkey button and provider label", () => {
   assert.throws(() => addPasskeySignIn(missingLabel), /game build changed/);
 });
 
+test("addElectrobunSignIn routes fn944 through the native bridge and adds cancelSignIn", async () => {
+  const out = addElectrobunSignIn(GAME_NATIVE_SIGN_IN_SRC);
+  assert.ok(out.includes("__d2sElectrobunSignIn"));
+  assert.ok(out.includes("__d2sElectrobunSignInCancel"));
+  assert.ok(out.includes("?d2s_signin=1#"));
+  assert.ok(out.includes("cancelSignIn: () => void globalThis.__d2sElectrobunSignInCancel()"));
+  assert.ok(out.includes("return `${v9236}/auth/${v9237}/start?${new URLSearchParams({"), "browser path preserved");
+
+  const storage = new Map();
+  let hashCalls = 0;
+  const run = new Function(
+    "fn943",
+    "location",
+    "sessionStorage",
+    "crypto",
+    "globalThis",
+    "moved_n",
+    `${out}\nreturn { fn944, fn10562 };`,
+  );
+  const api = run(
+    () => (++hashCalls === 1 ? "verifier" : "challenge"),
+    { origin: "https://d2s.smurfiez.com", pathname: "/play/" },
+    { setItem: (k, v) => storage.set(k, v), removeItem: (k) => storage.delete(k) },
+    {
+      getRandomValues: (array) => array,
+      subtle: { digest: async () => new ArrayBuffer(32) },
+    },
+    globalThis,
+    false,
+  );
+
+  const calls = [];
+  globalThis.__d2sElectrobunSignIn = async (request) => {
+    calls.push(request);
+    return { code: "C".repeat(43) };
+  };
+  try {
+    assert.equal(
+      await api.fn944("https://d2s-api.smurfiez.com/", "google"),
+      `https://d2s.smurfiez.com/play/?d2s_signin=1#d2s-signin=${"C".repeat(43)}`,
+    );
+    assert.deepEqual(calls[0], {
+      base: "https://d2s-api.smurfiez.com/",
+      provider: "google",
+      challenge: "challenge",
+    });
+    assert.equal(storage.get("d2s:online-signin"), "verifier");
+    assert.equal(storage.get("d2s:online-signin-provider"), "google");
+
+    globalThis.__d2sElectrobunSignIn = async () => ({ error: "cancelled" });
+    assert.equal(
+      await api.fn944("https://d2s-api.smurfiez.com/", "passkey"),
+      "https://d2s.smurfiez.com/play/?d2s_signin=1#d2s-signin-error=cancelled",
+    );
+  } finally {
+    delete globalThis.__d2sElectrobunSignIn;
+  }
+
+  delete globalThis.__d2sElectrobunSignInCancel;
+  assert.throws(() => addElectrobunSignIn("no sign-in URL here"), /game build changed/);
+});
+
 test("addMobileNav inserts mobile after ownFiles", () => {
   const out = addMobileNav(fixSetupLinks(GAME_SRC));
   assert.ok(
@@ -268,12 +364,13 @@ test("transformGameAsset applies the right patches per asset name (case-sensitiv
   assert.ok(screens.source.includes("new URL(`/setup.html`, location.origin)"));
 
   const game = transformGameAsset("Game-Xyz.js", GAME_SRC);
-  for (const name of ["setup-links", "mobile-nav", "hide-online-closing-notice", "passkey-sign-in"]) {
+  for (const name of ["setup-links", "mobile-nav", "hide-online-closing-notice", "passkey-sign-in", "electrobun-sign-in"]) {
     assert.ok(game.applied.includes(name), `Game applied missing ${name}`);
   }
   assert.ok(game.source.includes("/shim/sync.html?mode=send&from=play"));
   assert.equal(game.source.includes("report_B.soon"), false);
   assert.ok(game.source.includes("SIGN IN WITH PASSKEY"));
+  assert.ok(game.source.includes("__d2sElectrobunSignIn"));
 
   const saveTransfer = transformGameAsset("saveTransfer-Test.js", SAVE_TRANSFER_SRC);
   assert.deepEqual(saveTransfer.applied, ["keep-online-open"]);
@@ -289,7 +386,7 @@ test("transformGameAsset applies the right patches per asset name (case-sensitiv
 test("missingGamePatches lists required patches in order", () => {
   assert.deepEqual(
     missingGamePatches(new Set(["play-on-mobile"])),
-    ["hide-help-check-runs", "setup-links", "mobile-nav", "keep-online-open", "hide-online-closing-notice", "passkey-sign-in"],
+    ["hide-help-check-runs", "setup-links", "mobile-nav", "keep-online-open", "hide-online-closing-notice", "passkey-sign-in", "electrobun-sign-in"],
   );
   assert.deepEqual(missingGamePatches(REQUIRED_GAME_PATCHES), []);
   assert.deepEqual(missingGamePatches([]), [...REQUIRED_GAME_PATCHES]);
@@ -313,10 +410,12 @@ test("real de-minified screens, Game and saveTransfer assets carry the required 
   const saveTransfer = transformGameAsset(saveTransferFile, saveTransferSrc);
 
   assert.deepEqual(screens.applied, ["play-on-mobile", "hide-help-check-runs", "setup-links"]);
-  assert.deepEqual(game.applied, ["setup-links", "hide-online-closing-notice", "mobile-nav", "passkey-sign-in"]);
+  assert.deepEqual(game.applied, ["setup-links", "hide-online-closing-notice", "mobile-nav", "passkey-sign-in", "electrobun-sign-in"]);
   assert.deepEqual(saveTransfer.applied, ["keep-online-open"]);
   assert.ok(game.source.includes("SIGN IN WITH PASSKEY"));
   assert.match(game.source, /passkey:\s*`Passkey`/);
+  assert.ok(game.source.includes("__d2sElectrobunSignIn"));
+  assert.ok(game.source.includes("__d2sElectrobunSignInCancel"));
   const allApplied = new Set([...screens.applied, ...game.applied, ...saveTransfer.applied]);
   assert.deepEqual(missingGamePatches(allApplied), []);
 

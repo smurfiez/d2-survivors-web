@@ -40,6 +40,18 @@ const STOCK_ASSET =
   'const a = "https://api.d2survivors.lol/v1/x"; const b = "https://api.d2survivors.lol";\n';
 const GAME_ASSET = 'export const game = "game-only";\n';
 const GAME_UI_ASSET =
+  "async function fn944(v9236, v9237, v9238 = location) {\n" +
+  "  return `${v9236}/auth/${v9237}/start?${new URLSearchParams({\n" +
+  "    to: `${v9238.origin}${v9238.pathname}`,\n" +
+  "    app: v9240\n" +
+  "  })}`;\n" +
+  "}\n" +
+  "let nativeSignInHolder = {\n" +
+  "      signInWith: async v10579 => {\n" +
+  "        let v10580 = await fn944(v10572, v10579);\n" +
+  "          return null;\n" +
+  "        }\n" +
+  "};\n" +
   "var obj241 = {\n  google: `Google`,\n  discord: `Discord`\n};\n" +
   "signIn: [fn3339(`SIGN IN WITH GOOGLE`, () => void fn3360(`google`)), fn3339(`SIGN IN WITH DISCORD`, () => void fn3360(`discord`)), fn3339(`BACK`, fn3376)],\n" +
   "let fn3394 = () => v3293.live || saveTransfer_Yi() ? [] : [{\n" +
@@ -342,6 +354,8 @@ test("builds a complete Pages tree with all transforms", (t) => {
   assert.equal(gameUi.includes("report_B.soon"), false);
   assert.ok(gameUi.includes("SIGN IN WITH PASSKEY"));
   assert.ok(gameUi.includes("passkey: `Passkey`"));
+  assert.ok(gameUi.includes("__d2sElectrobunSignIn"));
+  assert.ok(gameUi.includes("__d2sElectrobunSignInCancel"));
   const saveTransfer = readAsset(fx.output, "assets/saveTransfer-SvT123");
   assert.ok(saveTransfer.includes("var fn1274 = () => false;"));
   assert.ok(saveTransfer.includes("var fn1276 = () => true;"));
