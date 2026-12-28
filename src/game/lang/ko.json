@@ -13932,7 +13932,7 @@
   "A Hardcore hero who clears many tiers in a row is no longer marked as played from an older copy of the save": "여러 단계를 연달아 클리어한 하드코어 영웅이 더 이상 예전 세이브 사본으로 플레이한 것으로 표시되지 않습니다",
   "Runs still waiting to reach the Ladder when the hero dies are no longer marked as played from an older copy of the save": "영웅이 죽을 때 아직 래더로 보내지지 않고 기다리던 판이 더 이상 예전 세이브 사본으로 플레이한 것으로 표시되지 않습니다",
   "A new waypoint run over a saved Normal, Nightmare or Hell run now costs that run's levels, as a death there does": "저장된 보통·악몽·지옥 진행이 있을 때 웨이포인트에서 새 판을 시작하면, 그 난이도에서 죽었을 때처럼 그 진행에서 얻은 레벨을 잃습니다",
-  "News and updates from the community are on Reddit at r/diablo2survivors, linked from the website": "커뮤니티 소식과 업데이트는 Reddit r/diablo2survivors에 있으며 웹사이트에서 연결됩니다",
+  "News and updates from the community are on Reddit at r/diablo2survivors, linked from the website": "커뮤니티 소식과 업데이트는 레딧 r/diablo2survivors에 있으며 웹사이트에서 연결됩니다",
   "Your Valkyries' portraits in the top-left corner now show their life bars, as your vines' and your mercenary's do": "왼쪽 위 구석의 발키리 초상화에 이제 덩굴과 용병처럼 생명력 막대가 표시됩니다",
   "Summons raised by an item now keep fighting for your hero after you take it off, instead of standing frozen in place": "아이템으로 불러낸 소환수가 그 아이템을 벗은 뒤에도 제자리에 멈춰 서지 않고 영웅을 위해 계속 싸웁니다",
   "A hero whose runs reached the Ladder hours late is no longer marked as played from an older copy of the save": "판이 몇 시간 늦게 래더에 도착한 영웅이 더 이상 예전 세이브 사본으로 플레이한 것으로 표시되지 않습니다",
@@ -15335,5 +15335,10 @@
   "Your hero's online runs are no longer refused for too much gold when another of your heroes has gone deep in Terror": "다른 영웅이 공포 영역 단계를 깊이 진행한 경우, 영웅의 온라인 런이 골드가 너무 많다는 이유로 더 이상 거부되지 않습니다",
   "Without a graphics card in use, the game draws at Diablo II's own size and runs about twice as fast on a big screen": "그래픽 카드를 쓰지 않을 때 게임을 디아블로 II 본래 크기로 그려, 큰 화면에서 약 두 배 빠르게 실행됩니다",
   "Without a graphics card in use, your hero and the camp's people are no longer see-through, and the corner map no longer black": "그래픽 카드를 쓰지 않을 때 영웅과 야영지 사람들이 더 이상 비쳐 보이지 않고, 구석 지도도 더 이상 검게 나오지 않습니다",
-  "In Chinese, an item's or a skill's box no longer prints two colons after a label, as at the required level": "중국어에서 아이템과 기술 설명 상자의 요구 레벨 같은 항목 이름 뒤에 콜론이 두 번 찍히지 않습니다"
+  "In Chinese, an item's or a skill's box no longer prints two colons after a label, as at the required level": "중국어에서 아이템과 기술 설명 상자의 요구 레벨 같은 항목 이름 뒤에 콜론이 두 번 찍히지 않습니다",
+  "D2 Survivors by framara": "프라마라가 만든 D2 Survivors",
+  "Questions, feedback and updates are on Reddit at r/diablo2survivors.": "질문, 의견, 소식은 레딧 r/diablo2survivors에 있습니다.",
+  "Passkey": "패스키",
+  "SIGN IN WITH PASSKEY": "패스키로 로그인",
+  "PLAY ON MOBILE": "모바일에서 플레이"
 }
