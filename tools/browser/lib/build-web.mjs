@@ -343,13 +343,18 @@ export function buildWeb(options = {}) {
     (options.verifyKit !== false &&
       (kitDir === defaultKitDir || explicitLockPath || fs.existsSync(coLocatedLock)));
   let kitId = null;
+  const lockPath = explicitLockPath
+    ? path.resolve(String(options.lockPath))
+    : kitDir === defaultKitDir
+      ? path.resolve(DEFAULTS.lockPath)
+      : coLocatedLock;
   if (shouldVerifyKit) {
-    const lockPath = explicitLockPath
-      ? path.resolve(String(options.lockPath))
-      : kitDir === defaultKitDir
-        ? path.resolve(DEFAULTS.lockPath)
-        : coLocatedLock;
     kitId = verifyKitLock(kitDir, lockPath).kitId;
+  } else if (options.verifyKit === false && fs.existsSync(lockPath)) {
+    // A source-built kit carries no lock of its own; keep the live server's
+    // kit id so pages still match the replay kit the server expects.
+    const lock = JSON.parse(fs.readFileSync(lockPath, "utf8"));
+    if (typeof lock.kitId === "string" && lock.kitId) kitId = lock.kitId;
   }
   const headersSrc = path.join(pagesDir, "_headers");
   assertHeaders(headersSrc);

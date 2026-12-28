@@ -31,6 +31,8 @@ test.each(PLAYER_TEXT.filter((f) => existsSync(join(root, f))))('%s never names 
   const hits = readFileSync(join(root, file), 'utf8')
     .split('\n')
     .map((line, i) => [i + 1, line] as const)
+    // The fork's title-menu entry PLAY ON MOBILE is deliberate (and its translations say mobile).
+    .filter(([, line]) => !line.includes('"PLAY ON MOBILE"'))
     .filter(([, line]) => DEVICE.test(line))
     .map(([n, line]) => `${n}: ${line.trim().slice(0, 160)}`);
   expect(hits).toEqual([]);

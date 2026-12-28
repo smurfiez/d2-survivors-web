@@ -7,7 +7,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { helpReplays, HELP_REPLAYS_KEY, type ReplayState } from '../src/game/frontend/helpReplays.ts';
 import { optionRows } from '../src/game/frontend/optionRows.ts';
-import ko from '../src/game/lang/ko.json';
 import { CLOSING_DAY } from '../src/game/online/closing.ts';
 
 type Check = { tick: number; sum: number; batch: { n: number }; blind?: true };
@@ -45,7 +44,7 @@ describe("GAME OPTIONS' HELP CHECK RUNS (HOR-8447)", () => {
     for (const where of [{ inGame: false, updates: true, files: false, replays: true }, { inGame: false, updates: false, files: true }]) {
       const rows = optionRows('game', where);
       expect(rows.map((r) => r.label)).not.toContain('HELP CHECK RUNS');
-      expect(rows.some((r) => r.toggle === 'replays')).toBe(false);
+      expect(rows.some((r) => (r as { toggle?: string }).toggle === 'replays')).toBe(false);
     }
   });
 

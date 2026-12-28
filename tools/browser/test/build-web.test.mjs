@@ -512,11 +512,17 @@ test("kit.lock verification is enforced and can be opted out explicitly", (t) =>
     () => buildWeb(optionsFor(fx, { output: path.join(fx.tmp, "out-colocated") })),
     /replay kit drift/,
   );
-  // Explicit verifyKit:false / --no-verify-kit skips the lock, never silently.
+  // Explicit verifyKit:false / --no-verify-kit skips hash verification for a source-built kit but keeps the
+  // lock's live server kit id so pages still match what d2-private-server expects.
   const optedOut = buildWeb(
     optionsFor(fx, { output: path.join(fx.tmp, "out-noverify"), lockPath, verifyKit: false }),
   );
-  assert.equal(optedOut.kitId, null);
+  assert.equal(optedOut.kitId, lock.kitId);
+  // Without any lock file the kit id is absent.
+  const noLock = buildWeb(
+    optionsFor(fx, { output: path.join(fx.tmp, "out-nolock"), lockPath: path.join(fx.tmp, "missing.lock.json"), verifyKit: false }),
+  );
+  assert.equal(noLock.kitId, null);
 });
 
 test("deploy assets: Pages headers, deploy script and Linux notes", () => {
