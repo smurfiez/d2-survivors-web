@@ -6,7 +6,12 @@ import {
   probeAacEncoder,
   probeAacDecoder,
   probeAacSupport,
+  probeOpusEncoder,
+  probeOpusDecoder,
+  probeOpusSupport,
+  probeAudioFormat,
   encodeAacM4a,
+  encodeOpusMp4,
   encodeWavFallback,
 } from "../shim/audio-aac.js";
 
@@ -101,6 +106,7 @@ function installWebCodecsStub(options = {}) {
     }
     configure(config) {
       if (state.failConfigure) throw state.failConfigure;
+      this.config = { ...config };
       state.encoderConfig = { ...config };
     }
     encode(audioData) {
@@ -124,15 +130,26 @@ function installWebCodecsStub(options = {}) {
         const timestamp = audioData.timestamp + Math.round((offset * 1e6) / sampleRate);
         const duration = Math.round((frames * 1e6) / sampleRate);
         const chunk = new StubEncodedAudioChunk({ type: "key", timestamp, duration, data: chunkBytes });
+        const isOpus = this.config?.codec === "opus";
         const meta =
           state.chunks.length === 0
             ? {
-                decoderConfig: {
-                  codec: "mp4a.40.2",
-                  sampleRate,
-                  numberOfChannels: audioData.numberOfChannels,
-                  description: new Uint8Array([0x12, audioData.numberOfChannels === 2 ? 0x10 : 0x08]),
-                },
+                decoderConfig: isOpus
+                  ? {
+                      codec: "opus",
+                      sampleRate,
+                      numberOfChannels: audioData.numberOfChannels,
+                      description: new Uint8Array([
+                        0x4f, 0x70, 0x75, 0x73, 0x48, 0x65, 0x61, 0x64, 1, 1, 0, 0, 0x80, 0xbb, 0, 0,
+                        0, 0, 0,
+                      ]),
+                    }
+                  : {
+                      codec: "mp4a.40.2",
+                      sampleRate,
+                      numberOfChannels: audioData.numberOfChannels,
+                      description: new Uint8Array([0x12, audioData.numberOfChannels === 2 ? 0x10 : 0x08]),
+                    },
               }
             : undefined;
         state.chunks.push({ timestamp, duration, bytes: chunkBytes });
@@ -276,7 +293,9 @@ function installAudioDecoderStub(options = {}) {
     static async isConfigSupported(config) {
       state.supportCalls.push({ ...config });
       if (state.throwOnCheck) throw state.throwOnCheck;
-      return { supported: state.supported, config: { ...config } };
+      const supported =
+        typeof state.supported === "function" ? state.supported(config) : state.supported;
+      return { supported: Boolean(supported), config: { ...config } };
     }
   }
   globalThis.AudioDecoder = StubAudioDecoder;
@@ -362,6 +381,117 @@ test("probeAacSupport requires both AAC decoding and AAC encoding", async () => 
       decoder.restore();
       encoder.restore();
     }
+  }
+});
+
+test("probeOpusSupport checks 48 kHz Opus decode and encode", async () => {
+  {
+    const encoder = installWebCodecsStub();
+    const decoder = installAudioDecoderStub({
+      supported: (config) => config.codec === "opus",
+    });
+    try {
+      assert.equal(await probeOpusDecoder(), true);
+      assert.equal(await probeOpusSupport(), true);
+      assert.equal(encoder.created, 1);
+      assert.deepEqual(encoder.encoderConfig, {
+        codec: "opus",
+        sampleRate: 48000,
+        numberOfChannels: 1,
+        bitrate: 64000,
+      });
+      assert.equal(encoder.encoded[0].numberOfFrames, 48000);
+      assert.ok(decoder.supportCalls.length >= 1);
+      for (const call of decoder.supportCalls) {
+        assert.deepEqual(call, { codec: "opus", sampleRate: 48000, numberOfChannels: 2 });
+      }
+    } finally {
+      decoder.restore();
+      encoder.restore();
+    }
+  }
+  {
+    const encoder = installWebCodecsStub();
+    const decoder = installAudioDecoderStub({ supported: false });
+    try {
+      assert.equal(await probeOpusDecoder(), false);
+      assert.equal(await probeOpusSupport(), false);
+      assert.equal(encoder.created, 0);
+    } finally {
+      decoder.restore();
+      encoder.restore();
+    }
+  }
+});
+
+test("probeAudioFormat prefers AAC, then Opus (CEF), then WAV", async () => {
+  // Chromium/CEF: AAC encoder works but AAC decode does not; Opus does both.
+  {
+    const encoder = installWebCodecsStub();
+    const decoder = installAudioDecoderStub({
+      supported: (config) => config.codec === "opus",
+    });
+    try {
+      assert.equal(await probeAudioFormat(), "opus");
+      assert.equal(encoder.encoderConfig.codec, "opus");
+    } finally {
+      decoder.restore();
+      encoder.restore();
+    }
+  }
+  // Chrome/Safari-like: both codecs supported -> AAC (best compatibility).
+  {
+    const encoder = installWebCodecsStub();
+    const decoder = installAudioDecoderStub({ supported: true });
+    try {
+      assert.equal(await probeAudioFormat(), "aac");
+      assert.equal(encoder.encoderConfig.codec, "mp4a.40.2");
+    } finally {
+      decoder.restore();
+      encoder.restore();
+    }
+  }
+  // No usable decoder -> WAV only.
+  {
+    const encoder = installWebCodecsStub();
+    const decoder = installAudioDecoderStub({ supported: false });
+    try {
+      assert.equal(await probeAudioFormat(), "wav");
+      assert.equal(encoder.created, 0);
+    } finally {
+      decoder.restore();
+      encoder.restore();
+    }
+  }
+});
+
+test("encodeOpusMp4 resamples to 48 kHz and muxes an Opus MP4 track", async () => {
+  const stub = installWebCodecsStub();
+  try {
+    // 2205 frames at 22050 Hz = 100 ms -> 4800 frames at 48 kHz.
+    const out = await encodeOpusMp4({
+      samples: new Int16Array(2205),
+      sampleRate: 22050,
+      channels: 1,
+      bitrate: 64000,
+    });
+    assert.ok(out instanceof Uint8Array);
+    assert.deepEqual(stub.encoderConfig, {
+      codec: "opus",
+      sampleRate: 48000,
+      numberOfChannels: 1,
+      bitrate: 64000,
+    });
+    assert.equal(stub.encoded[0].sampleRate, 48000);
+    assert.equal(
+      stub.encoded.reduce((sum, chunk) => sum + chunk.numberOfFrames, 0),
+      4800,
+    );
+    const ascii = Buffer.from(out).toString("latin1");
+    assert.ok(ascii.includes("Opus"), "sample entry box");
+    assert.ok(ascii.includes("dOps"), "Opus decoder config box");
+  } finally {
+    stub.restore();
   }
 });
 

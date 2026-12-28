@@ -36,12 +36,14 @@ this covers window focus, occlusion, minimize and hide.
 ## Audio format
 
 Electrobun's CEF build includes an AAC encoder (WebCodecs `AudioEncoder`) but
-no AAC decoder: `.m4a` files fail with `DEMUXER_ERROR_NO_SUPPORTED_STREAMS` and
-"media error 4". The browser port therefore writes PCM `.wav` when AAC playback
-is unavailable (`probeAacSupport` in `tools/browser/shim/audio-aac.js`), so
-extraction inside this app produces WAV audio (~2.1 GB warning). Generations
-extracted before that check existed contain silent `.m4a` audio and must be
-re-extracted once from the setup page.
+no AAC decoder: AAC `.m4a` files fail with `DEMUXER_ERROR_NO_SUPPORTED_STREAMS`
+and "media error 4". CEF can both encode and decode Opus, so the browser port
+picks AAC when encode+decode work, then Opus (MP4 `.m4a`, 48 kHz, ~64/72 kbps)
+when AAC decode is missing, and PCM `.wav` only when neither codec is usable
+(`probeAudioFormat` in `tools/browser/shim/audio-aac.js`). Extraction inside
+this app therefore produces compressed Opus audio at roughly the AAC size.
+Generations extracted before that check existed contain silent AAC `.m4a`
+audio and must be re-extracted once from the setup page.
 
 ## Native folder and file pickers
 

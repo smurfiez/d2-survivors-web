@@ -1,8 +1,9 @@
-// AAC-LC audio encoding for the browser port: WebCodecs AudioEncoder + the
+// Compressed audio encoding for the browser port: WebCodecs AudioEncoder + the
 // vendored MIT mp4-muxer (audio-only faststart .m4a), with the existing PCM
-// .wav fallback path. AAC is used only when the same runtime can also decode
-// AAC for playback (probeAacSupport); otherwise .wav is written. No
-// Node/Electron audio tools (afconvert/ffmpeg) are used.
+// .wav fallback path. The extractor picks the first codec the same runtime can
+// both encode and decode: AAC-LC (mp4a.40.2), then Opus (also in MP4), then
+// PCM .wav. Chromium/CEF cannot decode AAC, so it gets Opus instead of a
+// multi-gigabyte WAV. No Node/Electron audio tools (afconvert/ffmpeg) are used.
 
 import { ArrayBufferTarget, Muxer } from "./vendor/mp4-muxer.js";
 
@@ -10,7 +11,9 @@ export const MUSIC_BITRATE = 72000;
 export const SOUND_BITRATE_PER_CHANNEL = 64000;
 
 const AAC_CODEC = "mp4a.40.2";
+const OPUS_CODEC = "opus";
 const PROBE_SAMPLE_RATE = 44100;
+const OPUS_SAMPLE_RATE = 48000;
 const CHUNK_FRAMES = 4096;
 const QUEUE_LIMIT = 8;
 
@@ -18,28 +21,24 @@ function isNotSupportedError(err) {
   return !!err && typeof err === "object" && err.name === "NotSupportedError";
 }
 
-function aacConfig({ sampleRate, channels, bitrate }) {
+function audioConfig({ codec, sampleRate, channels, bitrate }) {
   return {
-    codec: AAC_CODEC,
+    codec,
     sampleRate,
     numberOfChannels: channels,
     bitrate,
   };
 }
 
-/**
- * Test whether this runtime can encode AAC-LC to MP4 audio: isConfigSupported
- * for mp4a.40.2 mono 44.1 kHz @ 64 kbps AND a real one-second silent encode
- * that completes with at least one non-empty output chunk.
- */
-export async function probeAacEncoder() {
+async function probeAudioEncoder(codec, sampleRate) {
   const AudioEncoderCtor = globalThis.AudioEncoder;
   const AudioDataCtor = globalThis.AudioData;
   if (typeof AudioEncoderCtor !== "function" || typeof AudioDataCtor !== "function") return false;
   if (typeof AudioEncoderCtor.isConfigSupported !== "function") return false;
 
-  const config = aacConfig({
-    sampleRate: PROBE_SAMPLE_RATE,
+  const config = audioConfig({
+    codec,
+    sampleRate,
     channels: 1,
     bitrate: SOUND_BITRATE_PER_CHANNEL,
   });
@@ -64,11 +63,11 @@ export async function probeAacEncoder() {
 
     audioData = new AudioDataCtor({
       format: "f32-planar",
-      sampleRate: PROBE_SAMPLE_RATE,
-      numberOfFrames: PROBE_SAMPLE_RATE,
+      sampleRate,
+      numberOfFrames: sampleRate,
       numberOfChannels: 1,
       timestamp: 0,
-      data: new Float32Array(PROBE_SAMPLE_RATE),
+      data: new Float32Array(sampleRate),
     });
     encoder.encode(audioData);
     audioData.close?.();
@@ -89,20 +88,14 @@ export async function probeAacEncoder() {
   }
 }
 
-/**
- * Test whether this runtime can decode AAC-LC audio. An AAC encoder alone is
- * not enough: Chromium/CEF builds can expose WebCodecs AAC encoding while
- * their media pipeline has no AAC decoder, which leaves extracted .m4a files
- * silent on playback.
- */
-export async function probeAacDecoder() {
+async function probeAudioDecoder(codec, sampleRate) {
   const AudioDecoderCtor = globalThis.AudioDecoder;
   if (typeof AudioDecoderCtor !== "function") return false;
   if (typeof AudioDecoderCtor.isConfigSupported !== "function") return false;
 
   const config = {
-    codec: AAC_CODEC,
-    sampleRate: PROBE_SAMPLE_RATE,
+    codec,
+    sampleRate,
     numberOfChannels: 2,
   };
   try {
@@ -114,12 +107,65 @@ export async function probeAacDecoder() {
 }
 
 /**
+ * Test whether this runtime can encode AAC-LC to MP4 audio: isConfigSupported
+ * for mp4a.40.2 mono 44.1 kHz @ 64 kbps AND a real one-second silent encode
+ * that completes with at least one non-empty output chunk.
+ */
+export async function probeAacEncoder() {
+  return await probeAudioEncoder(AAC_CODEC, PROBE_SAMPLE_RATE);
+}
+
+/**
+ * Test whether this runtime can encode Opus to MP4 audio (same real-encode
+ * probe at Opus's 48 kHz rate).
+ */
+export async function probeOpusEncoder() {
+  return await probeAudioEncoder(OPUS_CODEC, OPUS_SAMPLE_RATE);
+}
+
+/**
+ * Test whether this runtime can decode AAC-LC audio. An AAC encoder alone is
+ * not enough: Chromium/CEF builds can expose WebCodecs AAC encoding while
+ * their media pipeline has no AAC decoder, which leaves extracted .m4a files
+ * silent on playback.
+ */
+export async function probeAacDecoder() {
+  return await probeAudioDecoder(AAC_CODEC, PROBE_SAMPLE_RATE);
+}
+
+/**
+ * Test whether this runtime can decode Opus audio (supported by Chromium/CEF
+ * where AAC decoding is not).
+ */
+export async function probeOpusDecoder() {
+  return await probeAudioDecoder(OPUS_CODEC, OPUS_SAMPLE_RATE);
+}
+
+/**
  * AAC-LC is only usable when the runtime can both encode it at extraction and
- * decode it for playback; otherwise the extractor writes PCM .wav instead.
+ * decode it for playback.
  */
 export async function probeAacSupport() {
   if (!(await probeAacDecoder())) return false;
   return await probeAacEncoder();
+}
+
+/** Opus is usable when the runtime can both encode and decode it. */
+export async function probeOpusSupport() {
+  if (!(await probeOpusDecoder())) return false;
+  return await probeOpusEncoder();
+}
+
+/**
+ * Pick the compressed audio format for this runtime: "aac" (small, supported
+ * by Apple/Safari and Chrome), "opus" (supported by Chromium/CEF), or "wav"
+ * only when neither can be both encoded and played. The MP4 container keeps
+ * the ".m4a" extension for both AAC and Opus.
+ */
+export async function probeAudioFormat() {
+  if (await probeAacSupport()) return "aac";
+  if (await probeOpusSupport()) return "opus";
+  return "wav";
 }
 
 /**
@@ -218,22 +264,27 @@ async function waitForQueue(encoder, hasError) {
   }
 }
 
-/**
- * Encode PCM to an audio-only faststart .m4a (AAC-LC, mp4a.40.2) using
- * WebCodecs AudioEncoder and the vendored mp4-muxer. Returns null when AAC
- * encoding is unsupported in this runtime (no AudioEncoder / config not
- * supported).
- *
- * @param {object} options
- * @param {Float32Array|Int16Array|Uint8Array|ArrayBuffer} options.samples PCM samples
- * @param {number} [options.sampleRate=44100]
- * @param {number} [options.channels=1]
- * @param {number} [options.bitrate] bits/s; defaults to 64000 * channels
- * @param {boolean} [options.planar=false] true when Float32Array `samples` is planar
- * @param {number} [options.bitsPerSample=16] for raw byte PCM (8/16/24/32)
- * @returns {Promise<Uint8Array|null>}
- */
-export async function encodeAacM4a(options = {}) {
+function resamplePlanar(planar, frames, channels, fromRate, toRate) {
+  if (fromRate === toRate) return { planar, frames };
+  const outFrames = Math.max(1, Math.round((frames * toRate) / fromRate));
+  const out = new Float32Array(outFrames * channels);
+  const step = fromRate / toRate;
+  const last = frames - 1;
+  for (let c = 0; c < channels; c++) {
+    const srcBase = c * frames;
+    const dstBase = c * outFrames;
+    for (let i = 0; i < outFrames; i++) {
+      const pos = i * step;
+      const i0 = Math.min(last, Math.floor(pos));
+      const i1 = Math.min(last, i0 + 1);
+      const frac = pos - i0;
+      out[dstBase + i] = planar[srcBase + i0] * (1 - frac) + planar[srcBase + i1] * frac;
+    }
+  }
+  return { planar: out, frames: outFrames };
+}
+
+async function encodeMp4Audio(codec, options = {}) {
   const AudioEncoderCtor = globalThis.AudioEncoder;
   const AudioDataCtor = globalThis.AudioData;
   const ChunkCtor = globalThis.EncodedAudioChunk;
@@ -255,18 +306,26 @@ export async function encodeAacM4a(options = {}) {
   } = options ?? {};
 
   if (!Number.isInteger(channels) || channels < 1 || channels > 8) {
-    throw new RangeError(`encodeAacM4a: invalid channels ${channels}`);
+    throw new RangeError(`encodeMp4Audio: invalid channels ${channels}`);
   }
   if (!Number.isFinite(sampleRate) || sampleRate <= 0) {
-    throw new RangeError(`encodeAacM4a: invalid sampleRate ${sampleRate}`);
+    throw new RangeError(`encodeMp4Audio: invalid sampleRate ${sampleRate}`);
   }
   const bitrateValue = Number(bitrate);
   if (!Number.isFinite(bitrateValue) || bitrateValue <= 0) {
-    throw new RangeError(`encodeAacM4a: invalid bitrate ${bitrate}`);
+    throw new RangeError(`encodeMp4Audio: invalid bitrate ${bitrate}`);
   }
   if (typeof AudioEncoderCtor.isConfigSupported !== "function") return null;
 
-  const config = aacConfig({ sampleRate, channels, bitrate: bitrateValue });
+  // Opus always encodes at 48 kHz; resample PCM from the Diablo files
+  // (22050/44100 Hz) before handing it to the encoder.
+  const outputSampleRate = codec === OPUS_CODEC ? OPUS_SAMPLE_RATE : sampleRate;
+  const config = audioConfig({
+    codec,
+    sampleRate: outputSampleRate,
+    channels,
+    bitrate: bitrateValue,
+  });
   try {
     const support = await AudioEncoderCtor.isConfigSupported(config);
     if (!support || support.supported !== true) return null;
@@ -274,7 +333,14 @@ export async function encodeAacM4a(options = {}) {
     return null;
   }
 
-  const { planar: pcm, frames } = planarFromPcm(samples, channels, { planar, bitsPerSample });
+  const { planar: decodedPcm, frames: decodedFrames } = planarFromPcm(samples, channels, {
+    planar,
+    bitsPerSample,
+  });
+  const { planar: pcm, frames } =
+    codec === OPUS_CODEC
+      ? resamplePlanar(decodedPcm, decodedFrames, channels, sampleRate, OPUS_SAMPLE_RATE)
+      : { planar: decodedPcm, frames: decodedFrames };
 
   const target = new ArrayBufferTarget();
   // mp4-muxer stamps Math.floor(Date.now() / 1e3) into mvhd/tkhd/mdhd.
@@ -286,7 +352,11 @@ export async function encodeAacM4a(options = {}) {
   try {
     muxer = new Muxer({
       target,
-      audio: { codec: "aac", numberOfChannels: channels, sampleRate },
+      audio: {
+        codec: codec === OPUS_CODEC ? "opus" : "aac",
+        numberOfChannels: channels,
+        sampleRate: outputSampleRate,
+      },
       fastStart: "in-memory",
     });
   } finally {
@@ -331,10 +401,10 @@ export async function encodeAacM4a(options = {}) {
         }
         audioData = new AudioDataCtor({
           format: "f32-planar",
-          sampleRate,
+          sampleRate: outputSampleRate,
           numberOfFrames: count,
           numberOfChannels: channels,
-          timestamp: Math.round((offset * 1_000_000) / sampleRate),
+          timestamp: Math.round((offset * 1_000_000) / outputSampleRate),
           data: chunkData,
         });
         encoder.encode(audioData);
@@ -368,6 +438,34 @@ export async function encodeAacM4a(options = {}) {
       encoder?.close?.();
     } catch {}
   }
+}
+
+/**
+ * Encode PCM to an audio-only faststart .m4a (AAC-LC, mp4a.40.2) using
+ * WebCodecs AudioEncoder and the vendored mp4-muxer. Returns null when AAC
+ * encoding is unsupported in this runtime (no AudioEncoder / config not
+ * supported).
+ *
+ * @param {object} options
+ * @param {Float32Array|Int16Array|Uint8Array|ArrayBuffer} options.samples PCM samples
+ * @param {number} [options.sampleRate=44100]
+ * @param {number} [options.channels=1]
+ * @param {number} [options.bitrate] bits/s; defaults to 64000 * channels
+ * @param {boolean} [options.planar=false] true when Float32Array `samples` is planar
+ * @param {number} [options.bitsPerSample=16] for raw byte PCM (8/16/24/32)
+ * @returns {Promise<Uint8Array|null>}
+ */
+export async function encodeAacM4a(options = {}) {
+  return await encodeMp4Audio(AAC_CODEC, options);
+}
+
+/**
+ * Encode PCM to an audio-only faststart .m4a (Opus, resampled to 48 kHz) using
+ * WebCodecs AudioEncoder and the vendored mp4-muxer. Used where AAC cannot be
+ * played back (Chromium/CEF). Returns null when Opus encoding is unsupported.
+ */
+export async function encodeOpusMp4(options = {}) {
+  return await encodeMp4Audio(OPUS_CODEC, options);
 }
 
 /**

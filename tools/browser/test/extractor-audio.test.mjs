@@ -36,6 +36,9 @@ function pcm(overrides = {}) {
 test("seam pure helpers: extension drives the audio.json file name", () => {
   assert.equal(audioExtension(true), "m4a");
   assert.equal(audioExtension(false), "wav");
+  assert.equal(audioExtension("aac"), "m4a");
+  assert.equal(audioExtension("opus"), "m4a");
+  assert.equal(audioExtension("wav"), "wav");
 
   assert.equal(audioManifestFile("sounds/foo", "m4a"), "sounds/foo.m4a");
   assert.equal(audioManifestFile("music/act1", "wav"), "music/act1.wav");
@@ -164,6 +167,52 @@ test("headless fake AAC encoder: writeAudio returns m4a and writes .m4a bytes", 
     ["/out/sounds/foo.m4a", "/out/music/act1.m4a"],
   );
   assert.deepEqual(writes[0][1], new Uint8Array([1, 2, 3, 4]));
+});
+
+test("headless fake Opus encoder: writeAudio returns m4a and writes Opus MP4 bytes", async () => {
+  const writes = [];
+  const calls = [];
+  const pcmData = pcm({ channels: 2, sampleRate: 44100 });
+  const seam = createAudioSeam({
+    format: "opus",
+    writeFile: (file, bytes) => writes.push([file, bytes]),
+    encodeAac: async () => {
+      throw new Error("AAC encoder must not be called for Opus");
+    },
+    encodeOpus: async (options) => {
+      calls.push(options);
+      return new Uint8Array([5, 6, 7]);
+    },
+    warn: () => assert.fail("unexpected warning"),
+  });
+
+  assert.equal(seam.format, "opus");
+  assert.equal(seam.aac, true);
+  assert.equal(seam.writeAudio(pcmData, "/out/sounds/foo", "sound"), "m4a");
+  assert.equal(seam.writeAudio(pcmData, "/out/music/act1", "music"), "m4a");
+  await seam.audioWritten();
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].bitrate, 64000 * 2);
+  assert.equal(calls[1].bitrate, 72000);
+  assert.deepEqual(
+    writes.map(([file]) => file),
+    ["/out/sounds/foo.m4a", "/out/music/act1.m4a"],
+  );
+  assert.deepEqual(writes[0][1], new Uint8Array([5, 6, 7]));
+
+  // The shipped seam's audioEncoder() treats Opus MP4 as compressed .m4a.
+  const fakeSource = [
+    "// tools/encode.ts",
+    "var MUSIC_BITRATE = 72e3;",
+    "// afconvert/ffmpeg spawn lives here",
+    "// tools/extract-all.ts",
+  ].join("\n");
+  const seamed = applyAudioSeam(fakeSource);
+  const run = new Function(
+    "__audioSeam",
+    `${seamed}\nreturn { audioEncoder };`,
+  );
+  assert.deepEqual(run(seam).audioEncoder(), { name: "m4a", ext: "m4a" });
 });
 
 test("headless fake AAC encoder failures warn and do not reject audioWritten", async () => {

@@ -38,8 +38,9 @@ import { newGeneration } from "../opfs.js";
 import {
   MUSIC_BITRATE,
   SOUND_BITRATE_PER_CHANNEL,
-  probeAacSupport,
+  probeAudioFormat,
   encodeAacM4a,
+  encodeOpusMp4,
   encodeWavFallback,
 } from "../audio-aac.js";
 import pathShim from "../node/path.js";
@@ -99,21 +100,26 @@ function nestedWorkerUrl() {
 // The shipped extract-worker.cjs encodes audio in its tools/encode.ts section
 // by spawning afconvert/ffmpeg. Browsers have no system encoder, so the worker
 // replaces that section in the fetched source (in memory only) with a seam
-// that calls writeAudio() here: WebCodecs AAC-LC .m4a via encodeAacM4a (music
-// 72000 bit/s, sfx 64000 bit/s per channel) or the existing PCM WAV encoder
-// when AAC is unavailable. Names and audio.json entry shapes stay those of the
-// desktop extract; only the extension follows the encoder.
+// that calls writeAudio() here: WebCodecs AAC-LC or Opus .m4a via
+// encodeAacM4a/encodeOpusMp4 (music 72000 bit/s, sfx 64000 bit/s per channel)
+// or the existing PCM WAV encoder when neither codec can be encoded and
+// decoded. Names and audio.json entry shapes stay those of the desktop
+// extract; only the extension follows the encoder.
 
 export const AUDIO_WAV_SIZE_WARNING =
-  "AAC audio is unavailable in this browser: audio is written as PCM WAV, about eight times larger (~2.1 GB).";
+  "AAC and Opus audio are unavailable in this browser: audio is written as PCM WAV, about eight times larger (~2.1 GB).";
 
 const AUDIO_SEAM_PARAM = "__audioSeam";
 const AUDIO_SEAM_START = /\/\/ tools\/encode\.ts\r?\nvar MUSIC_BITRATE/;
 const AUDIO_SEAM_END = "// tools/extract-all.ts";
 
-/** Audio extension for the probed AAC support: "m4a" when AAC works, else "wav". */
-export function audioExtension(aac) {
-  return aac ? "m4a" : "wav";
+/**
+ * Audio extension for the probed audio format: "m4a" for AAC or Opus (MP4
+ * container) and "wav" for the PCM fallback. Boolean input is kept for older
+ * callers/tests (true = compressed).
+ */
+export function audioExtension(format) {
+  return format === false || format === "wav" ? "wav" : "m4a";
 }
 
 /** Desktop encode.ts bitrate rule: 72000 for music, 64000 per channel for sfx. */
@@ -221,7 +227,7 @@ export function applyAudioSeam(source, seamParam = AUDIO_SEAM_PARAM) {
   const end = source.indexOf(AUDIO_SEAM_END, start + match[0].length);
   if (end < 0) throw new Error("extract-worker.cjs audio seam: tools/extract-all.ts anchor not found");
   const block =
-    "// tools/encode.ts (browser audio seam: WebCodecs AAC-LC .m4a / PCM .wav fallback, no spawn)\n" +
+    "// tools/encode.ts (browser audio seam: WebCodecs AAC/Opus .m4a / PCM .wav fallback, no spawn)\n" +
     `var audioEncoder = () => ${seamParam}.aac ? { name: "m4a", ext: "m4a" } : null;\n` +
     `function writeAudio(pcm, base, kind) {\n  return ${seamParam}.writeAudio(pcm, base, kind);\n}\n` +
     `async function audioWritten() {\n  return ${seamParam}.audioWritten();\n}\n` +
@@ -244,17 +250,24 @@ export function applyAudioSeam(source, seamParam = AUDIO_SEAM_PARAM) {
  * produced.
  */
 export function createAudioSeam(options = {}) {
-  const aac = Boolean(options.aac);
+  const format =
+    options.format ?? (options.aac === false ? "wav" : options.aac === true ? "aac" : "aac");
+  if (format !== "aac" && format !== "opus" && format !== "wav") {
+    throw new TypeError(`createAudioSeam: invalid audio format ${format}`);
+  }
+  const aac = format !== "wav";
   const includeMusic = options.includeMusic !== false;
   const writeFile = options.writeFile;
   if (typeof writeFile !== "function") {
     throw new TypeError("createAudioSeam: writeFile is required");
   }
   const encodeAac = options.encodeAac ?? encodeAacM4a;
+  const encodeOpus = options.encodeOpus ?? encodeOpusMp4;
+  const encodeCompressed = format === "opus" ? encodeOpus : encodeAac;
   const encodeWav = options.encodeWav ?? encodeWavFallback;
   const warn = options.warn ?? ((message) => console.warn(message));
 
-  const ext = audioExtension(aac);
+  const ext = audioExtension(format);
   let pending = [];
 
   function writeAudio(pcm, base, kind) {
@@ -269,7 +282,7 @@ export function createAudioSeam(options = {}) {
     const bitrate = audioBitrate(kind, pcm.channels);
     const job = Promise.resolve()
       .then(() =>
-        encodeAac({
+        encodeCompressed({
           samples: pcm.data,
           sampleRate: pcm.sampleRate,
           channels: pcm.channels,
@@ -278,7 +291,7 @@ export function createAudioSeam(options = {}) {
         }),
       )
       .then((bytes) => {
-        if (!bytes) throw new Error("AAC encoder is not supported");
+        if (!bytes) throw new Error(`${format} encoder is not supported`);
         writeFile(`${base}.${ext}`, bytes);
       })
       .catch((err) => {
@@ -296,6 +309,7 @@ export function createAudioSeam(options = {}) {
 
   return {
     aac,
+    format,
     includeMusic,
     ext,
     writeAudio,
@@ -1210,14 +1224,14 @@ function createHostPort(doneInfo = {}) {
   return port;
 }
 
-function createSyncRuntime({ sab, rootHandle, gen, includeMusic, aac }) {
+function createSyncRuntime({ sab, rootHandle, gen, includeMusic, format }) {
   const opfsWriter = createOpfsWriter(rootHandle, gen);
   const writer = createMusicFilteredWriter(opfsWriter, includeMusic);
   const createFs = createSyncFs(sab, writer, rootHandle);
   const fs = includeMusic ? createFs.fs : audioManifestFilteredFs(createFs.fs);
   const { flushWrites } = createFs;
   const audioSeam = createAudioSeam({
-    aac,
+    format,
     includeMusic,
     writeFile: (file, bytes) => fs.writeFileSync(file, bytes),
   });
@@ -1256,12 +1270,13 @@ async function runExtractor(message) {
     options.sharedBuffer;
   if (!sab) throw new Error("extractor: start message is missing the broker SharedArrayBuffer");
 
-  // Probe AAC before extraction: the runtime must both encode AAC-LC and
-  // decode it for playback (Chromium/CEF can encode but not decode, and .m4a
-  // files would be silent). Without both the extractor writes PCM .wav
-  // instead; never spawns a system converter.
-  const aac = await probeAacSupport();
-  if (!aac) console.warn(AUDIO_WAV_SIZE_WARNING);
+  // Probe before extraction: the runtime must both encode and decode the
+  // codec, otherwise its audio files would be silent on playback. Pick AAC
+  // when available, then Opus (Chromium/CEF encodes and decodes Opus but not
+  // AAC), then PCM .wav only when neither codec works; never spawns a system
+  // converter.
+  const format = await probeAudioFormat();
+  if (format === "wav") console.warn(AUDIO_WAV_SIZE_WARNING);
 
   const rootHandle = await resolveOutputRoot({
     root: message.root ?? message.outputRoot ?? message.rootHandle ?? options.root ?? options.outputRoot ?? options.rootHandle,
@@ -1272,23 +1287,23 @@ async function runExtractor(message) {
     rootHandle,
     gen,
     includeMusic,
-    aac,
+    format,
   });
 
   if (typeof globalThis.Buffer === "undefined") globalThis.Buffer = BrowserBuffer;
 
   const port = createHostPort({
     gen,
-    audio: audioExtension(aac),
+    audio: audioExtension(format),
     includeMusic,
-    ...(aac ? {} : { warning: AUDIO_WAV_SIZE_WARNING }),
+    ...(format === "wav" ? { warning: AUDIO_WAV_SIZE_WARNING } : {}),
   });
   port._setOnDone(flushWrites);
 
   const useWorkers = options.workers !== false && typeof globalThis.Worker === "function";
   const lanes = Math.min(4, Math.max(1, Math.round(Number(options.lanes) || 4)));
   const env = {
-    D2_AUDIO: audioExtension(aac),
+    D2_AUDIO: audioExtension(format),
     D2_COMPRESSION: options.compression ?? "fast",
     NODE_ENV: "production",
     D2_WORKERS: useWorkers ? "1" : "0",
@@ -1310,7 +1325,8 @@ async function runExtractor(message) {
       gen,
       includeMusic,
       compression: options.compression ?? "fast",
-      aac,
+      audioFormat: format,
+      aac: format !== "wav",
       rootHandle,
     },
   });
@@ -1362,20 +1378,24 @@ async function runThreadWorker(message) {
 
   const includeMusic = message.includeMusic !== false;
   const compression = message.compression ?? "fast";
-  const aac = Boolean(message.aac);
+  const format =
+    message.audioFormat ?? (message.aac === false ? "wav" : message.aac === true ? "aac" : "aac");
+  if (format !== "aac" && format !== "opus" && format !== "wav") {
+    throw new Error(`extractor lane: invalid audio format ${format}`);
+  }
   const runtime = createSyncRuntime({
     sab: message.sab,
     rootHandle,
     gen,
     includeMusic,
-    aac,
+    format,
   });
   runtimeFlush = runtime.flushWrites;
 
   if (typeof globalThis.Buffer === "undefined") globalThis.Buffer = BrowserBuffer;
 
   const env = {
-    D2_AUDIO: audioExtension(aac),
+    D2_AUDIO: audioExtension(format),
     D2_COMPRESSION: compression,
     NODE_ENV: "production",
     D2_WORKERS: "1",
