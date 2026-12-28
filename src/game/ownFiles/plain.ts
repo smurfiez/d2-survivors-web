@@ -53,7 +53,7 @@ export function showPlainPage(kind: PlainKind, reach: Reach, saves: (closed?: ()
   const footer = tag('p', 'footer', FOOTER);
 
   if (kind === 'saves') {
-    const back = () => location.assign(new URL('setup.html', document.baseURI));
+    const back = () => location.assign(new URL('/setup.html', location.origin));
     const savesButton = stone('SAVES', () => {
       savesButton.blur();
       saves(back);
@@ -75,7 +75,7 @@ export function showPlainPage(kind: PlainKind, reach: Reach, saves: (closed?: ()
   // The setup brings the player's own files in: the one way on to the game from here. A ?hosted= the page was opened
   // with goes along, so a test of the cut-off (site.ts) sees the setup's cut-off too.
   const hosted = new URLSearchParams(location.search).get('hosted');
-  const setup = new URL(`setup.html${hosted ? `?hosted=${encodeURIComponent(hosted)}` : ''}`, document.baseURI);
+  const setup = new URL(`/setup.html${hosted ? `?hosted=${encodeURIComponent(hosted)}` : ''}`, location.origin);
   const own = reach === 'import' ? stone('USE MY OWN FILES…', () => location.assign(setup)) : null;
   panel.append(actions(...(own ? [own] : []), desktop));
   const held = savesHeld();

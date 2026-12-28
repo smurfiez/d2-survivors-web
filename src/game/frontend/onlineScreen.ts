@@ -109,7 +109,7 @@ import {
 } from '../online/lines.ts';
 import { copyRefusal, stageCopy } from '../online/copyOffline.ts';
 import { keepCopy, keptCopy, keptWhen, type KeptCopy } from '../online/keptCopy.ts';
-import { closingSoon, copiesOver } from '../online/closing.ts';
+import { copiesOver } from '../online/closing.ts';
 import { shut } from '../online/page.ts';
 import { hasProgress, offlineHeld, saveSummary, type Save } from '../meta.ts';
 import type { SaveMode } from '../saveMode.ts';
@@ -185,7 +185,7 @@ export interface LiveCopyHooks {
 type Step = 'checking' | 'unreachable' | 'closed' | 'old' | 'banned' | 'signIn' | 'address' | 'browser' | 'code' | 'invite' | 'name' | 'account' | 'profile' | 'standing' | 'appeal' | 'copy' | 'kept' | 'queue' | 'live';
 
 /** Each provider's name, as it signs itself. */
-const PROVIDER_NAME: Record<SignInProvider, string> = { google: 'Google', discord: 'Discord' };
+const PROVIDER_NAME: Record<SignInProvider, string> = { google: 'Google', discord: 'Discord', passkey: 'Passkey' };
 
 /** The panel's width, its room inside, and its top in landscape (under the logo). */
 const PANEL_WIDTH = 480;
@@ -960,6 +960,7 @@ export function onlineScreen(c: Context, menu: OnlineMenu, back: () => void, acc
       stone(SIGN_IN.email, () => ((line = null), go('address'))),
       stone('SIGN IN WITH GOOGLE', () => void withProvider('google')),
       stone('SIGN IN WITH DISCORD', () => void withProvider('discord')),
+      stone('SIGN IN WITH PASSKEY', () => void withProvider('passkey')),
       stone('BACK', signInBack),
     ],
     // BACK is the way to the three, or out where the address is the only way in.
@@ -1003,8 +1004,8 @@ export function onlineScreen(c: Context, menu: OnlineMenu, back: () => void, acc
     if (e.key === 'Escape') stones[step].at(-1)!.press();
   });
 
-  /** Online play's end, said on the account's panel in its last 30 days (HOR-9749); the beta's server isn't live's. */
-  const closingLines = (): Line[] => (menu.live || !closingSoon() ? [] : [{ text: CLOSING.soon, color: 'gold', gap: 10 }, { text: CLOSING.how, color: 'grey', gap: 4 }]);
+  // This fork's online play never closes, so the stock December 31 notice row is never shown on the account's panel.
+  const closingLines = (): Line[] => [];
   /** The panel's title and lines for the step. */
   const words = (): { title: string; parts: Line[] } => {
     switch (step) {

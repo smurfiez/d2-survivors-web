@@ -362,7 +362,7 @@ import { redraftShown, type OpenRedraft } from './redraftSteps.ts';
 import { stableJson } from '../../online/src/saveHash.ts';
 import { deviceClaims } from './online/claim.ts';
 import { IN_APP } from './ownFiles/moved.ts';
-import { signInUrl, takeSignInReturn } from './online/providerSignIn.ts';
+import { electrobunSignInCancel, signInUrl, takeSignInReturn } from './online/providerSignIn.ts';
 import { liveCopyApi, liveCopyHere, onlineApi } from './online/config.ts';
 import { onlineOffered } from './online/closing.ts';
 import { copyLiveSaves, enterWithLive, liveClient, markLiveReturn, takeLiveReturn, type LiveReturn } from './online/liveCopy.ts';
@@ -811,6 +811,10 @@ function onlineActions(): NonNullable<FrontendActions['online']> {
     return IN_APP
       ? transport.signInWith && { signInWith: (provider: SignInProvider) => transport.signInWith!(provider, lang()), cancelSignIn: () => transport.cancelSignIn?.() }
       : {
+          ...(() => {
+            const cancel = electrobunSignInCancel();
+            return cancel ? { cancelSignIn: cancel } : {};
+          })(),
           signInWith: async (provider: SignInProvider) => {
             const url = await signInUrl(api, provider);
             if (!url) return { status: 401, body: { error: 'failed' } };
@@ -4211,7 +4215,7 @@ export class Game {
     // No simulation for this page's game data while it plays the player's own files (HOR-7941): the way out is the
     // site's hosted files, not a reload, which brings the same files back. The setup screen switches (setup.ts).
     if (refused === 'build_old' && ticket.why === 'no_simulation' && !IN_APP && ownFilesInUse()) {
-      const hosted = () => leaveOnPurpose(() => location.assign(new URL('setup.html?use=hosted', document.baseURI)));
+      const hosted = () => leaveOnPurpose(() => location.assign(new URL('/setup.html?use=hosted', location.origin)));
       return this.onlineSay(CAMP_OWN_FILES, { ok: hosted, okLabel: 'HOSTED FILES', cancel: 'CANCEL', key: 'online-build' });
     }
     // The same in the desktop app (HOR-8373): its extraction differs from those the server checks runs with, and the

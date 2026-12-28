@@ -177,6 +177,6 @@ async function storedState() {
 }
 
 function toSetup(reason: string): Promise<never> {
-  location.replace(new URL(`setup.html${reason ? `?reason=${reason}` : ''}`, document.baseURI));
+  location.replace(new URL(`/setup.html${reason ? `?reason=${reason}` : ''}`, location.origin));
   return new Promise(() => {});
 }

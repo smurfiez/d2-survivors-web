@@ -48,7 +48,7 @@ export async function checkItemFiles(art: ItemArt | null, stats: ItemStatData | 
   } finally {
     importer.close();
   }
-  location.replace(new URL('setup.html?reason=outdated', document.baseURI));
+  location.replace(new URL('/setup.html?reason=outdated', location.origin));
 }
 
 function keptStorage() {

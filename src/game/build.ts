@@ -1,9 +1,17 @@
-// The build this page runs (build number · commit), stamped in by vite.config.ts.
+// The build this page runs (build number · commit), stamped in by vite.config.ts. The fork's runtime config also
+// injects window.__d2Build before the game module loads, and that value wins where it is a non-empty string.
 declare const __BUILD__: string;
 
-export const BUILD = `Build ${__BUILD__}`;
-/** The build alone (number · commit), for URLs that must change with each deploy (ownFiles/importer.ts). */
-export const BUILD_ID = __BUILD__;
+/** The build id the page was served with (`window.__d2Build`), or null where the page injected none. */
+export function runtimeBuildId(): string | null {
+  const value = (globalThis as { __d2Build?: unknown }).__d2Build;
+  if (typeof value !== 'string') return null;
+  const id = value.trim();
+  return id ? id : null;
+}
+
+export const BUILD_ID = runtimeBuildId() ?? __BUILD__;
+export const BUILD = `Build ${BUILD_ID}`;
 
 // The time of the commit it was built from (unix seconds), stamped in by vite.config.ts; 0 where a loader defines none.
 declare const __COMMIT_AT__: number | undefined;

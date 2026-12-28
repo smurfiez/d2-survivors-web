@@ -11,8 +11,6 @@ import type { FrontendManifest } from './manifest.ts';
 import type { GameOverView } from '../hud.ts';
 import { withFreshStart, withNote, withStartOver, type Note } from './betaNote.ts';
 import { desktopQuit, QUIT_NOTE } from './exit.ts';
-import { KOFI_ASK, kofiAskDue, openKofi } from './kofiAsk.ts';
-import { IN_APP } from '../ownFiles/moved.ts';
 import { endingScreen, gameMenuScreen, loadingScreen, menuScreen, offlineScreen, optionsScreen, titleScreen, type Context, type MenuLine } from './screens.ts';
 import { lootFilterScreen } from './lootFilterScreen.ts';
 import { Surface, WIDTH, type Screen } from './surface.ts';
@@ -155,17 +153,8 @@ export class Frontend {
           const liveCopy = online.liveCopy && (() => this.liveCopy());
           this.surface.show(onlineScreen(this.context, { ...menu, enter, ...(liveCopy && { liveCopy }) }, () => this.menu(), online.account));
         },
-        // The main menu's PLAY ONLINE (HOR-8775): in the desktop app, now and then D2's popup first, the developer's ask
-        // for Ko-fi; DISMISS (Enter's and Esc's) and KO-FI both go on to PLAY ONLINE's screens.
-        playOnline: () => {
-          if (!actions.online || !kofiAskDue(IN_APP)) return this.context.nav.online();
-          const go = () => this.context.nav.online();
-          const kofi = () => {
-            openKofi();
-            go();
-          };
-          this.surface.show(withNote(this.context, menuScreen(this.context), KOFI_ASK, kofi, { label: 'DISMISS', press: go }, undefined, 'KO-FI'));
-        },
+        // The main menu's PLAY ONLINE: straight to its screens (this fork's weekly support prompt is disabled).
+        playOnline: () => this.context.nav.online(),
         // PLAY OFFLINE's screen (HOR-7547): START, SAVES and BACK on the way to the camp; an online page goes back to
         // offline play first.
         offline: () => (actions.online?.account ? actions.online.offline() : this.surface.show(offlineScreen(this.context))),
@@ -188,7 +177,9 @@ export class Frontend {
           void this.surface.ready([manifest.credits]).then(() => this.surface.show(newsScreen(this.context, news)));
         },
         // The website's setup screen (setup.html, HOR-491), where the player's own files are brought in again.
-        ownFiles: () => leaveOnPurpose(() => location.assign(new URL('setup.html', document.baseURI))),
+        ownFiles: () => leaveOnPurpose(() => location.assign(new URL('/setup.html', location.origin))),
+        // PLAY ON MOBILE: the LAN sync page, sending this browser's saved files to a phone (fork addition).
+        mobile: () => leaveOnPurpose(() => location.assign(new URL('/shim/sync.html?mode=send&from=play', location.origin))),
         saves: actions.saves,
         report: actions.report,
         // The desktop app's EXIT (HOR-7714), asked first (HOR-2313); the website has none (HOR-7616).

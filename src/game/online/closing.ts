@@ -6,12 +6,14 @@
 // Each day has to be over in every time zone before the game acts on it: noon UTC of the next day.
 import { keptCopy } from './keptCopy.ts';
 
+// The fork's private server stays open: the stock sunset is pushed out to 2098/2099 so the menu order, replay checks
+// and online play never close on their own.
 /** The first moment of 31 December anywhere: from here a shut is the close, no longer "for a while". */
-export const CLOSING_DAY = Date.UTC(2026, 11, 30, 10);
+export const CLOSING_DAY = Date.UTC(2098, 11, 30, 10);
 /** 31 December over everywhere: online play is closed. */
-export const CLOSED_FROM = Date.UTC(2027, 0, 1, 12);
+export const CLOSED_FROM = Date.UTC(2099, 0, 1, 12);
 /** 31 January over everywhere: no online save can be read, and the server may be gone. */
-export const COPIES_OVER = Date.UTC(2027, 1, 1, 12);
+export const COPIES_OVER = Date.UTC(2099, 1, 1, 12);
 
 /** Whether the close is near enough to say on the account's panel: its last 30 days. */
 export const closingSoon = (now = Date.now()) => now >= CLOSING_DAY - 30 * 86_400_000 && now < CLOSING_DAY;

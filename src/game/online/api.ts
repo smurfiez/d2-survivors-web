@@ -43,7 +43,7 @@ export interface ShutLine {
 export type Method = 'GET' | 'POST' | 'DELETE';
 
 /** The providers the game signs in with beside email codes (HOR-7092, online/src/oauth.ts). */
-export type SignInProvider = 'google' | 'discord';
+export type SignInProvider = 'google' | 'discord' | 'passkey';
 /** The ways in an account has (HOR-7547), as `GET /v1/me` lists them. */
 export type SignInMethod = 'email' | SignInProvider;
 

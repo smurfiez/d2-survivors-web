@@ -9,6 +9,29 @@ import type { SignInProvider } from './api.ts';
 const VERIFIER = 'd2s:online-signin';
 const PROVIDER = 'd2s:online-signin-provider';
 
+/** Electrobun's CEF preload bridge (tools/electrobun/src/bun/preload.js): system-browser sign-in with loopback result. */
+interface ElectrobunSignInRequest {
+  base: string;
+  provider: SignInProvider;
+  challenge: string;
+}
+interface ElectrobunSignInResult {
+  code?: unknown;
+  error?: unknown;
+}
+interface ElectrobunAuthBridge {
+  __d2sElectrobunSignIn?: (request: ElectrobunSignInRequest) => Promise<ElectrobunSignInResult | null | undefined> | ElectrobunSignInResult | null | undefined;
+  __d2sElectrobunSignInCancel?: () => void;
+}
+const electrobunBridge = () => globalThis as typeof globalThis & ElectrobunAuthBridge;
+
+/** The browser sign-in's CANCEL where Electrobun exposes its system-browser bridge; null otherwise. */
+export function electrobunSignInCancel(): (() => void) | null {
+  const bridge = electrobunBridge();
+  const cancel = bridge.__d2sElectrobunSignInCancel;
+  return typeof cancel === 'function' ? () => void bridge.__d2sElectrobunSignInCancel!() : null;
+}
+
 const base64Url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
 /** Where the page goes to sign in with `provider`, a new verifier kept for the tab; null where the tab can't keep one. */
@@ -21,6 +44,13 @@ export async function signInUrl(api: string, provider: SignInProvider, page: { o
     return null;
   }
   const app = base64Url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
+  const bridge = electrobunBridge();
+  if (typeof bridge.__d2sElectrobunSignIn === 'function') {
+    const nativeResult = await bridge.__d2sElectrobunSignIn({ base: api, provider, challenge: app });
+    const nativeCode = nativeResult && typeof nativeResult.code === 'string' ? nativeResult.code : '';
+    const nativeError = nativeResult && typeof nativeResult.error === 'string' ? nativeResult.error : 'failed';
+    return `${page.origin}${page.pathname}?d2s_signin=1#` + (nativeCode ? `d2s-signin=${encodeURIComponent(nativeCode)}` : `d2s-signin-error=${encodeURIComponent(nativeError)}`);
+  }
   return `${api}/auth/${provider}/start?${new URLSearchParams({ to: `${page.origin}${page.pathname}`, app })}`;
 }
 
@@ -45,7 +75,8 @@ export function takeSignInReturn(page: { hash: string; pathname: string; search:
   let provider: SignInProvider = 'google';
   try {
     verifier = sessionStorage.getItem(VERIFIER);
-    if (sessionStorage.getItem(PROVIDER) === 'discord') provider = 'discord';
+    const stored = sessionStorage.getItem(PROVIDER);
+    if (stored === 'google' || stored === 'discord' || stored === 'passkey') provider = stored;
     sessionStorage.removeItem(VERIFIER);
     sessionStorage.removeItem(PROVIDER);
   } catch {

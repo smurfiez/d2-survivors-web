@@ -11,7 +11,7 @@ import { LOOT_FILTER_HINT } from '../lootFilter.ts';
 /** Options' first page, or one of its pages one level down. */
 export type OptionsPage = 'main' | 'sound' | 'video' | 'game';
 export type Slider = 'sfx' | 'music' | 'effects' | 'summons' | 'merc';
-export type Toggle = 'mute' | 'otherMusic' | 'updates' | 'replays' | 'stats' | 'pull' | 'swap' | 'lang' | 'items' | 'damage' | 'ranges' | 'weather' | 'fullScreen';
+export type Toggle = 'mute' | 'otherMusic' | 'updates' | 'stats' | 'pull' | 'swap' | 'lang' | 'items' | 'damage' | 'ranges' | 'weather' | 'fullScreen';
 
 export interface OptionRow {
   label: string;
@@ -44,7 +44,7 @@ export interface OptionsPlace {
   files: boolean;
   fullScreen?: boolean;
   otherMusic?: boolean;
-  /** The desktop app, which can check other players' runs while the player is in town (HOR-8447, helpReplays.ts). */
+  /** Ignored: this fork always keeps replay checking on and hides the HELP CHECK RUNS row. Kept for callers' types. */
   replays?: boolean;
 }
 
@@ -62,12 +62,6 @@ export const PULL_LOOT_HINT = 'Gear and chests fly to you';
 
 /** AUTO SWAP's hint (HOR-6746, autoSwap.ts): what set II's gear casts that lasts, cast for her (lastingCasts.ts). */
 export const AUTO_SWAP_HINT = "Casts set II's lasting skills";
-
-/**
- * HELP CHECK RUNS's hint (HOR-8447): the desktop app helps check other players' runs while it's open.
- * A draft for the owner to word: it says what it does and when, nothing of how.
- */
-export const HELP_REPLAYS_HINT = "Helps check other players' runs while the app is open";
 
 /** OTHER MUSIC's hint (HOR-6838): with it on, the game's sound follows the ring/silent switch, as it did before HOR-3565. */
 export const OTHER_MUSIC_HINT = "Plays beside other apps' music, and follows the silent switch";
@@ -126,8 +120,6 @@ export function optionRows(page: OptionsPage, where: OptionsPlace): OptionRow[] 
       ...(outOfRun ? [{ label: 'LANGUAGE', toggle: 'lang' } as const] : []),
       // The desktop app looking for and downloading new builds (updates.ts); UPDATES until HOR-1221.
       ...(where.updates ? [{ label: 'AUTO UPDATE', toggle: 'updates', hint: 'Downloads each new build of the app' } as const] : []),
-      // The desktop app checking other players' runs while it's open (HOR-8447, helpReplays.ts), on by default.
-      ...(where.replays ? [{ label: 'HELP CHECK RUNS', toggle: 'replays', hint: HELP_REPLAYS_HINT } as const] : []),
       // The website's setup screen: the player's own Diablo II or D2R files, extracted again or removed (HOR-491).
       ...(outOfRun && where.files ? [{ label: 'GAME FILES', files: true, hint: 'Where art and sound come from' } as const] : []),
       BACK,

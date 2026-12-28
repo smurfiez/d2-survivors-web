@@ -24,7 +24,6 @@ import { drawSubtitle } from './subtitle.ts';
 import { BACK_GAP, Button, buttonKeys, HEIGHT, readFont, WIDTH, type Screen, type Surface, type View } from './surface.ts';
 import { updates } from './updates.ts';
 import { fullScreenOption } from './fullScreenOption.ts';
-import { helpReplaysOption } from './helpReplays.ts';
 import { onlineClosed } from '../online/closing.ts';
 import { canImport } from '../ownFiles/importer.ts';
 import { controllerScreen } from './controllerScreen.ts';
@@ -66,6 +65,8 @@ export interface Nav {
   news(): void;
   /** Options' GAME FILES, and the move's notice: the website's setup screen for this browser's own files (HOR-491). */
   ownFiles(): void;
+  /** PLAY ON MOBILE: the site's LAN sync page (`/shim/sync.html?mode=send&from=play`). */
+  mobile(): void;
   /** SAVES (HOR-718): export and import, a DOM dialog over the screen showing; the offline screen's (HOR-7547). */
   saves(): void;
   /** REPORT (HOR-510), a DOM form over the screen showing, with what it showed captured first. */
@@ -111,6 +112,11 @@ export const FOOTER =
  * notice in full.
  */
 export const COPYRIGHT = '©2000, 2001, 2021 Blizzard Entertainment, Inc. All rights reserved.';
+
+/** The fork's author credit, shown on the title screen and linked to the project's source. */
+export const AUTHOR = 'D2 Survivors by framara';
+export const AUTHOR_URL = 'https://github.com/framara';
+export const AUTHOR_CREDIT = `${AUTHOR} — ${AUTHOR_URL}`;
 
 /** Landscape: the notice wraps at this width, as the old footer did (font16 needs two lines for it at any width D2 has). */
 const FOOTER_WIDTH = 700;
@@ -283,10 +289,17 @@ export function buttonScreen(surface: Surface, buttons: Button[], draw: (g: Canv
 export function titleScreen(c: Context): Screen {
   const { surface, manifest } = c;
   let left = false;
+  let credit: { x: number; y: number; width: number; height: number } | null = null;
   const next = () => {
     if (left) return;
     left = true;
     c.nav.menu();
+  };
+  const drawCredit = (g: CanvasRenderingContext2D, v: View, y: number) => {
+    const line = wrapped(surface, v, AUTHOR_CREDIT, { font: 'font16', color: surface.color('gold') });
+    const x = Math.round(WIDTH / 2 - line.width / 2);
+    g.drawImage(line, x, y);
+    credit = { x, y, width: line.width, height: line.height };
   };
   return {
     draw(g, t) {
@@ -294,16 +307,19 @@ export function titleScreen(c: Context): Screen {
       // A slow pulse, so it's clear the screen is waiting (browsers also need this click before any sound).
       const pulse = 0.55 + 0.45 * Math.sin(t * 2.4);
       if (v.portrait) {
-        // The gate cropped to its middle, the logo across the top, the notice and the copyright wrapped at the foot and
-        // the prompt over them.
+        // The gate cropped to its middle, the logo across the top, the author credit, the notice and the copyright wrapped
+        // at the foot and the prompt over them.
         const footer = wrapped(surface, v, FOOTER, footerStyle(surface));
         const copyright = wrapped(surface, v, COPYRIGHT, footerStyle(surface));
         const official = officialLine(surface, v);
         const footerY = Math.round(v.bottom - footer.height - LINE_GAP - copyright.height - 10 - (official ? official.height + 2 : 0));
         const copyrightY = footerY + footer.height + LINE_GAP;
-        const promptY = footerY - 34;
+        const author = wrapped(surface, v, AUTHOR_CREDIT, { font: 'font16', color: surface.color('gold') });
+        const creditY = footerY - 8 - author.height;
+        const promptY = creditY - 34;
         surface.picture(g, manifest.title);
         drawLogo(c, g, t, portraitLogo(c, v, v.top + 8, promptY - 16 - (v.top + 8)));
+        drawCredit(g, v, creditY);
         g.drawImage(footer, Math.round(WIDTH / 2 - footer.width / 2), footerY);
         g.drawImage(copyright, Math.round(WIDTH / 2 - copyright.width / 2), copyrightY);
         if (official) g.drawImage(official, Math.round(WIDTH / 2 - official.width / 2), copyrightY + copyright.height + 2);
@@ -316,11 +332,19 @@ export function titleScreen(c: Context): Screen {
       drawLogo(c, g, t);
       // D2 prints its copyright here: this prints whose game it isn't, and Blizzard's copyright under it (HOR-1315).
       const top = printFooter(surface, g, true);
+      drawCredit(g, v, top - 22);
       // The prompt where D2 has it, or higher, clear of the notice as portrait keeps it.
-      if (t > 1.2) surface.print(g, TOUCH ? 'Tap to continue' : 'Click or press any key', WIDTH / 2, Math.min(508, top - 34), { font: 'font16', color: surface.color('gold') }, pulse);
+      if (t > 1.2) surface.print(g, TOUCH ? 'Tap to continue' : 'Click or press any key', WIDTH / 2, Math.min(488, top - 52), { font: 'font16', color: surface.color('gold') }, pulse);
       fadeIn(v, g, t, 1.2);
     },
-    pointerDown: next,
+    pointerDown(x, y) {
+      const box = credit;
+      if (box && x >= box.x && x <= box.x + box.width && y >= box.y && y <= box.y + box.height) {
+        window.open(AUTHOR_URL, '_blank', 'noopener');
+        return;
+      }
+      next();
+    },
     key(e) {
       if (e.metaKey || e.ctrlKey || e.altKey) return false;
       next();
@@ -409,7 +433,8 @@ export function menuScreen(c: Context): Screen {
   // PLAY OFFLINE comes first, and PLAY ONLINE under it copies the online save.
   const online = stone('PLAY ONLINE', nav.playOnline ?? nav.online);
   const offline = stone(c.online ? 'PLAY OFFLINE' : 'PLAY', nav.offline);
-  const play = !c.online ? [offline] : onlineClosed() ? [offline, online] : [online, offline];
+  const mobile = stone('PLAY ON MOBILE', nav.mobile);
+  const play = !c.online ? [offline, mobile] : onlineClosed() ? [offline, online, mobile] : [online, offline, mobile];
   const restart = stone('RESTART TO UPDATE', () => updates.restart());
   const options = stone('OPTIONS', () => nav.options());
   const exit = nav.exit ? stone('EXIT', nav.exit) : null;
@@ -556,7 +581,7 @@ export function optionsScreen(c: Context, inGame?: { back: () => void }, startOn
   const { surface, manifest, nav } = c;
   const { bar, skull, pentagram } = manifest.options;
   type Row = OptionRow;
-  const rows = optionRows(page, { inGame: !!inGame, updates: updates.available, files: canImport(), fullScreen: fullScreenOption.available, otherMusic: canMixMusic(), replays: helpReplaysOption.available });
+  const rows = optionRows(page, { inGame: !!inGame, updates: updates.available, files: canImport(), fullScreen: fullScreenOption.available, otherMusic: canMixMusic() });
   // Five lines between SURVIVORS (to y 230 or so) and the hint, six a little closer and higher, seven closer still,
   // eight the closest; in a run, centred on the screen.
   const STEP = rows.length > 8 ? 32 : rows.length > 7 ? 36 : rows.length > 6 ? 41 : rows.length > 5 ? 46 : 52;
@@ -646,7 +671,6 @@ export function optionsScreen(c: Context, inGame?: { back: () => void }, startOn
     if (row.toggle === 'mute') return `MUTE: ${audioSettings().muted ? 'ON' : 'OFF'}`;
     if (row.toggle === 'otherMusic') return `OTHER MUSIC: ${audioSettings().otherMusic ? 'ON' : 'OFF'}`;
     if (row.toggle === 'updates') return `AUTO UPDATE: ${updates.check ? 'ON' : 'OFF'}`;
-    if (row.toggle === 'replays') return `HELP CHECK RUNS: ${helpReplaysOption.on ? 'ON' : 'OFF'}`;
     if (row.toggle === 'stats') return `AUTO STATS: ${autoStats() ? 'ON' : 'OFF'}`;
     if (row.toggle === 'pull') return `PULL LOOT: ${endPull() ? 'ON' : 'OFF'}`;
     if (row.toggle === 'swap') return `AUTO SWAP: ${autoSwap() ? 'ON' : 'OFF'}`;
@@ -663,7 +687,6 @@ export function optionsScreen(c: Context, inGame?: { back: () => void }, startOn
     if (row.toggle === 'mute') setMuted(!audioSettings().muted);
     if (row.toggle === 'otherMusic') setOtherMusic(!audioSettings().otherMusic);
     if (row.toggle === 'updates') updates.setCheck(!updates.check);
-    if (row.toggle === 'replays') helpReplaysOption.setOn(!helpReplaysOption.on);
     if (row.toggle === 'stats') setAutoStats(!autoStats());
     if (row.toggle === 'pull') setEndPull(!endPull());
     if (row.toggle === 'swap') setAutoSwap(!autoSwap());
@@ -675,7 +698,7 @@ export function optionsScreen(c: Context, inGame?: { back: () => void }, startOn
     if (row.toggle === 'damage') setDpsOption(nextDpsMode());
     if (row.toggle === 'lang') setLanguage(LANGUAGES[(LANGUAGES.indexOf(language()) + 1) % LANGUAGES.length]);
     if (row.page) surface.show(optionsScreen(c, inGame, undefined, row.page), !!inGame);
-    if (row.files) leaveOnPurpose(() => location.assign(new URL('setup.html', document.baseURI)));
+    if (row.files) leaveOnPurpose(() => location.assign(new URL('/setup.html', location.origin)));
     // The keyboard's keys (HOR-5672), coming back to its line.
     if (row.keyboard) surface.show(keyboardScreen(c, () => surface.show(optionsScreen(c, inGame, 'keyboard'), !!inGame), !!inGame), !!inGame);
     if (row.controller) surface.show(controllerScreen(c, () => surface.show(optionsScreen(c, inGame, 'controller'), !!inGame), !!inGame), !!inGame);

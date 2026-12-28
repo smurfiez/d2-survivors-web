@@ -3,7 +3,7 @@
 // opens: the release's switch, opening.ts ONLINE_OPEN (HOR-7540), turns live's server on. VITE_ONLINE=1 does the same
 // for one build alone, a rehearsal's, which deploy/deploy.sh refuses for a release. While a build has none, the main
 // menu is as it was, PLAY alone. A dev build may point at wrangler dev with VITE_ONLINE_API.
-import { BUILD_ID, COMMIT_AT } from '../build.ts';
+import { BUILD_ID, COMMIT_AT, runtimeBuildId } from '../build.ts';
 import { ONLINE_OPEN } from './opening.ts';
 
 export const STAGING_API = 'https://api-staging.d2survivors.example';
@@ -21,8 +21,19 @@ interface BuildEnv {
   VITE_LIVE_API?: string;
 }
 
+/** The fork's runtime API base (`window.__d2ApiBase`), trimmed and without a trailing slash; null where unset or blank. */
+function runtimeApiBase(): string | null {
+  const value = (globalThis as { __d2ApiBase?: unknown }).__d2ApiBase;
+  if (typeof value !== 'string') return null;
+  const base = value.trim().replace(/\/+$/, '');
+  return base || null;
+}
+
 /** The server this build plays online with, or null: online is off in it. `open`: the release's switch. */
 export function onlineApi(env: BuildEnv = (import.meta.env ?? {}) as BuildEnv, open: boolean = ONLINE_OPEN): string | null {
+  // The fork's --api-base runtime config overrides live/staging on any page it is injected into.
+  const runtime = runtimeApiBase();
+  if (runtime) return runtime;
   if (env.DEV && env.MODE === 'warlock') return null;
   if (env.DEV) return env.VITE_ONLINE_API || STAGING_API;
   // The beta app (HOR-8709) plays the beta's server; a local one where its build names one (deploy/beta-app.md, the
@@ -32,10 +43,10 @@ export function onlineApi(env: BuildEnv = (import.meta.env ?? {}) as BuildEnv, o
   return open || env.VITE_ONLINE === '1' ? LIVE_API : null;
 }
 
-/** The build every call carries (X-D2S-Build): a release's id (20261107.2), else "dev", which staging alone serves. */
-export function onlineBuild(id: string = BUILD_ID): string {
+/** The build every call carries (X-D2S-Build): a release's id (20261107.2), a fork build, else "dev". */
+export function onlineBuild(id: string = runtimeBuildId() ?? BUILD_ID): string {
   const first = id.split(/\s/)[0];
-  return /^\d{8}\.\d{1,4}$/.test(first) ? first : 'dev';
+  return /^\d{8}\.\d{1,4}(?:-fork\.\d+)?$/.test(first) ? first : 'dev';
 }
 
 /** Whether this is the beta's page at /next/ (a preview on staging's server; never a dev build's or a release's). */
@@ -95,7 +106,7 @@ export const SEND_PAGE_HEADER = false;
  * Null for every other page, a beta page built with uncommitted changes or no commit time, and every page while `send`
  * (SEND_PAGE_HEADER) is off.
  */
-export function onlinePage(env: BuildEnv = (import.meta.env ?? {}) as BuildEnv, id: string = BUILD_ID, at: number = COMMIT_AT, send: boolean = SEND_PAGE_HEADER): string | null {
+export function onlinePage(env: BuildEnv = (import.meta.env ?? {}) as BuildEnv, id: string = runtimeBuildId() ?? BUILD_ID, at: number = COMMIT_AT, send: boolean = SEND_PAGE_HEADER): string | null {
   const commit = /·([0-9a-f]{7,40})$/.exec(id.trim())?.[1];
   return send && betaPage(env) && commit && at > 0 ? `${commit}@${at}` : null;
 }
