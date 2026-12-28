@@ -1,9 +1,9 @@
-# Static Pages deployment: / is the landing page (copied official site) and
-# /play/ serves the browser client. Pages from the original site link the old
-# /play/setup.html, and its installer links live on the official download host.
+# Static Pages deployment: / is the landing page and /play/ serves the browser
+# client. Desktop installers come from the Electrobun GitHub Releases; legacy
+# /download/ paths forward to the same latest-release assets.
 /play /play/ 302
 /play/setup.html /setup 301
-/download/D2-Survivors-Setup-win-x64.exe https://d2survivors.lol/download/D2-Survivors-Setup-win-x64.exe 302
-/download/D2-Survivors-mac-arm64.dmg https://d2survivors.lol/download/D2-Survivors-mac-arm64.dmg 302
-/download/D2-Survivors-mac-x64.dmg https://d2survivors.lol/download/D2-Survivors-mac-x64.dmg 302
-/download/D2-Survivors-linux-x64.AppImage https://d2survivors.lol/download/D2-Survivors-linux-x64.AppImage 302
+/download/D2-Survivors-Setup-win-x64.exe https://github.com/smurfiez/d2-survivors-web/releases/latest/download/win-x64-D2Survivors-Setup.zip 302
+/download/D2-Survivors-mac-arm64.dmg https://github.com/smurfiez/d2-survivors-web/releases/latest/download/macos-arm64-D2Survivors.dmg 302
+/download/D2-Survivors-mac-x64.dmg https://github.com/smurfiez/d2-survivors-web/releases/latest/download/macos-x64-D2Survivors.dmg 302
+/download/D2-Survivors-linux-x64.AppImage https://github.com/smurfiez/d2-survivors-web/releases/latest/download/linux-x64-D2Survivors-Setup.tar.gz 302

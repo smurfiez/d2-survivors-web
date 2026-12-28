@@ -774,15 +774,16 @@ test("deploy assets: Pages headers, deploy script and Linux notes", () => {
   assert.equal(redirectLines.includes("/ /play/ 302"), false);
   assert.ok(redirectLines.includes("/play /play/ 302"));
   assert.ok(redirectLines.includes("/play/setup.html /setup 301"));
-  for (const installer of [
-    "D2-Survivors-Setup-win-x64.exe",
-    "D2-Survivors-mac-arm64.dmg",
-    "D2-Survivors-mac-x64.dmg",
-    "D2-Survivors-linux-x64.AppImage",
+  const releaseBase = "https://github.com/smurfiez/d2-survivors-web/releases/latest/download";
+  for (const [legacy, asset] of [
+    ["D2-Survivors-Setup-win-x64.exe", "win-x64-D2Survivors-Setup.zip"],
+    ["D2-Survivors-mac-arm64.dmg", "macos-arm64-D2Survivors.dmg"],
+    ["D2-Survivors-mac-x64.dmg", "macos-x64-D2Survivors.dmg"],
+    ["D2-Survivors-linux-x64.AppImage", "linux-x64-D2Survivors-Setup.tar.gz"],
   ]) {
     assert.ok(
-      redirectLines.includes(`/download/${installer} https://d2survivors.lol/download/${installer} 302`),
-      installer,
+      redirectLines.includes(`/download/${legacy} ${releaseBase}/${asset} 302`),
+      legacy,
     );
   }
 
@@ -844,6 +845,16 @@ test("vendored site tree has the official pages, assets, fonts and clean markup"
   assert.ok(home.includes('href="wiki/"'));
   assert.ok(home.includes('href="leaderboards/"'));
   assert.ok(home.includes('href="patch-notes/"'));
+  const releaseBase = "https://github.com/smurfiez/d2-survivors-web/releases/latest/download";
+  for (const asset of [
+    "win-x64-D2Survivors-Setup.zip",
+    "macos-arm64-D2Survivors.dmg",
+    "macos-x64-D2Survivors.dmg",
+    "linux-x64-D2Survivors-Setup.tar.gz",
+  ]) {
+    assert.ok(home.includes(`href="${releaseBase}/${asset}"`), asset);
+  }
+  assert.ok(home.includes('href="https://github.com/smurfiez/d2-survivors-web/releases/latest"'));
   const leaderboards = fs.readFileSync(path.join(site, "leaderboards/index.html"), "utf8");
   assert.ok(leaderboards.includes('data-words="../assets/item-words-ebcff90e.json"'));
   const notes = fs.readFileSync(path.join(site, "patch-notes/index.html"), "utf8");
