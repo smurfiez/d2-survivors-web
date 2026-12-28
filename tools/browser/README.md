@@ -104,6 +104,7 @@ browser bridge normalizes `d2app.replays` with `on: true`, so a stale
 - The setup extractor worker runs the shipped `extract-worker.cjs` lane scheduler in nested module Web Workers (`thread-bridge.js`), with the `?v=3` worker URL preserved. Lanes default to 4 on desktop and are capped at 2 for coarse/mobile pointers or `navigator.deviceMemory <= 4`; `workers: false` forces the single-thread path.
 - The shipped bundle stays unmodified on disk: `lane-seam.js` applies anchor-checked in-memory patches (PNG worker pool disabled, manifest data shared across lanes, Warlock pinned to the Missiles lane, mid-run lane crashes reject instead of falling back). Each lane flushes its OPFS writes before reporting `done`, and generations still activate last.
 - If fewer than 2 lanes qualify, nested workers are unavailable or lane startup fails, extraction falls back to the in-order single-thread path. Browser `os` memory/parallelism comes from `navigator.hardwareConcurrency` and `navigator.deviceMemory` (4 GiB fallback). AAC m4a headers use a fixed muxing timestamp so repeated/laned runs produce the same generation `manifestHash`.
+- Extraction writes AAC `.m4a` only when WebCodecs can both encode AAC-LC and decode it for playback (`probeAacSupport`); otherwise it writes PCM `.wav` (~2.1 GB warning). Chromium/CEF builds can expose an AAC encoder while their media pipeline has no AAC decoder, so probing the encoder alone leaves extracted `.m4a` files silent.
 
 ## Build the static site
 

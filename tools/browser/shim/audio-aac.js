@@ -1,6 +1,8 @@
 // AAC-LC audio encoding for the browser port: WebCodecs AudioEncoder + the
 // vendored MIT mp4-muxer (audio-only faststart .m4a), with the existing PCM
-// .wav fallback path. No Node/Electron audio tools (afconvert/ffmpeg) are used.
+// .wav fallback path. AAC is used only when the same runtime can also decode
+// AAC for playback (probeAacSupport); otherwise .wav is written. No
+// Node/Electron audio tools (afconvert/ffmpeg) are used.
 
 import { ArrayBufferTarget, Muxer } from "./vendor/mp4-muxer.js";
 
@@ -85,6 +87,39 @@ export async function probeAacEncoder() {
       encoder?.close?.();
     } catch {}
   }
+}
+
+/**
+ * Test whether this runtime can decode AAC-LC audio. An AAC encoder alone is
+ * not enough: Chromium/CEF builds can expose WebCodecs AAC encoding while
+ * their media pipeline has no AAC decoder, which leaves extracted .m4a files
+ * silent on playback.
+ */
+export async function probeAacDecoder() {
+  const AudioDecoderCtor = globalThis.AudioDecoder;
+  if (typeof AudioDecoderCtor !== "function") return false;
+  if (typeof AudioDecoderCtor.isConfigSupported !== "function") return false;
+
+  const config = {
+    codec: AAC_CODEC,
+    sampleRate: PROBE_SAMPLE_RATE,
+    numberOfChannels: 2,
+  };
+  try {
+    const support = await AudioDecoderCtor.isConfigSupported(config);
+    return Boolean(support && support.supported === true);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * AAC-LC is only usable when the runtime can both encode it at extraction and
+ * decode it for playback; otherwise the extractor writes PCM .wav instead.
+ */
+export async function probeAacSupport() {
+  if (!(await probeAacDecoder())) return false;
+  return await probeAacEncoder();
 }
 
 /**

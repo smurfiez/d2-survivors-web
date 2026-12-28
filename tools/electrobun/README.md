@@ -33,6 +33,16 @@ Two layers enforce it:
 The system sleep state still suspends the whole process, as it does in any app;
 this covers window focus, occlusion, minimize and hide.
 
+## Audio format
+
+Electrobun's CEF build includes an AAC encoder (WebCodecs `AudioEncoder`) but
+no AAC decoder: `.m4a` files fail with `DEMUXER_ERROR_NO_SUPPORTED_STREAMS` and
+"media error 4". The browser port therefore writes PCM `.wav` when AAC playback
+is unavailable (`probeAacSupport` in `tools/browser/shim/audio-aac.js`), so
+extraction inside this app produces WAV audio (~2.1 GB warning). Generations
+extracted before that check existed contain silent `.m4a` audio and must be
+re-extracted once from the setup page.
+
 ## Native folder and file pickers
 
 Electrobun 2.0.8's macOS CEF build has no `CefDialogHandler`, so Chromium's own

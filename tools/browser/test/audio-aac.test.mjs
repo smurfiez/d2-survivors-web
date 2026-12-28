@@ -4,6 +4,8 @@ import {
   MUSIC_BITRATE,
   SOUND_BITRATE_PER_CHANNEL,
   probeAacEncoder,
+  probeAacDecoder,
+  probeAacSupport,
   encodeAacM4a,
   encodeWavFallback,
 } from "../shim/audio-aac.js";
@@ -259,6 +261,106 @@ test("probeAacEncoder checks isConfigSupported and a real 1-second silent encode
       assert.equal(stub.closed, true);
     } finally {
       stub.restore();
+    }
+  }
+});
+
+function installAudioDecoderStub(options = {}) {
+  const previous = globalThis.AudioDecoder;
+  const state = {
+    supported: options.supported ?? true,
+    throwOnCheck: options.throwOnCheck ?? null,
+    supportCalls: [],
+  };
+  class StubAudioDecoder {
+    static async isConfigSupported(config) {
+      state.supportCalls.push({ ...config });
+      if (state.throwOnCheck) throw state.throwOnCheck;
+      return { supported: state.supported, config: { ...config } };
+    }
+  }
+  globalThis.AudioDecoder = StubAudioDecoder;
+  state.restore = () => {
+    if (previous === undefined) delete globalThis.AudioDecoder;
+    else globalThis.AudioDecoder = previous;
+  };
+  return state;
+}
+
+test("probeAacDecoder returns false when AudioDecoder is undefined", async () => {
+  const previous = globalThis.AudioDecoder;
+  try {
+    delete globalThis.AudioDecoder;
+    assert.equal(await probeAacDecoder(), false);
+  } finally {
+    if (previous === undefined) delete globalThis.AudioDecoder;
+    else globalThis.AudioDecoder = previous;
+  }
+});
+
+test("probeAacDecoder checks isConfigSupported and handles errors", async () => {
+  {
+    const stub = installAudioDecoderStub({ supported: false });
+    try {
+      assert.equal(await probeAacDecoder(), false);
+      assert.deepEqual(stub.supportCalls, [
+        { codec: "mp4a.40.2", sampleRate: 44100, numberOfChannels: 2 },
+      ]);
+    } finally {
+      stub.restore();
+    }
+  }
+  {
+    const stub = installAudioDecoderStub({ throwOnCheck: new Error("boom") });
+    try {
+      assert.equal(await probeAacDecoder(), false);
+    } finally {
+      stub.restore();
+    }
+  }
+  {
+    const stub = installAudioDecoderStub();
+    try {
+      assert.equal(await probeAacDecoder(), true);
+    } finally {
+      stub.restore();
+    }
+  }
+});
+
+test("probeAacSupport rejects AAC when the runtime can encode but not decode it", async () => {
+  // Chromium/CEF: WebCodecs AAC encoding works, AAC playback does not. Writing
+  // .m4a here leaves the extracted game silent.
+  const encoder = installWebCodecsStub();
+  const decoder = installAudioDecoderStub({ supported: false });
+  try {
+    assert.equal(await probeAacSupport(), false);
+    assert.equal(encoder.created, 0);
+  } finally {
+    decoder.restore();
+    encoder.restore();
+  }
+});
+
+test("probeAacSupport requires both AAC decoding and AAC encoding", async () => {
+  {
+    const encoder = installWebCodecsStub({ supported: false });
+    const decoder = installAudioDecoderStub();
+    try {
+      assert.equal(await probeAacSupport(), false);
+    } finally {
+      decoder.restore();
+      encoder.restore();
+    }
+  }
+  {
+    const encoder = installWebCodecsStub();
+    const decoder = installAudioDecoderStub();
+    try {
+      assert.equal(await probeAacSupport(), true);
+    } finally {
+      decoder.restore();
+      encoder.restore();
     }
   }
 });

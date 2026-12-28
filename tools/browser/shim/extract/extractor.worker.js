@@ -38,7 +38,7 @@ import { newGeneration } from "../opfs.js";
 import {
   MUSIC_BITRATE,
   SOUND_BITRATE_PER_CHANNEL,
-  probeAacEncoder,
+  probeAacSupport,
   encodeAacM4a,
   encodeWavFallback,
 } from "../audio-aac.js";
@@ -105,7 +105,7 @@ function nestedWorkerUrl() {
 // desktop extract; only the extension follows the encoder.
 
 export const AUDIO_WAV_SIZE_WARNING =
-  "No AAC encoder in this browser: audio is written as PCM WAV, about eight times larger (~2.1 GB).";
+  "AAC audio is unavailable in this browser: audio is written as PCM WAV, about eight times larger (~2.1 GB).";
 
 const AUDIO_SEAM_PARAM = "__audioSeam";
 const AUDIO_SEAM_START = /\/\/ tools\/encode\.ts\r?\nvar MUSIC_BITRATE/;
@@ -1256,9 +1256,11 @@ async function runExtractor(message) {
     options.sharedBuffer;
   if (!sab) throw new Error("extractor: start message is missing the broker SharedArrayBuffer");
 
-  // Probe AAC before extraction: real short encode check, never spawns a
-  // system converter. Without AAC the extractor writes PCM .wav instead.
-  const aac = await probeAacEncoder();
+  // Probe AAC before extraction: the runtime must both encode AAC-LC and
+  // decode it for playback (Chromium/CEF can encode but not decode, and .m4a
+  // files would be silent). Without both the extractor writes PCM .wav
+  // instead; never spawns a system converter.
+  const aac = await probeAacSupport();
   if (!aac) console.warn(AUDIO_WAV_SIZE_WARNING);
 
   const rootHandle = await resolveOutputRoot({
