@@ -1853,13 +1853,13 @@ export class Game {
     useMonsterData(assets.monsters);
     this.bank = new MonsterBank(this.art);
     this.classArt = new ClassArtBank(this.art, this.bank);
+    // The mercenaries' rows, names and panel art (HOR-1679), for his panel (HOR-1682) and mercDollOn.
+    void loadHirelings().then((hirelings) => {
+      this.hirelings = hirelings;
+      if (hirelings && assets.ui) this.hud.useHirelings(hirelings);
+    });
     if (assets.ui) {
       this.hud.useD2Ui(assets.ui);
-      // The mercenaries' rows, names and panel art (HOR-1679), for his panel (HOR-1682).
-      void loadHirelings().then((hirelings) => {
-        this.hirelings = hirelings;
-        if (hirelings) this.hud.useHirelings(hirelings);
-      });
       useWorldFonts(assets.ui);
       this.actCard = new ActCard(assets.ui);
       this.actCard.onShown = (card) => this.hud.actCardUp(card);
@@ -12158,7 +12158,7 @@ export class Game {
    * the stats panel a Tome's "+" are on, and lead to no skill tree.
    */
   private readsHere(cls: ClassName, kind: 'tree' | 'attribute') {
-    if (kind === 'tree' && !this.hud.hasSkillTree) return false;
+    if (kind === 'tree' && !this.hud.hasSkillTree && !this.replayMode) return false;
     return this.state === 'character' && this.characterReturn !== 'town' && this.kit.id === cls && this.world?.player.cls === cls;
   }
 
