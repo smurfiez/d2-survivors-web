@@ -5,11 +5,12 @@ import os from "node:os";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
+import vm from "node:vm";
 import { buildWeb, DEFAULTS, REPO_ROOT, STOCK_API } from "../lib/build-web.mjs";
 
 const API = "https://d2s-api.example.com";
 const BUILD = "20261222.1-fork.1";
-const REPLAY_WORKER_SOURCE = "// pre-bundled replay worker\n";
+const REPLAY_WORKER_SOURCE = 'import "./index.js?v=9";\n// pre-bundled replay worker\n';
 
 function write(file, content) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -191,17 +192,33 @@ function makeFixture(t) {
   write(path.join(fx.setup, "icon-512.png"), PNG_BYTES);
   write(path.join(fx.setup, "fonts/a.woff2"), PNG_BYTES);
 
-  write(path.join(fx.shim, "boot.js"), "// boot\n");
-  write(path.join(fx.shim, "sw.js"), "// sw\n");
+  write(path.join(fx.shim, "boot.js"), 'import { initShim } from "/shim/index.js?v=5";\n// boot\n');
+  write(path.join(fx.shim, "sw.js"), "const APP_SHELL_MANIFEST = null;\n// sw\n");
   write(
     path.join(fx.shim, "import-worker.js"),
     fs.readFileSync(path.join(REPO_ROOT, "tools/browser/shim/import-worker.js"), "utf8"),
   );
-  write(path.join(fx.shim, "index.js"), "export async function initSetup(){}\n");
-  write(path.join(fx.shim, "sync.js"), "export const sync = 1;\n");
+  write(
+    path.join(fx.shim, "index.js"),
+    'import { sync } from "./sync.js?v=1";\n' +
+      'import { deps } from "./extract/setup-deps.js";\n' +
+      'import "./vendor/qrcode.js";\n' +
+      "export async function initSetup(){ sync; deps; }\n",
+  );
+  write(
+    path.join(fx.shim, "sync.js"),
+    'import { qr } from "./vendor/qrcode.js";\nexport const sync = 1; export const qr2 = qr;\n',
+  );
   write(path.join(fx.shim, "sync.html"), SYNC_ORIGINAL);
-  write(path.join(fx.shim, "vendor/qrcode.js"), "// qr\n");
-  write(path.join(fx.shim, "extract/setup-deps.js"), "export const deps = 1;\n");
+  write(path.join(fx.shim, "vendor/qrcode.js"), "export const qr = 1;\n");
+  write(
+    path.join(fx.shim, "extract/setup-deps.js"),
+    'import { sync } from "../sync.js";\nexport const deps = 1; export const s = sync;\n',
+  );
+  write(
+    path.join(fx.shim, "replay.worker.js"),
+    'import { sync } from "./sync.js";\nexport const worker = sync;\n',
+  );
 
   write(fx.extractWorker, "module.exports = {};\n");
   write(fx.replayWorker, REPLAY_WORKER_SOURCE);
@@ -209,7 +226,9 @@ function makeFixture(t) {
 
   write(
     path.join(fx.pages, "_headers"),
-    "# fixture\n/setup.html\n  Cross-Origin-Opener-Policy: same-origin\n" +
+    "# fixture\n/build.json\n  Cache-Control: no-store, no-cache, must-revalidate\n" +
+      "  CDN-Cache-Control: no-store\n  Cloudflare-CDN-Cache-Control: no-store\n" +
+      "/setup.html\n  Cross-Origin-Opener-Policy: same-origin\n" +
       "/shim/sync.html\n  Permissions-Policy: camera=(), microphone=(self), geolocation=(), payment=(), usb=()\n",
   );
   write(path.join(fx.pages, "_redirects"), "/ /play/ 302\n");
@@ -259,6 +278,19 @@ function optionsFor(fx, extra = {}) {
 
 function read(out, rel) {
   return fs.readFileSync(path.join(out, rel), "utf8");
+}
+
+function shimTagOf(out) {
+  const match = read(out, "shim/index.js").match(/from "\.\/sync\.js\?v=([0-9a-f]{8})"/);
+  assert.ok(match, "shim imports carry an 8-char content tag");
+  return match[1];
+}
+
+function readShellManifest(out) {
+  const source = read(out, "sw.js");
+  const context = {};
+  vm.runInNewContext(`${source}\n;globalThis.__manifest = APP_SHELL_MANIFEST;`, context);
+  return JSON.parse(JSON.stringify(context.__manifest));
 }
 
 function snapshot(dir) {
@@ -423,6 +455,7 @@ test("builds a complete Pages tree with all transforms", (t) => {
   assert.ok(pModule !== -1 && pModule < pBuild && pBuild < pConfig && pConfig < pBoot);
 
   // Setup page and assets.
+  const tag = shimTagOf(fx.output);
   const setup = read(fx.output, "setup.html");
   assert.equal(read(fx.output, "setup/index.html"), setup);
   assert.ok(setup.includes('href="/setup/setup.css"'));
@@ -437,8 +470,9 @@ test("builds a complete Pages tree with all transforms", (t) => {
   assert.ok(setup.includes('href="/shim/sync.html"'));
   assert.ok(setup.indexOf('href="/shim/sync.html"') < setup.indexOf('<p class="legal"'));
   const bootstrap =
-    '<script type="module">import { initSetup } from "/shim/index.js?v=5"; await initSetup();</script>';
+    `<script type="module">import { initSetup } from "/shim/index.js?v=${tag}"; await initSetup();</script>`;
   assert.equal(setup.split(bootstrap).length - 1, 1);
+  assert.equal(setup.includes('"/shim/index.js?v=5"'), false);
   const sConfig = setup.indexOf("window.__d2ApiBase");
   const sBootstrap = setup.indexOf(bootstrap);
   const sScript = setup.indexOf('<script type="module" src="/setup/setup.js"></script>');
@@ -448,9 +482,9 @@ test("builds a complete Pages tree with all transforms", (t) => {
   assert.equal(read(fx.output, "setup/index.html"), setup);
 
   // Shim, root boot/sw, sync runtime config, extract worker, replay worker.
-  assert.equal(read(fx.output, "shim/boot.js"), "// boot\n");
-  assert.equal(read(fx.output, "boot.js"), "// boot\n");
-  assert.equal(read(fx.output, "sw.js"), "// sw\n");
+  const bootExpected = `import { initShim } from "/shim/index.js?v=${tag}";\n// boot\n`;
+  assert.equal(read(fx.output, "shim/boot.js"), bootExpected);
+  assert.equal(read(fx.output, "boot.js"), bootExpected);
   const importWorkerSource = fs.readFileSync(
     path.join(REPO_ROOT, "tools/browser/shim/import-worker.js"),
     "utf8",
@@ -458,9 +492,18 @@ test("builds a complete Pages tree with all transforms", (t) => {
   assert.equal(read(fx.output, "import/worker.js"), importWorkerSource);
   assert.equal(/^\s*(?:export|import)\b/m.test(importWorkerSource), false);
   assert.doesNotThrow(() => new Function(importWorkerSource));
-  assert.equal(read(fx.output, "shim/index.js"), "export async function initSetup(){}\n");
-  assert.equal(read(fx.output, "shim/vendor/qrcode.js"), "// qr\n");
-  assert.equal(read(fx.output, "shim/extract/setup-deps.js"), "export const deps = 1;\n");
+  assert.equal(
+    read(fx.output, "shim/index.js"),
+    'import { sync } from "./sync.js?v=' + tag + '";\n' +
+      'import { deps } from "./extract/setup-deps.js?v=' + tag + '";\n' +
+      'import "./vendor/qrcode.js?v=' + tag + '";\n' +
+      "export async function initSetup(){ sync; deps; }\n",
+  );
+  assert.equal(read(fx.output, "shim/vendor/qrcode.js"), "export const qr = 1;\n");
+  assert.equal(
+    read(fx.output, "shim/extract/setup-deps.js"),
+    'import { sync } from "../sync.js?v=' + tag + '";\nexport const deps = 1; export const s = sync;\n',
+  );
   assert.equal(read(fx.output, "extract-worker.cjs"), "module.exports = {};\n");
   assert.equal(read(fx.output, "shim/replay-worker.js"), REPLAY_WORKER_SOURCE);
   const sync = read(fx.output, "shim/sync.html");
@@ -536,7 +579,9 @@ test("builds a complete Pages tree with all transforms", (t) => {
   // Pages files and deterministic build metadata.
   assert.equal(
     read(fx.output, "_headers"),
-    "# fixture\n/setup.html\n  Cross-Origin-Opener-Policy: same-origin\n" +
+    "# fixture\n/build.json\n  Cache-Control: no-store, no-cache, must-revalidate\n" +
+      "  CDN-Cache-Control: no-store\n  Cloudflare-CDN-Cache-Control: no-store\n" +
+      "/setup.html\n  Cross-Origin-Opener-Policy: same-origin\n" +
       "/shim/sync.html\n  Permissions-Policy: camera=(), microphone=(self), geolocation=(), payment=(), usb=()\n",
   );
   assert.equal(read(fx.output, "_redirects"), "/ /play/ 302\n");
@@ -544,6 +589,81 @@ test("builds a complete Pages tree with all transforms", (t) => {
   assert.ok(rawBuild.endsWith("\n"));
   assert.equal(rawBuild.startsWith('{\n  "apiBase": "'), true);
   assert.deepEqual(JSON.parse(rawBuild), { apiBase: API, build: BUILD, lockId: fx.lock.lockId });
+});
+
+test("stamps shim imports with the content tag and writes the offline shell manifest", (t) => {
+  const fx = makeFixture(t);
+  buildWeb(optionsFor(fx));
+  const tag = shimTagOf(fx.output);
+  assert.match(tag, /^[0-9a-f]{8}$/);
+
+  // Root boot and the /shim copy carry the tag; pre-existing ?v= is replaced.
+  const boot = `import { initShim } from "/shim/index.js?v=${tag}";\n// boot\n`;
+  assert.equal(read(fx.output, "boot.js"), boot);
+  assert.equal(read(fx.output, "shim/boot.js"), boot);
+  const index = read(fx.output, "shim/index.js");
+  assert.ok(index.includes(`from "./sync.js?v=${tag}"`));
+  assert.ok(index.includes(`from "./extract/setup-deps.js?v=${tag}"`));
+  assert.ok(index.includes(`import "./vendor/qrcode.js?v=${tag}"`));
+  assert.equal(index.includes("?v=1"), false);
+  assert.ok(read(fx.output, "shim/sync.js").includes(`from "./vendor/qrcode.js?v=${tag}"`));
+  assert.ok(read(fx.output, "shim/extract/setup-deps.js").includes(`from "../sync.js?v=${tag}"`));
+  assert.ok(read(fx.output, "shim/replay.worker.js").includes(`from "./sync.js?v=${tag}"`));
+  // The pre-bundled replay worker is excluded from stamping.
+  assert.equal(read(fx.output, "shim/replay-worker.js"), REPLAY_WORKER_SOURCE);
+
+  // Both setup entry pages stamp the inline bootstrap import.
+  for (const page of ["setup.html", "setup/index.html"]) {
+    assert.ok(read(fx.output, page).includes(`from "/shim/index.js?v=${tag}"`), page);
+    assert.equal(read(fx.output, page).includes('/shim/index.js?v=5"'), false, page);
+  }
+
+  const manifest = readShellManifest(fx.output);
+  assert.equal(manifest.cacheName, `d2s-shell-${BUILD}-${tag}`);
+  assert.equal(manifest.build, BUILD);
+  assert.equal(manifest.lockId, fx.lock.lockId);
+  const urls = manifest.urls;
+  assert.deepEqual(urls, [...urls].sort());
+  assert.equal(new Set(urls).size, urls.length);
+  for (const expected of [
+    "/play/",
+    `/boot.js?v=${encodeURIComponent(BUILD)}-${tag}`,
+    "/import/worker.js",
+    "/shim/replay-worker.js",
+    `/shim/index.js?v=${tag}`,
+    `/shim/sync.js?v=${tag}`,
+    `/shim/extract/setup-deps.js?v=${tag}`,
+    `/shim/vendor/qrcode.js?v=${tag}`,
+    `/shim/replay.worker.js?v=${tag}`,
+  ]) {
+    assert.ok(urls.includes(expected), `manifest includes ${expected}`);
+  }
+  assert.equal(urls.includes("/shim/boot.js"), false);
+  assert.equal(urls.includes(`/shim/boot.js?v=${tag}`), false);
+  assert.equal(urls.includes("/shim/sw.js"), false);
+  assert.equal(urls.includes(`/shim/sw.js?v=${tag}`), false);
+  assert.equal(urls.some((url) => url.startsWith("/shim/replay-worker.js?")), false);
+
+  // Every output asset (after fingerprinting) is precached, nothing else under /assets.
+  const assetFiles = snapshot(fx.output)
+    .map(([rel]) => rel)
+    .filter((rel) => rel.startsWith("assets/"))
+    .map((rel) => `/${rel}`);
+  const manifestAssets = urls.filter((url) => url.startsWith("/assets/"));
+  assert.deepEqual(manifestAssets, [...assetFiles].sort());
+  assert.ok(manifestAssets.includes(`/${fingerprinted(fx.output, "assets/screens-Scn123")}`));
+
+  // The stamped sw.js stays a classic worker script.
+  const sw = read(fx.output, "sw.js");
+  assert.equal(/^\s*import\s/m.test(sw), false);
+  assert.equal(/^\s*export\s/m.test(sw), false);
+  assert.ok(sw.includes("const APP_SHELL_MANIFEST = {"));
+});
+
+test("fails loudly when sw.js lacks the APP_SHELL_MANIFEST marker", (t) => {
+  const fx = makeFixture(t);
+  write(path.join(fx.shim, "sw.js"), "// no marker\n");
+  assert.throws(() => buildWeb(optionsFor(fx)), /APP_SHELL_MANIFEST marker/);
 });
 
 test("repeated builds are byte-identical and clean stale files", (t) => {
@@ -822,6 +942,23 @@ test("safety assertions reject Ko-fi, /cdn-cgi/, relative setup.html, placeholde
   write(path.join(headers.pages, "_headers"), "# no microphone policy\n/*\n  Permissions-Policy: microphone=()\n");
   assert.throws(() => buildWeb(optionsFor(headers)), /missing Permissions-Policy microphone=\(self\)/);
 
+  const noBuildMeta = makeFixture(t);
+  write(
+    path.join(noBuildMeta.pages, "_headers"),
+    "# fixture\n/*\n  Permissions-Policy: microphone=(self)\n  Cloudflare-CDN-Cache-Control: no-store\n",
+  );
+  assert.throws(() => buildWeb(optionsFor(noBuildMeta)), /_headers is missing \/build\.json/);
+
+  const noCloudflareNoStore = makeFixture(t);
+  write(
+    path.join(noCloudflareNoStore.pages, "_headers"),
+    "# fixture\n/build.json\n/*\n  Permissions-Policy: microphone=(self)\n",
+  );
+  assert.throws(
+    () => buildWeb(optionsFor(noCloudflareNoStore)),
+    /_headers is missing Cloudflare-CDN-Cache-Control: no-store/,
+  );
+
   const placeholderHtml = makeFixture(t);
   write(
     path.join(placeholderHtml.web, "extra/index.html"),
@@ -851,7 +988,7 @@ test("shim relative import verification passes on real DEFAULTS.shimDir and reje
   const realShim = makeFixture(t);
   buildWeb(optionsFor(realShim, { shimDir: DEFAULTS.shimDir }));
   assert.equal(fs.existsSync(path.join(realShim.output, "shim/import-rewrite.js")), true);
-  assert.match(read(realShim.output, "shim/replay.worker.js"), /from "\.\/import-rewrite\.js"/);
+  assert.match(read(realShim.output, "shim/replay.worker.js"), /from "\.\/import-rewrite\.js\?v=[0-9a-f]{8}"/);
   assert.equal(fs.existsSync(path.join(realShim.output, "kit")), false);
 
   const brokenShim = makeFixture(t);
@@ -914,6 +1051,7 @@ test("replay.lock verification copies shim/replay-worker.js, injects __d2LockId 
     apiBase: API,
     build: BUILD,
   });
+  assert.equal(readShellManifest(path.join(fx.tmp, "out-no-verify")).lockId, null);
 });
 
 test("deploy assets: Pages headers, deploy script and Linux notes", () => {
@@ -938,21 +1076,42 @@ test("deploy assets: Pages headers, deploy script and Linux notes", () => {
     assert.equal(h["cross-origin-opener-policy"], "same-origin");
     assert.equal(h["cross-origin-embedder-policy"], "require-corp");
   }
-  assert.match(blocks.get("/play/*")["cache-control"], /no-cache/);
-  assert.match(blocks.get("/assets/*")["cache-control"], /immutable/);
-  assert.match(blocks.get("/shim/*")["cache-control"], /no-cache/);
+  const noStorePaths = [
+    "/",
+    "/index.html",
+    "/play",
+    "/play/*",
+    "/setup",
+    "/setup.html",
+    "/setup/*",
+    "/shim/extract/extractor.worker.js",
+    "/sw.js",
+    "/build.json",
+    "/boot.js",
+    "/extract-worker.cjs",
+    "/manifest.json",
+    "/changelog.json",
+    "/site.json",
+    "/claim",
+    "/claim/*",
+  ];
+  for (const routePath of noStorePaths) {
+    const h = blocks.get(routePath);
+    assert.ok(h, `${routePath} block present`);
+    assert.equal(h["cache-control"], "no-store, no-cache, must-revalidate", routePath);
+    assert.equal(h["cdn-cache-control"], "no-store", routePath);
+    assert.equal(h["cloudflare-cdn-cache-control"], "no-store", routePath);
+  }
+  assert.equal(blocks.get("/assets/*")["cache-control"], "public, max-age=31536000, immutable");
+  assert.equal(blocks.get("/shim/*")["cache-control"], "no-cache");
   for (const claimPath of ["/claim", "/claim/*"]) {
     const h = blocks.get(claimPath);
-    assert.ok(h, `${claimPath} block present`);
-    assert.match(h["cache-control"], /no-cache/);
     assert.equal(
       h["content-security-policy"],
       blocks.get("/leaderboards/*")["content-security-policy"],
       `${claimPath} CSP matches /leaderboards/*`,
     );
   }
-  assert.match(blocks.get("/boot.js")["cache-control"], /no-cache/);
-  assert.match(blocks.get("/sw.js")["cache-control"], /no-cache/);
   for (const [routePath, h] of blocks) {
     if (isolatedPaths.includes(routePath)) continue;
     assert.equal(h["cross-origin-opener-policy"], undefined, `COOP only on setup (${routePath})`);

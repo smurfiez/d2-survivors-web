@@ -8,6 +8,10 @@
 // path helpers from shim/opfs.js are inlined here instead of statically
 // imported. Keep in sync with shim/opfs.js.
 
+// build-web stamps the offline shell manifest over this line (build.js is
+// loaded in local dev and tests, where there is no manifest).
+const APP_SHELL_MANIFEST = null;
+
 const TYPES = {
   ".json": "application/json; charset=utf-8",
   ".bin": "application/octet-stream",

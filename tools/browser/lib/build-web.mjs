@@ -268,6 +268,11 @@ const CDN_CGI = "/cdn-cgi/";
 const PLACEHOLDER_RE =
   /d2survivors\.example|OPERATOR NAME|OPERATOR COUNTRY|your-name|your-org\/d2-survivors|YOUR-INVITE|tips\.example|social\.example|author\.example|analytics\.example|example\.d2survivors\.desktop/;
 const SHIM_RELATIVE_IMPORT_RE = /^\s*(?:import|export)\b[^;\n]*\bfrom\s*["'](\.[^"']+)["']/gm;
+// Static ES import/export specifiers that resolve inside /shim or boot.js.
+// The query is replaced so re-runs stay byte-identical.
+const STAMPABLE_SHIM_IMPORT_RE =
+  /\b(import|export)(\s+(?:[^;"'`]*?\bfrom\s+)?)(["'])((?:\.\.?\/|\/shim\/)[^"'?#\s]+?\.(?:js|mjs))(?:\?[^"'#\s]*)?(#[^"'#\s]*)?\3/g;
+const APP_SHELL_MANIFEST_MARKER = "const APP_SHELL_MANIFEST = null;";
 
 /** Verify replay.lock.json against the pre-bundled worker and the build id. */
 export function verifyReplayLock(lockPath, replayWorker, build) {
@@ -338,7 +343,7 @@ function assertShimRelativeImports(outputDir) {
         }
       }
       if (!inside || !exists) {
-        throw new Error(`build-web: broken relative import ${spec} in ${rel}`);
+        throw new Error(`build-web: broken relative import ${cleanSpec} in ${rel}`);
       }
     }
   }
@@ -378,6 +383,82 @@ function assertHeaders(headersPath) {
       "build-web: Pages _headers is missing Permissions-Policy microphone=(self) for /shim/sync.html",
     );
   }
+  if (!text.includes("/build.json")) {
+    throw new Error("build-web: Pages _headers is missing /build.json");
+  }
+  if (!text.includes("Cloudflare-CDN-Cache-Control: no-store")) {
+    throw new Error(
+      "build-web: Pages _headers is missing Cloudflare-CDN-Cache-Control: no-store",
+    );
+  }
+}
+
+// Rewrite static import/export specifiers targeting shim files so every module
+// URL carries the deterministic content tag. The pre-bundled replay worker is
+// built elsewhere and ships as-is.
+function stampShimImports(outputDir, shimTag) {
+  const shimDir = path.join(outputDir, "shim");
+  const targets = [
+    path.join(outputDir, "boot.js"),
+    path.join(outputDir, "setup.html"),
+    path.join(outputDir, "setup/index.html"),
+  ];
+  for (const file of walkFiles(shimDir)) {
+    const rel = path.relative(shimDir, file).split(path.sep).join("/");
+    if (rel === "replay-worker.js") continue;
+    const ext = path.extname(file).toLowerCase();
+    if (ext !== ".js" && ext !== ".mjs") continue;
+    targets.push(file);
+  }
+  for (const file of targets) {
+    const source = fs.readFileSync(file, "utf8");
+    const next = source.replace(
+      STAMPABLE_SHIM_IMPORT_RE,
+      (_, keyword, middle, quote, spec, hash = "") =>
+        `${keyword}${middle}${quote}${spec}?v=${shimTag}${hash}${quote}`,
+    );
+    if (next !== source) fs.writeFileSync(file, next);
+  }
+}
+
+// Stamp the offline app-shell manifest into the copied classic service worker.
+// Runs after fingerprintChangedAssets so /assets URLs are final.
+function stampAppShellManifest(outputDir, { build, lockId, shimTag }) {
+  const swPath = path.join(outputDir, "sw.js");
+  const source = fs.readFileSync(swPath, "utf8");
+  if (!source.includes(APP_SHELL_MANIFEST_MARKER)) {
+    throw new Error(
+      `build-web: sw.js is missing the APP_SHELL_MANIFEST marker (${APP_SHELL_MANIFEST_MARKER})`,
+    );
+  }
+  const urls = new Set();
+  urls.add("/play/");
+  urls.add(`/boot.js?v=${encodeURIComponent(build)}-${shimTag}`);
+  const shimOutDir = path.join(outputDir, "shim");
+  for (const file of walkFiles(shimOutDir)) {
+    const rel = path.relative(shimOutDir, file).split(path.sep).join("/");
+    if (rel === "sw.js" || rel === "boot.js") continue;
+    const ext = path.extname(file).toLowerCase();
+    if (ext !== ".js" && ext !== ".mjs") continue;
+    if (rel === "replay-worker.js") urls.add("/shim/replay-worker.js");
+    else urls.add(`/shim/${rel}?v=${shimTag}`);
+  }
+  urls.add("/import/worker.js");
+  const assetsDir = path.join(outputDir, "assets");
+  if (fs.existsSync(assetsDir)) {
+    for (const file of walkFiles(assetsDir)) {
+      const rel = path.relative(assetsDir, file).split(path.sep).join("/");
+      urls.add(`/assets/${rel}`);
+    }
+  }
+  const manifest = {
+    cacheName: `d2s-shell-${build}-${shimTag}`,
+    build,
+    lockId: lockId ?? null,
+    urls: [...urls].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
+  };
+  const stamped = `const APP_SHELL_MANIFEST = ${JSON.stringify(manifest, null, 2)};`;
+  fs.writeFileSync(swPath, source.replace(APP_SHELL_MANIFEST_MARKER, () => stamped));
 }
 
 // Copy a site directory into the output tree without overwriting game files.
@@ -741,6 +822,9 @@ export function buildWeb(options = {}) {
   // keep both transformed so direct /setup/ visits are not the untransformed stock HTML.
   fs.writeFileSync(path.join(output, "setup/index.html"), setupHtml);
 
+  // 5b. Tag every shim module URL with the deterministic shim content hash.
+  stampShimImports(output, shimTag);
+
   // 6. Extractor worker and the pre-bundled @d2s/replay browser worker.
   fs.copyFileSync(extractWorker, path.join(output, "extract-worker.cjs"));
   {
@@ -773,6 +857,7 @@ export function buildWeb(options = {}) {
     path.join(output, "build.json"),
     `${JSON.stringify(buildMeta, null, 2)}\n`,
   );
+  stampAppShellManifest(output, { build, lockId, shimTag });
 
   // 9. Safety assertions over the final tree.
   assertOutputSafety(output);

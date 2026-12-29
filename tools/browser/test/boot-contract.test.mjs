@@ -146,6 +146,7 @@ test("serve.mjs keeps the boot contract and fails closed for /d2 without a servi
     assert.equal(swRes.status, 200);
     const swSrc = await swRes.text();
     assert.match(swSrc, /handleD2Asset/);
+    assert.match(swSrc, /const APP_SHELL_MANIFEST = null;/, "dev sw.js keeps the build marker");
     assert.equal(/^\s*import\s/m.test(swSrc), false, "sw.js must be a classic worker script");
     assert.equal(/^\s*export\s/m.test(swSrc), false, "sw.js must not have ES module exports");
 
