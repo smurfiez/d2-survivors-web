@@ -42,7 +42,7 @@ const SETUP_SCRIPT_TAGS = [
   '<script type="module" src="/setup/setup.js"></script>',
 ];
 const SETUP_BOOTSTRAP_TAG =
-  '<script type="module">import { initSetup } from "/shim/index.js?v=3"; await initSetup();</script>\n    ';
+  '<script type="module">import { initSetup } from "/shim/index.js?v=4"; await initSetup();</script>\n    ';
 const SETUP_SYNC_LINK =
   '<p id="d2s-sync-link" style="margin: calc(10 * var(--u, 1px)) 0 0; font-size: calc(12 * var(--u, 1px));">' +
   '<a href="/shim/sync.html" style="color: var(--gold, #d9b867);">Send/receive files from another device</a>' +
@@ -684,6 +684,8 @@ export function buildWeb(options = {}) {
   let playHtml = transformPlayHtml(fs.readFileSync(playIndexSrc, "utf8"));
   playHtml = injectBuild(playHtml, build);
   playHtml = injectRuntimeConfig(playHtml, apiBase, signalUrl, null, lockId);
+  // Cache-bust the boot module URL with the build id (long-lived CDN/browser caches).
+  playHtml = playHtml.replace(BOOT_TAG, `<script type="module" src="/boot.js?v=${encodeURIComponent(build)}"></script>`);
   fs.writeFileSync(path.join(output, "play/index.html"), playHtml);
 
   // 4. Shim at /shim/** plus /boot.js and /sw.js at the root.

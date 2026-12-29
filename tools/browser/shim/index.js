@@ -8,11 +8,11 @@ import { createIdbBackend } from "./idb.js";
 import { installAppBridge } from "./bridge-app.js";
 import { installUpdateBridge } from "./bridge-update.js";
 import { installDesktopBridge } from "./bridge-desktop.js";
-import { createOnline } from "./online.js";
+import { createOnline } from "./online.js?v=2";
 import { shouldEnableTouch, installTouch } from "./touch.js";
-import { createReplayManager, FrameGate } from "./replay-manager.js";
-import { createWsTransport } from "./ws-transport.js";
-import { createWsRunClient } from "./ws-run-client.js";
+import { createReplayManager, FrameGate } from "./replay-manager.js?v=2";
+import { createWsTransport } from "./ws-transport.js?v=2";
+import { createWsRunClient } from "./ws-run-client.js?v=2";
 import { ensureValidatorKey } from "./validator-key.js";
 import { createSetupDeps } from "./extract/setup-deps.js?v=3";
 

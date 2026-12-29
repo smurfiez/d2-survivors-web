@@ -403,11 +403,11 @@ test("builds a complete Pages tree with all transforms", (t) => {
   assert.ok(!play.includes("window.__d2KitId"));
   assert.match(play, CONFIG_RE_API);
   assert.equal(play.includes('src="../assets/game-'), false);
-  assert.equal(play.split('<script type="module" src="/boot.js"></script>').length - 1, 1);
+  assert.equal(play.split(`<script type="module" src="/boot.js?v=${BUILD}"></script>`).length - 1, 1);
   const pModule = play.indexOf("__d2GameModule");
   const pBuild = play.indexOf("window.__d2Build");
   const pConfig = play.indexOf("window.__d2ApiBase");
-  const pBoot = play.indexOf('<script type="module" src="/boot.js"></script>');
+  const pBoot = play.indexOf(`<script type="module" src="/boot.js?v=${BUILD}"></script>`);
   assert.ok(pModule !== -1 && pModule < pBuild && pBuild < pConfig && pConfig < pBoot);
 
   // Setup page and assets.
@@ -425,7 +425,7 @@ test("builds a complete Pages tree with all transforms", (t) => {
   assert.ok(setup.includes('href="/shim/sync.html"'));
   assert.ok(setup.indexOf('href="/shim/sync.html"') < setup.indexOf('<p class="legal"'));
   const bootstrap =
-    '<script type="module">import { initSetup } from "/shim/index.js?v=3"; await initSetup();</script>';
+    '<script type="module">import { initSetup } from "/shim/index.js?v=4"; await initSetup();</script>';
   assert.equal(setup.split(bootstrap).length - 1, 1);
   const sConfig = setup.indexOf("window.__d2ApiBase");
   const sBootstrap = setup.indexOf(bootstrap);
