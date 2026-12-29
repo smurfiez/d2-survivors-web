@@ -154,13 +154,46 @@ node tools/browser/lib/build-web.mjs --api-base <url> --build <id> \
   Real deployments always pass `--api-base` (deploy-time argument in
   `deploy/pages/deploy.sh`).
 
+## Versioning & Changelog
+
+Three independent version tracks:
+
+- **Sim / protocol (`build` + `lockId`):** owned by `replay.lock.json`
+  (byte-identical in `d2-survivors-web` and `d2-private-server`). Bump only
+  when the upstream game base, `d2-replay`, the WS protocol or
+  `anticheatGuards.ts` changes. `deploy.sh` defaults `--build` from
+  `replay.lock.json`, and the private server's `BUILD` defaults to
+  `REPLAY_LOCK.build`.
+- **Web client (`webRev`):** a deterministic 10-char SHA-256 hash computed by
+  `build-web.mjs` over the built app shell (`play/index.html`, `boot.js`,
+  `import/worker.js` and every `/assets/*` path + bytes, excluding
+  `changelog.json` and site-only text). It is stamped into `window.__d2WebRev`
+  on `/play/`, `build.json`, and `APP_SHELL_MANIFEST.cacheName`
+  (`d2s-shell-<build>-<webRev>`). A `webRev`-only deploy triggers a soft reload
+  and SW update without blocking online run starts; a `build`/`lockId` change is
+  a hard mismatch (online run starts answer 426).
+- **Desktop shell (Electrobun SemVer):** `tools/electrobun/package.json`
+  `.version`, `electrobun.config.ts` `app.version` and the git tag
+  `electrobun/v<version>` must match (`node
+  tools/electrobun/scripts/check-release-tag.mjs electrobun/v0.2.1`).
+
+Patch notes live in `public/changelog.json` (single source of truth, newest
+first). Build IDs must be `YYYYMMDD.N` — the in-game NEWS screen silently drops
+anything else. Validate with `node tools/browser/lib/changelog.mjs check`; print
+today's next ID with `node tools/browser/lib/changelog.mjs next`. `build-web.mjs`
+copies `public/changelog.json` to `/changelog.json`, renders
+`/patch-notes/index.html` with `src/game/lang/ko.json` translations, and stamps
+the newest entry's build into `download/latest.yml`. `serve.mjs` serves
+`public/changelog.json` at `/changelog.json` in local dev.
+
 ## Deploy: Pages + Linux split
 
 Two deployables, no game files on either server:
 
 1. **Cloudflare Pages (static client origin).** `deploy/pages/deploy.sh`
-   requires `--api-base`, `--build` and `--project-name` (or env `API_BASE`,
-   `BUILD`, `PROJECT_NAME`), runs `build-web.mjs`, then
+   requires `--api-base` and `--project-name` (or env `API_BASE`,
+   `PROJECT_NAME`); `--build` (or env `BUILD`) defaults to `.build` in
+   `replay.lock.json`. It runs `build-web.mjs`, then
    `npx wrangler pages deploy work/build/web --project-name <name>`.
    `tools/browser/deploy/pages/_headers` sets COOP/COEP on `/setup.html`,
    `/setup/*` and the exact setup extractor worker script

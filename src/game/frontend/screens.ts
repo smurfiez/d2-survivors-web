@@ -4,6 +4,7 @@ import { audioSettings, canMixMusic, play, setMuted, setOtherMusic, setVolumes }
 import { autoStats, setAutoStats } from '../autoStats.ts';
 import { endPull, setEndPull } from '../endPull.ts';
 import { autoSwap, setAutoSwap } from '../autoSwap.ts';
+import { AUTO_POTION_LABELS, autoPotion, nextAutoPotion, setAutoPotion } from '../autoPotion.ts';
 import { setShowItemsOption, showItemsOption } from '../showItems.ts';
 import { setStatRangesOption, statRangesOption } from '../statRanges.ts';
 import { setWeatherOption, weatherOption } from '../weatherOption.ts';
@@ -628,7 +629,7 @@ export function optionsScreen(c: Context, inGame?: { back: () => void }, startOn
   const BAR_HEIGHT = 33;
   let placed: Placed[] = [];
   const layout = (v: View) => {
-    const measured = (row: Row) => (row.toggle === 'lang' ? labelOf(row) : row.toggle ? `${row.label}: OFF` : row.label);
+    const measured = (row: Row) => (row.toggle === 'lang' ? labelOf(row) : row.toggle === 'potion' ? `${row.label}: 75%` : row.toggle ? `${row.label}: OFF` : row.label);
     const labels = rows.map((row) => surface.text(measured(row), { font: 'font42' }));
     const labelScale = Math.min(1, (v.width - 16) / Math.max(...labels.map((l) => l.width)));
     const barScale = Math.min(1, (v.width - 10) / BAR.width);
@@ -674,6 +675,7 @@ export function optionsScreen(c: Context, inGame?: { back: () => void }, startOn
     if (row.toggle === 'stats') return `AUTO STATS: ${autoStats() ? 'ON' : 'OFF'}`;
     if (row.toggle === 'pull') return `PULL LOOT: ${endPull() ? 'ON' : 'OFF'}`;
     if (row.toggle === 'swap') return `AUTO SWAP: ${autoSwap() ? 'ON' : 'OFF'}`;
+    if (row.toggle === 'potion') return `AUTO POTION: ${AUTO_POTION_LABELS[autoPotion()]}`;
     if (row.toggle === 'items') return `SHOW ITEMS: ${showItemsOption() ? 'ON' : 'OFF'}`;
     if (row.toggle === 'ranges') return `STAT RANGES: ${statRangesOption() ? 'ON' : 'OFF'}`;
     if (row.toggle === 'weather') return `WEATHER: ${weatherOption() ? 'ON' : 'OFF'}`;
@@ -690,6 +692,7 @@ export function optionsScreen(c: Context, inGame?: { back: () => void }, startOn
     if (row.toggle === 'stats') setAutoStats(!autoStats());
     if (row.toggle === 'pull') setEndPull(!endPull());
     if (row.toggle === 'swap') setAutoSwap(!autoSwap());
+    if (row.toggle === 'potion') setAutoPotion(nextAutoPotion());
     if (row.toggle === 'items') setShowItemsOption(!showItemsOption());
     if (row.toggle === 'ranges') setStatRangesOption(!statRangesOption());
     if (row.toggle === 'weather') setWeatherOption(!weatherOption());
@@ -710,6 +713,9 @@ export function optionsScreen(c: Context, inGame?: { back: () => void }, startOn
   const nudge = (row: Row, step: number) => {
     if (row.slider) {
       setValue(row.slider, Math.min(1, Math.max(0, Math.round((value(row.slider) + step * 0.1) * 10) / 10)));
+      play('click');
+    } else if (row.toggle === 'potion') {
+      setAutoPotion(nextAutoPotion(autoPotion(), step < 0 ? -1 : 1));
       play('click');
     } else if (row.toggle) activate(row);
   };

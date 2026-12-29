@@ -3,7 +3,8 @@
 #
 # Deploy-time arguments (flags override environment variables):
 #   --api-base <url>       private server origin baked into the client (required)
-#   --build <id>           fork build id baked into /play/ and build.json (required)
+#   --build <id>           fork build id baked into /play/ and build.json
+#                          (defaults to .build in replay.lock.json)
 #   --project-name <name>  Cloudflare Pages project name (required)
 #
 # Environment equivalents: API_BASE, BUILD, PROJECT_NAME, PAGES_BRANCH (default
@@ -16,12 +17,14 @@ set -euo pipefail
 
 usage() {
   cat <<'EOF'
-Usage: tools/browser/deploy/pages/deploy.sh --api-base <url> --build <id> --project-name <name>
+Usage: tools/browser/deploy/pages/deploy.sh --api-base <url> [--build <id>] --project-name <name>
 
 Flags (or env API_BASE / BUILD / PROJECT_NAME / PAGES_BRANCH):
   --api-base <url>       private server origin baked into the verifier client (required)
-  --build <id>           fork build id, e.g. 20261224.1-fork.1 (required)
+  --build <id>           fork build id, e.g. 20261224.1-fork.1
+                         (defaults to .build in replay.lock.json)
   --project-name <name>  Cloudflare Pages project name (required)
+  --from-source          build game assets from src/ via Vite (work/dist/web) instead of work/deminified/web
   PAGES_BRANCH           target branch (default main = production; set another for a preview)
   -h, --help             show this help
 EOF
@@ -30,6 +33,7 @@ EOF
 API_BASE="${API_BASE:-}"
 BUILD_ID="${BUILD:-}"
 PROJECT_NAME="${PROJECT_NAME:-}"
+FROM_SOURCE="${FROM_SOURCE:-0}"
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -60,6 +64,10 @@ while [ "$#" -gt 0 ]; do
       PROJECT_NAME="${1#*=}"
       shift
       ;;
+    --from-source)
+      FROM_SOURCE="1"
+      shift
+      ;;
     -h|--help)
       usage
       exit 0
@@ -71,6 +79,13 @@ while [ "$#" -gt 0 ]; do
       ;;
   esac
 done
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
+
+if [ -z "$BUILD_ID" ] && [ -f "$REPO_ROOT/replay.lock.json" ]; then
+  BUILD_ID="$(node -e 'const fs=require("node:fs"); console.log(JSON.parse(fs.readFileSync(process.argv[1],"utf8")).build || "")' "$REPO_ROOT/replay.lock.json")"
+fi
 
 if [ -z "$API_BASE" ]; then
   echo "deploy.sh: --api-base <url> (or API_BASE) is required" >&2
@@ -85,14 +100,18 @@ if [ -z "$PROJECT_NAME" ]; then
   exit 2
 fi
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
 cd "$REPO_ROOT"
 
-# api-base and build are deploy-time arguments: the same de-minified tree can be
-# built for a staging or production API origin without editing any source.
-# Deploys always verify replay.lock.json against the pre-bundled replay worker.
-node tools/browser/lib/build-web.mjs --api-base "$API_BASE" --build "$BUILD_ID" --verify-lock
+# api-base and build are deploy-time arguments: the same de-minified (or Vite
+# source-built) tree can be built for a staging or production API origin without
+# editing any source. Deploys always verify replay.lock.json against the
+# pre-bundled replay worker.
+if [ "$FROM_SOURCE" = "1" ]; then
+  npx vite build --outDir work/dist/web
+  node tools/browser/lib/build-web.mjs --from-source --input work/dist/web --api-base "$API_BASE" --build "$BUILD_ID" --verify-lock
+else
+  node tools/browser/lib/build-web.mjs --api-base "$API_BASE" --build "$BUILD_ID" --verify-lock
+fi
 
 # work/build/web is a complete static tree (bundled _headers/_redirects included).
 # The Pages project's production branch is main; name it explicitly so

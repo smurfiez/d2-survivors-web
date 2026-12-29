@@ -31,6 +31,7 @@ import {
   replaceKofiAssetLinks,
 } from "./transform.mjs";
 import { hardenSetupCsp } from "./csp.mjs";
+import { validateChangelog, patchNotesHtml, stampLatestYml } from "./changelog.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = path.resolve(HERE, "../../..");
@@ -58,6 +59,8 @@ export const DEFAULTS = Object.freeze({
   replayWorker: path.join(REPO_ROOT, "../d2-replay/dist/browser-worker.js"),
   pagesDir: path.join(REPO_ROOT, "tools/browser/deploy/pages"),
   siteDir: path.join(REPO_ROOT, "tools/browser/site"),
+  changelogPath: path.join(REPO_ROOT, "public/changelog.json"),
+  koLangPath: path.join(REPO_ROOT, "src/game/lang/ko.json"),
 });
 
 const SITE_DOCS = ["faq", "privacy", "legal"];
@@ -495,9 +498,60 @@ function stampShimImports(outputDir, shimTag) {
   }
 }
 
+// Content hash over the built app shell (excluding changelog/site text), so
+// patch-note edits never trigger gameplay client reloads.
+function computeWebRev(outputDir, { build, lockId, shimTag }) {
+  const hash = createHash("sha256");
+  const field = (label, value) => {
+    hash.update(label);
+    hash.update("\0");
+    hash.update(value);
+    hash.update("\0");
+  };
+  field("build", build);
+  field("lockId", lockId ?? "");
+  field("shimTag", shimTag);
+  for (const rel of ["play/index.html", "boot.js", "import/worker.js"]) {
+    const file = path.join(outputDir, rel);
+    if (!fs.existsSync(file)) {
+      throw new Error(`build-web: missing ${rel} for webRev`);
+    }
+    field(rel, fs.readFileSync(file));
+  }
+  const assetsDir = path.join(outputDir, "assets");
+  if (fs.existsSync(assetsDir)) {
+    const files = walkFiles(assetsDir)
+      .map((file) => ({
+        file,
+        rel: path.relative(assetsDir, file).split(path.sep).join("/"),
+      }))
+      .sort((a, b) => (a.rel < b.rel ? -1 : a.rel > b.rel ? 1 : 0));
+    for (const { file, rel } of files) {
+      hash.update(rel);
+      hash.update("\0");
+      hash.update(fs.readFileSync(file));
+      hash.update("\0");
+    }
+  }
+  return hash.digest("hex").slice(0, 10);
+}
+
+function injectWebRev(html, webRev) {
+  const anchor = "window.__d2ApiBase = ";
+  const configIdx = html.indexOf(anchor);
+  if (configIdx === -1) {
+    throw new Error("build-web: runtime config script not found for __d2WebRev");
+  }
+  const closeIdx = html.indexOf("</script>", configIdx);
+  if (closeIdx === -1) {
+    throw new Error("build-web: runtime config script closing tag not found for __d2WebRev");
+  }
+  return html.slice(0, closeIdx) + ` window.__d2WebRev = ${jsString(webRev)};` + html.slice(closeIdx);
+}
+
 // Stamp the offline app-shell manifest into the copied classic service worker.
 // Runs after fingerprintChangedAssets so /assets URLs are final.
-function stampAppShellManifest(outputDir, { build, lockId, shimTag }) {
+function stampAppShellManifest(outputDir, { build, lockId, shimTag, webRev }) {
   const swPath = path.join(outputDir, "sw.js");
   const source = fs.readFileSync(swPath, "utf8");
   if (!source.includes(APP_SHELL_MANIFEST_MARKER)) {
@@ -526,9 +580,10 @@ function stampAppShellManifest(outputDir, { build, lockId, shimTag }) {
     }
   }
   const manifest = {
-    cacheName: `d2s-shell-${build}-${shimTag}`,
+    cacheName: `d2s-shell-${build}-${webRev}`,
     build,
     lockId: lockId ?? null,
+    webRev,
     urls: [...urls].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
   };
   const stamped = `const APP_SHELL_MANIFEST = ${JSON.stringify(manifest, null, 2)};`;
@@ -671,8 +726,10 @@ function resolveOption(value, fallback) {
  *   verifyLock?: boolean,
  *   pagesDir?: string,
  *   siteDir?: string,
+ *   changelogPath?: string,
+ *   koLangPath?: string,
  * }} [options]
- * @returns {{output: string, apiBase: string, build: string, lockId: string | null, rewrittenAssets: number, rewrittenSiteAssets: number}}
+ * @returns {{output: string, apiBase: string, build: string, lockId: string | null, webRev: string, rewrittenAssets: number, rewrittenSiteAssets: number}}
  */
 export function buildWeb(options = {}) {
   const input = resolveOption(options.input, DEFAULTS.input);
@@ -685,6 +742,8 @@ export function buildWeb(options = {}) {
   const shouldVerifyReplay = options.verifyLock !== false;
   const pagesDir = resolveOption(options.pagesDir, DEFAULTS.pagesDir);
   const siteDir = resolveOption(options.siteDir, DEFAULTS.siteDir);
+  const changelogPath = resolveOption(options.changelogPath, DEFAULTS.changelogPath);
+  const koLangPath = resolveOption(options.koLangPath, DEFAULTS.koLangPath);
 
   let inputStat;
   try {
@@ -736,16 +795,42 @@ export function buildWeb(options = {}) {
   for (const name of SITE_DOCS) {
     requireFile(path.join(siteDir, "docs", `${name}.html`), `site docs/${name}.html`);
   }
+  requireFile(changelogPath, "public/changelog.json");
+  let changelogEntries;
+  try {
+    const parsed = JSON.parse(fs.readFileSync(changelogPath, "utf8"));
+    changelogEntries = validateChangelog(parsed, changelogPath);
+  } catch (err) {
+    throw new Error(`build-web: ${err?.message ?? err}`);
+  }
+  let koMap = {};
+  if (fs.existsSync(koLangPath)) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(koLangPath, "utf8"));
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        throw new Error("expected a JSON object");
+      }
+      koMap = parsed;
+    } catch (err) {
+      throw new Error(`build-web: invalid ko.json ${koLangPath}: ${err?.message ?? err}`);
+    }
+  }
 
   // Clean recreate: deterministic output with no stale files from older builds.
   fs.rmSync(output, { recursive: true, force: true });
   fs.mkdirSync(output, { recursive: true });
 
-  // 1. Copy the de-minified web tree byte-for-byte.
+  // 1. Copy the de-minified web tree byte-for-byte, then replace the frozen
+  // changelog with public/changelog.json (the single source of truth).
   copyTree(input, output);
+  fs.copyFileSync(changelogPath, path.join(output, "changelog.json"));
+
+  const fromSource = options.fromSource === true;
 
   // 2. Apply anchor-checked game UI transforms to /assets/**/*.js and rewrite
   // only files holding the stock API constant when --api-base is configured.
+  // Source-built Vite trees (--from-source) already carry all fork UI features
+  // and read window.__d2ApiBase directly, so skip deminified regex patching.
   let rewrittenAssets = 0;
   const appliedPatches = new Set();
   const changedAssets = [];
@@ -753,7 +838,7 @@ export function buildWeb(options = {}) {
   for (const file of walkFiles(assetsOutDir)) {
     if (!file.endsWith(".js")) continue;
     const source = fs.readFileSync(file, "utf8");
-    const transformed = transformGameAsset(path.basename(file), source);
+    const transformed = fromSource ? { source, applied: [] } : transformGameAsset(path.basename(file), source);
     if (hasRelativeSetupLink(transformed.source)) {
       const rel = path.relative(assetsOutDir, file).split(path.sep).join("/");
       throw new Error(
@@ -762,7 +847,7 @@ export function buildWeb(options = {}) {
     }
     for (const name of transformed.applied) appliedPatches.add(name);
     let next = transformed.source;
-    if (apiBase && source.includes(STOCK_API)) {
+    if (!fromSource && apiBase && source.includes(STOCK_API)) {
       next = rewriteApiBase(next, apiBase);
       rewrittenAssets += 1;
     }
@@ -772,16 +857,18 @@ export function buildWeb(options = {}) {
       changedAssets.push(file);
     }
   }
-  const missingPatches = missingGamePatches(appliedPatches);
-  if (missingPatches.length > 0) {
-    throw new Error(
-      `build-web: game build changed - missing game transforms: ${missingPatches.join(", ")}`,
-    );
-  }
-  if (apiBase && apiBase !== STOCK_API && rewrittenAssets === 0) {
-    throw new Error(
-      `build-web: no /assets/**/*.js contains ${STOCK_API} - game build changed; cannot apply --api-base ${apiBase}`,
-    );
+  if (!fromSource) {
+    const missingPatches = missingGamePatches(appliedPatches);
+    if (missingPatches.length > 0) {
+      throw new Error(
+        `build-web: game build changed - missing game transforms: ${missingPatches.join(", ")}`,
+      );
+    }
+    if (apiBase && apiBase !== STOCK_API && rewrittenAssets === 0) {
+      throw new Error(
+        `build-web: no /assets/**/*.js contains ${STOCK_API} - game build changed; cannot apply --api-base ${apiBase}`,
+      );
+    }
   }
 
   // 2b. Vendored official site pages and assets: the landing page, leaderboard,
@@ -801,9 +888,15 @@ export function buildWeb(options = {}) {
     path.join(output, "index.html"),
     injectRootSyncForward(fs.readFileSync(path.join(siteDir, "index.html"), "utf8")),
   );
+  const copySiteTree = fromSource ? copyTree : copyTreeNoOverwrite;
   for (const dir of ["leaderboards", "patch-notes", "claim"]) {
-    copyTreeNoOverwrite(path.join(siteDir, dir), path.join(output, dir));
+    copySiteTree(path.join(siteDir, dir), path.join(output, dir));
   }
+  const patchNotesPath = path.join(output, "patch-notes/index.html");
+  fs.writeFileSync(
+    patchNotesPath,
+    patchNotesHtml(fs.readFileSync(patchNotesPath, "utf8"), changelogEntries, koMap),
+  );
   const copiedSiteAssets = [];
   const siteAssetsDir = path.join(siteDir, "assets");
   for (const file of walkFiles(siteAssetsDir)) {
@@ -817,7 +910,15 @@ export function buildWeb(options = {}) {
     copiedSiteAssets.push(dest);
   }
   if (fs.existsSync(path.join(siteDir, "download"))) {
-    copyTreeNoOverwrite(path.join(siteDir, "download"), path.join(output, "download"));
+    copySiteTree(path.join(siteDir, "download"), path.join(output, "download"));
+  }
+  const latestYmlPath = path.join(output, "download/latest.yml");
+  if (fs.existsSync(latestYmlPath)) {
+    const stamped = stampLatestYml(
+      fs.readFileSync(latestYmlPath, "utf8"),
+      changelogEntries[0].build,
+    );
+    fs.writeFileSync(latestYmlPath, stamped);
   }
   for (const name of SITE_DOCS) {
     const docHtml = fs.readFileSync(path.join(siteDir, "docs", `${name}.html`), "utf8");
@@ -924,19 +1025,23 @@ export function buildWeb(options = {}) {
   const redirectsSrc = path.join(pagesDir, "_redirects");
   if (fs.existsSync(redirectsSrc)) fs.copyFileSync(redirectsSrc, path.join(output, "_redirects"));
 
-  // 8. Cache-bust changed assets, then deterministic build metadata.
+  // 8. Cache-bust changed assets, compute the deterministic web client
+  // revision, then write build metadata and the offline shell manifest.
   const fingerprintedAssets = fingerprintChangedAssets(output, changedAssets);
-  const buildMeta = { apiBase, build, ...(lockId ? { lockId } : {}) };
+  const webRev = computeWebRev(output, { build, lockId, shimTag });
+  const playIndexOut = path.join(output, "play/index.html");
+  fs.writeFileSync(playIndexOut, injectWebRev(fs.readFileSync(playIndexOut, "utf8"), webRev));
+  const buildMeta = { apiBase, build, ...(lockId ? { lockId } : {}), webRev };
   fs.writeFileSync(
     path.join(output, "build.json"),
     `${JSON.stringify(buildMeta, null, 2)}\n`,
   );
-  stampAppShellManifest(output, { build, lockId, shimTag });
+  stampAppShellManifest(output, { build, lockId, shimTag, webRev });
 
   // 9. Safety assertions over the final tree.
   assertOutputSafety(output);
 
-  return { output, apiBase, build, lockId, rewrittenAssets, rewrittenSiteAssets, fingerprintedAssets };
+  return { output, apiBase, build, lockId, webRev, rewrittenAssets, rewrittenSiteAssets, fingerprintedAssets };
 }
 
 function parseArgs(argv) {
@@ -949,6 +1054,7 @@ function parseArgs(argv) {
     }
     if (arg === "--no-verify-lock") { opts.verifyLock = false; continue; }
     if (arg === "--verify-lock") { opts.verifyLock = true; continue; }
+    if (arg === "--from-source") { opts.fromSource = true; continue; }
     if (!["--api-base", "--build", "--input", "--output"].includes(arg)) {
       throw new Error(`build-web: unknown argument: ${arg}`);
     }
@@ -966,14 +1072,14 @@ function main() {
   const opts = parseArgs(process.argv.slice(2));
   if (opts.help) {
     console.log(
-      "Usage: node tools/browser/lib/build-web.mjs --api-base <url> --build <id> [--input <dir>] [--output <dir>] [--verify-lock|--no-verify-lock]",
+      "Usage: node tools/browser/lib/build-web.mjs --api-base <url> --build <id> [--input <dir>] [--output <dir>] [--from-source] [--verify-lock|--no-verify-lock]",
     );
     return;
   }
   const result = buildWeb(opts);
   console.log(
     `build-web: wrote ${path.relative(process.cwd(), result.output) || result.output} ` +
-      `(build ${result.build}, api ${result.apiBase || "same-origin"}, ` +
+      `(build ${result.build}, webRev ${result.webRev}, api ${result.apiBase || "same-origin"}, ` +
       `rewrote ${result.rewrittenAssets} asset(s), ${result.rewrittenSiteAssets} site asset(s), ` +
       `fingerprinted ${result.fingerprintedAssets} asset(s))`,
   );

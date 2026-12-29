@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import vm from "node:vm";
 import { buildWeb, DEFAULTS, REPO_ROOT, STOCK_API } from "../lib/build-web.mjs";
+import { toLatestYmlVersion } from "../lib/changelog.mjs";
 
 const API = "https://d2s-api.example.com";
 const BUILD = "20261222.1-fork.1";
@@ -124,7 +125,7 @@ const SITE_PATCH_NOTES_HTML =
   '<!doctype html>\n<html lang="en"><head>\n<title>Patch notes</title>\n' +
   '<link rel="stylesheet" href="../assets/notes-Test123.css" />\n' +
   '<script type="module" src="../assets/notes-Test123.js"></script>\n</head>\n' +
-  '<body class="site"><main class="page notes"></main></body></html>\n';
+  '<body class="site"><main class="page notes"><div class="note-list"></div></main></body></html>\n';
 
 const SITE_CLAIM_HTML =
   '<!doctype html>\n<html lang="en"><head>\n<title>Claim</title>\n' +
@@ -170,6 +171,8 @@ function makeFixture(t) {
     replayLockPath: path.join(tmp, "replay.lock.json"),
     pages: path.join(tmp, "pages"),
     site: path.join(tmp, "site"),
+    changelogPath: path.join(tmp, "changelog.json"),
+    koLangPath: path.join(tmp, "ko.json"),
     output: path.join(tmp, "out/web"),
   };
   write(path.join(fx.web, "play/index.html"), PLAY_ORIGINAL);
@@ -271,6 +274,21 @@ function makeFixture(t) {
   write(path.join(fx.site, "assets/notes-Test123.js"), SITE_NOTES_JS);
   write(path.join(fx.site, "assets/fonts/font-Test.woff2"), PNG_BYTES);
   write(path.join(fx.site, "download/latest.yml"), "version: 2026.1222.1\n");
+  write(
+    fx.changelogPath,
+    `${JSON.stringify(
+      [
+        {
+          build: "20261222.1",
+          date: "2026-12-22",
+          lines: [{ kind: "fix", text: "Fixture fix" }],
+        },
+      ],
+      null,
+      2,
+    )}\n`,
+  );
+  write(fx.koLangPath, "{}\n");
   return fx;
 }
 
@@ -285,6 +303,8 @@ function optionsFor(fx, extra = {}) {
     replayLockPath: fx.replayLockPath,
     pagesDir: fx.pages,
     siteDir: fx.site,
+    changelogPath: fx.changelogPath,
+    koLangPath: fx.koLangPath,
     apiBase: API,
     build: BUILD,
     ...extra,
@@ -404,6 +424,7 @@ test("builds a complete Pages tree with all transforms", (t) => {
   assert.equal(result.rewrittenAssets, 2);
   assert.equal(result.rewrittenSiteAssets, 2);
   assert.equal(result.lockId, fx.lock.lockId);
+  assert.match(result.webRev, /^[0-9a-f]{10}$/);
   assert.equal(fs.existsSync(path.join(fx.output, "stale.txt")), false);
   assert.equal(fs.existsSync(path.join(fx.output, "kit")), false);
 
@@ -456,6 +477,7 @@ test("builds a complete Pages tree with all transforms", (t) => {
   assert.match(play, /<style[^>]*>[\s\S]*?body\.no-run #hud[^{]*\{[^}]*visibility:\s*hidden/);
   assert.match(play, /window\.__d2Build = "20261222\.1-fork\.1"/);
   assert.ok(play.includes(`window.__d2LockId = "${fx.lock.lockId}";`));
+  assert.ok(play.includes(`window.__d2WebRev = "${result.webRev}";`));
   assert.ok(!play.includes("window.__d2KitId"));
   assert.match(play, CONFIG_RE_API);
   assert.equal(play.includes('src="../assets/game-'), false);
@@ -600,12 +622,17 @@ test("builds a complete Pages tree with all transforms", (t) => {
   const rawBuild = read(fx.output, "build.json");
   assert.ok(rawBuild.endsWith("\n"));
   assert.equal(rawBuild.startsWith('{\n  "apiBase": "'), true);
-  assert.deepEqual(JSON.parse(rawBuild), { apiBase: API, build: BUILD, lockId: fx.lock.lockId });
+  assert.deepEqual(JSON.parse(rawBuild), {
+    apiBase: API,
+    build: BUILD,
+    lockId: fx.lock.lockId,
+    webRev: result.webRev,
+  });
 });
 
 test("stamps shim imports with the content tag and writes the offline shell manifest", (t) => {
   const fx = makeFixture(t);
-  buildWeb(optionsFor(fx));
+  const result = buildWeb(optionsFor(fx));
   const tag = shimTagOf(fx.output);
   assert.match(tag, /^[0-9a-f]{8}$/);
 
@@ -672,9 +699,10 @@ test("stamps shim imports with the content tag and writes the offline shell mani
   assert.ok(edgeSync.includes('<script src="/setup/setup.js"></script>'));
 
   const manifest = readShellManifest(fx.output);
-  assert.equal(manifest.cacheName, `d2s-shell-${BUILD}-${tag}`);
+  assert.equal(manifest.cacheName, `d2s-shell-${BUILD}-${result.webRev}`);
   assert.equal(manifest.build, BUILD);
   assert.equal(manifest.lockId, fx.lock.lockId);
+  assert.equal(manifest.webRev, result.webRev);
   const urls = manifest.urls;
   assert.deepEqual(urls, [...urls].sort());
   assert.equal(new Set(urls).size, urls.length);
@@ -748,7 +776,11 @@ test("empty api base leaves assets and signal URL unset for runtime derivation",
   assert.ok(readAsset(fx.output, "assets/home-Test123").includes('globalThis.__d2ApiBase || (globalThis.location?.origin ?? "")'));
   const lockPart = ` window.__d2LockId = "${lock.lockId}";`;
   const play = read(fx.output, "play/index.html");
-  assert.ok(play.includes(`<script>window.__d2ApiBase = ""; window.__d2SignalUrl = "";${lockPart}</script>`));
+  assert.ok(
+    play.includes(
+      `<script>window.__d2ApiBase = ""; window.__d2SignalUrl = "";${lockPart} window.__d2WebRev = "${result.webRev}";</script>`,
+    ),
+  );
   const setup = read(fx.output, "setup.html");
   assert.match(setup, /script-src 'self' 'unsafe-inline'/);
   assert.equal(setup.includes("connect-src"), false);
@@ -763,6 +795,7 @@ test("empty api base leaves assets and signal URL unset for runtime derivation",
     apiBase: "",
     build: "build-empty",
     lockId: lock.lockId,
+    webRev: result.webRev,
   });
 });
 
@@ -806,7 +839,7 @@ test("stock api base keeps assets unchanged and derives the stock signal URL", (
   const play = read(fx.output, "play/index.html");
   assert.ok(
     play.includes(
-      `<script>window.__d2ApiBase = "https://api.d2survivors.lol"; window.__d2SignalUrl = "wss://api.d2survivors.lol/ws-signal"; window.__d2LockId = "${lock.lockId}";</script>`,
+      `<script>window.__d2ApiBase = "https://api.d2survivors.lol"; window.__d2SignalUrl = "wss://api.d2survivors.lol/ws-signal"; window.__d2LockId = "${lock.lockId}"; window.__d2WebRev = "${result.webRev}";</script>`,
     ),
   );
 });
@@ -1105,6 +1138,7 @@ test("replay.lock verification copies shim/replay-worker.js, injects __d2LockId 
     apiBase: API,
     build: BUILD,
     lockId: lock.lockId,
+    webRev: result.webRev,
   });
 
   // Rebuilt worker bytes fail loudly.
@@ -1137,8 +1171,112 @@ test("replay.lock verification copies shim/replay-worker.js, injects __d2LockId 
   assert.deepEqual(JSON.parse(read(path.join(fx.tmp, "out-no-verify"), "build.json")), {
     apiBase: API,
     build: BUILD,
+    webRev: optedOut.webRev,
   });
-  assert.equal(readShellManifest(path.join(fx.tmp, "out-no-verify")).lockId, null);
+  const optedOutManifest = readShellManifest(path.join(fx.tmp, "out-no-verify"));
+  assert.equal(optedOutManifest.lockId, null);
+  assert.equal(optedOutManifest.webRev, optedOut.webRev);
+  assert.equal(optedOutManifest.cacheName, `d2s-shell-${BUILD}-${optedOut.webRev}`);
+});
+
+test("webRev is deterministic across builds and changes with shim or game asset bytes", (t) => {
+  const fx = makeFixture(t);
+  const outA = path.join(fx.tmp, "out-web-a");
+  const outB = path.join(fx.tmp, "out-web-b");
+  const a = buildWeb(optionsFor(fx, { output: outA }));
+  const b = buildWeb(optionsFor(fx, { output: outB }));
+  assert.match(a.webRev, /^[0-9a-f]{10}$/);
+  assert.equal(a.webRev, b.webRev);
+  assert.equal(JSON.parse(read(outA, "build.json")).webRev, a.webRev);
+  assert.ok(read(outA, "play/index.html").includes(`window.__d2WebRev = "${a.webRev}";`));
+  assert.equal(readShellManifest(outA).webRev, a.webRev);
+
+  const shimFx = makeFixture(t);
+  write(
+    path.join(shimFx.shim, "sync.js"),
+    'import { qr } from "./vendor/qrcode.js";\nexport const sync = 2; export const qr2 = qr;\n',
+  );
+  const shimResult = buildWeb(optionsFor(shimFx, { output: path.join(shimFx.tmp, "out-shim") }));
+  assert.notEqual(shimResult.webRev, a.webRev);
+
+  const assetFx = makeFixture(t);
+  write(path.join(assetFx.web, "assets/game-AbC123.js"), 'export const game = "changed";\n');
+  const assetResult = buildWeb(optionsFor(assetFx, { output: path.join(assetFx.tmp, "out-asset") }));
+  assert.notEqual(assetResult.webRev, a.webRev);
+});
+
+test("webRev stays identical when only changelog.json changes", (t) => {
+  const fx = makeFixture(t);
+  const outA = path.join(fx.tmp, "out-cl-a");
+  const a = buildWeb(optionsFor(fx, { output: outA }));
+  const entries = JSON.parse(fs.readFileSync(fx.changelogPath, "utf8"));
+  entries[0].lines[0].text = "Changed fixture line";
+  write(fx.changelogPath, `${JSON.stringify(entries, null, 2)}\n`);
+  const outB = path.join(fx.tmp, "out-cl-b");
+  const b = buildWeb(optionsFor(fx, { output: outB }));
+  assert.equal(b.webRev, a.webRev);
+  assert.notEqual(read(outA, "changelog.json"), read(outB, "changelog.json"));
+  assert.notEqual(
+    read(outA, "patch-notes/index.html"),
+    read(outB, "patch-notes/index.html"),
+  );
+});
+
+test("buildWeb copies public/changelog.json, renders patch notes and stamps latest.yml", (t) => {
+  const fx = makeFixture(t);
+  write(
+    path.join(fx.web, "changelog.json"),
+    '[{"build":"20260101.1","date":"2026-01-01","lines":[{"kind":"new","text":"stale"}]}]\n',
+  );
+  const entries = [
+    {
+      build: "20261229.1",
+      date: "2026-12-29",
+      lines: [
+        { kind: "new", text: "Fresh <new> &amp;" },
+        { kind: "fix", text: "Fixed line" },
+      ],
+    },
+    {
+      build: "20261222.1",
+      date: "2026-12-22",
+      lines: [{ kind: "fix", text: "Older fixture fix" }],
+    },
+  ];
+  write(fx.changelogPath, `${JSON.stringify(entries, null, 2)}\n`);
+  write(fx.koLangPath, '{"Fixed line":"고친 줄"}\n');
+
+  buildWeb(optionsFor(fx));
+
+  assert.equal(read(fx.output, "changelog.json"), fs.readFileSync(fx.changelogPath, "utf8"));
+  assert.equal(read(fx.output, "changelog.json").includes("stale"), false);
+  const notes = read(fx.output, "patch-notes/index.html");
+  assert.ok(notes.includes('id="v20261229.1"'));
+  assert.ok(notes.includes('id="v20261222.1"'));
+  assert.ok(notes.includes("Fresh &lt;new&gt; &amp;amp;"));
+  assert.ok(notes.includes('<span data-in="ko" lang="ko">고친 줄</span>'));
+  assert.equal(notes.includes('id="v20260101.1"'), false);
+  assert.equal(read(fx.output, "download/latest.yml"), `version: ${toLatestYmlVersion("20261229.1")}\n`);
+  assert.equal(read(fx.output, "download/latest.yml"), "version: 2026.1229.1\n");
+});
+
+test("invalid changelog build ID fails buildWeb loudly", (t) => {
+  const fx = makeFixture(t);
+  write(
+    fx.changelogPath,
+    `${JSON.stringify(
+      [
+        {
+          build: "20261224.1-fork.2",
+          date: "2026-12-24",
+          lines: [{ kind: "new", text: "Bad build" }],
+        },
+      ],
+      null,
+      2,
+    )}\n`,
+  );
+  assert.throws(() => buildWeb(optionsFor(fx)), /YYYYMMDD\.N/);
 });
 
 test("deploy assets: Pages headers, deploy script and Linux notes", () => {

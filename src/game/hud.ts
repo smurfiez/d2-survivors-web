@@ -692,9 +692,9 @@ export class Hud {
   }
 
   /** A banner of several lines, each in its own colour (the Christmas tree's line and the item it gives, HOR-9090). */
-  bannerTones(lines: { text: string; rarity: Rarity }[], options: NoticeOptions = {}) {
+  bannerTones(lines: { text: string; rarity: Rarity; small?: boolean }[], options: NoticeOptions = {}) {
     this.notices.push(
-      lines.map(({ text, rarity }) => ({ text, tone: rarity })),
+      lines.map(({ text, rarity, small }) => ({ text, tone: rarity, ...(small && { small }) })),
       options,
     );
   }

@@ -1,5 +1,14 @@
 [
   {
+    "build": "20261229.1",
+    "date": "2026-12-29",
+    "at": "2026-12-29T15:02:00.000Z",
+    "lines": [
+      { "kind": "new", "text": "AUTO POTION, off by default in GAME OPTIONS (25%, 50%, 75%), drinks belt potions for low life, mana, poison or cold" },
+      { "kind": "new", "text": "When a Resurrect saves you, the banner now shows what killed you and the damage you took" }
+    ]
+  },
+  {
     "build": "20261224.1",
     "date": "2026-12-24",
     "at": "2026-12-24T08:21:15.982Z",

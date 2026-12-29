@@ -96,7 +96,7 @@ describe("GAME OPTIONS' PULL LOOT (HOR-8113)", () => {
     expect(endPull()).toBe(true);
   });
 
-  test('GAME OPTIONS has its line, ON or OFF, with its hint, and grows past seven lines nowhere', () => {
+  test('GAME OPTIONS has its line, ON or OFF, with its hint, and grows past eight lines nowhere', () => {
     for (const where of [
       { inGame: false, updates: false, files: true },
       { inGame: false, updates: true, files: false },
@@ -104,7 +104,7 @@ describe("GAME OPTIONS' PULL LOOT (HOR-8113)", () => {
     ]) {
       const rows = optionRows('game', where);
       expect(rows.find((row) => row.toggle === 'pull')).toEqual({ label: 'PULL LOOT', toggle: 'pull', hint: PULL_LOOT_HINT });
-      expect(rows.length).toBeLessThanOrEqual(7);
+      expect(rows.length).toBeLessThanOrEqual(8);
     }
     // One short line, as AUTO STATS's (HOR-1221).
     expect(PULL_LOOT_HINT.length).toBeLessThanOrEqual(30);

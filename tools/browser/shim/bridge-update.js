@@ -14,6 +14,9 @@ export function installUpdateBridge(target, options = {}) {
   const currentBuild = String(options.build ?? target?.__d2Build ?? "dev");
   const rawLockId = options.lockId ?? target?.__d2LockId ?? null;
   const currentLockId = typeof rawLockId === "string" && rawLockId ? rawLockId : null;
+  const rawWebRev = options.webRev ?? target?.__d2WebRev ?? null;
+  const currentWebRev =
+    typeof rawWebRev === "string" && rawWebRev.trim() ? rawWebRev.trim() : null;
   const pollMs = options.pollMs ?? DEFAULT_POLL_MS;
   const minGapMs = options.minGapMs ?? DEFAULT_MIN_GAP_MS;
   const storage = options.storage ?? target?.localStorage ?? null;
@@ -227,11 +230,25 @@ export function installUpdateBridge(target, options = {}) {
     if (!servedBuild) return { ok: false, offline: true };
     const servedLockId =
       typeof served?.lockId === "string" && served.lockId ? served.lockId : null;
+    const servedWebRev =
+      typeof served?.webRev === "string" && served.webRev ? served.webRev : null;
+    const hardMismatch = servedBuild !== currentBuild || servedLockId !== currentLockId;
+    const webMismatch = Boolean(
+      currentWebRev && servedWebRev && servedWebRev !== currentWebRev,
+    );
 
-    if (servedBuild !== currentBuild || servedLockId !== currentLockId) {
+    if (hardMismatch || webMismatch) {
       emitReload(servedBuild);
       triggerServiceWorkerUpdate();
-      return { ok: true, mismatch: true, served };
+      if (hardMismatch) {
+        return {
+          ok: true,
+          mismatch: true,
+          ...(webMismatch ? { webMismatch: true } : {}),
+          served,
+        };
+      }
+      return { ok: true, mismatch: false, webMismatch: true, served };
     }
     activateWaitingServiceWorker();
     return { ok: true, mismatch: false, served };

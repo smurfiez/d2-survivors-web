@@ -19,7 +19,7 @@ import { redressDoubles } from './companions.ts';
 import { heroDebuffs } from './debuffs.ts';
 import { afflictionTint, chillSlow, clearAfflictions, newPlayerAfflictions, playerPoisoned, updatePlayerAfflictions } from './playerAfflictions.ts';
 import { PROBE, probeDeath, probeFrame, probePoison } from './balanceProbe.ts';
-import { deathCause, deathLines, describeDeath, notePoison, type DeathCause } from './deathCause.ts';
+import { deathCause, deathLines, describeDeath, notePoison, resurrectCauseLine, type DeathCause } from './deathCause.ts';
 import { deathCost, deathScreenLines } from './deathScreen.ts';
 import { baalLines, fastClearRow, openedLine, summaryOf, tierClearBanner } from './endLines.ts';
 import { heldDrop } from './dropGuard.ts';
@@ -260,6 +260,7 @@ import { rollThief, spawnThiefInto, THIEF_ARRIVES, THIEF_ART_WAIT, THIEF_ESCAPED
 import { Shadows } from './shadows.ts';
 import { holdsSkill, SKILLS, skillLevelBonus, skillsAtWork, updateSkills, type Learned } from './skills.ts';
 import { autoSwap, carriedSwapState, freshSwapState, lastingSources, nextSwap, setAutoSwapLeftOut, type CastView, type SwapView } from './autoSwap.ts';
+import { autoPotion, nextAutoPotionColumn } from './autoPotion.ts';
 import { LASTING, readLasting } from './lastingCasts.ts';
 import { cainFreed, cainGifts, cleanPage, evolutionsHeld, grantWings, hideGiven, hideOwed, hidePresents, letterOpen, lashGiven, lashOwed, lashPresents, hornsGiven, hornsOwed, maskGiven, maskOwed, maskPresents, PRESENTS_WANTED, presentsFound, STOLEN_PRESENTS, QUEST_GIFTS, QuestRun, questsReported, shardsFound, takePresent, takeShard, wearWings, wingsGranted, wingsWorn, type QuestHost, type QuestId } from './quests.ts';
 import { completedKey, completedLine, devCainRecord, questLogView, SEARCH_LINES, tabOfRun } from './questLog.ts';
@@ -5521,8 +5522,10 @@ export class Game {
     const ticks = DEBUG.speed * frame.ticks;
     const sprites = this.world.layer.children;
     for (let i = 0; i < ticks && this.state === 'playing'; i++) {
-      // AUTO SWAP's W, a command between ticks as a key's is (HOR-6746): on this page alone, never in a replay.
+      // AUTO SWAP's W and AUTO POTION's belt keys, commands between ticks as a key's are (HOR-6746): on this page
+      // alone, never in a replay.
       this.autoSwapTurn();
+      this.autoPotionTurn();
       this.interpolation.beforeTick(sprites);
       this.heroBefore = { x: this.world.player.x, y: this.world.player.y };
       // Solo's turn holds one intent, its own hero's (slot 0), in the queue a party's turns would fill (HOR-1656).
@@ -7880,6 +7883,7 @@ export class Game {
   private onLifeGone() {
     const { player, enemies } = this.world;
     if (PROBE) probeDeath(this.world);
+    const cause = deathCause(this.world);
     // Her gear's procs when she dies (HOR-180: Death's Chain Lightning), where she fell, before a Resurrect or the end.
     castDeathProcs(this.world, (id) => this.classArt.lentReady(id) || this.bank.lockstep);
     // Hardcore has no revives (HOR-3537): Charsi sells no Resurrect there, and the first time her life reaches 0 is her
@@ -7901,7 +7905,9 @@ export class Game {
     // And their missiles in flight (HOR-5138): a volley of Gloam bolts, each more than her half life, struck her again the
     // moment she stood, spending 99 Resurrects in 6 seconds (the depth test's Fire Druid, Act III's T30).
     clearHostileMissiles(this.world);
-    this.hud.banner('Resurrected');
+    const lines: { text: string; rarity: Rarity; small?: boolean }[] = [{ text: 'Resurrected', rarity: 'unique' }];
+    if (cause) lines.push({ text: resurrectCauseLine(cause), rarity: 'normal', small: true });
+    this.hud.bannerTones(lines, { key: 'resurrect', ms: 5000, hold: true });
   }
 
   /**
@@ -8410,6 +8416,46 @@ export class Game {
     } finally {
       this.autoSwapping = false;
     }
+  }
+
+  /**
+   * GAME OPTIONS' AUTO POTION (autoPotion.ts): a potion drunk through the command door as a belt key press is, so a
+   * run's log holds each `drink` where it came and its replay drinks it there. Called between ticks by `tick` on the
+   * player's page alone, never in a replay. The option is in no log, and reading the world makes no state.
+   */
+  private autoPotionTurn() {
+    const threshold = autoPotion();
+    if (threshold === 0) return;
+    const world = this.world;
+    if (!world?.belt) return;
+    if (!world.belt.columns.some((c) => c.length > 0)) return;
+    const { player } = world;
+    const free =
+      this.state === 'playing' &&
+      !this.camp &&
+      !this.ticketAsked &&
+      !this.inspecting() &&
+      !this.actHeld() &&
+      player.life > 0 &&
+      !(world.terror && beltShut(world.terror.affixes));
+    if (!free) return;
+    const { afflictions } = world;
+    const canHeal = healShare(world.terror?.affixes ?? []) * craftHealing(world) > 0;
+    const manaPools: { mana: number; max: number }[] = [];
+    if (world.mana && world.mana.max > 0) manaPools.push(world.mana);
+    if (world.shield && world.shield.max > 0) manaPools.push(world.shield);
+    const column = nextAutoPotionColumn({
+      free,
+      threshold,
+      canHeal,
+      maxLife: player.maxLife,
+      life: player.life,
+      manaPools,
+      poisoned: afflictions.poison.left > 0 && afflictions.poison.dps > 0,
+      chilled: afflictions.chill > 0 || afflictions.frozen > 0,
+      columns: world.belt.columns,
+    });
+    if (column !== null) this.command('drink', column);
   }
 
   /** The HUD's I / II (the inventory's tabs, the touch screen's toggle) as the hero's weapon set stands (HOR-5670). */

@@ -513,6 +513,75 @@ test("online run start is blocked on a build mismatch and surfaces the reload pr
   }
 });
 
+test("webRev-only mismatch does not block starting an online run", async () => {
+  const posted = [];
+  const statuses = [];
+  const target = {
+    __d2Build: "build-1",
+    __d2LockId: "lock-1",
+    __d2WebRev: "rev-old",
+    localStorage: fakeLocalStorage(),
+    location: {
+      reloads: 0,
+      reload() {
+        this.reloads += 1;
+      },
+    },
+  };
+  const bridge = installUpdateBridge(target, {
+    fetch: async () => ({
+      ok: true,
+      async json() {
+        return { build: "build-1", lockId: "lock-1", webRev: "rev-new" };
+      },
+    }),
+    serviceWorker: {
+      async getRegistration() {
+        return {
+          waiting: {
+            postMessage(message) {
+              posted.push(message);
+            },
+          },
+          async update() {},
+        };
+      },
+    },
+    pollMs: 1e9,
+    checkOnStart: false,
+  });
+  target.d2update.onStatus((status) => statuses.push(status));
+  const calls = [];
+  const online = createOnline({
+    mirror: createMirror(fakeBackend()),
+    fetch: async (url, init) => {
+      calls.push({ url, init });
+      return { status: 200, ok: true, text: async () => '{"run":"r1"}' };
+    },
+    checkBuildMatch: () => bridge.checkWebUpdate({ force: true }),
+    onBuildMismatch: (served) => bridge.notifyMismatch(served),
+  });
+  try {
+    const res = await online.request(
+      "https://d2s.example",
+      "20261222.1-fork.1",
+      "POST",
+      "/v1/run/softcore/start",
+      { cls: "amazon" },
+    );
+    assert.deepEqual(res, { status: 200, body: '{"run":"r1"}' });
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].url, "https://d2s.example/v1/run/softcore/start");
+    assert.equal(statuses.length, 1);
+    assert.equal(statuses[0].kind, "reload");
+    assert.equal(statuses[0].build, "build-1");
+    assert.deepEqual(posted, []);
+    assert.equal(target.location.reloads, 0);
+  } finally {
+    bridge.dispose();
+  }
+});
+
 test("online run start passes through when the build matches", async () => {
   const target = {
     __d2Build: "build-1",

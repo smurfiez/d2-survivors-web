@@ -898,6 +898,7 @@ export async function initShim(options = {}) {
   updateBridge = installers.installUpdateBridge(target, {
     build,
     lockId: target.__d2LockId ?? null,
+    webRev: target.__d2WebRev ?? null,
     serviceWorker: target?.navigator?.serviceWorker,
     shellUpdate: target?.__d2sShellUpdate ?? null,
   });

@@ -47,19 +47,19 @@ describe("Options' pages (HOR-1221)", () => {
     // SUMMONS and MERCENARY under SKILL EFFECTS (HOR-8666).
     expect(labels('video', MENU)).toEqual(['SKILL EFFECTS', 'SUMMONS', 'MERCENARY', 'SHOW ITEMS', 'STAT RANGES', 'SHOW DAMAGE', 'WEATHER', 'PREVIOUS MENU']);
     // LOOT FILTER under AUTO STATS, in AUTO SELL's place (HOR-1265, HOR-1641), PULL LOOT under it (HOR-8113) and
-    // AUTO SWAP under that (HOR-6746).
+    // AUTO SWAP under that (HOR-6746), AUTO POTION after it.
     // START OVER is SAVES' since HOR-7547: no line of Options' wipes the save, anywhere.
-    expect(labels('game', MENU)).toEqual(['AUTO STATS', 'LOOT FILTER', 'PULL LOOT', 'AUTO SWAP', 'LANGUAGE', 'GAME FILES', 'PREVIOUS MENU']);
-    expect(labels('game', APP)).toEqual(['AUTO STATS', 'LOOT FILTER', 'PULL LOOT', 'AUTO SWAP', 'LANGUAGE', 'AUTO UPDATE', 'PREVIOUS MENU']);
+    expect(labels('game', MENU)).toEqual(['AUTO STATS', 'LOOT FILTER', 'PULL LOOT', 'AUTO SWAP', 'AUTO POTION', 'LANGUAGE', 'GAME FILES', 'PREVIOUS MENU']);
+    expect(labels('game', APP)).toEqual(['AUTO STATS', 'LOOT FILTER', 'PULL LOOT', 'AUTO SWAP', 'AUTO POTION', 'LANGUAGE', 'AUTO UPDATE', 'PREVIOUS MENU']);
     for (const where of [MENU, APP, RUN, APP_RUN]) expect(reachable(where)).not.toContain('START OVER');
   });
 
-  test('no page has more than six lines, wherever it opens, but GAME OPTIONS seven and VIDEO OPTIONS eight', () => {
+  test('no page has more than six lines, wherever it opens, but GAME OPTIONS eight and VIDEO OPTIONS eight', () => {
     // AUTO UPDATE is the desktop app's and GAME FILES the website's (canImport is false on its app:// page): never both
-    // on one page, so with LOOT FILTER (HOR-1641), PULL LOOT (HOR-8113) and AUTO SWAP (HOR-6746) GAME OPTIONS has
-    // seven at most, spaced as the desktop app's VIDEO OPTIONS (screens.ts).
+    // on one page, so with LOOT FILTER (HOR-1641), PULL LOOT (HOR-8113), AUTO SWAP (HOR-6746) and AUTO POTION GAME
+    // OPTIONS has eight at most, spaced as the desktop app's VIDEO OPTIONS (screens.ts).
     for (const where of [MENU, APP, RUN, APP_RUN]) {
-      for (const page of ['main', 'sound', 'video', 'game'] as const) expect(optionRows(page, where).length, `${page}`).toBeLessThanOrEqual(page === 'game' ? 7 : page === 'video' ? 8 : 6);
+      for (const page of ['main', 'sound', 'video', 'game'] as const) expect(optionRows(page, where).length, `${page}`).toBeLessThanOrEqual(page === 'game' ? 8 : page === 'video' ? 8 : 6);
     }
   });
 
@@ -67,20 +67,20 @@ describe("Options' pages (HOR-1221)", () => {
     for (const where of [APP, APP_RUN]) {
       const app = { ...where, fullScreen: true };
       expect(optionRows('video', app).length).toBe(9);
-      for (const page of ['main', 'sound', 'game'] as const) expect(optionRows(page, app).length, `${page}`).toBeLessThanOrEqual(page === 'game' ? 7 : 6);
+      for (const page of ['main', 'sound', 'game'] as const) expect(optionRows(page, app).length, `${page}`).toBeLessThanOrEqual(page === 'game' ? 8 : 6);
     }
   });
 
   test('over a run, nothing that reloads or leaves the page', () => {
-    expect(labels('game', RUN)).toEqual(['AUTO STATS', 'LOOT FILTER', 'PULL LOOT', 'AUTO SWAP', 'PREVIOUS MENU']);
-    expect(labels('game', APP_RUN)).toEqual(['AUTO STATS', 'LOOT FILTER', 'PULL LOOT', 'AUTO SWAP', 'AUTO UPDATE', 'PREVIOUS MENU']);
+    expect(labels('game', RUN)).toEqual(['AUTO STATS', 'LOOT FILTER', 'PULL LOOT', 'AUTO SWAP', 'AUTO POTION', 'PREVIOUS MENU']);
+    expect(labels('game', APP_RUN)).toEqual(['AUTO STATS', 'LOOT FILTER', 'PULL LOOT', 'AUTO SWAP', 'AUTO POTION', 'AUTO UPDATE', 'PREVIOUS MENU']);
   });
 
   test('a line whose label needs it says what it does, on one short line, in Korean too', () => {
     const translator = new Translator([ko as Record<string, string>]);
     const hinted = new Map<string, string>();
     for (const page of ['main', 'sound', 'video', 'game'] as const) for (const row of optionRows(page, { inGame: false, updates: true, files: true })) if (row.hint) hinted.set(row.label, row.hint);
-    expect([...hinted.keys()].sort()).toEqual(['AUTO STATS', 'AUTO SWAP', 'AUTO UPDATE', 'GAME FILES', 'GAME OPTIONS', 'LOOT FILTER', 'MERCENARY', 'PULL LOOT', 'SHOW DAMAGE', 'SHOW ITEMS', 'SKILL EFFECTS', 'STAT RANGES', 'SUMMONS', 'WEATHER']);
+    expect([...hinted.keys()].sort()).toEqual(['AUTO POTION', 'AUTO STATS', 'AUTO SWAP', 'AUTO UPDATE', 'GAME FILES', 'GAME OPTIONS', 'LOOT FILTER', 'MERCENARY', 'PULL LOOT', 'SHOW DAMAGE', 'SHOW ITEMS', 'SKILL EFFECTS', 'STAT RANGES', 'SUMMONS', 'WEATHER']);
     for (const [label, hint] of hinted) {
       // A short line: about 30 of font16's letters; AUTO UPDATE, the desktop app's alone, up to 40.
       expect(hint.length, hint).toBeLessThanOrEqual(label === 'AUTO UPDATE' ? 40 : 30);

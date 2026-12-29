@@ -4,11 +4,13 @@ import { Texture } from 'pixi.js';
 import { describe, expect, test } from 'vitest';
 import { castWorld, dummy } from './castWorld.ts';
 import { takeHit } from '../src/game/combat.ts';
-import { deathCause, deathLines, describeDeath, missileSkill, noteHit, notePoison, struckBy } from '../src/game/deathCause.ts';
+import { deathCause, deathLines, describeDeath, missileSkill, noteHit, notePoison, resurrectCauseLine, struckBy, type Blow, type DeathCause } from '../src/game/deathCause.ts';
 import { updateHostileMissiles } from '../src/game/monsterMissiles.ts';
 import { afflict, updatePlayerAfflictions } from '../src/game/playerAfflictions.ts';
 import { Translator } from '../src/game/lang/translate.ts';
 import ko from '../src/game/lang/ko.json';
+import zh from '../src/game/lang/zh.json';
+import zhTW from '../src/game/lang/zh-TW.json';
 import type { Enemy, HostileMissile, World } from '../src/game/types.ts';
 
 /** A monster of kind `kind`, ranked and named as the game spawns one. */
@@ -31,6 +33,8 @@ function hero(life = 600) {
 const wait = (world: World, seconds: number) => (world.time += seconds);
 
 const korean = new Translator([ko as Record<string, string>]);
+const simplified = new Translator([zh as Record<string, string>]);
+const traditional = new Translator([zhTW as Record<string, string>]);
 
 describe('what killed the hero', () => {
   test("a melee blow: its parts in one frame are one blow, by the monster's own name", () => {
@@ -194,5 +198,63 @@ describe('what killed the hero', () => {
     const cause = deathCause(world)!;
     expect(cause.blow.who).toBe('Zombie');
     expect(cause.recent.map((b) => b.what)).toEqual([null, 'Sacrifice']);
+  });
+});
+
+describe('the cause line for a resurrect', () => {
+  const cause = (blow: Partial<Blow>): DeathCause => {
+    const full = {
+      who: null,
+      rank: null,
+      mods: [],
+      what: null,
+      unit: null,
+      t: 0,
+      amount: 100,
+      element: 'physical',
+      parts: { physical: 100 },
+      life: 1,
+      maxLife: 600,
+      ...blow,
+    } as Blow;
+    return { blow: full, recent: [full], at: 0 };
+  };
+
+  test('a plain blow names the monster alone', () => {
+    expect(resurrectCauseLine(cause({ who: 'Bishibosh', amount: 200 }))).toBe('Took 200 physical damage from Bishibosh');
+  });
+
+  test("a monster's skill names the shooter's skill, and a number takes D2's commas", () => {
+    expect(resurrectCauseLine(cause({ who: 'Lord De Seis', what: 'Bone Spirit', element: 'magic', amount: 1280 }))).toBe(
+      "Took 1,280 magic damage from Lord De Seis's Bone Spirit",
+    );
+  });
+
+  test('a missile of no named skill names only its shooter', () => {
+    expect(resurrectCauseLine(cause({ who: 'Damned', what: null, element: 'lightning', amount: 211 }))).toBe('Took 211 lightning damage from Damned');
+  });
+
+  test('poison names the poisoner and poison', () => {
+    expect(resurrectCauseLine(cause({ who: 'Andariel', what: 'poison', element: 'poison', amount: 240 }))).toBe(
+      "Took 240 poison damage from Andariel's poison",
+    );
+  });
+
+  test('an unknown source falls back to its skill, or a monster', () => {
+    expect(resurrectCauseLine(cause({ who: null, what: null, element: 'fire', amount: 50 }))).toBe('Took 50 fire damage from a monster');
+    expect(resurrectCauseLine(cause({ who: null, what: 'Bone Spirit', element: 'magic', amount: 75 }))).toBe(
+      'Took 75 magic damage from Bone Spirit',
+    );
+  });
+
+  test('the cause line reads in Korean, Simplified and Traditional Chinese', () => {
+    const skill = resurrectCauseLine(cause({ who: 'Lord De Seis', what: 'Bone Spirit', element: 'magic', amount: 412 }));
+    expect(korean.translate(skill)).toBe('군주 사이스의 뼈 영혼에 마법 피해를 412 받았습니다');
+    expect(simplified.translate(skill)).toBe('受到希斯王的骨灵造成的 412 点魔法伤害');
+    expect(traditional.translate(skill)).toBe('受到迪塞斯勳爵的骸骨之魂造成的 412 點魔法傷害');
+    const plain = resurrectCauseLine(cause({ who: 'Andariel', what: null, element: 'poison', amount: 240 }));
+    expect(korean.translate(plain)).toBe('안다리엘에게 독 피해를 240 받았습니다');
+    expect(simplified.translate(plain)).toBe('受到安达莉尔造成的 240 点毒素伤害');
+    expect(traditional.translate(plain)).toBe('受到安達莉爾造成的 240 點劇毒傷害');
   });
 });

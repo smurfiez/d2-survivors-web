@@ -250,6 +250,14 @@ export function deathLines(cause: DeathCause): string[] {
   return lines;
 }
 
+/** The death screen's cause line for a resurrect, in D2's words: "Took 412 magic damage from Lord De Seis's Bone Spirit". */
+export function resurrectCauseLine(cause: DeathCause): string {
+  const { blow } = cause;
+  const who = blow.who !== null ? trMonster(blow.who) : null;
+  const n = whole(blow.amount);
+  return blow.what && who ? `Took ${n} ${blow.element} damage from ${who}'s ${blow.what}` : `Took ${n} ${blow.element} damage from ${who ?? blow.what ?? 'a monster'}`;
+}
+
 /** One hit for a report: "Bishibosh (unique; fire, fast) Fire Ball 412 fire (of 600 life)". */
 function hitText(b: Blow, at: number) {
   const mods = b.mods.length ? `; ${b.mods.join(', ')}` : '';

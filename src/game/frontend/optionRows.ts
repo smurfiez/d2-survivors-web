@@ -11,7 +11,7 @@ import { LOOT_FILTER_HINT } from '../lootFilter.ts';
 /** Options' first page, or one of its pages one level down. */
 export type OptionsPage = 'main' | 'sound' | 'video' | 'game';
 export type Slider = 'sfx' | 'music' | 'effects' | 'summons' | 'merc';
-export type Toggle = 'mute' | 'otherMusic' | 'updates' | 'stats' | 'pull' | 'swap' | 'lang' | 'items' | 'damage' | 'ranges' | 'weather' | 'fullScreen';
+export type Toggle = 'mute' | 'otherMusic' | 'updates' | 'stats' | 'pull' | 'swap' | 'potion' | 'lang' | 'items' | 'damage' | 'ranges' | 'weather' | 'fullScreen';
 
 export interface OptionRow {
   label: string;
@@ -62,6 +62,9 @@ export const PULL_LOOT_HINT = 'Gear and chests fly to you';
 
 /** AUTO SWAP's hint (HOR-6746, autoSwap.ts): what set II's gear casts that lasts, cast for her (lastingCasts.ts). */
 export const AUTO_SWAP_HINT = "Casts set II's lasting skills";
+
+/** AUTO POTION's hint (autoPotion.ts): drinks belt potions when life, mana or an affliction runs low. */
+export const AUTO_POTION_HINT = 'Drinks belt potions when low';
 
 /** OTHER MUSIC's hint (HOR-6838): with it on, the game's sound follows the ring/silent switch, as it did before HOR-3565. */
 export const OTHER_MUSIC_HINT = "Plays beside other apps' music, and follows the silent switch";
@@ -116,6 +119,8 @@ export function optionRows(page: OptionsPage, where: OptionsPlace): OptionRow[] 
       { label: 'PULL LOOT', toggle: 'pull', hint: PULL_LOOT_HINT },
       // Her W pressed for her to cast what lasts of set II's gear (HOR-6746, autoSwap.ts), off unless turned on.
       { label: 'AUTO SWAP', toggle: 'swap', hint: AUTO_SWAP_HINT },
+      // Belt potions drunk when life, mana or an affliction runs low (autoPotion.ts), off unless turned on.
+      { label: 'AUTO POTION', toggle: 'potion', hint: AUTO_POTION_HINT },
       // English or Korean (HOR-404).
       ...(outOfRun ? [{ label: 'LANGUAGE', toggle: 'lang' } as const] : []),
       // The desktop app looking for and downloading new builds (updates.ts); UPDATES until HOR-1221.

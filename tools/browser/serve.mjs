@@ -293,6 +293,21 @@ const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, `http://${req.headers.host ?? "127.0.0.1"}`);
     const pathname = decodeURIComponent(url.pathname);
 
+    // public/changelog.json is the single source of truth in dev too.
+    if (pathname === "/changelog.json") {
+      const changelogPath = path.join(repoRoot, "public/changelog.json");
+      if (fs.existsSync(changelogPath)) {
+        const body = fs.readFileSync(changelogPath);
+        res.writeHead(200, {
+          "content-type": "application/json; charset=utf-8",
+          "content-length": body.length,
+          "cache-control": "no-store",
+        });
+        res.end(body);
+        return;
+      }
+    }
+
     // Replay fixture answers /v1/replays/* before the dev proxy.
     if (await handleReplayFixture(req, res, pathname)) return;
 

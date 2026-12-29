@@ -142,6 +142,146 @@ test("/build.json lockId mismatch also emits reload", async () => {
   bridge.dispose();
 });
 
+test("webRev-only mismatch emits reload and updates the SW without blocking runs", async () => {
+  const posted = [];
+  const swUpdates = [];
+  const target = makeTarget({
+    __d2Build: "build-old",
+    __d2LockId: "lock-old",
+    __d2WebRev: "rev-old",
+  });
+  const bridge = installUpdateBridge(target, {
+    fetch: async () =>
+      jsonResponse({ build: "build-old", lockId: "lock-old", webRev: "rev-new" }),
+    serviceWorker: {
+      async getRegistration() {
+        return {
+          waiting: {
+            postMessage(message) {
+              posted.push(message);
+            },
+          },
+          async update() {
+            swUpdates.push(Date.now());
+          },
+        };
+      },
+    },
+    pollMs: 1e9,
+    checkOnStart: false,
+  });
+  const statuses = [];
+  target.d2update.onStatus((status) => statuses.push(status));
+  try {
+    const result = await bridge.checkWebUpdate({ force: true });
+    assert.deepEqual(result, {
+      ok: true,
+      mismatch: false,
+      webMismatch: true,
+      served: { build: "build-old", lockId: "lock-old", webRev: "rev-new" },
+    });
+    await delay(0);
+    assert.equal(swUpdates.length, 1);
+    assert.deepEqual(posted, [], "a web-only deploy must not activate the waiting SW");
+    assert.equal(statuses.length, 1);
+    assert.equal(statuses[0].kind, "reload");
+    assert.equal(statuses[0].build, "build-old");
+    assert.equal(target.location.reloads, 0);
+  } finally {
+    bridge.dispose();
+  }
+});
+
+test("matching build, lockId and webRev activates the waiting SW without reload", async () => {
+  const posted = [];
+  const target = makeTarget({
+    __d2Build: "build-old",
+    __d2LockId: "lock-old",
+    __d2WebRev: "rev-same",
+  });
+  const bridge = installUpdateBridge(target, {
+    fetch: async () =>
+      jsonResponse({ build: "build-old", lockId: "lock-old", webRev: "rev-same" }),
+    serviceWorker: {
+      async getRegistration() {
+        return {
+          waiting: {
+            postMessage(message) {
+              posted.push(message);
+            },
+          },
+        };
+      },
+    },
+    pollMs: 1e9,
+    checkOnStart: false,
+  });
+  const statuses = [];
+  target.d2update.onStatus((status) => statuses.push(status));
+  try {
+    const result = await bridge.checkWebUpdate({ force: true });
+    assert.deepEqual(result, {
+      ok: true,
+      mismatch: false,
+      served: { build: "build-old", lockId: "lock-old", webRev: "rev-same" },
+    });
+    assert.equal("webMismatch" in result, false);
+    await delay(0);
+    assert.deepEqual(posted, [{ type: "d2s:sw:skipWaiting" }]);
+    assert.equal(statuses.length, 0);
+  } finally {
+    bridge.dispose();
+  }
+});
+
+test("missing webRev on either side with matching build and lockId is treated as matching", async () => {
+  for (const scenario of [
+    { targetWebRev: undefined, servedWebRev: "rev-served" },
+    { targetWebRev: "rev-client", servedWebRev: undefined },
+  ]) {
+    const target = makeTarget({
+      __d2Build: "build-old",
+      __d2LockId: "lock-old",
+      __d2WebRev: scenario.targetWebRev,
+    });
+    const posted = [];
+    const bridge = installUpdateBridge(target, {
+      fetch: async () =>
+        jsonResponse({
+          build: "build-old",
+          lockId: "lock-old",
+          ...(scenario.servedWebRev ? { webRev: scenario.servedWebRev } : {}),
+        }),
+      serviceWorker: {
+        async getRegistration() {
+          return {
+            waiting: {
+              postMessage(message) {
+                posted.push(message);
+              },
+            },
+          };
+        },
+      },
+      pollMs: 1e9,
+      checkOnStart: false,
+    });
+    const statuses = [];
+    target.d2update.onStatus((status) => statuses.push(status));
+    try {
+      const result = await bridge.checkWebUpdate({ force: true });
+      assert.equal(result.ok, true);
+      assert.equal(result.mismatch, false);
+      assert.equal("webMismatch" in result, false);
+      await delay(0);
+      assert.deepEqual(posted, [{ type: "d2s:sw:skipWaiting" }]);
+      assert.equal(statuses.length, 0);
+    } finally {
+      bridge.dispose();
+    }
+  }
+});
+
 test("offline /build.json checks fail silently and throttle non-forced repeats", async () => {
   let calls = 0;
   const target = makeTarget();

@@ -20,11 +20,24 @@ describe('a Resurrect', () => {
     const revive = method('onLifeGone');
     const push = revive.indexOf('REVIVE_CLEARANCE');
     const clear = revive.indexOf('clearHostileMissiles(this.world);');
+    const banner = revive.indexOf("this.hud.bannerTones(lines, { key: 'resurrect', ms: 5000, hold: true });");
+    const resurrected = revive.indexOf("{ text: 'Resurrected', rarity: 'unique' }");
     expect(push).toBeGreaterThan(0);
     expect(clear).toBeGreaterThan(push);
-    expect(clear).toBeLessThan(revive.indexOf("this.hud.banner('Resurrected');"));
+    expect(resurrected).toBeGreaterThan(clear);
+    expect(banner).toBeGreaterThan(resurrected);
     // Not on her last death: the run ends as it was.
     expect(clear).toBeGreaterThan(revive.indexOf('return this.die();'));
+  });
+
+  test('the banner names what killed her, its cause read before her death procs', () => {
+    const revive = method('onLifeGone');
+    const cause = revive.indexOf('const cause = deathCause(this.world);');
+    expect(cause).toBeGreaterThan(0);
+    expect(revive.indexOf('castDeathProcs(')).toBeGreaterThan(cause);
+    const line = revive.indexOf('resurrectCauseLine(cause)');
+    expect(line).toBeGreaterThan(revive.indexOf('clearHostileMissiles(this.world);'));
+    expect(line).toBeLessThan(revive.indexOf("this.hud.bannerTones(lines, { key: 'resurrect', ms: 5000, hold: true });"));
   });
 
   test('clearing ends every live missile without its explosion', () => {
