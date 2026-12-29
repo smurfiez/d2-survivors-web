@@ -14,6 +14,7 @@ const APP_SHELL_MANIFEST = null;
 
 const CACHE_PREFIX = "d2s-shell-";
 const NAV_TIMEOUT_MS = 2500;
+const PRECACHE_CONCURRENCY = 6;
 const NEVER_CACHE_PREFIXES = ["/d2/", "/v1/", "/auth/", "/ws-"];
 const NEVER_CACHE_PATHS = new Set(["/build.json", "/sw.js", "/changelog.json", "/site.json"]);
 
@@ -258,19 +259,40 @@ if (typeof self !== "undefined" && typeof self.addEventListener === "function") 
       return;
     }
     event.waitUntil((async () => {
-      const fetched = [];
-      for (const url of manifest.urls) {
-        const reload = url === "/play/" || url.startsWith("/play/") || url.endsWith(".html");
-        const response = await fetch(url, reload ? { cache: "reload" } : undefined);
-        if (!response || !response.ok) {
-          throw new Error(`app-shell precache failed for ${url}`);
-        }
-        fetched.push([url, response]);
-      }
       const cache = await caches.open(manifest.cacheName);
+      let nextIndex = 0;
+      let aborted = false;
+      const inFlightPuts = new Set();
       try {
-        for (const [url, response] of fetched) await cache.put(url, response);
+        const workerCount = Math.min(PRECACHE_CONCURRENCY, manifest.urls.length);
+        const runWorker = async () => {
+          while (!aborted) {
+            const index = nextIndex;
+            nextIndex += 1;
+            if (index >= manifest.urls.length) return;
+            const url = manifest.urls[index];
+            const reload = url === "/play/" || url.startsWith("/play/") || url.endsWith(".html");
+            const response = await fetch(url, reload ? { cache: "reload" } : undefined);
+            if (aborted) return;
+            if (!response || !response.ok) {
+              throw new Error(`app-shell precache failed for ${url}`);
+            }
+            if (aborted) return;
+            const putPromise = Promise.resolve(cache.put(url, response));
+            inFlightPuts.add(putPromise);
+            try {
+              await putPromise;
+            } finally {
+              inFlightPuts.delete(putPromise);
+            }
+          }
+        };
+        await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
       } catch (err) {
+        aborted = true;
+        if (inFlightPuts.size > 0) {
+          await Promise.allSettled([...inFlightPuts]);
+        }
         await caches.delete(manifest.cacheName).catch(() => {});
         throw err;
       }

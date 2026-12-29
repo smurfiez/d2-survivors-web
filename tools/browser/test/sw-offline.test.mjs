@@ -239,11 +239,133 @@ test("a failed shell precache rejects install and leaves the previous cache unto
     },
   });
   await assert.rejects(() => sw.dispatchLifecycle("install"), /precache failed/);
-  assert.equal(n, 2, "stops fetching at the first failed URL");
+  assert.equal(n, 3, "only the initial concurrent batch is started before failure");
   assert.equal(sw.calls.skipWaiting, 0);
   assert.equal(caches.store.has(manifest.cacheName), false, "no partial cache left behind");
   assert.equal(caches.store.get("d2s-shell-old-tag").get("/play/"), oldResponse);
   assert.equal(await responseBody(oldResponse), "old shell");
+});
+
+test("install precaches with bounded concurrency (6), streams cache.put, and cleans up on mid-batch failure", async () => {
+  const urls = Array.from({ length: 15 }, (_, i) => `/assets/chunk-${i}.js`);
+  const manifest = {
+    cacheName: "d2s-shell-stream-1",
+    build: "b-stream",
+    lockId: null,
+    urls,
+  };
+  let inFlight = 0;
+  let maxInFlight = 0;
+  const pending = new Map();
+  const putOrder = [];
+  const baseCaches = createFakeCaches();
+  const caches = {
+    ...baseCaches,
+    async open(name) {
+      const handle = await baseCaches.open(name);
+      return {
+        ...handle,
+        async put(key, response) {
+          putOrder.push(key);
+          return handle.put(key, response);
+        },
+      };
+    },
+  };
+  const sw = loadSw({
+    manifest,
+    caches,
+    fetchImpl: (url) =>
+      new Promise((resolve) => {
+        inFlight += 1;
+        if (inFlight > maxInFlight) maxInFlight = inFlight;
+        pending.set(url, (res) => {
+          inFlight -= 1;
+          resolve(res);
+        });
+      }),
+  });
+
+  const installPromise = sw.dispatchLifecycle("install");
+  for (let i = 0; i < 10 && pending.size < 6; i++) await Promise.resolve();
+  assert.equal(pending.size, 6, "starts at most 6 concurrent fetches");
+  assert.equal(maxInFlight, 6);
+
+  // Resolve the first URL while others are still pending -> cache.put streams immediately.
+  const firstUrl = urls[0];
+  pending.get(firstUrl)(new FakeResponse(`ok:${firstUrl}`));
+  pending.delete(firstUrl);
+  for (let i = 0; i < 10 && putOrder.length === 0; i++) await Promise.resolve();
+  assert.deepEqual(putOrder, [firstUrl], "streams cache.put before remaining fetches finish");
+
+  // Drain all remaining fetches cleanly.
+  while (pending.size > 0 || putOrder.length < urls.length) {
+    for (const [url, resolve] of [...pending]) {
+      pending.delete(url);
+      resolve(new FakeResponse(`ok:${url}`));
+    }
+    await Promise.resolve();
+  }
+  await installPromise;
+  assert.equal(maxInFlight, 6);
+  assert.equal(baseCaches.store.get(manifest.cacheName).size, urls.length);
+
+  // Mid-batch failure aborts remaining queued URLs and deletes the partial cache.
+  const oldResponse = new FakeResponse("old shell");
+  const failCaches = createFakeCaches({
+    "d2s-shell-old": { "/play/": oldResponse },
+  });
+  const failManifest = {
+    cacheName: "d2s-shell-stream-fail",
+    build: "b-fail",
+    lockId: null,
+    urls,
+  };
+  let failInFlight = 0;
+  let failMaxInFlight = 0;
+  const startedUrls = [];
+  const failPending = new Map();
+  const failSw = loadSw({
+    manifest: failManifest,
+    caches: failCaches,
+    fetchImpl: (url) =>
+      new Promise((resolve) => {
+        startedUrls.push(url);
+        failInFlight += 1;
+        if (failInFlight > failMaxInFlight) failMaxInFlight = failInFlight;
+        failPending.set(url, (res) => {
+          failInFlight -= 1;
+          resolve(res);
+        });
+      }),
+  });
+  const failInstall = failSw.dispatchLifecycle("install");
+  for (let i = 0; i < 10 && failPending.size < 6; i++) await Promise.resolve();
+  assert.equal(failMaxInFlight, 6);
+
+  // Resolve 2 OK, then fail the 3rd while others in the batch are still in flight.
+  failPending.get(urls[0])(new FakeResponse("ok-0"));
+  failPending.delete(urls[0]);
+  failPending.get(urls[1])(new FakeResponse("ok-1"));
+  failPending.delete(urls[1]);
+  for (let i = 0; i < 10 && failPending.size < 6; i++) await Promise.resolve();
+  failPending.get(urls[2])(new FakeResponse("err", { status: 500 }));
+  failPending.delete(urls[2]);
+
+  await assert.rejects(() => failInstall, /precache failed/);
+  assert.ok(startedUrls.length < urls.length, "aborts remaining queued URLs on error");
+  assert.equal(failCaches.store.has(failManifest.cacheName), false, "partial cache deleted");
+
+  // Even when remaining in-flight fetches settle later, they must not recreate the cache.
+  for (const [url, resolve] of [...failPending]) {
+    failPending.delete(url);
+    resolve(new FakeResponse(`late:${url}`));
+  }
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(failCaches.store.has(failManifest.cacheName), false);
+  assert.equal(failCaches.store.get("d2s-shell-old").get("/play/"), oldResponse);
+  assert.equal(failSw.calls.skipWaiting, 0);
 });
 
 test("activate prunes stale d2s-shell caches and keeps unrelated caches", async () => {

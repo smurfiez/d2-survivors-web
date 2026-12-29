@@ -209,7 +209,18 @@ function makeFixture(t) {
     path.join(fx.shim, "sync.js"),
     'import { qr } from "./vendor/qrcode.js";\nexport const sync = 1; export const qr2 = qr;\n',
   );
-  write(path.join(fx.shim, "sync.html"), SYNC_ORIGINAL);
+  write(
+    path.join(fx.shim, "sync.html"),
+    SYNC_ORIGINAL.replace('src="/shim/sync.js"', 'src="/shim/sync.js?v=4"'),
+  );
+  write(
+    path.join(fx.shim, "signin.html"),
+    fs.readFileSync(path.join(REPO_ROOT, "tools/browser/shim/signin.html"), "utf8"),
+  );
+  write(
+    path.join(fx.shim, "seed.html"),
+    fs.readFileSync(path.join(REPO_ROOT, "tools/browser/shim/seed.html"), "utf8"),
+  );
   write(path.join(fx.shim, "vendor/qrcode.js"), "export const qr = 1;\n");
   write(
     path.join(fx.shim, "extract/setup-deps.js"),
@@ -514,8 +525,8 @@ test("builds a complete Pages tree with all transforms", (t) => {
   assert.match(sync, CONFIG_RE_API);
   const yConfig = sync.indexOf("window.__d2ApiBase");
   const yHead = sync.indexOf("</head>");
-  const yScript = sync.indexOf('<script type="module" src="/shim/sync.js"></script>');
-  const yQr = sync.indexOf('<script src="/shim/vendor/qrcode.js"></script>');
+  const yScript = sync.indexOf(`<script type="module" src="/shim/sync.js?v=${tag}"></script>`);
+  const yQr = sync.indexOf(`<script src="/shim/vendor/qrcode.js?v=${tag}"></script>`);
   assert.ok(yConfig !== -1 && yHead !== -1 && yScript !== -1 && yQr !== -1);
   assert.ok(yConfig < yHead && yConfig < yScript && yConfig < yQr);
 
@@ -626,6 +637,39 @@ test("stamps shim imports with the content tag and writes the offline shell mani
     assert.ok(read(fx.output, page).includes(`from "/shim/index.js?v=${tag}"`), page);
     assert.equal(read(fx.output, page).includes('/shim/index.js?v=5"'), false, page);
   }
+
+  // Shim HTML pages stamp static ES imports and <script src> attributes.
+  const signinHtml = read(fx.output, "shim/signin.html");
+  assert.ok(signinHtml.includes(`from "./online.js?v=${tag}"`));
+  assert.ok(signinHtml.includes(`from "./storage.js?v=${tag}"`));
+  assert.ok(signinHtml.includes(`from "./idb.js?v=${tag}"`));
+
+  const syncHtml = read(fx.output, "shim/sync.html");
+  assert.ok(syncHtml.includes(`<script src="/shim/vendor/qrcode.js?v=${tag}"></script>`));
+  assert.ok(syncHtml.includes(`<script type="module" src="/shim/sync.js?v=${tag}"></script>`));
+  assert.equal(syncHtml.includes("/shim/sync.js?v=4"), false);
+
+  const seedHtml = read(fx.output, "shim/seed.html");
+  assert.ok(seedHtml.includes(`<script type="module" src="/shim/seed.js?v=${tag}"></script>`));
+
+  // Verify #hash preservation, relative ./ and ../ script srcs, and replay-worker exclusion.
+  const fxHtmlEdge = makeFixture(t);
+  write(
+    path.join(fxHtmlEdge.shim, "sync.html"),
+    '<!doctype html><html><head></head><body>\n' +
+      '<script src="./vendor/qrcode.js?v=99#qr"></script>\n' +
+      '<script type="module" src="../shim/sync.js?v=1#main"></script>\n' +
+      '<script src="/shim/replay-worker.js"></script>\n' +
+      '<script src="/setup/setup.js"></script>\n' +
+      "</body></html>\n",
+  );
+  buildWeb(optionsFor(fxHtmlEdge));
+  const edgeTag = shimTagOf(fxHtmlEdge.output);
+  const edgeSync = read(fxHtmlEdge.output, "shim/sync.html");
+  assert.ok(edgeSync.includes(`<script src="./vendor/qrcode.js?v=${edgeTag}#qr"></script>`));
+  assert.ok(edgeSync.includes(`<script type="module" src="../shim/sync.js?v=${edgeTag}#main"></script>`));
+  assert.ok(edgeSync.includes('<script src="/shim/replay-worker.js"></script>'));
+  assert.ok(edgeSync.includes('<script src="/setup/setup.js"></script>'));
 
   const manifest = readShellManifest(fx.output);
   assert.equal(manifest.cacheName, `d2s-shell-${BUILD}-${tag}`);

@@ -427,6 +427,156 @@ test("installation performs an initial /build.json check", async () => {
   }
 });
 
+test("matching /build.json check sends skipWaiting to an already-waiting SW without reloading", async () => {
+  const posted = [];
+  let customReloads = 0;
+  const target = makeTarget({ __d2Build: "build-old", __d2LockId: "lock-old" });
+  const bridge = installUpdateBridge(target, {
+    fetch: async () => jsonResponse({ build: "build-old", lockId: "lock-old" }),
+    reload: () => {
+      customReloads += 1;
+    },
+    serviceWorker: {
+      async getRegistration() {
+        return {
+          waiting: {
+            postMessage(message) {
+              posted.push(message);
+            },
+          },
+        };
+      },
+    },
+    pollMs: 1e9,
+    checkOnStart: false,
+  });
+  const statuses = [];
+  target.d2update.onStatus((status) => statuses.push(status));
+
+  try {
+    const result = await bridge.checkWebUpdate({ force: true });
+    assert.deepEqual(result, {
+      ok: true,
+      mismatch: false,
+      served: { build: "build-old", lockId: "lock-old" },
+    });
+    await delay(0);
+    assert.deepEqual(posted, [{ type: "d2s:sw:skipWaiting" }]);
+    assert.equal(customReloads, 0);
+    assert.equal(target.location.reloads, 0);
+    assert.equal(statuses.length, 0);
+  } finally {
+    bridge.dispose();
+  }
+});
+
+test("matching /build.json check attaches one-shot statechange on installing SW and skips waiting when installed", async () => {
+  const posted = [];
+  let customReloads = 0;
+  const listeners = new Set();
+  const installing = {
+    state: "installing",
+    addEventListener(type, fn) {
+      if (type === "statechange") listeners.add(fn);
+    },
+    removeEventListener(type, fn) {
+      if (type === "statechange") listeners.delete(fn);
+    },
+    postMessage(message) {
+      posted.push(message);
+    },
+  };
+  const target = makeTarget({ __d2Build: "build-old", __d2LockId: "lock-old" });
+  const bridge = installUpdateBridge(target, {
+    fetch: async () => jsonResponse({ build: "build-old", lockId: "lock-old" }),
+    reload: () => {
+      customReloads += 1;
+    },
+    serviceWorker: {
+      async getRegistration() {
+        return { installing };
+      },
+    },
+    pollMs: 1e9,
+    checkOnStart: false,
+  });
+
+  try {
+    const result = await bridge.checkWebUpdate({ force: true });
+    assert.equal(result.ok, true);
+    assert.equal(result.mismatch, false);
+    await delay(0);
+    assert.equal(listeners.size, 1);
+    assert.deepEqual(posted, []);
+
+    // Non-installed transition keeps listener attached without posting.
+    for (const fn of [...listeners]) fn();
+    assert.equal(listeners.size, 1);
+    assert.deepEqual(posted, []);
+
+    // Transition to "installed" posts skipWaiting once and detaches the listener.
+    installing.state = "installed";
+    for (const fn of [...listeners]) fn();
+    assert.equal(listeners.size, 0);
+    assert.deepEqual(posted, [{ type: "d2s:sw:skipWaiting" }]);
+    assert.equal(customReloads, 0);
+    assert.equal(target.location.reloads, 0);
+  } finally {
+    bridge.dispose();
+  }
+});
+
+test("installing SW does not skipWaiting if status becomes reload or ready before installed", async () => {
+  const posted = [];
+  let customReloads = 0;
+  let nextBuild = "build-old";
+  const listeners = new Set();
+  const installing = {
+    state: "installing",
+    addEventListener(type, fn) {
+      if (type === "statechange") listeners.add(fn);
+    },
+    removeEventListener(type, fn) {
+      if (type === "statechange") listeners.delete(fn);
+    },
+    postMessage(message) {
+      posted.push(message);
+    },
+  };
+  const target = makeTarget({ __d2Build: "build-old", __d2LockId: "lock-old" });
+  const bridge = installUpdateBridge(target, {
+    fetch: async () => jsonResponse({ build: nextBuild, lockId: "lock-old" }),
+    reload: () => {
+      customReloads += 1;
+    },
+    serviceWorker: {
+      async getRegistration() {
+        return { installing };
+      },
+    },
+    pollMs: 1e9,
+    checkOnStart: false,
+  });
+
+  try {
+    await bridge.checkWebUpdate({ force: true });
+    await delay(0);
+    assert.equal(listeners.size, 1);
+
+    nextBuild = "build-new";
+    const mismatch = await bridge.checkWebUpdate({ force: true });
+    assert.equal(mismatch.mismatch, true);
+
+    installing.state = "installed";
+    for (const fn of [...listeners]) fn();
+    assert.equal(listeners.size, 0);
+    assert.deepEqual(posted, []);
+    assert.equal(customReloads, 0);
+  } finally {
+    bridge.dispose();
+  }
+});
+
 test("the build check resolves relative to the preview page base", async () => {
   const fetchCalls = [];
   const target = makeTarget({

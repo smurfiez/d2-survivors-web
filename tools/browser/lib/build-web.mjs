@@ -274,6 +274,8 @@ const SHIM_RELATIVE_IMPORT_RE = /^\s*(?:import|export)\b[^;\n]*\bfrom\s*["'](\.[
 // The query is replaced so re-runs stay byte-identical.
 const STAMPABLE_SHIM_IMPORT_RE =
   /(^|[>\n;])([ \t]*(?:import|export)\b\s+(?:[^;"'`]*?\bfrom\s+)?)(["'])((?:\.\.?\/|\/shim\/)[^"'?#\s]+?\.(?:js|mjs))(?:\?[^"'#\s]*)?(#[^"'#\s]*)?\3/gm;
+const STAMPABLE_SCRIPT_SRC_RE =
+  /(<script\b[^>]*?\s+src\s*=\s*)(["'])((?:\.\.?\/|\/shim\/)[^"'?#\s]+?\.(?:js|mjs))(?:\?[^"'#\s]*)?(#[^"'#\s]*)?\2/gi;
 const APP_SHELL_MANIFEST_MARKER = "const APP_SHELL_MANIFEST = null;";
 
 /** Verify replay.lock.json against the pre-bundled worker and the build id. */
@@ -460,7 +462,10 @@ function stampShimImports(outputDir, shimTag) {
     path.join(outputDir, "boot.js"),
     path.join(outputDir, "setup.html"),
     path.join(outputDir, "setup/index.html"),
-  ];
+    path.join(shimDir, "signin.html"),
+    path.join(shimDir, "sync.html"),
+    path.join(shimDir, "seed.html"),
+  ].filter((file) => fs.existsSync(file));
   for (const file of walkFiles(shimDir)) {
     const rel = path.relative(shimDir, file).split(path.sep).join("/");
     if (rel === "replay-worker.js") continue;
@@ -470,11 +475,22 @@ function stampShimImports(outputDir, shimTag) {
   }
   for (const file of targets) {
     const source = fs.readFileSync(file, "utf8");
-    const next = source.replace(
+    let next = source.replace(
       STAMPABLE_SHIM_IMPORT_RE,
-      (_, prefix, statement, quote, spec, hash = "") =>
-        `${prefix}${statement}${quote}${spec}?v=${shimTag}${hash}${quote}`,
+      (match, prefix, statement, quote, spec, hash = "") => {
+        if (spec.endsWith("/replay-worker.js")) return match;
+        return `${prefix}${statement}${quote}${spec}?v=${shimTag}${hash}${quote}`;
+      },
     );
+    if (file.endsWith(".html")) {
+      next = next.replace(
+        STAMPABLE_SCRIPT_SRC_RE,
+        (match, prefix, quote, spec, hash = "") => {
+          if (spec.endsWith("/replay-worker.js")) return match;
+          return `${prefix}${quote}${spec}?v=${shimTag}${hash}${quote}`;
+        },
+      );
+    }
     if (next !== source) fs.writeFileSync(file, next);
   }
 }

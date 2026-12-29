@@ -51,6 +51,9 @@ export function installUpdateBridge(target, options = {}) {
   let pollTimer = null;
   let onlineHandler = null;
   let shellUnsubscribe = null;
+  let disposed = false;
+  const watchedInstalling = new WeakSet();
+  const installingCleanups = new Set();
 
   function readAutoUpdate() {
     try {
@@ -95,7 +98,7 @@ export function installUpdateBridge(target, options = {}) {
 
   async function resolveRegistration(sw) {
     if (!sw) return null;
-    if (typeof sw.update === "function" || "waiting" in sw) return sw;
+    if (typeof sw.update === "function" || "waiting" in sw || "installing" in sw) return sw;
     try {
       if (typeof sw.getRegistration === "function") {
         const reg = await sw.getRegistration();
@@ -131,6 +134,65 @@ export function installUpdateBridge(target, options = {}) {
         // Best-effort: the reload prompt still appears.
       } finally {
         if (timer !== null) clearTimeout(timer);
+      }
+    })();
+  }
+
+  function postSkipWaiting(worker) {
+    if (disposed || !worker || typeof worker.postMessage !== "function") return;
+    if (status.kind === "reload" || status.kind === "ready" || ready !== null) return;
+    try {
+      worker.postMessage({ type: "d2s:sw:skipWaiting" });
+    } catch {
+      // Best-effort: skipWaiting failures must not break the update bridge.
+    }
+  }
+
+  function activateWaitingServiceWorker() {
+    void (async () => {
+      try {
+        const reg = await resolveRegistration(getServiceWorker());
+        if (disposed || !reg) return;
+        if (reg.waiting) {
+          postSkipWaiting(reg.waiting);
+        }
+        const installing = reg.installing;
+        if (installing && !watchedInstalling.has(installing)) {
+          watchedInstalling.add(installing);
+          if (installing.state === "installed") {
+            postSkipWaiting(installing);
+          } else if (typeof installing.addEventListener === "function") {
+            const cleanup = () => {
+              installingCleanups.delete(cleanup);
+              try {
+                installing.removeEventListener?.("statechange", onStateChange);
+              } catch {
+                // Listener cleanup is best-effort.
+              }
+            };
+            const onStateChange = () => {
+              if (
+                disposed ||
+                installing.state === "installed" ||
+                installing.state === "activated" ||
+                installing.state === "redundant"
+              ) {
+                cleanup();
+              }
+              if (!disposed && installing.state === "installed") {
+                postSkipWaiting(installing);
+              }
+            };
+            installingCleanups.add(cleanup);
+            try {
+              installing.addEventListener("statechange", onStateChange);
+            } catch {
+              cleanup();
+            }
+          }
+        }
+      } catch {
+        // Best-effort: SW activation check must not break the update bridge.
       }
     })();
   }
@@ -171,6 +233,7 @@ export function installUpdateBridge(target, options = {}) {
       triggerServiceWorkerUpdate();
       return { ok: true, mismatch: true, served };
     }
+    activateWaitingServiceWorker();
     return { ok: true, mismatch: false, served };
   }
 
@@ -294,7 +357,9 @@ export function installUpdateBridge(target, options = {}) {
   }
 
   function dispose() {
+    disposed = true;
     stopPolling();
+    for (const cleanup of [...installingCleanups]) cleanup();
     if (typeof shellUnsubscribe === "function") {
       try {
         shellUnsubscribe();
