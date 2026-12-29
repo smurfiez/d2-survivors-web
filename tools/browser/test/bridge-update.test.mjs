@@ -1,0 +1,327 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { setTimeout as delay } from "node:timers/promises";
+import { installUpdateBridge } from "../shim/bridge-update.js";
+
+function fakeStorage(initial = {}) {
+  const map = new Map(Object.entries(initial));
+  return {
+    map,
+    getItem(key) {
+      return map.has(key) ? map.get(key) : null;
+    },
+    setItem(key, value) {
+      map.set(key, String(value));
+    },
+    removeItem(key) {
+      map.delete(key);
+    },
+  };
+}
+
+function makeTarget(overrides = {}) {
+  return {
+    __d2Build: "build-old",
+    __d2LockId: "lock-old",
+    location: { reloads: 0, reload() { this.reloads += 1; } },
+    localStorage: fakeStorage(),
+    ...overrides,
+  };
+}
+
+function jsonResponse(value, status = 200) {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    async json() {
+      return value;
+    },
+  };
+}
+
+test("/build.json mismatch emits reload and asks the service worker to update", async () => {
+  const fetchCalls = [];
+  const swUpdates = [];
+  const target = makeTarget();
+  const bridge = installUpdateBridge(target, {
+    fetch: async (url, init) => {
+      fetchCalls.push({ url, init });
+      return jsonResponse({ build: "build-new", lockId: "lock-new" });
+    },
+    serviceWorker: {
+      async getRegistration() {
+        return {
+          async update() {
+            swUpdates.push(Date.now());
+          },
+        };
+      },
+    },
+    pollMs: 1e9,
+  });
+  const statuses = [];
+  target.d2update.onStatus((status) => statuses.push(status));
+
+  const result = await bridge.checkWebUpdate({ force: true });
+  assert.deepEqual(result, {
+    ok: true,
+    mismatch: true,
+    served: { build: "build-new", lockId: "lock-new" },
+  });
+  assert.deepEqual(fetchCalls, [{ url: "/build.json", init: { cache: "no-store" } }]);
+  assert.equal(swUpdates.length, 1);
+  assert.equal(statuses.length, 1);
+  assert.equal(statuses[0].kind, "reload");
+  assert.equal(statuses[0].build, "build-new");
+  assert.equal(typeof statuses[0].at, "number");
+
+  const state = await target.d2update.state();
+  assert.equal(state.active, false);
+  assert.equal(state.check, true);
+  assert.equal(state.ready, null);
+  assert.deepEqual(state.status, statuses[0]);
+  bridge.dispose();
+});
+
+test("/build.json lockId mismatch also emits reload", async () => {
+  const target = makeTarget();
+  const bridge = installUpdateBridge(target, {
+    fetch: async () => jsonResponse({ build: "build-old", lockId: "lock-new" }),
+    pollMs: 1e9,
+  });
+  const statuses = [];
+  target.d2update.onStatus((status) => statuses.push(status));
+  const result = await bridge.checkWebUpdate({ force: true });
+  assert.equal(result.ok, true);
+  assert.equal(result.mismatch, true);
+  assert.equal(statuses.length, 1);
+  assert.equal(statuses[0].kind, "reload");
+  assert.equal(statuses[0].build, "build-old");
+  bridge.dispose();
+});
+
+test("offline /build.json checks fail silently and throttle non-forced repeats", async () => {
+  let calls = 0;
+  const target = makeTarget();
+  const bridge = installUpdateBridge(target, {
+    fetch: async () => {
+      calls += 1;
+      throw new Error("offline");
+    },
+    minGapMs: 60_000,
+    pollMs: 1e9,
+  });
+  const statuses = [];
+  target.d2update.onStatus((status) => statuses.push(status));
+
+  assert.deepEqual(await bridge.checkWebUpdate(), { ok: false, offline: true });
+  assert.equal(calls, 1);
+  assert.equal(statuses.length, 0, "offline never emits an error status");
+  const state = await target.d2update.state();
+  assert.equal(state.status.kind, "current");
+
+  assert.deepEqual(await bridge.checkWebUpdate(), { ok: false, throttled: true });
+  assert.equal(calls, 1);
+  assert.deepEqual(await bridge.checkWebUpdate({ force: true }), { ok: false, offline: true });
+  assert.equal(calls, 2);
+  assert.equal(statuses.length, 0);
+  bridge.dispose();
+});
+
+test("non-ok or malformed /build.json responses are silent offline results", async () => {
+  const target = makeTarget();
+  const statuses = [];
+  const bridge = installUpdateBridge(target, {
+    fetch: async () => jsonResponse({ error: "missing" }, 404),
+    pollMs: 1e9,
+  });
+  target.d2update.onStatus((status) => statuses.push(status));
+  assert.deepEqual(await bridge.checkWebUpdate({ force: true }), { ok: false, offline: true });
+  assert.equal(statuses.length, 0);
+  bridge.dispose();
+});
+
+test("dev builds skip web checks unless explicitly allowed", async () => {
+  let calls = 0;
+  const target = makeTarget({ __d2Build: "dev", __d2LockId: null });
+  const bridge = installUpdateBridge(target, {
+    fetch: async () => {
+      calls += 1;
+      return jsonResponse({ build: "build-new", lockId: null });
+    },
+    pollMs: 1e9,
+  });
+  const skipped = await bridge.checkWebUpdate({ force: true });
+  assert.equal(skipped.ok, false);
+  assert.equal(calls, 0);
+  bridge.dispose();
+
+  const allowedTarget = makeTarget({ __d2Build: "dev", __d2LockId: null });
+  const allowed = installUpdateBridge(allowedTarget, {
+    allowDevCheck: true,
+    fetch: async () => {
+      calls += 1;
+      return jsonResponse({ build: "build-new", lockId: null });
+    },
+    pollMs: 1e9,
+  });
+  const checked = await allowed.checkWebUpdate({ force: true });
+  assert.equal(checked.ok, true);
+  assert.equal(checked.mismatch, true);
+  assert.equal(calls, 1);
+  allowed.dispose();
+});
+
+test("restart sends skipWaiting to a waiting SW, waits for controllerchange, then reloads", async () => {
+  const target = makeTarget();
+  const posted = [];
+  let controllerListener = null;
+  let removedListener = null;
+  const serviceWorker = {
+    async getRegistration() {
+      return {
+        waiting: {
+          postMessage(message) {
+            posted.push(message);
+            setTimeout(() => controllerListener?.(), 0);
+          },
+        },
+      };
+    },
+    addEventListener(type, fn) {
+      if (type === "controllerchange") controllerListener = fn;
+    },
+    removeEventListener(type, fn) {
+      if (type === "controllerchange" && fn === controllerListener) removedListener = fn;
+    },
+  };
+  const bridge = installUpdateBridge(target, {
+    fetch: async () => jsonResponse({ build: "build-old", lockId: "lock-old" }),
+    serviceWorker,
+    pollMs: 1e9,
+  });
+  await target.d2update.restart();
+  assert.deepEqual(posted, [{ type: "d2s:sw:skipWaiting" }]);
+  assert.equal(target.location.reloads, 1);
+  assert.ok(removedListener, "controllerchange listener cleaned up");
+  bridge.dispose();
+});
+
+test("restart applies a ready shell update and emits installing before reload", async () => {
+  const order = [];
+  let shellStatus = null;
+  const shell = {
+    onStatus(listener) {
+      shellStatus = listener;
+      return () => {};
+    },
+    async apply() {
+      order.push("apply");
+    },
+  };
+  const target = makeTarget();
+  const bridge = installUpdateBridge(target, {
+    shellUpdate: shell,
+    fetch: async () => jsonResponse({ build: "build-old", lockId: "lock-old" }),
+    pollMs: 1e9,
+  });
+  const statuses = [];
+  target.d2update.onStatus((status) => {
+    statuses.push(status);
+    if (status.kind === "installing") order.push("installing");
+  });
+  shellStatus({ kind: "ready", build: "v2", at: 1 });
+  const state = await target.d2update.state();
+  assert.equal(state.active, true);
+  assert.equal(state.ready, "v2");
+  assert.equal(statuses.at(-1).kind, "ready");
+
+  // The matching web build does not trigger a reload over the shell update.
+  const mismatch = await bridge.checkWebUpdate({ force: true });
+  assert.equal(mismatch.ok, true);
+  assert.equal(mismatch.mismatch, false);
+
+  await target.d2update.restart();
+  assert.equal(order[0], "installing");
+  assert.equal(order[1], "apply");
+  assert.equal(statuses.at(-1).kind, "installing");
+  assert.equal(target.location.reloads, 0);
+  bridge.dispose();
+
+  // target.__d2sShellUpdate is detected without the explicit option.
+  const viaTarget = makeTarget({ __d2sShellUpdate: shell });
+  const bridge2 = installUpdateBridge(viaTarget, {
+    fetch: async () => jsonResponse({ build: "build-old", lockId: "lock-old" }),
+    pollMs: 1e9,
+  });
+  assert.equal((await viaTarget.d2update.state()).active, true);
+  bridge2.dispose();
+});
+
+test("shell ready takes precedence over a web build mismatch", async () => {
+  let shellStatus = null;
+  const shell = {
+    onStatus(listener) {
+      shellStatus = listener;
+      return () => {};
+    },
+    async apply() {},
+  };
+  const target = makeTarget();
+  const bridge = installUpdateBridge(target, {
+    shellUpdate: shell,
+    fetch: async () => jsonResponse({ build: "build-new", lockId: "lock-new" }),
+    pollMs: 1e9,
+  });
+  const statuses = [];
+  target.d2update.onStatus((status) => statuses.push(status));
+  shellStatus({ kind: "ready", build: "v2", at: 1 });
+  const result = await bridge.checkWebUpdate({ force: true });
+  assert.equal(result.mismatch, true);
+  assert.equal(statuses.length, 1, "no reload status emitted over a ready shell update");
+  assert.equal(statuses[0].kind, "ready");
+  bridge.dispose();
+});
+
+test("setCheck(false) pauses background polling and persists the preference", async () => {
+  let calls = 0;
+  const target = makeTarget({ __d2Build: "build-x", __d2LockId: null });
+  const storage = target.localStorage;
+  const bridge = installUpdateBridge(target, {
+    fetch: async () => {
+      calls += 1;
+      return jsonResponse({ build: "build-x", lockId: null });
+    },
+    pollMs: 10,
+    minGapMs: 0,
+  });
+  try {
+    await delay(40);
+    assert.ok(calls >= 1, "background polling runs while enabled");
+    assert.equal((await target.d2update.state()).check, true);
+
+    await target.d2update.setCheck(false);
+    assert.equal((await target.d2update.state()).check, false);
+    assert.equal(storage.getItem("d2s:auto-update"), "false");
+    const pausedAt = calls;
+    await delay(40);
+    assert.equal(calls, pausedAt, "polling stops after setCheck(false)");
+
+    await target.d2update.setCheck(true);
+    assert.equal(storage.getItem("d2s:auto-update"), "true");
+    await delay(40);
+    assert.ok(calls > pausedAt, "polling resumes after setCheck(true)");
+  } finally {
+    bridge.dispose();
+  }
+});
+
+test("the stored auto-update preference is honored on install", () => {
+  const target = makeTarget();
+  target.localStorage = fakeStorage({ "d2s:auto-update": "false" });
+  const bridge = installUpdateBridge(target, { fetch: async () => jsonResponse({}), pollMs: 1e9 });
+  return target.d2update.state().then((state) => {
+    assert.equal(state.check, false);
+    bridge.dispose();
+  });
+});

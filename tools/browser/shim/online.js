@@ -18,6 +18,8 @@ export const SIGNIN_BASE_KEY = "d2s:online-base";
 
 const SESSION_KEY = "session";
 const MAX_BODY_CHARS = 4_000_000;
+const RUN_START_PATH_RE = /^\/v1\/run\/(?:(?:softcore|hardcore)\/start|start|begin)$/;
+const BUILD_MISMATCH_ERRORS = new Set(["build_mismatch", "update_required", "stale_build"]);
 // Auth answers that carry a fresh bearer session ({ session: { token } }). The
 // game's own browser sign-in talks to the bridge (`d2app.online`), so the
 // bridge must keep the token like the stock transport does.
@@ -262,6 +264,12 @@ export function createOnline(deps = {}) {
     },
   });
 
+  function responseSignalsBuildMismatch(statusCode, parsedBody) {
+    if (statusCode === 426) return true;
+    const error = parsedBody && typeof parsedBody === "object" ? parsedBody.error : null;
+    return typeof error === "string" && BUILD_MISMATCH_ERRORS.has(error);
+  }
+
   async function request(base, build, method, path, body) {
     const url = `${normalizeBase(base)}${path}`;
     const token = sessionToken(mirror);
@@ -272,12 +280,48 @@ export function createOnline(deps = {}) {
           ? body
           : JSON.stringify(body);
     const requestBuild = resolveForkBuild(deps.build) ?? build;
+    const isRunStart = typeof path === "string" && RUN_START_PATH_RE.test(path);
+    if (isRunStart && typeof deps.checkBuildMatch === "function") {
+      let check = null;
+      try {
+        check = await deps.checkBuildMatch();
+      } catch {
+        check = null;
+      }
+      if (check?.mismatch) {
+        const served = check.served ?? null;
+        if (typeof deps.onBuildMismatch === "function") {
+          try {
+            await deps.onBuildMismatch(served);
+          } catch {
+            // The mismatch still blocks the run.
+          }
+        }
+        const buildId = served && typeof served.build === "string" ? served.build : null;
+        return {
+          status: 426,
+          body: JSON.stringify({ error: "build_mismatch", build: buildId }),
+        };
+      }
+    }
     if (typeof path === "string" && path.startsWith("/v1/run/")) {
       try {
         const wsRun = typeof deps.wsRun === "function" ? deps.wsRun() : (deps.wsRun ?? (typeof globalThis !== "undefined" ? globalThis.d2app?.wsRun : null));
         if (wsRun) {
           const answer = await runBridge.call({ wsRun, method, path, body: payload, build: requestBuild });
           if (answer) {
+            if (
+              typeof path === "string" &&
+              path.startsWith("/v1/") &&
+              typeof deps.onBuildMismatch === "function" &&
+              responseSignalsBuildMismatch(answer.status, answer.body)
+            ) {
+              try {
+                await deps.onBuildMismatch();
+              } catch {
+                // Signalling the mismatch is best-effort.
+              }
+            }
             return {
               status: answer.status,
               body: answer.body === null || answer.body === undefined ? null : JSON.stringify(answer.body),
@@ -330,6 +374,27 @@ export function createOnline(deps = {}) {
       (method === "DELETE" && path === "/v1/me" && response.ok)
     ) {
       clearSession(mirror);
+    }
+    if (
+      typeof path === "string" &&
+      path.startsWith("/v1/") &&
+      typeof deps.onBuildMismatch === "function"
+    ) {
+      let parsedBody = null;
+      if (text) {
+        try {
+          parsedBody = JSON.parse(text);
+        } catch {
+          parsedBody = null;
+        }
+      }
+      if (responseSignalsBuildMismatch(response.status, parsedBody)) {
+        try {
+          await deps.onBuildMismatch();
+        } catch {
+          // Signalling the mismatch is best-effort.
+        }
+      }
     }
     return {
       status: response.status,

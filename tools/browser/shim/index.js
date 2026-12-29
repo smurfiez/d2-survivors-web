@@ -728,9 +728,20 @@ export async function initShim(options = {}) {
   const mirror = options.mirror ?? installers.createMirror(backend);
   await mirror.load();
 
+  let updateBridge = null;
   const online =
     options.online ??
-    installers.createOnline({ mirror, location: target.location, build: targetBuild(target) });
+    installers.createOnline({
+      mirror,
+      location: target.location,
+      build: targetBuild(target),
+      checkBuildMatch: () =>
+        updateBridge
+          ? updateBridge.checkWebUpdate({ force: true })
+          : Promise.resolve({ ok: false }),
+      onBuildMismatch: (served) =>
+        updateBridge ? updateBridge.notifyMismatch(served) : undefined,
+    });
   const build = targetBuild(target);
   const apiBase = target.__d2ApiBase ?? "";
   const setupDeps =
@@ -884,7 +895,12 @@ export async function initShim(options = {}) {
     }
   }
 
-  installers.installUpdateBridge(target);
+  updateBridge = installers.installUpdateBridge(target, {
+    build,
+    lockId: target.__d2LockId ?? null,
+    serviceWorker: target?.navigator?.serviceWorker,
+    shellUpdate: target?.__d2sShellUpdate ?? null,
+  });
   installers.installAppBridge(target, {
     mirror,
     locale: options.locale ?? defaultLocale(target),

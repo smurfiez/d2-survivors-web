@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { createMirror } from "../shim/storage.js";
+import { installUpdateBridge } from "../shim/bridge-update.js";
 import {
   parseSignInHash,
   challenge,
@@ -446,6 +447,148 @@ test("exchangeCode sends x-d2s-build and x-d2s-kit and tolerates missing globals
     else delete globalThis.__d2Build;
     if (hadKit) globalThis.__d2KitId = previousKit;
     else delete globalThis.__d2KitId;
+  }
+});
+
+function fakeLocalStorage() {
+  const map = new Map();
+  return {
+    getItem(key) {
+      return map.has(key) ? map.get(key) : null;
+    },
+    setItem(key, value) {
+      map.set(key, String(value));
+    },
+    removeItem(key) {
+      map.delete(key);
+    },
+  };
+}
+
+test("online run start is blocked on a build mismatch and surfaces the reload prompt", async () => {
+  const target = {
+    __d2Build: "build-old",
+    __d2LockId: "lock-old",
+    localStorage: fakeLocalStorage(),
+    location: { reload() {} },
+  };
+  const bridge = installUpdateBridge(target, {
+    fetch: async () => ({
+      ok: true,
+      async json() {
+        return { build: "build-new", lockId: "lock-new" };
+      },
+    }),
+    pollMs: 1e9,
+  });
+  const statuses = [];
+  target.d2update.onStatus((status) => statuses.push(status));
+  const backendCalls = [];
+  const online = createOnline({
+    mirror: createMirror(fakeBackend()),
+    fetch: async (...args) => {
+      backendCalls.push(args);
+      return { status: 200, ok: true, text: async () => "{}" };
+    },
+    checkBuildMatch: () => bridge.checkWebUpdate({ force: true }),
+    onBuildMismatch: (served) => bridge.notifyMismatch(served),
+  });
+  try {
+    const res = await online.request(
+      "https://d2s.example",
+      "20261222.1-fork.1",
+      "POST",
+      "/v1/run/softcore/start",
+      { cls: "amazon" },
+    );
+    assert.equal(res.status, 426);
+    assert.deepEqual(JSON.parse(res.body), { error: "build_mismatch", build: "build-new" });
+    assert.equal(backendCalls.length, 0, "online run start never reaches the server");
+    assert.equal(statuses.length, 1);
+    assert.equal(statuses[0].kind, "reload");
+    assert.equal(statuses[0].build, "build-new");
+  } finally {
+    bridge.dispose();
+  }
+});
+
+test("online run start passes through when the build matches", async () => {
+  const target = {
+    __d2Build: "build-1",
+    __d2LockId: "lock-1",
+    localStorage: fakeLocalStorage(),
+    location: { reload() {} },
+  };
+  const bridge = installUpdateBridge(target, {
+    fetch: async () => ({
+      ok: true,
+      async json() {
+        return { build: "build-1", lockId: "lock-1" };
+      },
+    }),
+    pollMs: 1e9,
+  });
+  const calls = [];
+  const online = createOnline({
+    mirror: createMirror(fakeBackend()),
+    fetch: async (url, init) => {
+      calls.push({ url, init });
+      return { status: 200, ok: true, text: async () => '{"run":"r1"}' };
+    },
+    checkBuildMatch: () => bridge.checkWebUpdate({ force: true }),
+    onBuildMismatch: (served) => bridge.notifyMismatch(served),
+  });
+  try {
+    const res = await online.request(
+      "https://d2s.example",
+      "20261222.1-fork.1",
+      "POST",
+      "/v1/run/hardcore/start",
+      { cls: "sorceress" },
+    );
+    assert.deepEqual(res, { status: 200, body: '{"run":"r1"}' });
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].url, "https://d2s.example/v1/run/hardcore/start");
+  } finally {
+    bridge.dispose();
+  }
+});
+
+test("a server 426 build mismatch forces a /build.json check and emits reload", async () => {
+  const target = {
+    __d2Build: "build-old",
+    __d2LockId: "lock-old",
+    localStorage: fakeLocalStorage(),
+    location: { reload() {} },
+  };
+  const bridge = installUpdateBridge(target, {
+    fetch: async () => ({
+      ok: true,
+      async json() {
+        return { build: "build-new", lockId: "lock-new" };
+      },
+    }),
+    pollMs: 1e9,
+  });
+  const statuses = [];
+  target.d2update.onStatus((status) => statuses.push(status));
+  const online = createOnline({
+    mirror: createMirror(fakeBackend()),
+    fetch: async () => ({
+      status: 426,
+      ok: false,
+      text: async () => '{"error":"stale_build"}',
+    }),
+    onBuildMismatch: () => bridge.notifyMismatch(),
+  });
+  try {
+    const res = await online.request("https://d2s.example", "b", "GET", "/v1/notice");
+    assert.equal(res.status, 426);
+    assert.equal(statuses.length, 1);
+    assert.equal(statuses[0].kind, "reload");
+    assert.equal(statuses[0].build, "build-new");
+  } finally {
+    bridge.dispose();
   }
 });
 

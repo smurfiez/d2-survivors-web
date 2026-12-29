@@ -146,14 +146,14 @@ test("update bridge reports browser state as up to date", async () => {
 
   assert.deepEqual(Object.keys(state).sort(), ["active", "check", "ready", "status"]);
   assert.equal(state.active, false);
-  assert.equal(state.check, false);
+  assert.equal(state.check, true);
   assert.equal(state.ready, null);
   assert.equal(state.status.kind, "current");
   assert.equal(typeof state.status.at, "number");
   assert.ok(state.status.at >= before && state.status.at <= after);
 
-  // setCheck is a no-op and leaves the reported state unchanged.
-  await target.d2update.setCheck(true);
+  // setCheck persists the AUTO UPDATE preference and reflects it in state.
+  await target.d2update.setCheck(false);
   const again = await target.d2update.state();
   assert.equal(again.active, false);
   assert.equal(again.check, false);
