@@ -1,6 +1,63 @@
 // Client-side /ws-game run protocol wrapper: epochs, commit-reveal offer seeds, pauses, silent tamper attachment.
 import { EPOCH_TICKS, WS_PROTO_VERSION } from "./ws-game-protocol.js";
 export { EPOCH_TICKS };
+const NATIVE_RE = /\[native code\]/;
+function isNative(fn) {
+  if (typeof fn !== "function") return false;
+  try { return NATIVE_RE.test(Function.prototype.toString.call(fn)); } catch { return false; }
+}
+function isAllowedScriptSrc(rawSrc, pageOrigin) {
+  if (!rawSrc) return true;
+  if (rawSrc.startsWith("/assets/") || rawSrc.startsWith("/shim/") || rawSrc.startsWith("/setup/") || rawSrc === "/boot.js" || rawSrc.startsWith("/boot.js?")) return true;
+  try {
+    const parsed = new URL(rawSrc, pageOrigin || undefined);
+    if (pageOrigin && parsed.origin === pageOrigin) return true;
+    if (parsed.hostname === "challenges.cloudflare.com") return true;
+  } catch { return false; }
+  return false;
+}
+export function detectClientTamper(g = globalThis, doc = g?.document) {
+  try {
+    const isElectrobunKeepAlive = Boolean(
+      g?.__d2sKeepAlive &&
+      (typeof g?.__d2sElectrobunReplay === "function" ||
+        typeof g?.__d2sElectrobunReplay?.run === "function")
+    );
+    const patched = [];
+    const checks = [
+      ...(isElectrobunKeepAlive ? [] : [["requestAnimationFrame", g?.requestAnimationFrame]]),
+      ["performance.now", g?.performance?.now],
+      ["WeakMap.prototype.get", g?.WeakMap?.prototype?.get],
+      ["Storage.prototype.setItem", g?.Storage?.prototype?.setItem],
+      ["CanvasRenderingContext2D.prototype.drawImage", g?.CanvasRenderingContext2D?.prototype?.drawImage],
+    ];
+    for (const [key, fn] of checks) {
+      if (fn !== undefined && !isNative(fn)) patched.push(key);
+    }
+    const d2zh = Boolean(g?.__D2ZH);
+    const foreignScripts = [];
+    const scripts = doc?.scripts;
+    if (scripts) {
+      let pageOrigin = "";
+      try { pageOrigin = typeof g?.location?.origin === "string" ? g.location.origin : ""; } catch { pageOrigin = ""; }
+      for (const el of Array.from(scripts)) {
+        if (foreignScripts.length >= 10) break;
+        const src = typeof el?.src === "string" ? el.src.trim() : typeof el?.getAttribute === "function" ? String(el.getAttribute("src") ?? "").trim() : "";
+        if (!src) continue;
+        if (!isAllowedScriptSrc(src, pageOrigin)) foreignScripts.push(src);
+      }
+    }
+    if (patched.length === 0 && !d2zh && foreignScripts.length === 0) return undefined;
+    return {
+      ...(patched.length ? { patched } : {}),
+      ...(d2zh ? { d2zh: true } : {}),
+      ...(foreignScripts.length ? { foreignScripts } : {}),
+    };
+  } catch { return undefined; }
+}
+if (typeof window !== "undefined" && typeof globalThis !== "undefined") {
+  try { globalThis.__d2DiagTamper ??= () => detectClientTamper(globalThis, globalThis.document); } catch {}
+}
 export function collectTamperSignals(target = globalThis) {
   try {
     const fn = target?.__d2DiagTamper ?? globalThis.__d2DiagTamper;

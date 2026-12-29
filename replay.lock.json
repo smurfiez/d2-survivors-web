@@ -1,8 +1,8 @@
 {
   "build": "20261224.1-fork.2",
-  "replayCommit": "ba7fcd7",
-  "workerSha256": "22d5bef5218761d326686eb57f0255c405a631612ae12c4e895a00e13497dd45",
+  "replayCommit": "725ead0",
+  "workerSha256": "c91fffd44c84e2fd5f82c536c311c3677fc3b517cc08282c145a760ab935c4bf",
   "protocolSha256": "c4ca5037b31fbbb85b497a4bccb2fcab1ae2fa1a47029fddea84a6b10091040f",
   "guardsSha256": "4cd05953708870d657c4121da44e1b651c24ead763f703fe4adf811de39e9fc9",
-  "lockId": "20261224.1-fork.2-ba7fcd7-22d5bef52187"
+  "lockId": "20261224.1-fork.2-725ead0-c91fffd44c84"
 }

@@ -51,6 +51,7 @@ const replyToPage = (script: string) => {
 };
 let replayForegroundActive = true;
 // Replay verification runs natively on @d2s/replay/bun-pool worker threads through replay-bridge.
+// frameGate returns true while foreground is active (throttle background replays) and false when blurred/backgrounded (run replays).
 const replayBridge = createReplayBridge({ reply: replyToPage, frameGate: () => replayForegroundActive });
 const pickerBridge = createPickerBridge(replyToPage);
 // External-browser sign-in bridge: CEF has no platform authenticator, so the

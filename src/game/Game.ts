@@ -5751,7 +5751,7 @@ export class Game {
     // its presses go unlogged, as its replay never shows it.
     const run = this.runId;
     const plain = actions as Record<string, unknown>;
-    if (screen === 'levelUp' || screen === 'boons') this.screenGuard.open(screen, 64);
+    if (screen === 'levelUp' || screen === 'boons') this.screenGuard.open(screen, 1);
     const kept: Record<string, (...args: any[]) => unknown> = {};
     const out: Record<string, unknown> = { ...plain };
     for (const call of SCREEN_CALLS[screen] as readonly string[]) {
@@ -6008,7 +6008,8 @@ export class Game {
       if (!fn && SCREEN_EXITS[c.screen] === c.call) return undefined;
       if (!fn) throw new Error(`no ${c.screen} screen to press ${c.call} on`);
       if (c.screen === 'levelUp' || c.screen === 'boons') {
-        if (this.state !== 'levelUp') this.screenGuard.close();
+        const openNow = this.state === 'levelUp' && (c.screen === 'boons' ? this.boonsOpen : !this.boonsOpen);
+        if (!openNow) this.screenGuard.close();
         const allowed = this.screenGuard.consume(c.screen);
         if (!allowed.ok) {
           this.noteReplayFault(allowed.fault);

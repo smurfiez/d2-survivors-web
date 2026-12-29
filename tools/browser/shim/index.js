@@ -12,7 +12,7 @@ import { createOnline } from "./online.js?v=2";
 import { shouldEnableTouch, installTouch } from "./touch.js";
 import { createReplayManager, FrameGate } from "./replay-manager.js?v=2";
 import { createWsTransport } from "./ws-transport.js?v=2";
-import { createWsRunClient } from "./ws-run-client.js?v=2";
+import { createWsRunClient, detectClientTamper } from "./ws-run-client.js?v=2";
 import { ensureValidatorKey } from "./validator-key.js";
 import { createSetupDeps } from "./extract/setup-deps.js?v=3";
 
@@ -470,6 +470,13 @@ function createPushReplayTransport(wsRun) {
 }
 
 function createWsRuntime({ target, online, onPush, WebSocket: WebSocketImpl }) {
+  if (target && typeof target === "object") {
+    try {
+      target.__d2DiagTamper ??= () => detectClientTamper(target, target.document);
+    } catch {
+      // A frozen or restricted target may reject writes.
+    }
+  }
   const wsTransport = createWsTransport({
     wsUrl: wsGameUrlFor(target),
     getAuth: () => {

@@ -13,7 +13,9 @@ export function hardenProcessArgs(argv: string[], env: NodeJS.ProcessEnv = proce
   return argv.filter((arg) => !/^--remote-debugging-(port|pipe)/i.test(arg) && !/^--inspect(?:-brk)?(?:=|$)/i.test(arg));
 }
 export function createReplayBridge(opts: ReplayBridgeOptions) {
-  const gate = opts.frameGate ?? (() => true);
+  // frameGate() returns true while foreground gameplay is active (throttle background
+  // replays) and false when blurred/idle (allow replays to run), matching @d2s/replay/bun-pool.
+  const gate = opts.frameGate ?? (() => false);
   const pollMs = Math.max(10, opts.pollMs ?? 100);
   const queue: ReplayRequest[] = [];
   let disposed = false;
@@ -24,7 +26,7 @@ export function createReplayBridge(opts: ReplayBridgeOptions) {
     poolPromise ??= opts.loadPool ? opts.loadPool() : import("@d2s/replay/bun-pool").then(async (mod: any) => {
       const create = mod.createBunReplayPool;
       if (typeof create !== "function") throw new Error("createBunReplayPool missing");
-      return create({ frameGate: () => !gate() });
+      return create({ frameGate: gate });
     });
     return poolPromise;
   }
@@ -42,7 +44,7 @@ export function createReplayBridge(opts: ReplayBridgeOptions) {
   }
   function pump() {
     if (disposed || !queue.length) { if (timer && !queue.length) { clearInterval(timer); timer = null; } return; }
-    if (!gate()) return;
+    if (gate()) return;
     void execute(queue.shift()!);
   }
   function handleMessage(detail: unknown): boolean {

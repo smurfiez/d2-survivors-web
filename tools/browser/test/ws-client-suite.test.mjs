@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { gzipSync } from "node:zlib";
 import { createWsTransport, decodeFrameBytes, encodeFrame } from "../shim/ws-transport.js";
-import { createWsRunClient } from "../shim/ws-run-client.js";
+import { createWsRunClient, detectClientTamper } from "../shim/ws-run-client.js";
 import { WS_GZIP_PREFIX, WS_MAX_DECOMPRESSED_BYTES } from "../shim/ws-game-protocol.js";
 class FakeWebSocket {
   static instances = [];
@@ -169,4 +169,75 @@ test("run bridge translates HTTP run calls to the WS protocol and holds idle pau
   await bridge.call({ wsRun, method: "POST", path: "/v1/run/softcore/batch", build: "b", body: JSON.stringify({ run: "r1", n: 3, prev: "", ticks: 10, count: 0, act: 1, end: "quit", turns: "", patch: { base: "h1", ops: [] }, hash: "h2", builtOn: 26, sum: 1, log: null, events: [] }) });
   assert.equal(calls.some((c) => c[0] === "pauseEnd"), true);
   assert.equal(calls.some((c) => c[0] === "finish"), true);
+});
+
+test("detectClientTamper is silent when clean and detects patched globals, __D2ZH, and foreign scripts", () => {
+  const cleanEnv = {
+    location: { origin: "https://play.d2s.example" },
+    WeakMap,
+  };
+  const cleanDoc = {
+    scripts: [
+      { src: "" },
+      { src: "/assets/game-123.js" },
+      { src: "/shim/index.js?v=4" },
+      { src: "/setup/setup.js" },
+      { src: "/boot.js?v=1" },
+      { src: "https://play.d2s.example/assets/extra.js" },
+      { src: "https://challenges.cloudflare.com/turnstile/v0/api.js" },
+    ],
+  };
+  assert.equal(detectClientTamper(cleanEnv, cleanDoc), undefined);
+
+  const patchedEnv = {
+    requestAnimationFrame: () => 1,
+    performance: { now: () => 0 },
+  };
+  assert.deepEqual(detectClientTamper(patchedEnv, { scripts: [] }), {
+    patched: ["requestAnimationFrame", "performance.now"],
+  });
+
+  assert.deepEqual(detectClientTamper({ __D2ZH: {} }, { scripts: [] }), {
+    d2zh: true,
+  });
+
+  const foreignDoc = {
+    scripts: [
+      { src: "https://play.d2s.example/assets/ok.js" },
+      { src: "https://challenges.cloudflare.com/turnstile/v0/api.js" },
+      { src: "https://evil.example/cheat.js" },
+      { src: "chrome-extension://abcdef/inject.js" },
+    ],
+  };
+  assert.deepEqual(detectClientTamper({ location: { origin: "https://play.d2s.example" } }, foreignDoc), {
+    foreignScripts: ["https://evil.example/cheat.js", "chrome-extension://abcdef/inject.js"],
+  });
+
+  // Electrobun desktop preload wraps requestAnimationFrame with a 60 Hz keep-alive pump.
+  assert.equal(
+    detectClientTamper(
+      { __d2sKeepAlive: true, __d2sElectrobunReplay: { run: () => {} }, requestAnimationFrame: () => 1 },
+      { scripts: [] },
+    ),
+    undefined,
+  );
+  assert.equal(
+    detectClientTamper(
+      { __d2sKeepAlive: true, __d2sElectrobunReplay: () => {}, requestAnimationFrame: () => 1 },
+      { scripts: [] },
+    ),
+    undefined,
+  );
+  assert.deepEqual(
+    detectClientTamper(
+      {
+        __d2sKeepAlive: true,
+        __d2sElectrobunReplay: { run: () => {} },
+        requestAnimationFrame: () => 1,
+        performance: { now: () => 0 },
+      },
+      { scripts: [] },
+    ),
+    { patched: ["performance.now"] },
+  );
 });
