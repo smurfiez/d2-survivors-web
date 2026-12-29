@@ -10,7 +10,8 @@ import {
 } from "./diff.mjs";
 
 const CLASS_SET = new Set(CLASSES);
-const SCHEMA_VERSION = "1";
+const SCHEMA_VERSION = "2";
+const DETAIL_STATES = new Set(["fetched", "gone"]);
 const SWEEP_KINDS = new Set(["baseline", "incremental", "full"]);
 const TASK_KINDS = new Set(["board", "ladder", "top"]);
 const LADDER_KEY_RE = /^hc-ladder:(all|[a-z]+)$/;
@@ -131,6 +132,12 @@ CREATE TABLE IF NOT EXISTS top_snapshots (
   fetched_at TEXT NOT NULL,
   json TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS run_details (
+  run_id TEXT PRIMARY KEY REFERENCES runs(id),
+  state TEXT NOT NULL CHECK (state IN ('fetched', 'gone')),
+  fetched_at TEXT NOT NULL,
+  payload BLOB
+) WITHOUT ROWID;
 `;
 
 function parseLadderKey(key) {
@@ -165,8 +172,13 @@ export function openStore(dbPath) {
     .prepare("SELECT value FROM meta WHERE key = 'schema_version'")
     .get();
   if (existingVersion && existingVersion.value !== SCHEMA_VERSION) {
-    db.close();
-    throw new Error("unsupported schema_version " + existingVersion.value);
+    // v1 -> v2 only adds run_details, which the schema above created already.
+    if (existingVersion.value === "1") {
+      db.prepare("UPDATE meta SET value = ? WHERE key = 'schema_version'").run(SCHEMA_VERSION);
+    } else {
+      db.close();
+      throw new Error("unsupported schema_version " + existingVersion.value);
+    }
   }
   if (!existingVersion) {
     db.prepare("INSERT INTO meta (key, value) VALUES ('schema_version', ?)").run(
@@ -485,6 +497,52 @@ export function openStore(dbPath) {
     });
   }
 
+  function selectPendingDetailIds({ limit = null, order = "newest" } = {}) {
+    if (order !== "newest" && order !== "oldest") {
+      throw new TypeError("invalid detail order: " + order);
+    }
+    if (limit !== null && (!Number.isInteger(limit) || limit < 0)) {
+      throw new TypeError("invalid detail limit: " + limit);
+    }
+    if (limit === 0) return [];
+    const direction = order === "newest" ? "DESC" : "ASC";
+    const limitSql = limit === null ? "" : " LIMIT ?";
+    const params = limit === null ? [] : [limit];
+    return db
+      .prepare(
+        "SELECT r.id FROM runs r LEFT JOIN run_details d ON d.run_id = r.id " +
+          "WHERE d.run_id IS NULL " +
+          "ORDER BY (r.ended_at IS NULL), r.ended_at " + direction + ", r.id ASC" +
+          limitSql,
+      )
+      .all(...params)
+      .map((row) => row.id);
+  }
+
+  function commitRunDetail(runId, { state, payload = null, fetchedAt }) {
+    if (typeof runId !== "string" || runId.length === 0) {
+      throw new TypeError("invalid run id: " + runId);
+    }
+    if (!DETAIL_STATES.has(state)) throw new TypeError("invalid detail state: " + state);
+    if (typeof fetchedAt !== "string" || fetchedAt.length === 0) {
+      throw new TypeError("invalid fetchedAt");
+    }
+    let blob = null;
+    if (state === "fetched") {
+      if (!(payload instanceof Uint8Array)) {
+        throw new TypeError("fetched detail requires a byte payload");
+      }
+      blob = payload;
+    }
+    const info = db
+      .prepare(
+        "INSERT INTO run_details (run_id, state, fetched_at, payload) VALUES (?, ?, ?, ?) " +
+          "ON CONFLICT(run_id) DO NOTHING",
+      )
+      .run(runId, state, fetchedAt, blob);
+    return { stored: Number(info.changes) > 0 };
+  }
+
   function status() {
     const lastRow = db
       .prepare(
@@ -527,6 +585,20 @@ export function openStore(dbPath) {
             .get(lastCompleteSweep.id).n,
         )
       : 0;
+    const detailsFetched = Number(
+      db.prepare("SELECT COUNT(*) AS n FROM run_details WHERE state = 'fetched'").get().n,
+    );
+    const detailsGone = Number(
+      db.prepare("SELECT COUNT(*) AS n FROM run_details WHERE state = 'gone'").get().n,
+    );
+    const detailsPending = Number(
+      db
+        .prepare(
+          "SELECT COUNT(*) AS n FROM runs r LEFT JOIN run_details d ON d.run_id = r.id " +
+            "WHERE d.run_id IS NULL",
+        )
+        .get().n,
+    );
     return {
       lastCompleteSweep,
       openSweep,
@@ -536,6 +608,9 @@ export function openStore(dbPath) {
         boardChanges: count("board_changes"),
         ladderSnapshots: count("hc_ladder_snapshots"),
         topSnapshots: count("top_snapshots"),
+        detailsFetched,
+        detailsGone,
+        detailsPending,
       },
       lastSweepChanges,
     };
@@ -554,6 +629,8 @@ export function openStore(dbPath) {
     commitLadderTask,
     commitTopTask,
     completeSweep,
+    selectPendingDetailIds,
+    commitRunDetail,
     status,
   };
 }

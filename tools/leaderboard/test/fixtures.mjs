@@ -120,7 +120,43 @@ export function smallWorld() {
     ["/top?mode=hc", topResponse("hc", { classes: topClasses() })],
   ]);
 
+  const details = new Map();
+  for (const board of boards.values()) {
+    for (const row of [...board.rows, ...board.checking]) {
+      if (details.has(`/runs/${row.id}`)) continue;
+      details.set(`/runs/${row.id}`, {
+        v: 6,
+        runId: `internal_${row.id}`,
+        player: row.player,
+        name: row.name,
+        build: "20261224.1 ·b9cdbd537",
+        platform: "desktop",
+        lang: "en",
+        endedAt: row.endedAt,
+        board: { kind: "tier", tier: 1 },
+        time: row.time,
+        continued: row.continued,
+        act: row.act,
+        replay: row.replay,
+        affixes: ["Extra Fast"],
+        hero: {
+          class: row.class,
+          level: row.level,
+          xp: 1000,
+          skills: [{ id: "jab", name: "Jab", level: 8 }],
+          passives: [],
+          trees: [0, 0, 0],
+          attributes: { strength: 100 },
+          stats: [{ label: "Life", value: "1,000 / 1,000" }],
+        },
+        merc: { name: "Emilio", level: 40, typeName: "Desert Mercenary" },
+        notes: [],
+      });
+    }
+  }
+
   return {
+    details,
     tiers: {
       sc: tiersResponse("sc", [
         {

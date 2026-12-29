@@ -32,7 +32,12 @@ export function startMockApi({ fixtures, failPaths, delayMs = 0, onChange } = {}
         else if (fixtures.boards.has(path)) payload = fixtures.boards.get(path);
         else if (fixtures.ladders.has(path)) payload = fixtures.ladders.get(path);
         else if (fixtures.tops.has(path)) payload = fixtures.tops.get(path);
-        else {
+        else if (fixtures.details?.has(path)) payload = fixtures.details.get(path);
+        else if (path.startsWith("/runs/")) {
+          res.writeHead(404, { "content-type": "application/json" });
+          res.end(JSON.stringify({ error: "gone", message: "No such run.", path }));
+          return;
+        } else {
           res.writeHead(404, { "content-type": "application/json" });
           res.end(JSON.stringify({ error: "not found", path }));
           return;

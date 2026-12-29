@@ -4,10 +4,12 @@ import { pathToFileURL } from "node:url";
 import { createClient, DEFAULT_BASE_URL } from "./api.mjs";
 import { openStore } from "./store.mjs";
 import { planSweep } from "./plan.mjs";
+import { encodeDetail } from "./details.mjs";
 
 const DEFAULT_DB_PATH = path.join("work", "leaderboard", "leaderboards.sqlite");
 const USAGE = [
   "usage: node tools/leaderboard/snapshot.mjs sweep [--full] [--db <path>] [--concurrency <n>]",
+  "       node tools/leaderboard/snapshot.mjs details [--db <path>] [--concurrency <n>] [--limit <n>] [--order newest|oldest]",
   "       node tools/leaderboard/snapshot.mjs status [--db <path>]",
 ].join("\n");
 
@@ -36,6 +38,50 @@ function parseArgs(args) {
           return { error: "--concurrency must be a positive integer" };
         }
         opts.concurrency = Number(value);
+        i += 1;
+      } else {
+        return { error: "unknown argument: " + arg };
+      }
+    }
+    return { command, opts };
+  }
+  if (command === "details") {
+    const opts = { db: null, concurrency: 4, limit: null, order: "newest" };
+    for (let i = 1; i < args.length; i += 1) {
+      const arg = args[i];
+      if (arg === "--db") {
+        const value = args[i + 1];
+        if (value === undefined || value.startsWith("--")) {
+          return { error: "--db requires a path" };
+        }
+        opts.db = value;
+        i += 1;
+      } else if (arg === "--concurrency") {
+        const value = args[i + 1];
+        if (value === undefined || value.startsWith("--")) {
+          return { error: "--concurrency requires a value" };
+        }
+        if (!/^[1-9][0-9]*$/.test(value) || !Number.isSafeInteger(Number(value))) {
+          return { error: "--concurrency must be a positive integer" };
+        }
+        opts.concurrency = Number(value);
+        i += 1;
+      } else if (arg === "--limit") {
+        const value = args[i + 1];
+        if (value === undefined || value.startsWith("--")) {
+          return { error: "--limit requires a value" };
+        }
+        if (!/^[1-9][0-9]*$/.test(value) || !Number.isSafeInteger(Number(value))) {
+          return { error: "--limit must be a positive integer" };
+        }
+        opts.limit = Number(value);
+        i += 1;
+      } else if (arg === "--order") {
+        const value = args[i + 1];
+        if (value !== "newest" && value !== "oldest") {
+          return { error: "--order must be newest or oldest" };
+        }
+        opts.order = value;
         i += 1;
       } else {
         return { error: "unknown argument: " + arg };
@@ -190,6 +236,84 @@ export async function runSweep({ store, client, full = false, concurrency = 4, l
   return { exitCode: 0, sweepId, tasksTotal, tasksDone };
 }
 
+export async function runDetails({
+  store,
+  client,
+  concurrency = 4,
+  limit = null,
+  order = "newest",
+  log = () => {},
+}) {
+  if (!Number.isInteger(concurrency) || concurrency < 1) {
+    throw new RangeError("concurrency must be a positive integer");
+  }
+  const queue = store.selectPendingDetailIds({ limit, order });
+  if (queue.length === 0) {
+    log("no runs need details");
+    return { exitCode: 0, processed: 0, fetched: 0, gone: 0 };
+  }
+  log("backfilling run details: " + queue.length + " pending");
+  let nextIndex = 0;
+  let failed = false;
+  let failureId = null;
+  let failureMessage = null;
+  const stats = { fetched: 0, gone: 0 };
+
+  const worker = async () => {
+    while (!failed) {
+      const index = nextIndex;
+      if (index >= queue.length) return;
+      nextIndex += 1;
+      const runId = queue[index];
+      try {
+        const result = await client.runDetail(runId);
+        const fetchedAt = new Date().toISOString();
+        if (result.state === "fetched") {
+          const outcome = store.commitRunDetail(runId, {
+            state: "fetched",
+            payload: encodeDetail(result.detail),
+            fetchedAt,
+          });
+          if (outcome.stored) stats.fetched += 1;
+        } else {
+          const outcome = store.commitRunDetail(runId, {
+            state: "gone",
+            payload: null,
+            fetchedAt,
+          });
+          if (outcome.stored) stats.gone += 1;
+        }
+      } catch (err) {
+        if (!failed) {
+          failed = true;
+          failureId = runId;
+          failureMessage = err?.message ?? String(err);
+        }
+        return;
+      }
+      const processed = stats.fetched + stats.gone;
+      if (processed % 1000 === 0) {
+        log("details progress: " + processed + "/" + queue.length);
+      }
+    }
+  };
+
+  const workerCount = Math.min(concurrency, queue.length);
+  await Promise.all(Array.from({ length: workerCount }, () => worker()));
+
+  const processed = stats.fetched + stats.gone;
+  if (failed) {
+    log("details incomplete: " + failureId + " failed: " + failureMessage);
+    return { exitCode: 1, processed, ...stats };
+  }
+  const pending = store.status().counts.detailsPending;
+  log(
+    "details complete: fetched +" + stats.fetched + ", gone +" + stats.gone +
+      ", pending left " + pending,
+  );
+  return { exitCode: 0, processed, ...stats };
+}
+
 export async function main(argv, deps = {}) {
   const stdout = deps.stdout ?? process.stdout;
   const stderr = deps.stderr ?? process.stderr;
@@ -239,6 +363,36 @@ export async function main(argv, deps = {}) {
     }
   }
 
+  if (parsed.command === "details") {
+    const dbPath = parsed.opts.db ?? DEFAULT_DB_PATH;
+    let store;
+    try {
+      store = openStore(dbPath);
+    } catch (err) {
+      writeOut(stderr, "failed to open database: " + (err?.message ?? err) + "\n");
+      return 1;
+    }
+    try {
+      const client =
+        deps.client ??
+        createClient({ baseUrl: process.env.LEADERBOARD_API_BASE || DEFAULT_BASE_URL });
+      const result = await runDetails({
+        store,
+        client,
+        concurrency: parsed.opts.concurrency,
+        limit: parsed.opts.limit,
+        order: parsed.opts.order,
+        log: (line) => writeOut(stdout, line + "\n"),
+      });
+      return result.exitCode;
+    } catch (err) {
+      writeOut(stderr, "details error: " + (err?.message ?? err) + "\n");
+      return 1;
+    } finally {
+      store.close();
+    }
+  }
+
   if (parsed.command === "status") {
     const dbPath = path.resolve(parsed.opts.db ?? DEFAULT_DB_PATH);
     let store;
@@ -282,6 +436,10 @@ export async function main(argv, deps = {}) {
       );
       lines.push("ladder snapshots: " + st.counts.ladderSnapshots);
       lines.push("top snapshots: " + st.counts.topSnapshots);
+      lines.push(
+        "run details: " + st.counts.detailsFetched + " fetched, " +
+          st.counts.detailsGone + " gone, " + st.counts.detailsPending + " pending",
+      );
       const bytes = fs.statSync(dbPath).size;
       lines.push("database: " + dbPath + " (" + bytes + " bytes)");
       writeOut(stdout, lines.join("\n") + "\n");

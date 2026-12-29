@@ -10,11 +10,13 @@ Node 22+ ESM, built-ins only (`node:sqlite`, `node:crypto`, global `fetch`). No 
 - Top-100 boards for every listed tier, both modes: the all-class board, plus one per-class board (`?class=`) for each class in a tier whose `runs > 100`. A tier with `runs <= 100` fits entirely in the all-class response, so per-class calls are skipped. Board responses include ranked `rows` (1..100, full run fields and `build[]`) and `checking` pending rows (rank 0).
 - Hardcore ladder: all-class plus one call per class (9 calls per sweep).
 - `/top` and `/top?mode=hc`: both modes' top snapshot. The server `computed` timestamp is ignored for change detection; a row is stored only when content changes.
+- `details` command (separate, optional): `/runs/<id>` full detail sheet for every run in `runs`, stored brotli-11-compressed in `run_details`.
 
 ## Commands
 
 ```sh
 node tools/leaderboard/snapshot.mjs sweep [--full] [--db <path>] [--concurrency <n>]
+node tools/leaderboard/snapshot.mjs details [--db <path>] [--concurrency <n>] [--limit <n>] [--order newest|oldest]
 node tools/leaderboard/snapshot.mjs status [--db <path>]
 ```
 
@@ -25,7 +27,16 @@ node tools/leaderboard/snapshot.mjs status [--db <path>]
 
 Exit codes: `0` sweep complete, `1` failed or incomplete (failed tasks stay pending and resume on the next `sweep`), `2` usage error.
 
-`status` prints the last completed sweep, open sweep progress (`done/total`, pending), row counts (`runs`, `board snapshots`, `board changes` with last-sweep changes, `ladder snapshots`, `top snapshots`), and the database file path and size.
+`status` prints the last completed sweep, open sweep progress (`done/total`, pending), row counts (`runs`, `board snapshots`, `board changes` with last-sweep changes, `ladder snapshots`, `top snapshots`, `run details` fetched/gone/pending), and the database file path and size.
+
+## Run details backfill
+
+`details` fetches `/runs/<id>` for runs in the `runs` table that have no `run_details` row yet, in `runs.ended_at` order (`--order newest` default, or `oldest`), bounded by `--limit`. It is independent of sweeps: new runs captured by later sweeps are picked up automatically because they simply lack a row. Each run commits in its own transaction, so stopping or a failure loses at most the in-flight rows; rerun to resume (failed runs remain pending, exit 1).
+
+- `run_details` (`WITHOUT ROWID`): `run_id` PK → `runs.id`, `state` (`fetched` | `gone`), `fetched_at`, `payload` BLOB (brotli quality 11 of the full JSON response; NULL for `gone`). A 404 from `/runs/<id>` is stored as `state = 'gone'` and never retried; a second commit for the same run never overwrites the first.
+- Storage measured on a 40-run sample: raw JSON ~13.7 KB/run, brotli-11 ~3.7 KB/run → ~2.5 GB for 670k runs. Compression CPU ~8.5 ms/run (about 1.6 h single-threaded for all runs); network time dominates the backfill.
+- Progress is logged every 1000 runs (`details progress: n/total`). Default concurrency 4; `--concurrency 8` halves the wall time.
+- Exit codes match the CLI: `0` complete or nothing pending, `1` failed/incomplete, `2` usage error.
 
 ## Schema
 
@@ -39,6 +50,9 @@ One SQLite database (WAL mode, `meta.schema_version = "1"`):
 - `runs`: runs keyed by stable run `id`, upserted from ranked and pending rows, with `first_seen_sweep` and `last_seen_sweep`. Runs pushed off a board are retained.
 - `hc_ladder_snapshots`: snapshot rows stored when the canonical ladder JSON hash changes (`class` NULL for `all`).
 - `top_snapshots`: snapshot rows stored when content (excluding `computed`) changes.
+- `run_details`: brotli-compressed `/runs/<id>` payloads, one row per run (`fetched` or `gone`).
+
+Schema version 2 adds `run_details`; opening a version-1 database creates the table and bumps `meta.schema_version` in place.
 
 ## Incremental semantics
 
@@ -67,7 +81,7 @@ Measured 2026-12-28: Softcore 2,156 tiers / 15,000 tier-class pairs; Hardcore 1,
 
 ## Non-goals
 
-- No `/runs/<id>` detail capture and no `/players/<id>` profile crawl.
+- No `/players/<id>` profile crawl.
 - No web UI, scheduler, server, or exported JSON/CSV; the SQLite database is the snapshot.
 
 ## Tests and API override

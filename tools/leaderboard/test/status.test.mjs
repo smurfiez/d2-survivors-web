@@ -46,9 +46,10 @@ test("status on an empty database prints none lines, zero counts, and database s
   assert.equal(lines[4], "board changes: 0 (last sweep: 0)");
   assert.equal(lines[5], "ladder snapshots: 0");
   assert.equal(lines[6], "top snapshots: 0");
+  assert.equal(lines[7], "run details: 0 fetched, 0 gone, 0 pending");
   const bytes = fs.statSync(dbPath).size;
-  assert.equal(lines[7], `database: ${dbPath} (${bytes} bytes)`);
-  assert.equal(lines.length, 8);
+  assert.equal(lines[8], `database: ${dbPath} (${bytes} bytes)`);
+  assert.equal(lines.length, 9);
 });
 
 test("status after a baseline reports sweep, counts, and zero last-sweep changes", async (t) => {
@@ -75,8 +76,9 @@ test("status after a baseline reports sweep, counts, and zero last-sweep changes
   assert.equal(lines[4], "board changes: 0 (last sweep: 0)");
   assert.equal(lines[5], "ladder snapshots: 9");
   assert.equal(lines[6], "top snapshots: 2");
+  assert.equal(lines[7], "run details: 0 fetched, 0 gone, 10 pending");
   const bytes = fs.statSync(dbPath).size;
-  assert.equal(lines[7], `database: ${dbPath} (${bytes} bytes)`);
+  assert.equal(lines[8], `database: ${dbPath} (${bytes} bytes)`);
 });
 
 test("status during an open sweep reports done/total and pending", async (t) => {

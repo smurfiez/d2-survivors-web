@@ -75,7 +75,7 @@ test("openStore creates missing parent directories and schema, and reopening pre
   assert.ok(fs.existsSync(dbPath));
 
   const version = queryGet(dbPath, "SELECT value FROM meta WHERE key = 'schema_version'");
-  assert.equal(version.value, "1");
+  assert.equal(version.value, "2");
   const tables = queryAll(
     dbPath,
     "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name",
@@ -93,6 +93,7 @@ test("openStore creates missing parent directories and schema, and reopening pre
     "board_pending",
     "board_changes",
     "runs",
+    "run_details",
     "hc_ladder_snapshots",
     "top_snapshots",
   ]) {
@@ -590,6 +591,9 @@ test("status reports empty database, open sweep progress, and counts", (t) => {
       boardChanges: 0,
       ladderSnapshots: 0,
       topSnapshots: 0,
+      detailsFetched: 0,
+      detailsGone: 0,
+      detailsPending: 0,
     },
     lastSweepChanges: 0,
   });
@@ -639,5 +643,113 @@ test("status reports empty database, open sweep progress, and counts", (t) => {
   assert.equal(status.counts.boardSnapshots, 2);
   assert.equal(status.counts.boardChanges, 2);
   assert.equal(status.lastSweepChanges, 2);
+  store.close();
+});
+
+test("schema migration upgrades a v1 database to v2 with run_details", (t) => {
+  const { dbPath } = tmpDb(t);
+  const store = openStore(dbPath);
+  const sweep = store.createSweepWithPlan({
+    kind: "baseline",
+    observations: [obs()],
+    tasks: [{ kind: "board", key: "sc:tier-1" }],
+  });
+  store.commitBoardTask(sweep, "sc:tier-1", "2026-12-28T10:00:00Z", boardResponse([row(1, "a")]));
+  store.completeSweep(sweep);
+  store.close();
+
+  const db = new DatabaseSync(dbPath);
+  db.exec("DROP TABLE run_details");
+  db.prepare("UPDATE meta SET value = '1' WHERE key = 'schema_version'").run();
+  db.close();
+
+  const migrated = openStore(dbPath);
+  assert.equal(
+    queryGet(dbPath, "SELECT value FROM meta WHERE key = 'schema_version'").value,
+    "2",
+  );
+  const tables = queryAll(
+    dbPath,
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'run_details'",
+  );
+  assert.equal(tables.length, 1);
+  assert.equal(migrated.status().counts.runs, 1);
+  migrated.close();
+
+  const future = new DatabaseSync(dbPath);
+  future.prepare("UPDATE meta SET value = '99' WHERE key = 'schema_version'").run();
+  future.close();
+  assert.throws(() => openStore(dbPath), /unsupported schema_version/);
+});
+
+test("pending detail ids follow order and limit, and exclude committed details", (t) => {
+  const { dbPath } = tmpDb(t);
+  const store = openStore(dbPath);
+  const sweep = store.createSweepWithPlan({
+    kind: "baseline",
+    observations: [obs()],
+    tasks: [{ kind: "board", key: "sc:tier-1" }],
+  });
+  store.commitBoardTask(
+    sweep,
+    "sc:tier-1",
+    "2026-12-28T10:00:00Z",
+    boardResponse([
+      row(1, "a", { endedAt: "2026-12-20T00:00:00Z" }),
+      row(2, "b", { endedAt: "2026-12-28T00:00:00Z" }),
+      row(3, "c", { endedAt: "2026-12-24T00:00:00Z" }),
+    ]),
+  );
+  store.completeSweep(sweep);
+
+  assert.deepEqual(store.selectPendingDetailIds({ order: "newest" }), ["b", "c", "a"]);
+  assert.deepEqual(store.selectPendingDetailIds({ order: "oldest" }), ["a", "c", "b"]);
+  assert.deepEqual(store.selectPendingDetailIds({ order: "newest", limit: 2 }), ["b", "c"]);
+  assert.deepEqual(store.selectPendingDetailIds({ order: "newest", limit: 0 }), []);
+
+  assert.deepEqual(
+    store.commitRunDetail("b", {
+      state: "fetched",
+      payload: Buffer.from("blob-b"),
+      fetchedAt: "2026-12-29T00:00:00Z",
+    }),
+    { stored: true },
+  );
+  // A second commit for the same run never overwrites the stored payload.
+  assert.deepEqual(
+    store.commitRunDetail("b", {
+      state: "gone",
+      payload: null,
+      fetchedAt: "2026-12-29T01:00:00Z",
+    }),
+    { stored: false },
+  );
+  store.commitRunDetail("a", {
+    state: "gone",
+    payload: null,
+    fetchedAt: "2026-12-29T00:00:00Z",
+  });
+  assert.deepEqual(store.selectPendingDetailIds({ order: "newest" }), ["c"]);
+
+  const storedB = queryGet(dbPath, "SELECT * FROM run_details WHERE run_id = 'b'");
+  assert.equal(storedB.state, "fetched");
+  assert.equal(Buffer.from(storedB.payload).toString(), "blob-b");
+  assert.equal(storedB.fetched_at, "2026-12-29T00:00:00Z");
+  const storedA = queryGet(dbPath, "SELECT * FROM run_details WHERE run_id = 'a'");
+  assert.equal(storedA.state, "gone");
+  assert.equal(storedA.payload, null);
+
+  assert.throws(() =>
+    store.commitRunDetail("c", { state: "bogus", payload: null, fetchedAt: "x" }),
+  );
+  assert.throws(() =>
+    store.commitRunDetail("missing", { state: "gone", payload: null, fetchedAt: "x" }),
+  );
+  assert.throws(() => store.selectPendingDetailIds({ order: "sideways" }));
+
+  const counts = store.status().counts;
+  assert.equal(counts.detailsFetched, 1);
+  assert.equal(counts.detailsGone, 1);
+  assert.equal(counts.detailsPending, 1);
   store.close();
 });

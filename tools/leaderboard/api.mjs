@@ -95,6 +95,16 @@ function validateTop(path, payload) {
   return payload;
 }
 
+function validateRunDetail(path, payload) {
+  if (!isObject(payload)) failValidation(path, "not an object");
+  if (typeof payload.runId !== "string" || payload.runId.length === 0) {
+    failValidation(path, "runId invalid");
+  }
+  if (!isObject(payload.hero)) failValidation(path, "hero invalid");
+  if (!isObject(payload.board)) failValidation(path, "board invalid");
+  return payload;
+}
+
 function retryAfterMs(response) {
   const header = response.headers?.get?.("retry-after");
   if (header === null || header === undefined) return null;
@@ -215,6 +225,22 @@ export function createClient({
       assertMode(mode);
       const path = mode === "hc" ? "top?mode=hc" : "top";
       return request(path).then((payload) => validateTop(path, payload));
+    },
+
+    async runDetail(runId) {
+      if (typeof runId !== "string" || runId.length === 0) {
+        throw new TypeError("invalid run id: " + runId);
+      }
+      const path = `runs/${encodeURIComponent(runId)}`;
+      try {
+        const payload = await request(path);
+        return { state: "fetched", detail: validateRunDetail(path, payload) };
+      } catch (err) {
+        if (err instanceof RequestError && err.status === 404) {
+          return { state: "gone" };
+        }
+        throw err;
+      }
     },
   };
 }

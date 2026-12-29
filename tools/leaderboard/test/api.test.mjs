@@ -262,6 +262,7 @@ test("validation rejects empty objects for every endpoint", async () => {
     await assert.rejects(() => client.tiers("sc"), RequestError);
     await assert.rejects(() => client.hcLadder(null), RequestError);
     await assert.rejects(() => client.top("sc"), RequestError);
+    await assert.rejects(() => client.runDetail("run-1"), RequestError);
   });
 });
 
@@ -302,7 +303,6 @@ test("validation rejects unknown class in tiers classes list and malformed ladde
 test("valid fixtures pass through parsed JSON", async () => {
   const routes = {
     "/tiers": TIERS,
-    "/boards/hc-tier-7:amazon": BOARD,
     "/boards/hc-tier-7?class=amazon&limit=1": BOARD,
     "/hc/ladder": LADDER,
     "/top": TOP,
@@ -314,4 +314,64 @@ test("valid fixtures pass through parsed JSON", async () => {
     assert.deepEqual(await client.hcLadder(null), LADDER);
     assert.deepEqual(await client.top("sc"), TOP);
   });
+});
+
+const DETAIL = {
+  v: 6,
+  runId: "abc",
+  player: "p1",
+  name: "Alice",
+  board: { kind: "tier", tier: 100 },
+  time: 111.2,
+  hero: { class: "amazon", level: 99, stats: [], skills: [] },
+};
+
+test("runDetail fetches /runs/<id> and validates the payload", async () => {
+  const requests = [];
+  const routes = { "/runs/run-1": DETAIL };
+  await withServer(jsonHandler(routes, requests), async (baseUrl) => {
+    const result = await clientFor(baseUrl).runDetail("run-1");
+    assert.deepEqual(result, { state: "fetched", detail: DETAIL });
+  });
+  assert.deepEqual(requests, ["/runs/run-1"]);
+});
+
+test("runDetail maps 404 to gone without retrying", async () => {
+  let count = 0;
+  const handler = (req, res) => {
+    count += 1;
+    res.writeHead(404, { "content-type": "application/json" });
+    res.end(JSON.stringify({ error: "gone", message: "No such run." }));
+  };
+  await withServer(handler, async (baseUrl) => {
+    const result = await clientFor(baseUrl).runDetail("missing");
+    assert.deepEqual(result, { state: "gone" });
+  });
+  assert.equal(count, 1);
+});
+
+test("runDetail retries 500 and rejects when retries are exhausted", async () => {
+  let count = 0;
+  const handler = (req, res) => {
+    count += 1;
+    res.writeHead(500, { "content-type": "text/plain" });
+    res.end("server error");
+  };
+  await withServer(handler, async (baseUrl) => {
+    const client = createClient({ baseUrl, retryBaseMs: 5, timeoutMs: 100, retries: 2 });
+    await assert.rejects(() => client.runDetail("run-1"), RequestError);
+  });
+  assert.equal(count, 3);
+});
+
+test("runDetail validation rejects non-object or malformed payloads", async () => {
+  for (const payload of [{}, { runId: "x" }, { runId: "x", hero: "nope", board: {} }, { runId: 1, hero: {}, board: {} }]) {
+    const handler = (req, res) => {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify(payload));
+    };
+    await withServer(handler, async (baseUrl) => {
+      await assert.rejects(() => clientFor(baseUrl).runDetail("run-1"), RequestError);
+    });
+  }
 });
