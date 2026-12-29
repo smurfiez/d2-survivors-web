@@ -391,6 +391,9 @@ function assertHeaders(headersPath) {
       "build-web: Pages _headers is missing Cloudflare-CDN-Cache-Control: no-store",
     );
   }
+  if (!text.includes("/import/worker.js")) {
+    throw new Error("build-web: Pages _headers is missing /import/worker.js");
+  }
 }
 
 // Rewrite static import/export specifiers targeting shim files so every module
@@ -443,7 +446,7 @@ function stampAppShellManifest(outputDir, { build, lockId, shimTag }) {
     if (rel === "replay-worker.js") urls.add("/shim/replay-worker.js");
     else urls.add(`/shim/${rel}?v=${shimTag}`);
   }
-  urls.add("/import/worker.js");
+  urls.add(`/import/worker.js?b=${encodeURIComponent(build)}`);
   const assetsDir = path.join(outputDir, "assets");
   if (fs.existsSync(assetsDir)) {
     for (const file of walkFiles(assetsDir)) {

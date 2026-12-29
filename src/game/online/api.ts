@@ -200,6 +200,35 @@ interface WsRunState {
 }
 
 const EPOCH_TICKS = 300;
+const BUILD_MISMATCH_WS_CODES = new Set(['build_old', 'build_mismatch', 'update_required', 'stale_build']);
+
+interface BuildGateCheck {
+  mismatch?: boolean;
+  served?: { build?: unknown; lockId?: unknown } | null;
+}
+
+async function checkBuildGate(): Promise<BuildGateCheck | null> {
+  const fn = (globalThis as { __d2sCheckBuildMatch?: () => Promise<BuildGateCheck | null> }).__d2sCheckBuildMatch;
+  if (typeof fn !== 'function') return null;
+  try {
+    const result = await fn();
+    return result && typeof result === 'object' ? result : null;
+  } catch {
+    return null;
+  }
+}
+
+async function notifyBuildMismatch(served?: unknown): Promise<void> {
+  const fn = (globalThis as {
+    __d2sNotifyBuildMismatch?: (served?: unknown) => Promise<unknown> | unknown;
+  }).__d2sNotifyBuildMismatch;
+  if (typeof fn !== 'function') return;
+  try {
+    await fn(served);
+  } catch {
+    // Surfacing the prompt is best-effort; the gate still refuses the start.
+  }
+}
 
 let wsRunState: WsRunState | null = null;
 
@@ -652,6 +681,15 @@ async function wsRunCall(method: Method, path: string, body: unknown, build: str
   }
   if (action === 'start') {
     const ask = payload && typeof payload === 'object' ? payload : {};
+    const gate = await checkBuildGate();
+    if (gate?.mismatch) {
+      const served = gate.served && typeof gate.served === 'object' ? gate.served : null;
+      await notifyBuildMismatch(served);
+      return emptyAnswer(426, {
+        error: 'build_mismatch',
+        build: typeof served?.build === 'string' ? served.build : null,
+      });
+    }
     try {
       const ack = await ws.startRun({
         mode, cls: ask.cls, kind: ask.kind, difficulty: ask.difficulty,
@@ -689,6 +727,11 @@ async function wsRunCall(method: Method, path: string, body: unknown, build: str
       };
       return emptyAnswer(200, ticket);
     } catch (err) {
+      const code = wsErrorCode(err, 'offline');
+      if (BUILD_MISMATCH_WS_CODES.has(code)) {
+        await notifyBuildMismatch();
+        return emptyAnswer(426, { error: code });
+      }
       return wsFailure(err, 'offline');
     }
   }

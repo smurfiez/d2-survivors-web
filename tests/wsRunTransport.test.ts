@@ -82,6 +82,8 @@ async function cleanupRun() {
 afterEach(async () => {
   await cleanupRun();
   delete (globalThis as Record<string, unknown>).d2app;
+  delete (globalThis as Record<string, unknown>).__d2sCheckBuildMatch;
+  delete (globalThis as Record<string, unknown>).__d2sNotifyBuildMismatch;
 });
 
 describe('wsRun transport epoch alignment and claimed summary', () => {
@@ -417,5 +419,69 @@ describe('wsRun transport epoch alignment and claimed summary', () => {
     expect(got).toMatchObject({ version: 3, hash: 'abc', key: 'k1' });
     expect(res.status).toBe(409);
     expect(res.body).toEqual({ error: 'differs', save: { version: 1, gold: 99 }, version: 7 });
+  });
+
+  test('start is blocked with 426 and reload prompt when the build gate mismatches', async () => {
+    const ws = fakeWs();
+    let started = 0;
+    const original = ws.startRun.bind(ws);
+    ws.startRun = (async (ask: any) => {
+      started += 1;
+      return original(ask);
+    }) as any;
+    (globalThis as any).d2app = { wsRun: ws };
+    const notified: unknown[] = [];
+    (globalThis as any).__d2sCheckBuildMatch = async () => ({
+      ok: true, mismatch: true, served: { build: 'build-new', lockId: 'lock-new' },
+    });
+    (globalThis as any).__d2sNotifyBuildMismatch = async (served: unknown) => {
+      notified.push(served);
+    };
+    const transport = webTransport('http://127.0.0.1:8787', 'dev', 'localhost');
+    const res = await transport.call('POST', '/v1/run/softcore/start', {
+      cls: 'amazon', kind: 'run', difficulty: 'normal', tier: 0, data: 'd',
+    });
+    expect(res.status).toBe(426);
+    expect(res.body).toMatchObject({ error: 'build_mismatch', build: 'build-new' });
+    expect(started).toBe(0);
+    expect(notified).toEqual([{ build: 'build-new', lockId: 'lock-new' }]);
+  });
+
+  test('start passes through when the build gate matches', async () => {
+    const ws = fakeWs();
+    let started = 0;
+    const original = ws.startRun.bind(ws);
+    ws.startRun = (async (ask: any) => {
+      started += 1;
+      return original(ask);
+    }) as any;
+    (globalThis as any).d2app = { wsRun: ws };
+    (globalThis as any).__d2sCheckBuildMatch = async () => ({ ok: true, mismatch: false });
+    (globalThis as any).__d2sNotifyBuildMismatch = async () => {};
+    const transport = webTransport('http://127.0.0.1:8787', 'dev', 'localhost');
+    const res = await transport.call('POST', '/v1/run/softcore/start', {
+      cls: 'amazon', kind: 'run', difficulty: 'normal', tier: 0, data: 'd',
+    });
+    expect(res.status).toBe(200);
+    expect(started).toBe(1);
+  });
+
+  test('WS build_old refusal maps to 426 and notifies the reload prompt', async () => {
+    const ws = fakeWs();
+    ws.startRun = (async () => {
+      throw Object.assign(new Error('build_old'), { code: 'build_old' });
+    }) as any;
+    (globalThis as any).d2app = { wsRun: ws };
+    let notified = 0;
+    (globalThis as any).__d2sNotifyBuildMismatch = async () => {
+      notified += 1;
+    };
+    const transport = webTransport('http://127.0.0.1:8787', 'dev', 'localhost');
+    const res = await transport.call('POST', '/v1/run/softcore/start', {
+      cls: 'amazon', kind: 'run', difficulty: 'normal', tier: 0, data: 'd',
+    });
+    expect(res.status).toBe(426);
+    expect(res.body).toMatchObject({ error: 'build_old' });
+    expect(notified).toBe(1);
   });
 });

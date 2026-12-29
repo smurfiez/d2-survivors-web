@@ -19,7 +19,12 @@ export const SIGNIN_BASE_KEY = "d2s:online-base";
 const SESSION_KEY = "session";
 const MAX_BODY_CHARS = 4_000_000;
 const RUN_START_PATH_RE = /^\/v1\/run\/(?:(?:softcore|hardcore)\/start|start|begin)$/;
-const BUILD_MISMATCH_ERRORS = new Set(["build_mismatch", "update_required", "stale_build"]);
+const BUILD_MISMATCH_ERRORS = new Set([
+  "build_old",
+  "build_mismatch",
+  "update_required",
+  "stale_build",
+]);
 // Auth answers that carry a fresh bearer session ({ session: { token } }). The
 // game's own browser sign-in talks to the bridge (`d2app.online`), so the
 // bridge must keep the token like the stock transport does.

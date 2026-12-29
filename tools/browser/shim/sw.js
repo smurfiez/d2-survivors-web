@@ -168,6 +168,7 @@ function isShellNavigation(pathname) {
     pathname === "/setup" ||
     pathname === "/setup/" ||
     pathname === "/setup.html" ||
+    pathname === "/shim/sync" ||
     pathname === "/shim/sync.html"
   );
 }
@@ -214,25 +215,26 @@ function fetchWithNavigationTimeout(request, init) {
 
 async function handleShellNavigation(request, url) {
   const canonical = url.pathname === "/play" ? "/play/" : url.pathname;
+  const init =
+    url.pathname === "/play" || url.pathname === "/play/" || url.pathname === "/play/index.html"
+      ? { cache: "no-store" }
+      : undefined;
+  const cache = await caches.open(APP_SHELL_MANIFEST.cacheName);
+  let cached = await cache.match(canonical);
+  if (!cached) cached = await caches.match(canonical);
+  if (!cached) {
+    // Nothing cached for this route: behave like a normal navigation and let
+    // the network finish or fail with its real error (no 2.5s shell race).
+    return fetch(request, init);
+  }
   let networkResponse = null;
-  let networkError = null;
   try {
-    const init =
-      url.pathname === "/play" || url.pathname === "/play/" || url.pathname === "/play/index.html"
-        ? { cache: "no-store" }
-        : undefined;
     networkResponse = await fetchWithNavigationTimeout(request, init);
     if (networkResponse && networkResponse.ok) return networkResponse;
-  } catch (err) {
-    networkError = err;
+  } catch {
+    // Offline or >2.5s: the cached shell wins.
   }
-  const cache = await caches.open(APP_SHELL_MANIFEST.cacheName);
-  const cached = await cache.match(canonical);
-  if (cached) return cached;
-  const fallback = await caches.match(canonical);
-  if (fallback) return fallback;
-  if (networkResponse) return networkResponse;
-  throw networkError ?? new Error(`offline and no cached shell for ${canonical}`);
+  return cached;
 }
 
 async function handleShellAsset(request, url) {

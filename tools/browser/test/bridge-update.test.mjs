@@ -58,6 +58,7 @@ test("/build.json mismatch emits reload and asks the service worker to update", 
       },
     },
     pollMs: 1e9,
+    checkOnStart: false,
   });
   const statuses = [];
   target.d2update.onStatus((status) => statuses.push(status));
@@ -88,6 +89,7 @@ test("/build.json lockId mismatch also emits reload", async () => {
   const bridge = installUpdateBridge(target, {
     fetch: async () => jsonResponse({ build: "build-old", lockId: "lock-new" }),
     pollMs: 1e9,
+    checkOnStart: false,
   });
   const statuses = [];
   target.d2update.onStatus((status) => statuses.push(status));
@@ -110,6 +112,7 @@ test("offline /build.json checks fail silently and throttle non-forced repeats",
     },
     minGapMs: 60_000,
     pollMs: 1e9,
+    checkOnStart: false,
   });
   const statuses = [];
   target.d2update.onStatus((status) => statuses.push(status));
@@ -134,6 +137,7 @@ test("non-ok or malformed /build.json responses are silent offline results", asy
   const bridge = installUpdateBridge(target, {
     fetch: async () => jsonResponse({ error: "missing" }, 404),
     pollMs: 1e9,
+    checkOnStart: false,
   });
   target.d2update.onStatus((status) => statuses.push(status));
   assert.deepEqual(await bridge.checkWebUpdate({ force: true }), { ok: false, offline: true });
@@ -150,6 +154,7 @@ test("dev builds skip web checks unless explicitly allowed", async () => {
       return jsonResponse({ build: "build-new", lockId: null });
     },
     pollMs: 1e9,
+    checkOnStart: false,
   });
   const skipped = await bridge.checkWebUpdate({ force: true });
   assert.equal(skipped.ok, false);
@@ -164,6 +169,7 @@ test("dev builds skip web checks unless explicitly allowed", async () => {
       return jsonResponse({ build: "build-new", lockId: null });
     },
     pollMs: 1e9,
+    checkOnStart: false,
   });
   const checked = await allowed.checkWebUpdate({ force: true });
   assert.equal(checked.ok, true);
@@ -199,6 +205,7 @@ test("restart sends skipWaiting to a waiting SW, waits for controllerchange, the
     fetch: async () => jsonResponse({ build: "build-old", lockId: "lock-old" }),
     serviceWorker,
     pollMs: 1e9,
+    checkOnStart: false,
   });
   await target.d2update.restart();
   assert.deepEqual(posted, [{ type: "d2s:sw:skipWaiting" }]);
@@ -224,6 +231,7 @@ test("restart applies a ready shell update and emits installing before reload", 
     shellUpdate: shell,
     fetch: async () => jsonResponse({ build: "build-old", lockId: "lock-old" }),
     pollMs: 1e9,
+    checkOnStart: false,
   });
   const statuses = [];
   target.d2update.onStatus((status) => {
@@ -253,9 +261,37 @@ test("restart applies a ready shell update and emits installing before reload", 
   const bridge2 = installUpdateBridge(viaTarget, {
     fetch: async () => jsonResponse({ build: "build-old", lockId: "lock-old" }),
     pollMs: 1e9,
+    checkOnStart: false,
   });
   assert.equal((await viaTarget.d2update.state()).active, true);
   bridge2.dispose();
+});
+
+test("shell apply rejection leaves the ready status replaced by error", async () => {
+  let shellStatus = null;
+  const shell = {
+    onStatus(listener) {
+      shellStatus = listener;
+      return () => {};
+    },
+    async apply() {
+      throw new Error("disk full");
+    },
+  };
+  const target = makeTarget();
+  const bridge = installUpdateBridge(target, {
+    shellUpdate: shell,
+    fetch: async () => jsonResponse({ build: "build-old", lockId: "lock-old" }),
+    pollMs: 1e9,
+    checkOnStart: false,
+  });
+  const statuses = [];
+  target.d2update.onStatus((status) => statuses.push(status));
+  shellStatus({ kind: "ready", build: "v2", at: 1 });
+  await target.d2update.restart();
+  assert.equal(statuses.at(-1).kind, "error");
+  assert.equal(target.location.reloads, 0);
+  bridge.dispose();
 });
 
 test("shell ready takes precedence over a web build mismatch", async () => {
@@ -272,6 +308,7 @@ test("shell ready takes precedence over a web build mismatch", async () => {
     shellUpdate: shell,
     fetch: async () => jsonResponse({ build: "build-new", lockId: "lock-new" }),
     pollMs: 1e9,
+    checkOnStart: false,
   });
   const statuses = [];
   target.d2update.onStatus((status) => statuses.push(status));
@@ -319,9 +356,55 @@ test("setCheck(false) pauses background polling and persists the preference", as
 test("the stored auto-update preference is honored on install", () => {
   const target = makeTarget();
   target.localStorage = fakeStorage({ "d2s:auto-update": "false" });
-  const bridge = installUpdateBridge(target, { fetch: async () => jsonResponse({}), pollMs: 1e9 });
+  const bridge = installUpdateBridge(target, {
+    fetch: async () => jsonResponse({}),
+    pollMs: 1e9,
+    checkOnStart: false,
+  });
   return target.d2update.state().then((state) => {
     assert.equal(state.check, false);
     bridge.dispose();
   });
+});
+
+test("installation performs an initial /build.json check", async () => {
+  const fetchCalls = [];
+  const target = makeTarget();
+  const bridge = installUpdateBridge(target, {
+    fetch: async (url, init) => {
+      fetchCalls.push({ url, init });
+      return jsonResponse({ build: "build-old", lockId: "lock-old" });
+    },
+    pollMs: 1e9,
+  });
+  try {
+    await delay(0);
+    assert.equal(fetchCalls.length, 1);
+    assert.equal(fetchCalls[0].url, "/build.json");
+    assert.equal(fetchCalls[0].init.cache, "no-store");
+  } finally {
+    bridge.dispose();
+  }
+});
+
+test("the build check resolves relative to the preview page base", async () => {
+  const fetchCalls = [];
+  const target = makeTarget({
+    document: { baseURI: "https://site.example/next/play/" },
+  });
+  const bridge = installUpdateBridge(target, {
+    fetch: async (url, init) => {
+      fetchCalls.push({ url, init });
+      return jsonResponse({ build: "build-old", lockId: "lock-old" });
+    },
+    pollMs: 1e9,
+    checkOnStart: false,
+  });
+  try {
+    await bridge.checkWebUpdate({ force: true });
+    assert.equal(fetchCalls.length, 1);
+    assert.equal(fetchCalls[0].url, "https://site.example/next/build.json");
+  } finally {
+    bridge.dispose();
+  }
 });

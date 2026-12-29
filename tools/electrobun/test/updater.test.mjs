@@ -103,8 +103,34 @@ test("silent check does not push ready when the download is not ready", async ()
     isPackaged: false,
   });
   await shell.check();
-  assert.deepEqual(h.statuses().map((status) => status.kind), ["downloading"]);
+  assert.deepEqual(h.statuses().map((status) => status.kind), ["downloading", "error"]);
   assert.equal(h.dialogs.length, 0);
+});
+
+test("silent background download failure clears the downloading status without a dialog", async () => {
+  const h = makeHarness();
+  const updater = {
+    checkForUpdate: async () => ({ updateAvailable: true, version: "0.3.0" }),
+    downloadUpdate: async () => {
+      throw new Error("connection reset");
+    },
+    updateInfo: () => ({ updateReady: false }),
+    applyUpdate: async () => {},
+  };
+  const shell = createShellUpdater({
+    updater,
+    reply: (script) => h.replies.push(script),
+    showMessageBox: async (options) => {
+      h.dialogs.push(options);
+      return { response: 0 };
+    },
+    windowTitle: "D2 Survivors",
+    isPackaged: false,
+  });
+  await shell.check();
+  assert.equal(h.dialogs.length, 0, "background failure never shows a dialog");
+  assert.deepEqual(h.statuses().map((status) => status.kind), ["downloading", "error"]);
+  assert.equal(typeof h.statuses()[1].at, "number");
 });
 
 test("handleMessage apply pushes installing and calls applyUpdate", async () => {
@@ -115,11 +141,66 @@ test("handleMessage apply pushes installing and calls applyUpdate", async () => 
   assert.equal(h.calls.apply, 1);
   assert.equal(h.statuses().at(-1).kind, "installing");
 
-  // Not ready -> apply() refuses and does not push/call.
+  // Not ready -> apply() refuses, reports an error status, and does not call applyUpdate.
   const h2 = makeHarness();
   assert.equal(await h2.shell.apply(), false);
   assert.equal(h2.calls.apply, 0);
-  assert.deepEqual(h2.replies, []);
+  assert.deepEqual(h2.statuses().map((status) => status.kind), ["error"]);
+});
+
+test("apply failure reports error status and concurrent applies are guarded", async () => {
+  const h = makeHarness();
+  const updater = {
+    checkForUpdate: async () => ({ updateAvailable: false }),
+    downloadUpdate: async () => {},
+    updateInfo: () => ({ updateReady: true }),
+    applyUpdate: async () => {
+      throw new Error("installer refused");
+    },
+  };
+  const shell = createShellUpdater({
+    updater,
+    reply: (script) => h.replies.push(script),
+    showMessageBox: async (options) => {
+      h.dialogs.push(options);
+      return { response: 0 };
+    },
+    windowTitle: "D2 Survivors",
+    isPackaged: false,
+  });
+  assert.equal(await shell.apply(), false);
+  assert.deepEqual(h.statuses().map((status) => status.kind), ["installing", "error"]);
+  assert.equal(h.dialogs.length, 0, "page-triggered apply failure does not pop a dialog");
+
+  let releaseApply;
+  let applyCalls = 0;
+  const pendingUpdater = {
+    checkForUpdate: async () => ({ updateAvailable: false }),
+    downloadUpdate: async () => {},
+    updateInfo: () => ({ updateReady: true }),
+    applyUpdate: () => {
+      applyCalls += 1;
+      return new Promise((resolve) => {
+        releaseApply = resolve;
+      });
+    },
+  };
+  const replies = [];
+  const guarded = createShellUpdater({
+    updater: pendingUpdater,
+    reply: (script) => replies.push(script),
+    showMessageBox: async () => ({ response: 0 }),
+    windowTitle: "D2 Survivors",
+    isPackaged: false,
+  });
+  const first = guarded.apply();
+  assert.equal(await guarded.apply(), false, "second apply is ignored while the first runs");
+  releaseApply();
+  assert.equal(await first, true);
+  assert.equal(applyCalls, 1);
+  guarded.handleMessage({ type: "d2s:update:apply" });
+  await flush();
+  assert.equal(applyCalls, 2, "handled apply runs again only after the guard cleared");
 });
 
 test("handleMessage state replays the last ready status after a page reload", async () => {

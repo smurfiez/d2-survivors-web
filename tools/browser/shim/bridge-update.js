@@ -28,6 +28,19 @@ export function installUpdateBridge(target, options = {}) {
     (() => {
       target.location.reload();
     });
+  const checkOnStart = options.checkOnStart !== false;
+
+  function buildFileUrl() {
+    const base = target?.document?.baseURI ?? target?.location?.href;
+    if (typeof base === "string" && base) {
+      try {
+        return new URL("../build.json", base).href;
+      } catch {
+        // Fall through to the root path.
+      }
+    }
+    return BUILD_FILE;
+  }
 
   let check = readAutoUpdate();
   let ready = null;
@@ -120,7 +133,7 @@ export function installUpdateBridge(target, options = {}) {
 
     let response;
     try {
-      response = await fetchImpl(BUILD_FILE, { cache: "no-store" });
+      response = await fetchImpl(buildFileUrl(), { cache: "no-store" });
     } catch {
       return { ok: false, offline: true };
     }
@@ -199,7 +212,11 @@ export function installUpdateBridge(target, options = {}) {
   async function restart() {
     if (status.kind === "ready" && shell && typeof shell.apply === "function") {
       emitStatus({ kind: "installing", at: Date.now() });
-      await shell.apply();
+      try {
+        await shell.apply();
+      } catch {
+        emitStatus({ kind: "error", at: Date.now() });
+      }
       return;
     }
     await releaseWaitingServiceWorker();
@@ -230,6 +247,7 @@ export function installUpdateBridge(target, options = {}) {
   function startPolling() {
     if (!check || currentBuild === "dev") return;
     if (pollTimer !== null) return;
+    if (checkOnStart) void checkWebUpdate({ force: true });
     pollTimer = setInterval(() => {
       void checkWebUpdate({ force: true });
     }, pollMs);

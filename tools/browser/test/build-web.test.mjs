@@ -228,6 +228,8 @@ function makeFixture(t) {
     path.join(fx.pages, "_headers"),
     "# fixture\n/build.json\n  Cache-Control: no-store, no-cache, must-revalidate\n" +
       "  CDN-Cache-Control: no-store\n  Cloudflare-CDN-Cache-Control: no-store\n" +
+      "/import/worker.js\n  Cache-Control: no-store, no-cache, must-revalidate\n" +
+      "  CDN-Cache-Control: no-store\n  Cloudflare-CDN-Cache-Control: no-store\n" +
       "/setup.html\n  Cross-Origin-Opener-Policy: same-origin\n" +
       "/shim/sync.html\n  Permissions-Policy: camera=(), microphone=(self), geolocation=(), payment=(), usb=()\n",
   );
@@ -581,6 +583,8 @@ test("builds a complete Pages tree with all transforms", (t) => {
     read(fx.output, "_headers"),
     "# fixture\n/build.json\n  Cache-Control: no-store, no-cache, must-revalidate\n" +
       "  CDN-Cache-Control: no-store\n  Cloudflare-CDN-Cache-Control: no-store\n" +
+      "/import/worker.js\n  Cache-Control: no-store, no-cache, must-revalidate\n" +
+      "  CDN-Cache-Control: no-store\n  Cloudflare-CDN-Cache-Control: no-store\n" +
       "/setup.html\n  Cross-Origin-Opener-Policy: same-origin\n" +
       "/shim/sync.html\n  Permissions-Policy: camera=(), microphone=(self), geolocation=(), payment=(), usb=()\n",
   );
@@ -628,7 +632,7 @@ test("stamps shim imports with the content tag and writes the offline shell mani
   for (const expected of [
     "/play/",
     `/boot.js?v=${encodeURIComponent(BUILD)}-${tag}`,
-    "/import/worker.js",
+    `/import/worker.js?b=${encodeURIComponent(BUILD)}`,
     "/shim/replay-worker.js",
     `/shim/index.js?v=${tag}`,
     `/shim/sync.js?v=${tag}`,
@@ -638,6 +642,7 @@ test("stamps shim imports with the content tag and writes the offline shell mani
   ]) {
     assert.ok(urls.includes(expected), `manifest includes ${expected}`);
   }
+  assert.equal(urls.includes("/import/worker.js"), false);
   assert.equal(urls.includes("/shim/boot.js"), false);
   assert.equal(urls.includes(`/shim/boot.js?v=${tag}`), false);
   assert.equal(urls.includes("/shim/sw.js"), false);
@@ -959,6 +964,16 @@ test("safety assertions reject Ko-fi, /cdn-cgi/, relative setup.html, placeholde
     /_headers is missing Cloudflare-CDN-Cache-Control: no-store/,
   );
 
+  const noImportWorkerHeaders = makeFixture(t);
+  write(
+    path.join(noImportWorkerHeaders.pages, "_headers"),
+    "# fixture\n/build.json\n/*\n  Permissions-Policy: microphone=(self)\n  Cloudflare-CDN-Cache-Control: no-store\n",
+  );
+  assert.throws(
+    () => buildWeb(optionsFor(noImportWorkerHeaders)),
+    /_headers is missing \/import\/worker\.js/,
+  );
+
   const placeholderHtml = makeFixture(t);
   write(
     path.join(placeholderHtml.web, "extra/index.html"),
@@ -1089,6 +1104,7 @@ test("deploy assets: Pages headers, deploy script and Linux notes", () => {
     "/build.json",
     "/boot.js",
     "/extract-worker.cjs",
+    "/import/worker.js",
     "/manifest.json",
     "/changelog.json",
     "/site.json",

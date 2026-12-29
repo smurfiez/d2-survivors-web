@@ -901,6 +901,16 @@ export async function initShim(options = {}) {
     serviceWorker: target?.navigator?.serviceWorker,
     shellUpdate: target?.__d2sShellUpdate ?? null,
   });
+  try {
+    target.__d2sCheckBuildMatch = () =>
+      updateBridge
+        ? updateBridge.checkWebUpdate({ force: true })
+        : Promise.resolve({ ok: false });
+    target.__d2sNotifyBuildMismatch = (served) =>
+      updateBridge ? updateBridge.notifyMismatch(served) : undefined;
+  } catch {
+    // A frozen target cannot expose the gate; online start falls back to the server check.
+  }
   installers.installAppBridge(target, {
     mirror,
     locale: options.locale ?? defaultLocale(target),

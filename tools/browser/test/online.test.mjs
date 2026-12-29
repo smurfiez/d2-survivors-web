@@ -480,6 +480,7 @@ test("online run start is blocked on a build mismatch and surfaces the reload pr
       },
     }),
     pollMs: 1e9,
+    checkOnStart: false,
   });
   const statuses = [];
   target.d2update.onStatus((status) => statuses.push(status));
@@ -527,6 +528,7 @@ test("online run start passes through when the build matches", async () => {
       },
     }),
     pollMs: 1e9,
+    checkOnStart: false,
   });
   const calls = [];
   const online = createOnline({
@@ -569,6 +571,7 @@ test("a server 426 build mismatch forces a /build.json check and emits reload", 
       },
     }),
     pollMs: 1e9,
+    checkOnStart: false,
   });
   const statuses = [];
   target.d2update.onStatus((status) => statuses.push(status));

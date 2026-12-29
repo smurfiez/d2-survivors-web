@@ -63,7 +63,12 @@ const RELOADED_FOR = 'd2s-reloaded-for';
 let asked = -Infinity;
 
 function reload() {
-  leaveOnPurpose(() => location.reload());
+  // Through the bridge when present: it releases a waiting service worker before
+  // reloading, so the new shell cache is the one the reloaded page gets.
+  leaveOnPurpose(() => {
+    if (bridge) void bridge.restart();
+    else location.reload();
+  });
 }
 
 /** Asks build.json which build the site serves (`soon`: unless it asked moments ago), and acts on the answer. */

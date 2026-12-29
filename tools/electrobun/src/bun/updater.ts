@@ -54,6 +54,7 @@ export function createShellUpdater(opts: ShellUpdaterOptions) {
   const startupDelayMs = opts.startupDelayMs ?? DEFAULT_STARTUP_DELAY_MS;
   const intervalMs = opts.intervalMs ?? DEFAULT_INTERVAL_MS;
   let running = false;
+  let applying = false;
   let lastStatus: ShellUpdateStatus | null = null;
   let startupTimer: ReturnType<typeof setTimeout> | null = null;
   let intervalTimer: ReturnType<typeof setInterval> | null = null;
@@ -82,11 +83,23 @@ export function createShellUpdater(opts: ShellUpdaterOptions) {
   }
 
   async function apply(): Promise<boolean> {
+    if (applying) return false;
     const info = opts.updater.updateInfo() as { updateReady?: boolean } | null | undefined;
-    if (!info?.updateReady) return false;
-    pushStatus({ kind: "installing", at: Date.now() });
-    await opts.updater.applyUpdate();
-    return true;
+    if (!info?.updateReady) {
+      pushStatus({ kind: "error", at: Date.now() });
+      return false;
+    }
+    applying = true;
+    try {
+      pushStatus({ kind: "installing", at: Date.now() });
+      await opts.updater.applyUpdate();
+      return true;
+    } catch {
+      pushStatus({ kind: "error", at: Date.now() });
+      return false;
+    } finally {
+      applying = false;
+    }
   }
 
   async function check({ interactive = false }: { interactive?: boolean } = {}): Promise<void> {
@@ -126,11 +139,13 @@ export function createShellUpdater(opts: ShellUpdaterOptions) {
       try {
         await opts.updater.downloadUpdate();
       } catch (error) {
+        pushStatus({ kind: "error", at: Date.now() });
         await reportError(error, interactive);
         return;
       }
       const updateInfo = opts.updater.updateInfo() as { updateReady?: boolean } | null | undefined;
       if (!updateInfo?.updateReady) {
+        pushStatus({ kind: "error", at: Date.now() });
         await reportError(new Error("The update did not finish downloading."), interactive);
         return;
       }
@@ -155,11 +170,8 @@ export function createShellUpdater(opts: ShellUpdaterOptions) {
         response = 1;
       }
       if (response === 0) {
-        try {
-          await apply();
-        } catch (error) {
-          await reportError(error, true);
-        }
+        const applied = await apply();
+        if (!applied) await reportError(new Error("The update could not be installed."), true);
       }
     } finally {
       running = false;
@@ -174,7 +186,7 @@ export function createShellUpdater(opts: ShellUpdaterOptions) {
       return true;
     }
     if (type === "d2s:update:apply") {
-      void apply().catch(() => {});
+      void apply();
       return true;
     }
     if (type === "d2s:update:state") {

@@ -314,6 +314,43 @@ test("/play/ navigation is network-first and falls back to the cached shell", as
   assert.equal(await responseBody(canonical), "cached shell");
 });
 
+test("uncached navigation routes pass straight through without the 2.5s shell race", async () => {
+  const manifest = {
+    cacheName: "d2s-shell-b-tag",
+    build: "b",
+    lockId: null,
+    urls: ["/play/", "/assets/app.js"],
+  };
+  const caches = createFakeCaches({
+    [manifest.cacheName]: { "/play/": new FakeResponse("cached shell") },
+  });
+  for (const path of ["/setup.html", "/setup", "/setup/", "/shim/sync.html", "/shim/sync"]) {
+    const timers = createFakeTimers();
+    const sw = loadSw({
+      manifest,
+      caches,
+      timers,
+      fetchImpl: async () => new FakeResponse(`network ${path}`),
+    });
+    const res = await sw.dispatchFetch(getRequest(path));
+    assert.equal(timers.timers.length, 0, `${path} does not start the shell timeout`);
+    assert.equal(await responseBody(res), `network ${path}`);
+  }
+
+  // Offline uncached routes surface the real network error instead of a synthetic
+  // 2.5 s timeout, and still never fall back to an unrelated cached page.
+  const offline = loadSw({
+    manifest,
+    caches,
+    fetchImpl: async () => {
+      throw new Error("offline");
+    },
+  });
+  for (const path of ["/setup.html", "/shim/sync.html", "/shim/sync"]) {
+    await assert.rejects(offline.dispatchFetch(getRequest(path)), /offline/);
+  }
+});
+
 test("/play/ falls back to the cached shell when the network hangs past 2.5s", async () => {
   const manifest = {
     cacheName: "d2s-shell-b-tag",
@@ -332,6 +369,7 @@ test("/play/ falls back to the cached shell when the network hangs past 2.5s", a
     fetchImpl: () => new Promise(() => {}),
   });
   const responded = sw.dispatchFetch(getRequest("/play/"));
+  for (let i = 0; i < 10 && timers.timers.length === 0; i++) await Promise.resolve();
   assert.equal(timers.timers.length, 1);
   assert.equal(timers.timers[0].ms, 2500);
   timers.timers[0].fn();
@@ -344,13 +382,19 @@ test("/assets and tagged /shim modules are cache-first", async () => {
     cacheName: "d2s-shell-b-tag",
     build: "b",
     lockId: null,
-    urls: ["/assets/app-abc.js", "/shim/index.js?v=tag", "/boot.js?v=b-tag"],
+    urls: [
+      "/assets/app-abc.js",
+      "/shim/index.js?v=tag",
+      "/boot.js?v=b-tag",
+      "/import/worker.js?b=b",
+    ],
   };
   const caches = createFakeCaches({
     [manifest.cacheName]: {
       "/assets/app-abc.js": new FakeResponse("asset cached"),
       "/shim/index.js?v=tag": new FakeResponse("shim cached"),
       "/boot.js?v=b-tag": new FakeResponse("boot cached"),
+      "/import/worker.js?b=b": new FakeResponse("import worker cached"),
     },
   });
   const sw = loadSw({
@@ -364,6 +408,10 @@ test("/assets and tagged /shim modules are cache-first", async () => {
     "shim cached",
   );
   assert.equal(await responseBody(await sw.dispatchFetch(getRequest("/boot.js?v=b-tag"))), "boot cached");
+  assert.equal(
+    await responseBody(await sw.dispatchFetch(getRequest("/import/worker.js?b=b"))),
+    "import worker cached",
+  );
   assert.equal(sw.calls.fetches.length, 0, "cache hits never touch the network");
 
   // A cache miss falls back to the network with the full query key.

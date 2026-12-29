@@ -445,9 +445,14 @@ test("initShim wires the fork build into online requests", async () => {
       "/v1/me",
     );
     assert.deepEqual(result, { status: 200, body: "{}" });
-    assert.equal(fetchCalls.length, 1);
-    assert.equal(fetchCalls[0].url, "https://api.example/v1/me");
-    assert.equal(fetchCalls[0].init.headers["x-d2s-build"], "20261222.1-fork.1");
+    const backendCalls = fetchCalls.filter((call) => call.url !== "/build.json");
+    assert.equal(backendCalls.length, 1);
+    assert.equal(backendCalls[0].url, "https://api.example/v1/me");
+    assert.equal(backendCalls[0].init.headers["x-d2s-build"], "20261222.1-fork.1");
+    // The bridge's initial /build.json check also ran at install.
+    assert.ok(fetchCalls.some((call) => call.url === "/build.json"));
+    assert.equal(typeof target.__d2sCheckBuildMatch, "function");
+    assert.equal(typeof target.__d2sNotifyBuildMismatch, "function");
   } finally {
     globalThis.fetch = previousFetch;
   }
