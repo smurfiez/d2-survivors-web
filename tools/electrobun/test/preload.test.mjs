@@ -355,6 +355,56 @@ test("picker bridge stays inactive without an Electrobun host bridge", () => {
   assert.equal(page.sandbox.__d2sPickerResolve, undefined);
   assert.equal(page.sandbox.__d2sElectrobunSignIn, undefined);
   assert.equal(page.sandbox.__d2sElectrobunSignInCancel, undefined);
+  assert.equal(page.sandbox.__d2sShellUpdate, undefined);
+  assert.equal(page.sandbox.__d2sShellUpdateStatus, undefined);
+});
+
+test("exposes the shell update bridge through host messages", () => {
+  const page = createPage({ host: true });
+  const bridge = page.sandbox.__d2sShellUpdate;
+  assert.equal(typeof bridge, "object");
+  assert.equal(typeof page.sandbox.__d2sShellUpdateStatus, "function");
+
+  // First listener asks the host to replay the last status.
+  const seen = [];
+  const removeFirst = bridge.onStatus((status) => seen.push(["first", status]));
+  assert.deepEqual(page.takeRequest(), { type: "d2s:update:state" });
+
+  // Replay arrives to every listener; a throwing listener does not stop others.
+  const thrower = bridge.onStatus(() => {
+    throw new Error("listener boom");
+  });
+  bridge.onStatus(() => {
+    throw new Error("listener boom");
+  });
+  // The two throwers also asked for state once until a status is cached.
+  page.takeRequest();
+  page.takeRequest();
+  const downloading = { kind: "downloading", percent: 0, at: 7 };
+  page.sandbox.__d2sShellUpdateStatus(downloading);
+  assert.deepEqual(JSON.parse(JSON.stringify(seen)), [["first", downloading]]);
+
+  // A listener registered after a status arrived gets it immediately.
+  const late = [];
+  bridge.onStatus((status) => late.push(status));
+  assert.deepEqual(JSON.parse(JSON.stringify(late)), [downloading]);
+
+  const ready = { kind: "ready", build: "v2", at: 9 };
+  page.sandbox.__d2sShellUpdateStatus(ready);
+  assert.equal(seen.length, 2);
+  assert.equal(JSON.parse(JSON.stringify(seen[1][1])).kind, "ready");
+  assert.equal(JSON.parse(JSON.stringify(late.at(-1))).build, "v2");
+
+  // Unsubscribe stops further notifications.
+  removeFirst();
+  page.sandbox.__d2sShellUpdateStatus({ kind: "current", at: 10 });
+  assert.equal(seen.length, 2);
+  thrower();
+
+  bridge.check();
+  assert.deepEqual(page.takeRequest(), { type: "d2s:update:check" });
+  bridge.apply();
+  assert.deepEqual(page.takeRequest(), { type: "d2s:update:apply" });
 });
 
 test("exposes the native sign-in bridge and resolves host replies", async () => {

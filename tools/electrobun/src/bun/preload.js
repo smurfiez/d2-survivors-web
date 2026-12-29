@@ -532,4 +532,32 @@
       });
     },
   };
+
+  // --- shell update bridge ------------------------------------------------
+  let lastStatus = null;
+  const listeners = new Set();
+  window.__d2sShellUpdateStatus = (status) => {
+    lastStatus = status;
+    for (const fn of listeners) {
+      try {
+        fn(status);
+      } catch {
+        // A broken listener must not stop the others.
+      }
+    }
+  };
+  window.__d2sShellUpdate = {
+    check() {
+      sendToHost({ type: "d2s:update:check" });
+    },
+    apply() {
+      sendToHost({ type: "d2s:update:apply" });
+    },
+    onStatus(fn) {
+      listeners.add(fn);
+      if (lastStatus) fn(lastStatus);
+      else sendToHost({ type: "d2s:update:state" });
+      return () => listeners.delete(fn);
+    },
+  };
 })();

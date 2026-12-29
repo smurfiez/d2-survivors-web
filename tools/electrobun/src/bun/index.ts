@@ -8,7 +8,8 @@ import {
 } from "../shared/game";
 import { createAuthBridge } from "./auth";
 import { createPickerBridge } from "./picker";
-import { createReplayBridge, hardenProcessArgs } from "./replay-bridge.ts";
+import { createReplayBridge, hardenProcessArgs, isProductionBuild } from "./replay-bridge.ts";
+import { createShellUpdater } from "./updater.ts";
 
 // Production builds refuse --remote-debugging-port and DevTools unless D2S_DEVTOOLS=1.
 process.argv = hardenProcessArgs(process.argv);
@@ -61,11 +62,20 @@ const authBridge = createAuthBridge({
   reply: replyToPage,
   openExternal: (url) => Utils.openExternal(url),
 });
+const shellUpdater = createShellUpdater({
+  updater: Updater,
+  reply: replyToPage,
+  showMessageBox: Utils.showMessageBox,
+  windowTitle: WINDOW_TITLE,
+  isPackaged: isProductionBuild(),
+});
+shellUpdater.start();
 Electrobun.events.on("host-message", (event: unknown) => {
   const detail = (event as { data?: { detail?: unknown } } | undefined)?.data?.detail;
   pickerBridge.handleMessage(detail);
   authBridge.handleMessage(detail);
   replayBridge.handleMessage(detail);
+  shellUpdater.handleMessage(detail);
 });
 
 // The game opens the wiki, Discord and Ko-fi with window.open(..., "_blank").
@@ -78,53 +88,6 @@ Electrobun.events.on("new-window-open", (event: unknown) => {
   const url = parseExternalUrl(detail);
   if (url) Utils.openExternal(url);
 });
-
-let updateCheckRunning = false;
-
-async function checkForUpdates(): Promise<void> {
-  if (updateCheckRunning) return;
-  updateCheckRunning = true;
-  try {
-    const info = await Updater.checkForUpdate();
-    if (info.error) throw new Error(info.error);
-    if (!info.updateAvailable) {
-      await Utils.showMessageBox({
-        type: "info",
-        title: WINDOW_TITLE,
-        message: "You're up to date.",
-        detail: info.version ? `Version ${info.version} is the latest release.` : "",
-        buttons: ["OK"],
-      });
-      return;
-    }
-    const { response } = await Utils.showMessageBox({
-      type: "question",
-      title: WINDOW_TITLE,
-      message: `Version ${info.version} is available.`,
-      detail:
-        "Download the update and restart the game now? Your saves and extracted game files stay on this device.",
-      buttons: ["Update now", "Later"],
-      defaultId: 0,
-      cancelId: 1,
-    });
-    if (response !== 0) return;
-    await Updater.downloadUpdate();
-    if (!Updater.updateInfo().updateReady) {
-      throw new Error("The update did not finish downloading.");
-    }
-    await Updater.applyUpdate();
-  } catch (error) {
-    await Utils.showMessageBox({
-      type: "error",
-      title: WINDOW_TITLE,
-      message: "Update failed",
-      detail: error instanceof Error ? error.message : String(error),
-      buttons: ["OK"],
-    });
-  } finally {
-    updateCheckRunning = false;
-  }
-}
 
 const editMenu: ApplicationMenuItemConfig = {
   label: "Edit",
@@ -203,7 +166,7 @@ if (process.platform !== "linux") {
     } else if (action === "toggle-fullscreen") {
       mainWindow.setFullScreen(!mainWindow.isFullScreen());
     } else if (action === "check-for-updates") {
-      void checkForUpdates();
+      void shellUpdater.check({ interactive: true });
     }
   });
 }
