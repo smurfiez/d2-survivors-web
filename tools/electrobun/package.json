@@ -7,7 +7,7 @@
     "dev": "hutch run dev",
     "start": "hutch run start",
     "build": "hutch run build",
-    "test": "node --test test/"
+    "test": "node --test test/*.test.mjs"
   },
   "devDependencies": {
     "@types/bun": "latest"

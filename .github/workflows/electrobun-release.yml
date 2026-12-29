@@ -27,7 +27,7 @@ jobs:
 
       - name: Run shell tests
         working-directory: tools/electrobun
-        run: node --test test/
+        run: node --test test/*.test.mjs
 
   build:
     needs: check
