@@ -241,6 +241,12 @@ async function handleShellAsset(request, url) {
   const cache = await caches.open(APP_SHELL_MANIFEST.cacheName);
   const cached = await cache.match(shellCacheKey(url));
   if (cached) return cached;
+  if (url.pathname.startsWith("/shim/")) {
+    // Runtime worker/script URLs may carry a stale or absent query; match the
+    // cached tagged copy by pathname.
+    const byPath = await cache.match(url.pathname, { ignoreSearch: true });
+    if (byPath) return byPath;
+  }
   return fetch(request);
 }
 

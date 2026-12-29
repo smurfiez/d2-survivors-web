@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
+// keep bridge-update tests aligned with fire-and-forget SW update triggering
 import { installUpdateBridge } from "../shim/bridge-update.js";
 
 function fakeStorage(initial = {}) {
@@ -70,6 +71,7 @@ test("/build.json mismatch emits reload and asks the service worker to update", 
     served: { build: "build-new", lockId: "lock-new" },
   });
   assert.deepEqual(fetchCalls, [{ url: "/build.json", init: { cache: "no-store" } }]);
+  await delay(0);
   assert.equal(swUpdates.length, 1);
   assert.equal(statuses.length, 1);
   assert.equal(statuses[0].kind, "reload");
@@ -81,6 +83,44 @@ test("/build.json mismatch emits reload and asks the service worker to update", 
   assert.equal(state.check, true);
   assert.equal(state.ready, null);
   assert.deepEqual(state.status, statuses[0]);
+  bridge.dispose();
+});
+
+test("a stalled registration.update does not delay the reload prompt or gate result", async () => {
+  const target = makeTarget();
+  let resolveUpdate;
+  const updatePromise = new Promise((resolve) => {
+    resolveUpdate = resolve;
+  });
+  let updateStarted = false;
+  const bridge = installUpdateBridge(target, {
+    fetch: async () => jsonResponse({ build: "build-new", lockId: "lock-new" }),
+    serviceWorker: {
+      async getRegistration() {
+        return {
+          update() {
+            updateStarted = true;
+            return updatePromise;
+          },
+        };
+      },
+    },
+    pollMs: 1e9,
+    checkOnStart: false,
+  });
+  const statuses = [];
+  target.d2update.onStatus((status) => statuses.push(status));
+  const checked = bridge.checkWebUpdate({ force: true });
+  const outcome = await Promise.race([
+    checked.then((result) => (result.mismatch ? "returned" : "no-mismatch")),
+    delay(50).then(() => "timeout"),
+  ]);
+  assert.equal(outcome, "returned");
+  assert.equal(statuses.length, 1);
+  assert.equal(statuses[0].kind, "reload");
+  await delay(0);
+  assert.equal(updateStarted, true, "the SW update still runs in the background");
+  resolveUpdate();
   bridge.dispose();
 });
 

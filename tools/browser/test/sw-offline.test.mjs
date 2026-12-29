@@ -38,8 +38,16 @@ function createFakeCaches(initial = {}) {
         async put(key, response) {
           entries.set(normalize(key), response);
         },
-        async match(key) {
-          return entries.get(normalize(key));
+        async match(key, options = {}) {
+          const norm = normalize(key);
+          if (entries.has(norm)) return entries.get(norm);
+          if (options.ignoreSearch) {
+            const path = norm.split("?")[0];
+            for (const [stored, response] of entries) {
+              if (stored.split("?")[0] === path) return response;
+            }
+          }
+          return undefined;
         },
       });
     }
@@ -393,6 +401,7 @@ test("/assets and tagged /shim modules are cache-first", async () => {
     [manifest.cacheName]: {
       "/assets/app-abc.js": new FakeResponse("asset cached"),
       "/shim/index.js?v=tag": new FakeResponse("shim cached"),
+      "/shim/asset-pack.worker.js?v=tag": new FakeResponse("worker cached"),
       "/boot.js?v=b-tag": new FakeResponse("boot cached"),
       "/import/worker.js?b=b": new FakeResponse("import worker cached"),
     },
@@ -412,6 +421,15 @@ test("/assets and tagged /shim modules are cache-first", async () => {
     await responseBody(await sw.dispatchFetch(getRequest("/import/worker.js?b=b"))),
     "import worker cached",
   );
+  // Runtime shim URLs with a stale or missing query match the cached tagged copy by pathname.
+  assert.equal(
+    await responseBody(await sw.dispatchFetch(getRequest("/shim/index.js?v=4"))),
+    "shim cached",
+  );
+  assert.equal(
+    await responseBody(await sw.dispatchFetch(getRequest("/shim/asset-pack.worker.js"))),
+    "worker cached",
+  );
   assert.equal(sw.calls.fetches.length, 0, "cache hits never touch the network");
 
   // A cache miss falls back to the network with the full query key.
@@ -422,6 +440,38 @@ test("/assets and tagged /shim modules are cache-first", async () => {
     await (await sw.caches.open(manifest.cacheName)).match("/shim/extra.js?v=tag"),
     undefined,
     "cache misses are not silently stored",
+  );
+});
+
+test("uncached setup scripts and shim workers pass to the network and surface offline errors", async () => {
+  const manifest = {
+    cacheName: "d2s-shell-b-tag",
+    build: "b",
+    lockId: null,
+    urls: ["/play/"],
+  };
+  const caches = createFakeCaches({
+    [manifest.cacheName]: { "/play/": new FakeResponse("cached shell") },
+  });
+  const offline = loadSw({
+    manifest,
+    caches,
+    fetchImpl: async () => {
+      throw new Error("offline");
+    },
+  });
+  for (const path of [
+    "/shim/sync.js?v=4",
+    "/shim/extract/extractor.worker.js?v=3",
+    "/shim/vendor/qrcode.js",
+    "/import/worker.js?b=old",
+  ]) {
+    await assert.rejects(offline.dispatchFetch(getRequest(path)), /offline/, path);
+  }
+  assert.equal(
+    offline.dispatchFetch(getRequest("/setup/setup.js")),
+    null,
+    "uncached /setup/* scripts keep the browser default",
   );
 });
 

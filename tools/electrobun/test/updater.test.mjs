@@ -194,10 +194,14 @@ test("apply failure reports error status and concurrent applies are guarded", as
     isPackaged: false,
   });
   const first = guarded.apply();
-  assert.equal(await guarded.apply(), false, "second apply is ignored while the first runs");
+  const second = guarded.apply();
+  guarded.handleMessage({ type: "d2s:update:apply" });
+  guarded.handleMessage({ type: "d2s:update:apply" });
+  assert.equal(await second, false, "second apply is ignored while the first runs");
   releaseApply();
   assert.equal(await first, true);
-  assert.equal(applyCalls, 1);
+  await flush();
+  assert.equal(applyCalls, 1, "double apply message while applying is ignored");
   guarded.handleMessage({ type: "d2s:update:apply" });
   await flush();
   assert.equal(applyCalls, 2, "handled apply runs again only after the guard cleared");

@@ -269,9 +269,11 @@ const PLACEHOLDER_RE =
   /d2survivors\.example|OPERATOR NAME|OPERATOR COUNTRY|your-name|your-org\/d2-survivors|YOUR-INVITE|tips\.example|social\.example|author\.example|analytics\.example|example\.d2survivors\.desktop/;
 const SHIM_RELATIVE_IMPORT_RE = /^\s*(?:import|export)\b[^;\n]*\bfrom\s*["'](\.[^"']+)["']/gm;
 // Static ES import/export specifiers that resolve inside /shim or boot.js.
+// Anchored to statement starts (line start, after ';', or inline after '>')
+// so comments and string literals that merely mention an import are untouched.
 // The query is replaced so re-runs stay byte-identical.
 const STAMPABLE_SHIM_IMPORT_RE =
-  /\b(import|export)(\s+(?:[^;"'`]*?\bfrom\s+)?)(["'])((?:\.\.?\/|\/shim\/)[^"'?#\s]+?\.(?:js|mjs))(?:\?[^"'#\s]*)?(#[^"'#\s]*)?\3/g;
+  /(^|[>\n;])([ \t]*(?:import|export)\b\s+(?:[^;"'`]*?\bfrom\s+)?)(["'])((?:\.\.?\/|\/shim\/)[^"'?#\s]+?\.(?:js|mjs))(?:\?[^"'#\s]*)?(#[^"'#\s]*)?\3/gm;
 const APP_SHELL_MANIFEST_MARKER = "const APP_SHELL_MANIFEST = null;";
 
 /** Verify replay.lock.json against the pre-bundled worker and the build id. */
@@ -375,24 +377,77 @@ function assertOutputSafety(outputDir) {
   assertShimRelativeImports(outputDir);
 }
 
+const REQUIRED_NO_STORE_PATHS = [
+  "/",
+  "/index.html",
+  "/play",
+  "/play/*",
+  "/setup",
+  "/setup.html",
+  "/setup/*",
+  "/shim/extract/extractor.worker.js",
+  "/sw.js",
+  "/build.json",
+  "/boot.js",
+  "/extract-worker.cjs",
+  "/import/worker.js",
+  "/manifest.json",
+  "/changelog.json",
+  "/site.json",
+  "/claim",
+  "/claim/*",
+];
+
+function parseHeaderBlocks(text) {
+  const blocks = new Map();
+  let current = null;
+  for (const line of text.split("\n")) {
+    if (!line.trim() || line.trim().startsWith("#")) continue;
+    if (!/^\s/.test(line)) {
+      current = line.trim();
+      blocks.set(current, {});
+    } else if (current) {
+      const colon = line.indexOf(":");
+      if (colon !== -1) {
+        blocks.get(current)[line.slice(0, colon).trim().toLowerCase()] = line
+          .slice(colon + 1)
+          .trim();
+      }
+    }
+  }
+  return blocks;
+}
+
 function assertHeaders(headersPath) {
   requireFile(headersPath, "Pages _headers");
   const text = fs.readFileSync(headersPath, "utf8");
-  if (!text.includes("microphone=(self)")) {
+  const blocks = parseHeaderBlocks(text);
+  const syncPolicy = blocks.get("/shim/sync.html")?.["permissions-policy"] ?? "";
+  if (!/microphone=\(self\)/.test(syncPolicy)) {
     throw new Error(
       "build-web: Pages _headers is missing Permissions-Policy microphone=(self) for /shim/sync.html",
     );
   }
-  if (!text.includes("/build.json")) {
-    throw new Error("build-web: Pages _headers is missing /build.json");
-  }
-  if (!text.includes("Cloudflare-CDN-Cache-Control: no-store")) {
-    throw new Error(
-      "build-web: Pages _headers is missing Cloudflare-CDN-Cache-Control: no-store",
-    );
-  }
-  if (!text.includes("/import/worker.js")) {
-    throw new Error("build-web: Pages _headers is missing /import/worker.js");
+  for (const routePath of REQUIRED_NO_STORE_PATHS) {
+    const block = blocks.get(routePath);
+    if (!block) {
+      throw new Error(`build-web: Pages _headers is missing ${routePath}`);
+    }
+    if (block["cache-control"] !== "no-store, no-cache, must-revalidate") {
+      throw new Error(
+        `build-web: Pages _headers entry ${routePath} is missing Cache-Control: no-store, no-cache, must-revalidate`,
+      );
+    }
+    if (block["cdn-cache-control"] !== "no-store") {
+      throw new Error(
+        `build-web: Pages _headers entry ${routePath} is missing CDN-Cache-Control: no-store`,
+      );
+    }
+    if (block["cloudflare-cdn-cache-control"] !== "no-store") {
+      throw new Error(
+        `build-web: Pages _headers entry ${routePath} is missing Cloudflare-CDN-Cache-Control: no-store`,
+      );
+    }
   }
 }
 
@@ -417,8 +472,8 @@ function stampShimImports(outputDir, shimTag) {
     const source = fs.readFileSync(file, "utf8");
     const next = source.replace(
       STAMPABLE_SHIM_IMPORT_RE,
-      (_, keyword, middle, quote, spec, hash = "") =>
-        `${keyword}${middle}${quote}${spec}?v=${shimTag}${hash}${quote}`,
+      (_, prefix, statement, quote, spec, hash = "") =>
+        `${prefix}${statement}${quote}${spec}?v=${shimTag}${hash}${quote}`,
     );
     if (next !== source) fs.writeFileSync(file, next);
   }

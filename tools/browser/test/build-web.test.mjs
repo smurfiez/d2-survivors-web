@@ -219,6 +219,13 @@ function makeFixture(t) {
     path.join(fx.shim, "replay.worker.js"),
     'import { sync } from "./sync.js";\nexport const worker = sync;\n',
   );
+  write(
+    path.join(fx.shim, "comment-probe.js"),
+    '// import { fake } from "./comment-only.js";\n' +
+      '/* export { fake } from "./block-comment.js"; */\n' +
+      "const example = 'import { x } from \"./string.js\"'\n" +
+      "export const commentProbe = () => example;\n",
+  );
 
   write(fx.extractWorker, "module.exports = {};\n");
   write(fx.replayWorker, REPLAY_WORKER_SOURCE);
@@ -226,12 +233,7 @@ function makeFixture(t) {
 
   write(
     path.join(fx.pages, "_headers"),
-    "# fixture\n/build.json\n  Cache-Control: no-store, no-cache, must-revalidate\n" +
-      "  CDN-Cache-Control: no-store\n  Cloudflare-CDN-Cache-Control: no-store\n" +
-      "/import/worker.js\n  Cache-Control: no-store, no-cache, must-revalidate\n" +
-      "  CDN-Cache-Control: no-store\n  Cloudflare-CDN-Cache-Control: no-store\n" +
-      "/setup.html\n  Cross-Origin-Opener-Policy: same-origin\n" +
-      "/shim/sync.html\n  Permissions-Policy: camera=(), microphone=(self), geolocation=(), payment=(), usb=()\n",
+    fs.readFileSync(path.join(REPO_ROOT, "tools/browser/deploy/pages/_headers"), "utf8"),
   );
   write(path.join(fx.pages, "_redirects"), "/ /play/ 302\n");
 
@@ -581,12 +583,7 @@ test("builds a complete Pages tree with all transforms", (t) => {
   // Pages files and deterministic build metadata.
   assert.equal(
     read(fx.output, "_headers"),
-    "# fixture\n/build.json\n  Cache-Control: no-store, no-cache, must-revalidate\n" +
-      "  CDN-Cache-Control: no-store\n  Cloudflare-CDN-Cache-Control: no-store\n" +
-      "/import/worker.js\n  Cache-Control: no-store, no-cache, must-revalidate\n" +
-      "  CDN-Cache-Control: no-store\n  Cloudflare-CDN-Cache-Control: no-store\n" +
-      "/setup.html\n  Cross-Origin-Opener-Policy: same-origin\n" +
-      "/shim/sync.html\n  Permissions-Policy: camera=(), microphone=(self), geolocation=(), payment=(), usb=()\n",
+    fs.readFileSync(path.join(REPO_ROOT, "tools/browser/deploy/pages/_headers"), "utf8"),
   );
   assert.equal(read(fx.output, "_redirects"), "/ /play/ 302\n");
   const rawBuild = read(fx.output, "build.json");
@@ -615,6 +612,14 @@ test("stamps shim imports with the content tag and writes the offline shell mani
   assert.ok(read(fx.output, "shim/replay.worker.js").includes(`from "./sync.js?v=${tag}"`));
   // The pre-bundled replay worker is excluded from stamping.
   assert.equal(read(fx.output, "shim/replay-worker.js"), REPLAY_WORKER_SOURCE);
+  // Comments and string literals that look like imports are left untouched.
+  assert.equal(
+    read(fx.output, "shim/comment-probe.js"),
+    '// import { fake } from "./comment-only.js";\n' +
+      '/* export { fake } from "./block-comment.js"; */\n' +
+      "const example = 'import { x } from \"./string.js\"'\n" +
+      "export const commentProbe = () => example;\n",
+  );
 
   // Both setup entry pages stamp the inline bootstrap import.
   for (const page of ["setup.html", "setup/index.html"]) {
@@ -943,31 +948,54 @@ test("safety assertions reject Ko-fi, /cdn-cgi/, relative setup.html, placeholde
     /relative setup\.html link .* remains in extra\/index\.html/,
   );
 
+  const realHeaders = fs.readFileSync(
+    path.join(DEFAULTS.pagesDir, "_headers"),
+    "utf8",
+  );
+
   const headers = makeFixture(t);
-  write(path.join(headers.pages, "_headers"), "# no microphone policy\n/*\n  Permissions-Policy: microphone=()\n");
+  write(
+    path.join(headers.pages, "_headers"),
+    realHeaders.replaceAll("microphone=(self)", "microphone=()"),
+  );
   assert.throws(() => buildWeb(optionsFor(headers)), /missing Permissions-Policy microphone=\(self\)/);
 
   const noBuildMeta = makeFixture(t);
   write(
     path.join(noBuildMeta.pages, "_headers"),
-    "# fixture\n/*\n  Permissions-Policy: microphone=(self)\n  Cloudflare-CDN-Cache-Control: no-store\n",
+    realHeaders.replace("/build.json\n", "/build-meta.json\n"),
   );
   assert.throws(() => buildWeb(optionsFor(noBuildMeta)), /_headers is missing \/build\.json/);
 
-  const noCloudflareNoStore = makeFixture(t);
+  const noCloudflareOnPlay = makeFixture(t);
+  const missingPlayCloudflare = realHeaders.replace(
+    "/play/*\n  Cache-Control: no-store, no-cache, must-revalidate\n  CDN-Cache-Control: no-store\n  Cloudflare-CDN-Cache-Control: no-store\n",
+    "/play/*\n  Cache-Control: no-store, no-cache, must-revalidate\n  CDN-Cache-Control: no-store\n",
+  );
+  assert.notEqual(missingPlayCloudflare, realHeaders);
+  write(path.join(noCloudflareOnPlay.pages, "_headers"), missingPlayCloudflare);
+  assert.throws(
+    () => buildWeb(optionsFor(noCloudflareOnPlay)),
+    /\/play\/\* is missing Cloudflare-CDN-Cache-Control: no-store/,
+  );
+
+  const missingBuildJsonCache = makeFixture(t);
   write(
-    path.join(noCloudflareNoStore.pages, "_headers"),
-    "# fixture\n/build.json\n/*\n  Permissions-Policy: microphone=(self)\n",
+    path.join(missingBuildJsonCache.pages, "_headers"),
+    realHeaders.replace(
+      "/build.json\n  Cache-Control: no-store, no-cache, must-revalidate\n",
+      "/build.json\n",
+    ),
   );
   assert.throws(
-    () => buildWeb(optionsFor(noCloudflareNoStore)),
-    /_headers is missing Cloudflare-CDN-Cache-Control: no-store/,
+    () => buildWeb(optionsFor(missingBuildJsonCache)),
+    /\/build\.json is missing Cache-Control: no-store, no-cache, must-revalidate/,
   );
 
   const noImportWorkerHeaders = makeFixture(t);
   write(
     path.join(noImportWorkerHeaders.pages, "_headers"),
-    "# fixture\n/build.json\n/*\n  Permissions-Policy: microphone=(self)\n  Cloudflare-CDN-Cache-Control: no-store\n",
+    realHeaders.replace("/import/worker.js\n", "/import/other.js\n"),
   );
   assert.throws(
     () => buildWeb(optionsFor(noImportWorkerHeaders)),

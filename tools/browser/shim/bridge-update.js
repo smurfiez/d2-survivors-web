@@ -8,6 +8,7 @@ const BUILD_FILE = "/build.json";
 const DEFAULT_POLL_MS = 5 * 60_000;
 const DEFAULT_MIN_GAP_MS = 15_000;
 const SKIP_WAITING_TIMEOUT_MS = 1000;
+const SW_UPDATE_TIMEOUT_MS = 10_000;
 
 export function installUpdateBridge(target, options = {}) {
   const currentBuild = String(options.build ?? target?.__d2Build ?? "dev");
@@ -111,14 +112,27 @@ export function installUpdateBridge(target, options = {}) {
     return null;
   }
 
-  async function triggerServiceWorkerUpdate() {
-    const reg = await resolveRegistration(getServiceWorker());
-    if (!reg || typeof reg.update !== "function") return;
-    try {
-      await reg.update();
-    } catch {
-      // Best-effort: the reload prompt still appears.
-    }
+  function triggerServiceWorkerUpdate() {
+    void (async () => {
+      let timer = null;
+      try {
+        const reg = await resolveRegistration(getServiceWorker());
+        if (!reg || typeof reg.update !== "function") return;
+        await Promise.race([
+          Promise.resolve()
+            .then(() => reg.update())
+            .catch(() => {}),
+          new Promise((resolve) => {
+            timer = setTimeout(resolve, SW_UPDATE_TIMEOUT_MS);
+            if (timer && typeof timer.unref === "function") timer.unref();
+          }),
+        ]);
+      } catch {
+        // Best-effort: the reload prompt still appears.
+      } finally {
+        if (timer !== null) clearTimeout(timer);
+      }
+    })();
   }
 
   async function checkWebUpdate({ force = false } = {}) {
@@ -153,8 +167,8 @@ export function installUpdateBridge(target, options = {}) {
       typeof served?.lockId === "string" && served.lockId ? served.lockId : null;
 
     if (servedBuild !== currentBuild || servedLockId !== currentLockId) {
-      await triggerServiceWorkerUpdate();
       emitReload(servedBuild);
+      triggerServiceWorkerUpdate();
       return { ok: true, mismatch: true, served };
     }
     return { ok: true, mismatch: false, served };
