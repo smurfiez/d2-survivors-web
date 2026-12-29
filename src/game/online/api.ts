@@ -4,6 +4,8 @@
 // bearer token kept for the tab); the desktop app's page can't leave
 // app://, so its calls go through the main process (desktop/online.ts), which keeps the bearer token encrypted on disk
 // like the app's other secrets and never hands it to the page.
+import type { Save } from '../meta.ts';
+import { apply, type SaveAction } from '../saveActions.ts';
 import { onlineBuild, onlinePage } from './config.ts';
 import { ONLINE_BASE } from '../../leaderboard/api.ts';
 import type { UnrankedCause } from './unranked.ts';
@@ -231,6 +233,20 @@ async function notifyBuildMismatch(served?: unknown): Promise<void> {
 }
 
 let wsRunState: WsRunState | null = null;
+
+/**
+ * The game's save after a move mid-run (a smith's window): an HTTP save action applies on the server outside the WS
+ * epoch stream, so the mirror `wsRunCall` keeps for the end's claimed summary (and its next patch base) has to follow
+ * the copy the game now holds, or a spend's gold would still read unspent in the summary and an honest run be refused.
+ */
+export function syncWsRunSave(save: unknown): void {
+  if (!wsRunState) return;
+  try {
+    wsRunState.save = structuredClone(save);
+  } catch {
+    wsRunState.save = save;
+  }
+}
 
 function wsClient(): any {
   return (globalThis as unknown as { d2app?: { wsRun?: unknown } }).d2app?.wsRun ?? null;
@@ -534,7 +550,7 @@ async function commitEpochChunk(
   state.epochIdx += 1;
   state.ticks = tickEnd;
   const version = serverVersion(res);
-  if (version !== undefined) state.version = version;
+  if (version !== undefined) state.version = Math.max(state.version, version);
   if (actCompleted && res?.nextActSeed !== undefined) state.nextActSeed = Number(res.nextActSeed);
   return res;
 }
@@ -594,6 +610,7 @@ async function commitBatchTurns(
   state.sources.push(source);
   const actEnd = batch.next === true;
   const runEnd = batch.end !== undefined && batch.end !== null;
+  const hasPatch = Array.isArray(batch.patch?.ops) && batch.patch.ops.length > 0;
   let actCompletedSent = false;
   while (state.pendingTurns.length >= EPOCH_TICKS) {
     const chunk = state.pendingTurns.splice(0, EPOCH_TICKS);
@@ -624,6 +641,11 @@ async function commitBatchTurns(
     const chunk = state.pendingTurns.splice(0);
     const segments = consumeSources(state, chunk);
     await commitEpochChunk(ws, state, chunk, state.pendingAct, false, false, segments, fire);
+  } else if (hasPatch) {
+    // Zero-turn batch with save patch ops (e.g. picking up/dropping an item while paused): flush a zero-span epoch
+    // immediately so the server holds the updated inventory before any subsequent save action runs.
+    const segments = consumeSources(state, []);
+    await commitEpochChunk(ws, state, [], act, false, false, segments, fire);
   }
 }
 
@@ -664,6 +686,47 @@ function emptyAnswer(status: number | null, body: unknown): Answer {
 function wsFailure(err: unknown, fallback = 'refused'): Answer<any> {
   const code = wsErrorCode(err, fallback);
   return emptyAnswer(WS_TRANSPORT_ERRORS.has(code) ? null : 400, { error: code });
+}
+
+function noteWsRunActions(path: string, sentBody: unknown, answer: Answer): void {
+  const match = /^\/v1\/save\/(softcore|hardcore)\/actions$/.exec(path);
+  if (!match) return;
+  const mode = match[1] as 'softcore' | 'hardcore';
+  if (!wsRunState || wsRunState.mode !== mode) return;
+  const body = answer.body as Record<string, unknown> | undefined;
+  if (answer.status !== 200 || typeof body?.version !== 'number' || !Number.isFinite(body.version)) return;
+  wsRunState.version = Math.max(wsRunState.version, body.version);
+  if (body.save && typeof body.save === 'object') {
+    try {
+      wsRunState.save = structuredClone(body.save);
+    } catch {
+      wsRunState.save = body.save;
+    }
+    return;
+  }
+  const sent = typeof sentBody === 'string' ? parse(sentBody) : (sentBody as Record<string, unknown> | null | undefined);
+  const actions = sent && Array.isArray(sent.actions) ? sent.actions : null;
+  const applied = Array.isArray(body.applied) ? body.applied : null;
+  if (applied && applied.length > 0 && actions) {
+    try {
+      let current = wsRunState.save as Save;
+      for (let i = 0; i < applied.length && i < actions.length; i++) {
+        const at = applied[i] as { seed?: unknown; stamp?: unknown } | undefined;
+        const action = actions[i] as Record<string, unknown> | undefined;
+        if (!at || typeof at.seed !== 'number' || !action || typeof action !== 'object') continue;
+        const step = {
+          ...action,
+          seed: at.seed,
+          ...(typeof at.stamp === 'number' && { stamp: at.stamp }),
+        } as SaveAction;
+        const res = apply(current, step);
+        if (res.ok) current = res.save;
+      }
+      wsRunState.save = current;
+    } catch {
+      // Best-effort mirror update; syncWsRunSave or next batch also updates wsRunState.save.
+    }
+  }
 }
 
 async function wsRunCall(method: Method, path: string, body: unknown, build: string, keepalive = false): Promise<Answer<any> | null> {
@@ -912,6 +975,7 @@ export function webTransport(base: string, build = onlineBuild(), page = globalT
           // SIGN OUT drops the tab's token whatever the server answers (HOR-8677), as the desktop app does.
           if (path === '/v1/auth/sign-out' || (response.status === 401 && !path.startsWith('/v1/auth/email/') && path !== '/v1/auth/handoff') || (response.ok && path === '/v1/me' && method === 'DELETE')) token.set(null);
         }
+        if (method === 'POST') noteWsRunActions(path, sent, answer);
         return answer;
       } catch {
         if (bearer && path === '/v1/auth/sign-out') token.set(null);
@@ -934,7 +998,9 @@ export function desktopTransport(base: string, build = onlineBuild()): Transport
       if (wsAnswer) return wsAnswer;
       try {
         const answer = await online(base, build, method, path, body === undefined ? undefined : JSON.stringify(body));
-        return { status: answer.status, body: parse(answer.body) };
+        const parsed = { status: answer.status, body: parse(answer.body) };
+        if (method === 'POST') noteWsRunActions(path, body, parsed);
+        return parsed;
       } catch {
         return { status: null, body: {} };
       }

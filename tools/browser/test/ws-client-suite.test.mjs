@@ -384,3 +384,95 @@ test("detectClientTamper is silent when clean and detects patched globals, __D2Z
     { patched: ["performance.now"] },
   );
 });
+
+test("run bridge flushes zero-turn batches with non-empty patch.ops without ending pause, keeps idle batches as no-ops, and preserves noteSaveVersion", async () => {
+  const { createRunBridge } = await import("../shim/ws-run-adapter.js");
+  const calls = [];
+  const wsRun = {
+    async startRun(ask) {
+      calls.push(["start", ask]);
+      return { type: "run_start_ack", runId: "r-zero-patch", save: { version: 26, gold: 10, heroes: {}, inventoryByClass: {} }, saveVersion: 26, seed0: 7, pauseBudgetMs: 600000 };
+    },
+    async requestOfferSeed() { return { seed: 99 }; },
+    async commitEpoch(m) {
+      calls.push(["epoch", m]);
+      return { type: "epoch_seed", nextSeed: 1 };
+    },
+    async pauseStart(reason) { calls.push(["pauseStart", reason]); return { paused: true }; },
+    async pauseEnd() { calls.push(["pauseEnd"]); return { paused: false }; },
+    async finishRun(end, summary, opts) { calls.push(["finish", end, summary, opts]); return { type: "run_queued", saveVersion: 28 }; },
+    async sendNow() { return false; },
+  };
+  let onVisibilityChange = null;
+  const fakeDoc = {
+    hidden: false,
+    addEventListener(type, fn) { if (type === "visibilitychange") onVisibilityChange = fn; },
+  };
+  const prevDoc = globalThis.document;
+  globalThis.document = fakeDoc;
+  try {
+    const bridge = createRunBridge({ getWsRun: () => wsRun });
+    const start = await bridge.call({
+      wsRun,
+      method: "POST",
+      path: "/v1/run/softcore/start",
+      build: "b",
+      body: JSON.stringify({ cls: "amazon", kind: "run", difficulty: "normal", tier: 0, data: "d", version: 26, hash: "h", key: "k" }),
+    });
+    assert.equal(start.status, 200);
+
+    // Pause the run via visibilitychange.
+    fakeDoc.hidden = true;
+    onVisibilityChange();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(calls.filter((c) => c[0] === "pauseStart").length, 1);
+
+    // Zero-turn idle batch (empty ops) emits no epoch_commit and does not call pauseEnd.
+    const idle = await bridge.call({
+      wsRun,
+      method: "POST",
+      path: "/v1/run/softcore/batch",
+      build: "b",
+      body: JSON.stringify({ run: "r-zero-patch", n: 1, prev: "", ticks: 0, count: 0, act: 1, turns: "", patch: { base: "h", ops: [] }, hash: "h", builtOn: 26, sum: 1, log: null, events: [] }),
+    });
+    assert.equal(idle.status, 200);
+    assert.equal(idle.body.version, 26);
+    assert.equal(calls.filter((c) => c[0] === "epoch").length, 0);
+    assert.equal(calls.filter((c) => c[0] === "pauseEnd").length, 0);
+
+    // Zero-turn batch with non-empty patch.ops emits a zero-span epoch_commit without calling pauseEnd.
+    const patchOps = [{ path: ["inventoryByClass", "amazon"], value: [{ id: "loot1", base: "sword" }] }];
+    const withPatch = await bridge.call({
+      wsRun,
+      method: "POST",
+      path: "/v1/run/softcore/batch",
+      build: "b",
+      body: JSON.stringify({ run: "r-zero-patch", n: 2, prev: "", ticks: 0, count: 0, act: 1, turns: "", patch: { base: "h", ops: patchOps }, hash: "h1", builtOn: 26, sum: 1, log: null, events: [] }),
+    });
+    assert.equal(withPatch.status, 200);
+    assert.equal(calls.filter((c) => c[0] === "pauseEnd").length, 0);
+    const epochs = calls.filter((c) => c[0] === "epoch").map((c) => c[1]);
+    assert.equal(epochs.length, 1);
+    assert.equal(epochs[0].tickStart, 0);
+    assert.equal(epochs[0].tickEnd, 0);
+    assert.equal(epochs[0].turnsB64, "");
+    assert.deepEqual(epochs[0].checkpoints[0].segments.at(-1).patch.ops, patchOps);
+
+    // Advance bridge version via noteSaveVersion (as after POST /v1/save/:mode/actions) and ensure idle batches keep it.
+    bridge.noteSaveVersion("softcore", 27);
+    bridge.noteSaveVersion("hardcore", 99); // wrong mode ignored
+    bridge.noteSaveVersion("softcore", 25); // lower version never regresses
+    const afterAction = await bridge.call({
+      wsRun,
+      method: "POST",
+      path: "/v1/run/softcore/batch",
+      build: "b",
+      body: JSON.stringify({ run: "r-zero-patch", n: 3, prev: "", ticks: 0, count: 0, act: 1, turns: "", patch: { base: "h1", ops: [] }, hash: "h1", builtOn: 27, sum: 1, log: null, events: [] }),
+    });
+    assert.equal(afterAction.status, 200);
+    assert.equal(afterAction.body.version, 27);
+  } finally {
+    if (prevDoc === undefined) delete globalThis.document;
+    else globalThis.document = prevDoc;
+  }
+});

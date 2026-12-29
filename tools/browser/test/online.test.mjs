@@ -672,3 +672,52 @@ test("signin page clears the sign-in fragment from history right after parsing",
   assert.ok(clearIdx > parseIdx);
   assert.match(html, /typeof history !== "undefined"/);
 });
+
+test("createOnline advances the run bridge version when POST /v1/save/:mode/actions returns a bumped version", async () => {
+  const wsRun = {
+    async startRun() {
+      return { type: "run_start_ack", runId: "r-act-ver", save: { version: 26, gold: 10 }, saveVersion: 26, seed0: 7, pauseBudgetMs: 600000 };
+    },
+    async requestOfferSeed() { return { seed: 99 }; },
+    async commitEpoch() { return { type: "epoch_seed", nextSeed: 1 }; },
+    async pauseStart() { return { paused: true }; },
+    async pauseEnd() { return { paused: false }; },
+    async finishRun() { return { type: "run_queued", saveVersion: 28 }; },
+  };
+  const online = createOnline({
+    mirror: createMirror(fakeBackend()),
+    wsRun,
+    fetch: async () => ({
+      status: 200,
+      ok: true,
+      text: async () => JSON.stringify({ version: 27, applied: [{ seed: 1, stamp: 2 }], hash: "h27" }),
+    }),
+  });
+  const start = await online.request(
+    "https://d2s.example",
+    "20261222.1-fork.1",
+    "POST",
+    "/v1/run/softcore/start",
+    { cls: "amazon", kind: "run", difficulty: "normal", tier: 0, data: "d", version: 26, hash: "h26", key: "k" },
+  );
+  assert.equal(start.status, 200);
+
+  const act = await online.request(
+    "https://d2s.example",
+    "20261222.1-fork.1",
+    "POST",
+    "/v1/save/softcore/actions",
+    { base: 26, run: "r-act-ver", actions: [{ kind: "sell", cls: "amazon", item: "old" }] },
+  );
+  assert.equal(act.status, 200);
+
+  const idleBatch = await online.request(
+    "https://d2s.example",
+    "20261222.1-fork.1",
+    "POST",
+    "/v1/run/softcore/batch",
+    { run: "r-act-ver", n: 1, prev: "", ticks: 0, count: 0, act: 1, turns: "", patch: { base: "h26", ops: [] }, hash: "h27", builtOn: 27, sum: 1, log: null, events: [] },
+  );
+  assert.equal(idleBatch.status, 200);
+  assert.equal(JSON.parse(idleBatch.body).version, 27);
+});

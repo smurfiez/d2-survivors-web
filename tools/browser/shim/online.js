@@ -380,6 +380,20 @@ export function createOnline(deps = {}) {
     ) {
       clearSession(mirror);
     }
+    const actionsMatch =
+      method === "POST" && typeof path === "string"
+        ? /^\/v1\/save\/(softcore|hardcore)\/actions$/.exec(path)
+        : null;
+    if (actionsMatch && text) {
+      try {
+        const parsed = JSON.parse(text);
+        if (parsed && parsed.version !== null && parsed.version !== "" && Number.isFinite(Number(parsed.version))) {
+          runBridge.noteSaveVersion(actionsMatch[1], Number(parsed.version));
+        }
+      } catch {
+        // Not JSON; ignore.
+      }
+    }
     if (
       typeof path === "string" &&
       path.startsWith("/v1/") &&

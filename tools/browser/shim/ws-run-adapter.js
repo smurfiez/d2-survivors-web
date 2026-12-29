@@ -246,7 +246,7 @@ export function createRunBridge(deps = {}) {
       ...(actCompleted ? { actCompleted: true } : {}), ...(final ? { final: true } : {}),
     });
     s.epochIdx += 1; s.ticks = tickEnd;
-    if (res && Number.isFinite(Number(res.saveVersion))) s.version = Number(res.saveVersion);
+    if (res && Number.isFinite(Number(res.saveVersion))) s.version = Math.max(s.version, Number(res.saveVersion));
     if (actCompleted && res?.nextActSeed !== undefined) s.nextActSeed = Number(res.nextActSeed);
     return res;
   }
@@ -291,6 +291,7 @@ export function createRunBridge(deps = {}) {
     s.sources.push(source);
     const actEnd = batch.next === true;
     const runEnd = batch.end !== undefined && batch.end !== null;
+    const hasPatch = Array.isArray(batch.patch?.ops) && batch.patch.ops.length > 0;
     let actCompletedSent = false;
     while (s.pendingTurns.length >= EPOCH_TICKS) {
       const chunk = s.pendingTurns.splice(0, EPOCH_TICKS);
@@ -318,6 +319,9 @@ export function createRunBridge(deps = {}) {
       const chunk = s.pendingTurns.splice(0);
       const segments = consumeSources(s, chunk);
       await commitEpochChunk(ws, s, chunk, s.pendingAct, false, false, segments);
+    } else if (hasPatch) {
+      const segments = consumeSources(s, []);
+      await commitEpochChunk(ws, s, [], act, false, false, segments);
     }
   }
 
@@ -452,5 +456,12 @@ export function createRunBridge(deps = {}) {
     }
   }
 
-  return { call };
+  function noteSaveVersion(mode, version) {
+    const num = Number(version);
+    if (state && state.mode === mode && Number.isFinite(num)) {
+      state.version = Math.max(state.version, num);
+    }
+  }
+
+  return { call, noteSaveVersion };
 }

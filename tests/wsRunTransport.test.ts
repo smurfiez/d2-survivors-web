@@ -1,7 +1,14 @@
 import { afterEach, describe, expect, test } from 'vitest';
 import { createHash } from 'node:crypto';
-import { requestWsOfferSeed, webTransport } from '../src/game/online/api.ts';
-import { encodeTurns } from '../src/game/online/run.ts';
+import { OnlineClient, desktopTransport, requestWsOfferSeed, webTransport } from '../src/game/online/api.ts';
+import { OnlineRun, encodeTurns } from '../src/game/online/run.ts';
+import { OnlineSync } from '../src/game/online/sync.ts';
+import { freshSave, type Save } from '../src/game/meta.ts';
+import { HERO } from '../src/game/paperDoll.ts';
+import { INVENTORY, stow } from '../src/game/itemGrid.ts';
+import type { Item } from '../src/game/items.ts';
+import { stableJson, textHash } from '../online/src/saveHash.ts';
+import { applyPatch } from '../src/game/online/runPatch.ts';
 import { readTurns, type LoggedTurn } from '../src/game/inputLog.ts';
 
 const turns = (n: number, offset = 0): LoggedTurn[] =>
@@ -483,5 +490,242 @@ describe('wsRun transport epoch alignment and claimed summary', () => {
     expect(res.status).toBe(426);
     expect(res.body).toMatchObject({ error: 'build_old' });
     expect(notified).toBe(1);
+  });
+
+  test('mid-run equip/sell while paused flushes zero-span patch without pauseEnd, advances version monotonically, and preserves inventory', async () => {
+    const startSave = freshSave(false, 0);
+    const oldGloves: Item = {
+      id: 'glovesold0000001',
+      base: 'Leather Gloves',
+      type: 'gloves',
+      rarity: 'normal',
+      name: 'Leather Gloves',
+      level: 1,
+      mods: [],
+    };
+    const lootGloves: Item = {
+      id: 'glovesloot000002',
+      base: 'Heavy Gloves',
+      type: 'gloves',
+      rarity: 'magic',
+      name: 'Heavy Gloves',
+      level: 3,
+      mods: [],
+    };
+    startSave.equippedByClass.amazon = { gloves: structuredClone(oldGloves) };
+    startSave.inventoryByClass.amazon = [
+      { ...structuredClone(oldGloves), id: 'glovesbag0000003', at: { x: 0, y: 0 } },
+    ];
+    let serverVersion = 26;
+    let serverInRunSave: Save = structuredClone(startSave);
+
+    const epochs: any[] = [];
+    const pauseStarts: any[] = [];
+    const pauseEnds: any[] = [];
+    const finishes: any[] = [];
+    const actionRequests: any[] = [];
+    const ws = {
+      async startRun() {
+        return {
+          type: 'run_start_ack',
+          runId: 'r-mid-equip',
+          save: structuredClone(startSave),
+          saveVersion: serverVersion,
+          saveRev: 0,
+          seed0: 7,
+          epochTicks: 300,
+          pauseBudgetMs: 600_000,
+        };
+      },
+      async requestOfferSeed(msg: any) {
+        return { type: 'offer_seed', runId: msg.runId, seq: msg.seq, seed: 100 + msg.seq };
+      },
+      async commitEpoch(msg: any) {
+        epochs.push(msg);
+        for (const cp of msg.checkpoints ?? []) {
+          for (const seg of cp.segments ?? []) {
+            if (Array.isArray(seg.patch?.ops) && seg.patch.ops.length > 0) {
+              const patched = applyPatch(serverInRunSave, seg.patch.ops);
+              if (patched.ok) serverInRunSave = patched.save as Save;
+            }
+          }
+        }
+        return { type: 'epoch_seed', runId: msg.runId, epochIdx: msg.epochIdx, nextSeed: 50 + msg.epochIdx, saveVersion: serverVersion };
+      },
+      async pauseStart(reason: string, runId: string) {
+        pauseStarts.push({ reason, runId });
+        return { paused: true };
+      },
+      async pauseEnd(runId: string) {
+        pauseEnds.push({ runId });
+        return { paused: false };
+      },
+      async finishRun(endReason: string, summary: any, opts: any) {
+        finishes.push({ endReason, summary, opts });
+        return { type: 'run_queued', runId: opts.runId, saveVersion: serverVersion + 1, saveRev: 1 };
+      },
+    };
+    (globalThis as any).d2app = { wsRun: ws };
+
+    const prevFetch = globalThis.fetch;
+    globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+      const parsed = JSON.parse(String(init?.body ?? '{}'));
+      actionRequests.push(parsed);
+      expect(parsed.base).toBe(serverVersion);
+      expect(parsed.run).toBe('r-mid-equip');
+      // Verify the server already received the zero-span patch with looted gloves before /actions runs!
+      expect(serverInRunSave.inventoryByClass.amazon!.some((i) => i.id === lootGloves.id)).toBe(true);
+      const applied = parsed.actions.map((_: unknown, idx: number) => ({ seed: 0, stamp: 1000 + idx }));
+      serverVersion += 1;
+      const hash = await textHash(stableJson(serverInRunSave));
+      return {
+        status: 200,
+        ok: true,
+        text: async () => JSON.stringify({ version: serverVersion, applied, hash }),
+      } as Response;
+    }) as typeof fetch;
+
+    try {
+      const transport = webTransport('https://d2s.smurfiez.com', 'dev', 'd2s.smurfiez.com');
+      const client = new OnlineClient(transport);
+      const saveCopy: Save = structuredClone(startSave);
+      const sync = new OnlineSync(client, 'softcore', saveCopy, 26, {
+        reset: () => {},
+        changed: () => {},
+        trouble: () => {},
+      });
+      const ticket = await OnlineRun.ticket(client, sync, {
+        cls: 'amazon',
+        kind: 'run',
+        difficulty: 'normal',
+        tier: 0,
+        data: 'd',
+      });
+      expect('run' in ticket).toBe(true);
+      if (!('run' in ticket)) return;
+
+      const ended: unknown[] = [];
+      const run = new OnlineRun(ticket, client, sync, {
+        ended: (e) => ended.push(e),
+        trouble: () => {},
+      });
+      // Pause the run (simulating opening inventory/shop mid-run).
+      run.stop('pause');
+      await new Promise((r) => setTimeout(r, 0));
+      // Queue pauseStart manually via private chain or begin-style stop: trigger pauseStart via run.begin() + flush.
+      run.begin();
+      await new Promise((r) => setTimeout(r, 20));
+      const pauseEndsBefore = pauseEnds.length;
+      expect(pauseStarts.length).toBeGreaterThanOrEqual(1);
+
+      // Loot an item during the run while paused.
+      stow(saveCopy.inventoryByClass.amazon!, [structuredClone(lootGloves)], INVENTORY);
+
+      // Equip the newly looted item via OnlineSync.
+      const equipRes = sync.act({ kind: 'equip', cls: 'amazon', owner: HERO, item: lootGloves.id, stash: false });
+      expect(equipRes.ok).toBe(true);
+      await sync.flush();
+
+      // Zero-span patch epoch_commit flushed BEFORE /actions without calling pauseEnd!
+      expect(pauseEnds.length).toBe(pauseEndsBefore);
+      expect(actionRequests).toHaveLength(1);
+      expect(epochs.some((e) => e.tickStart === 0 && e.tickEnd === 0 && e.checkpoints[0].segments.at(-1).patch.ops.length > 0)).toBe(true);
+      expect(sync.version).toBe(27);
+      expect(sync.held).toBe(27);
+      expect(saveCopy.equippedByClass.amazon!.gloves?.id).toBe(lootGloves.id);
+
+      // Subsequent idle batch must preserve version 27 (not roll back to 26) and keep pause intact.
+      await run.send();
+      expect(sync.version).toBe(27);
+      expect(sync.held).toBe(27);
+      expect(pauseEnds.length).toBe(pauseEndsBefore);
+
+      // Sell the unequipped old gloves via OnlineSync while still paused.
+      const sellRes = sync.act({ kind: 'sell', cls: 'amazon', item: oldGloves.id });
+      expect(sellRes.ok).toBe(true);
+      await sync.flush();
+      expect(actionRequests).toHaveLength(2);
+      expect(actionRequests[1].base).toBe(27);
+      expect(sync.version).toBe(28);
+      expect(saveCopy.equippedByClass.amazon!.gloves?.id).toBe(lootGloves.id);
+      expect(saveCopy.inventoryByClass.amazon!.some((i) => i.id === oldGloves.id)).toBe(false);
+
+      // Finish run and verify claimedSummary reflects the equipped looted gloves and updated gold.
+      await run.finish('quit');
+      expect(ended).toHaveLength(1);
+      expect(finishes).toHaveLength(1);
+      expect(finishes[0].summary.items.some((it: any) => it.id === lootGloves.id)).toBe(true);
+      expect(finishes[0].summary.gold).toBeGreaterThan(0);
+    } finally {
+      globalThis.fetch = prevFetch;
+    }
+  });
+
+  test('desktopTransport updates wsRunState version and save on POST /v1/save/:mode/actions', async () => {
+    const startSave = freshSave(false, 0);
+    const bagItem: Item = {
+      id: 'itemdesktop00001',
+      base: 'Short Sword',
+      type: 'weapon',
+      rarity: 'normal',
+      name: 'Short Sword',
+      level: 3,
+      mods: [],
+      at: { x: 0, y: 0 },
+    };
+    startSave.inventoryByClass.amazon = [structuredClone(bagItem)];
+    const finishes: any[] = [];
+    const ws = {
+      async startRun() {
+        return {
+          type: 'run_start_ack',
+          runId: 'r-desktop',
+          save: structuredClone(startSave),
+          saveVersion: 10,
+          seed0: 7,
+          pauseBudgetMs: 600_000,
+        };
+      },
+      async requestOfferSeed(msg: any) { return { type: 'offer_seed', runId: msg.runId, seq: msg.seq, seed: 100 }; },
+      async commitEpoch(msg: any) { return { type: 'epoch_seed', runId: msg.runId, epochIdx: msg.epochIdx, nextSeed: 50 }; },
+      async finishRun(endReason: string, summary: any, opts: any) {
+        finishes.push({ endReason, summary, opts });
+        return { type: 'run_queued', runId: opts.runId, saveVersion: 12 };
+      },
+    };
+    (globalThis as any).d2app = {
+      wsRun: ws,
+      async online(_base: string, _build: string, method: string, path: string) {
+        expect(method).toBe('POST');
+        expect(path).toBe('/v1/save/softcore/actions');
+        return {
+          status: 200,
+          body: JSON.stringify({ version: 11, applied: [{ seed: 0, stamp: 1234 }], hash: 'h11' }),
+        };
+      },
+    };
+    const transport = desktopTransport('https://d2s.smurfiez.com', 'dev');
+    expect(transport).not.toBeNull();
+    const start = await transport!.call('POST', '/v1/run/softcore/start', { cls: 'amazon', kind: 'run', difficulty: 'normal', tier: 0, data: 'd' });
+    expect(start.status).toBe(200);
+
+    const act = await transport!.call('POST', '/v1/save/softcore/actions', {
+      base: 10,
+      run: 'r-desktop',
+      actions: [{ kind: 'sell', cls: 'amazon', item: bagItem.id }],
+    });
+    expect(act.status).toBe(200);
+
+    // Idle batch must report bumped version 11.
+    const idle = await transport!.call('POST', '/v1/run/softcore/batch', {
+      run: 'r-desktop', n: 1, prev: '', ticks: 0, count: 0, act: 1, turns: '', patch: { base: 'h10', ops: [] }, hash: 'h11', builtOn: 11, sum: 1, log: null, events: [],
+    });
+    expect(idle.status).toBe(200);
+    expect(idle.body.version).toBe(11);
+
+    // Finish run: wsRunState.save has the sell applied via noteWsRunActions, so gold delta > 0.
+    const end = await transport!.call('POST', '/v1/run/softcore/end', { run: 'r-desktop' });
+    expect(end.status).toBe(200);
+    expect(finishes[0].summary.gold).toBeGreaterThan(0);
   });
 });

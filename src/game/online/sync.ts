@@ -28,7 +28,7 @@ import { SAVE_VERSION, type Save } from '../meta.ts';
 import { apply, commit, type ActionBody, type ActionEnv, type ActionResult } from '../saveActions.ts';
 import { redraftsAfter, type OpenRedrafts } from '../redraftSteps.ts';
 import { readAction } from './actionCheck.ts';
-import type { ActAnswer, OnlineClient, OnlineNotice, ShutLine } from './api.ts';
+import { syncWsRunSave, type ActAnswer, type OnlineClient, type OnlineNotice, type ShutLine } from './api.ts';
 import { readNotice } from './notice.ts';
 import { noteSaveReloaded } from './pageSession.ts';
 
@@ -281,6 +281,7 @@ export class OnlineSync {
     if (ready && ready.key === key) {
       this.ready = null;
       const result = this.took(commit(this.save, { ...read, seed: ready.seed, stamp: ready.stamp }, this.withRedraft(env)), read);
+      if (result.ok) syncWsRunSave(this.save);
       this.check(ready.hash);
       return result;
     }
@@ -509,6 +510,8 @@ export class OnlineSync {
     this.version = this.held = body.version;
     this.hooks.taken?.();
     this.run?.applied(waiting ? [...moves, waiting.body] : moves, body.applied);
+    // The server has applied the moves on the save the WS run mirror's next patch and finish summary start from.
+    if (!waiting) syncWsRunSave(this.save);
     if (!waiting) return this.check(body.hash);
     this.waiting = this.waitingBase = null;
     const { seed, stamp } = body.applied[body.applied.length - 1];
@@ -523,6 +526,7 @@ export class OnlineSync {
       if (this.ready) {
         this.ready = null;
         this.took(commit(this.save, { ...waiting.body, seed, stamp }, this.withRedraft(waiting.env)), waiting.body);
+        syncWsRunSave(this.save);
         this.hooks.changed();
         this.check(body.hash);
       }
@@ -630,6 +634,7 @@ export class OnlineSync {
       this.waiting ??= waiting;
     }
     this.run?.replaced(save, version);
+    syncWsRunSave(this.save);
     this.hooks.reset(why);
   }
 

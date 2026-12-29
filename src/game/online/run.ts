@@ -950,9 +950,10 @@ export class OnlineRun {
     // checksum was some frames later than the turns, and an honest run's replay parted from it.
     await Promise.resolve();
     if (this.pauseResume) await this.pauseResume;
-    if (this.serverPaused) await this.releasePause();
     // An end goes with the turns up to the world its checksum was taken from (takeEnd), however late it's sent.
     const count = this.ending?.tick !== undefined ? Math.max(0, Math.min(this.turns.length, this.ending.tick - this.ticks)) : this.turns.length;
+    const advancesRun = count > 0 || !!extra.end || !!this.ending || this.leaving || !!extra.next;
+    if (this.serverPaused && advancesRun) await this.releasePause();
     const sent = this.turns.slice(0, count);
     const events = this.events.slice();
     const log = this.log;
@@ -1088,7 +1089,7 @@ export class OnlineRun {
         ...(this.log.header !== log.header && { header: this.log.header }),
         ...(this.log.tail !== log.tail && { tail: this.log.tail }),
       };
-      this.sync.version = this.sync.held = a.version;
+      this.sync.version = this.sync.held = Math.max(this.sync.version, a.version);
       if (a.next) {
         this.nextSeed = a.next;
         this.act = a.next.n;
