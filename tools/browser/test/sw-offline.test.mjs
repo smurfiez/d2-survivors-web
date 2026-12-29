@@ -1,0 +1,440 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import vm from "node:vm";
+import { fakeDirHandle } from "./helpers/fake-opfs.mjs";
+
+const ORIGIN = "https://play.example";
+const SW_SOURCE = fs.readFileSync(new URL("../shim/sw.js", import.meta.url), "utf8");
+const enc = new TextEncoder();
+
+class FakeResponse {
+  constructor(body = "", init = {}) {
+    this.body = body;
+    this.status = init.status ?? 200;
+    this.ok = this.status >= 200 && this.status < 300;
+    this.headers = new Map(Object.entries(init.headers ?? {}));
+  }
+  async text() {
+    if (typeof this.body === "string") return this.body;
+    if (this.body && typeof this.body.text === "function") return this.body.text();
+    return String(this.body);
+  }
+}
+
+function createFakeCaches(initial = {}) {
+  const store = new Map();
+  const handles = new Map();
+  const normalize = (key) => {
+    const raw = typeof key === "string" ? key : key.url;
+    const url = new URL(raw, ORIGIN);
+    return url.pathname + url.search;
+  };
+  const handleFor = (name) => {
+    if (!handles.has(name)) {
+      if (!store.has(name)) store.set(name, new Map());
+      const entries = store.get(name);
+      handles.set(name, {
+        async put(key, response) {
+          entries.set(normalize(key), response);
+        },
+        async match(key) {
+          return entries.get(normalize(key));
+        },
+      });
+    }
+    return handles.get(name);
+  };
+  for (const [name, entries] of Object.entries(initial)) {
+    const map = new Map();
+    for (const [key, value] of Object.entries(entries)) map.set(normalize(key), value);
+    store.set(name, map);
+  }
+  return {
+    store,
+    async open(name) {
+      return handleFor(name);
+    },
+    async keys() {
+      return [...store.keys()];
+    },
+    async delete(name) {
+      handles.delete(name);
+      return store.delete(name);
+    },
+    async match(key) {
+      const norm = normalize(key);
+      for (const entries of store.values()) {
+        if (entries.has(norm)) return entries.get(norm);
+      }
+      return undefined;
+    },
+  };
+}
+
+function createFakeTimers() {
+  const timers = [];
+  let nextId = 1;
+  return {
+    timers,
+    setTimeout(fn, ms) {
+      const id = nextId++;
+      timers.push({ id, fn, ms, cleared: false });
+      return id;
+    },
+    clearTimeout(id) {
+      const timer = timers.find((entry) => entry.id === id);
+      if (timer) timer.cleared = true;
+    },
+  };
+}
+
+function loadSw({
+  manifest = null,
+  fetchImpl = async (url) => new FakeResponse(`network:${url}`),
+  caches = createFakeCaches(),
+  timers = null,
+  registrationActive = null,
+  root = null,
+} = {}) {
+  let source = SW_SOURCE;
+  if (manifest !== null) {
+    const marker = "const APP_SHELL_MANIFEST = null;";
+    assert.ok(source.includes(marker), "sw.js keeps the APP_SHELL_MANIFEST marker");
+    source = source.replace(marker, `const APP_SHELL_MANIFEST = ${JSON.stringify(manifest)};`);
+  }
+  const listeners = new Map();
+  const calls = { skipWaiting: 0, claim: 0, fetches: [] };
+  const self = {
+    location: { origin: ORIGIN },
+    registration: { active: registrationActive },
+    clients: {
+      async claim() {
+        calls.claim += 1;
+      },
+    },
+    async skipWaiting() {
+      calls.skipWaiting += 1;
+    },
+    addEventListener(type, listener) {
+      if (!listeners.has(type)) listeners.set(type, []);
+      listeners.get(type).push(listener);
+    },
+  };
+  const sandbox = {
+    self,
+    caches,
+    fetch: (input, init) => {
+      calls.fetches.push({ input, init });
+      return fetchImpl(input, init);
+    },
+    Response: FakeResponse,
+    URL,
+    console,
+    setTimeout: timers ? timers.setTimeout : setTimeout,
+    clearTimeout: timers ? timers.clearTimeout : clearTimeout,
+  };
+  if (root) sandbox.navigator = { storage: { getDirectory: async () => root } };
+  vm.createContext(sandbox);
+  vm.runInContext(source, sandbox, { filename: "sw.js" });
+
+  async function dispatchLifecycle(type) {
+    const waits = [];
+    const event = {
+      waitUntil(promise) {
+        waits.push(Promise.resolve(promise));
+      },
+    };
+    for (const listener of listeners.get(type) ?? []) listener(event);
+    await Promise.all(waits);
+  }
+
+  function dispatchMessage(data) {
+    for (const listener of listeners.get("message") ?? []) listener({ data });
+  }
+
+  function dispatchFetch(request) {
+    let responded = null;
+    const event = {
+      request,
+      respondWith(promise) {
+        responded = Promise.resolve(promise);
+      },
+    };
+    for (const listener of listeners.get("fetch") ?? []) listener(event);
+    return responded;
+  }
+
+  return { caches, calls, dispatchLifecycle, dispatchMessage, dispatchFetch };
+}
+
+const getRequest = (path) => ({ url: new URL(path, ORIGIN).href, method: "GET" });
+const responseBody = async (res) => res.text();
+const sorted = (values) => [...values].sort();
+
+test("install precaches the whole app shell and only skips waiting on first install", async () => {
+  const manifest = {
+    cacheName: "d2s-shell-b1-tag",
+    build: "b1",
+    lockId: null,
+    urls: ["/play/", "/boot.js?v=b1-tag", "/shim/index.js?v=tag", "/assets/a.js"],
+  };
+  const caches = createFakeCaches();
+  const sw = loadSw({ manifest, caches });
+  await sw.dispatchLifecycle("install");
+
+  assert.equal(sw.calls.skipWaiting, 1);
+  const entries = caches.store.get(manifest.cacheName);
+  assert.ok(entries, "manifest cache created");
+  assert.deepEqual(sorted(entries.keys()), sorted(manifest.urls));
+  for (const url of manifest.urls) {
+    assert.equal(await responseBody(entries.get(url)), `network:${url}`);
+  }
+  const playFetch = sw.calls.fetches.find((call) => call.input === "/play/");
+  assert.equal(playFetch.init.cache, "reload");
+  const assetFetch = sw.calls.fetches.find((call) => call.input === "/assets/a.js");
+  assert.equal(assetFetch.init, undefined);
+
+  // An already controlled client keeps the new worker waiting.
+  const updated = loadSw({
+    manifest,
+    caches: createFakeCaches(),
+    registrationActive: { state: "activated" },
+  });
+  await updated.dispatchLifecycle("install");
+  assert.equal(updated.calls.skipWaiting, 0);
+  assert.deepEqual(
+    sorted(updated.caches.store.get(manifest.cacheName).keys()),
+    sorted(manifest.urls),
+  );
+});
+
+test("a failed shell precache rejects install and leaves the previous cache untouched", async () => {
+  const oldResponse = new FakeResponse("old shell");
+  const caches = createFakeCaches({
+    "d2s-shell-old-tag": { "/play/": oldResponse },
+  });
+  const manifest = {
+    cacheName: "d2s-shell-b2-tag2",
+    build: "b2",
+    lockId: null,
+    urls: ["/play/", "/shim/index.js?v=tag2", "/assets/a.js"],
+  };
+  let n = 0;
+  const sw = loadSw({
+    manifest,
+    caches,
+    fetchImpl: async (url) => {
+      n += 1;
+      if (url === "/shim/index.js?v=tag2") return new FakeResponse("broken", { status: 500 });
+      return new FakeResponse(`ok:${url}`);
+    },
+  });
+  await assert.rejects(() => sw.dispatchLifecycle("install"), /precache failed/);
+  assert.equal(n, 2, "stops fetching at the first failed URL");
+  assert.equal(sw.calls.skipWaiting, 0);
+  assert.equal(caches.store.has(manifest.cacheName), false, "no partial cache left behind");
+  assert.equal(caches.store.get("d2s-shell-old-tag").get("/play/"), oldResponse);
+  assert.equal(await responseBody(oldResponse), "old shell");
+});
+
+test("activate prunes stale d2s-shell caches and keeps unrelated caches", async () => {
+  const initial = {
+    "d2s-shell-old-1": { "/play/": new FakeResponse("old1") },
+    "d2s-shell-old-2": { "/play/": new FakeResponse("old2") },
+    "d2s-shell-current": { "/play/": new FakeResponse("current") },
+    "unrelated-cache": { "/x": new FakeResponse("keep") },
+  };
+  const sw = loadSw({
+    manifest: { cacheName: "d2s-shell-current", build: "b", lockId: null, urls: [] },
+    caches: createFakeCaches(initial),
+  });
+  await sw.dispatchLifecycle("activate");
+  assert.deepEqual(sorted(await sw.caches.keys()), ["d2s-shell-current", "unrelated-cache"]);
+  assert.equal(sw.calls.claim, 1);
+
+  // Without a manifest every stale d2s-shell cache is pruned, other caches stay.
+  const dev = loadSw({
+    manifest: null,
+    caches: createFakeCaches({
+      "d2s-shell-old": { "/play/": new FakeResponse("old") },
+      keep: { "/x": new FakeResponse("keep") },
+    }),
+  });
+  await dev.dispatchLifecycle("activate");
+  assert.deepEqual(sorted(await dev.caches.keys()), ["keep"]);
+  assert.equal(dev.calls.claim, 1);
+});
+
+test("message d2s:sw:skipWaiting releases the waiting worker", () => {
+  const sw = loadSw({
+    manifest: { cacheName: "d2s-shell-b-t", build: "b", lockId: null, urls: [] },
+  });
+  sw.dispatchMessage({ type: "unrelated" });
+  assert.equal(sw.calls.skipWaiting, 0);
+  sw.dispatchMessage({ type: "d2s:sw:skipWaiting" });
+  assert.equal(sw.calls.skipWaiting, 1);
+});
+
+test("/play/ navigation is network-first and falls back to the cached shell", async () => {
+  const manifest = {
+    cacheName: "d2s-shell-b-tag",
+    build: "b",
+    lockId: null,
+    urls: ["/play/"],
+  };
+  const caches = createFakeCaches({
+    [manifest.cacheName]: { "/play/": new FakeResponse("cached shell") },
+  });
+
+  // Fast network wins.
+  const online = loadSw({
+    manifest,
+    caches,
+    fetchImpl: async () => new FakeResponse("fresh shell"),
+  });
+  const fresh = await online.dispatchFetch(getRequest("/play/"));
+  assert.equal(await responseBody(fresh), "fresh shell");
+  assert.equal(online.calls.fetches.length, 1);
+  assert.equal(online.calls.fetches[0].init.cache, "no-store");
+
+  // Network rejection falls back to the cached shell.
+  const offline = loadSw({
+    manifest,
+    caches,
+    fetchImpl: async () => {
+      throw new Error("offline");
+    },
+  });
+  const cached = await offline.dispatchFetch(getRequest("/play/"));
+  assert.equal(await responseBody(cached), "cached shell");
+
+  // /play canonicalizes to the cached /play/ shell.
+  const canonical = await offline.dispatchFetch(getRequest("/play"));
+  assert.equal(await responseBody(canonical), "cached shell");
+});
+
+test("/play/ falls back to the cached shell when the network hangs past 2.5s", async () => {
+  const manifest = {
+    cacheName: "d2s-shell-b-tag",
+    build: "b",
+    lockId: null,
+    urls: ["/play/"],
+  };
+  const caches = createFakeCaches({
+    [manifest.cacheName]: { "/play/": new FakeResponse("cached shell") },
+  });
+  const timers = createFakeTimers();
+  const sw = loadSw({
+    manifest,
+    caches,
+    timers,
+    fetchImpl: () => new Promise(() => {}),
+  });
+  const responded = sw.dispatchFetch(getRequest("/play/"));
+  assert.equal(timers.timers.length, 1);
+  assert.equal(timers.timers[0].ms, 2500);
+  timers.timers[0].fn();
+  const res = await responded;
+  assert.equal(await responseBody(res), "cached shell");
+});
+
+test("/assets and tagged /shim modules are cache-first", async () => {
+  const manifest = {
+    cacheName: "d2s-shell-b-tag",
+    build: "b",
+    lockId: null,
+    urls: ["/assets/app-abc.js", "/shim/index.js?v=tag", "/boot.js?v=b-tag"],
+  };
+  const caches = createFakeCaches({
+    [manifest.cacheName]: {
+      "/assets/app-abc.js": new FakeResponse("asset cached"),
+      "/shim/index.js?v=tag": new FakeResponse("shim cached"),
+      "/boot.js?v=b-tag": new FakeResponse("boot cached"),
+    },
+  });
+  const sw = loadSw({
+    manifest,
+    caches,
+    fetchImpl: async () => new FakeResponse("network"),
+  });
+  assert.equal(await responseBody(await sw.dispatchFetch(getRequest("/assets/app-abc.js"))), "asset cached");
+  assert.equal(
+    await responseBody(await sw.dispatchFetch(getRequest("/shim/index.js?v=tag"))),
+    "shim cached",
+  );
+  assert.equal(await responseBody(await sw.dispatchFetch(getRequest("/boot.js?v=b-tag"))), "boot cached");
+  assert.equal(sw.calls.fetches.length, 0, "cache hits never touch the network");
+
+  // A cache miss falls back to the network with the full query key.
+  const missing = await sw.dispatchFetch(getRequest("/shim/extra.js?v=tag"));
+  assert.equal(await responseBody(missing), "network");
+  assert.equal(sw.calls.fetches.length, 1);
+  assert.equal(
+    await (await sw.caches.open(manifest.cacheName)).match("/shim/extra.js?v=tag"),
+    undefined,
+    "cache misses are not silently stored",
+  );
+});
+
+test("never-cached paths pass through untouched, and no manifest keeps dev behavior", () => {
+  const manifest = {
+    cacheName: "d2s-shell-b-tag",
+    build: "b",
+    lockId: null,
+    urls: ["/play/", "/assets/app.js"],
+  };
+  const caches = createFakeCaches();
+  const sw = loadSw({ manifest, caches });
+  for (const path of [
+    "/build.json",
+    "/sw.js",
+    "/changelog.json",
+    "/site.json",
+    "/v1/me",
+    "/auth/google/start",
+    "/ws-signal",
+  ]) {
+    assert.equal(sw.dispatchFetch(getRequest(path)), null, `${path} is not intercepted`);
+    assert.equal(sw.dispatchFetch(getRequest(path)), null, `${path} is not intercepted twice`);
+  }
+  assert.equal(sw.calls.fetches.length, 0);
+  assert.equal(caches.store.size, 0);
+
+  const dev = loadSw({ manifest: null });
+  assert.equal(dev.dispatchFetch(getRequest("/play/")), null);
+  assert.equal(dev.dispatchFetch(getRequest("/assets/app.js")), null);
+  assert.equal(dev.calls.fetches.length, 0);
+});
+
+test("/d2/* serves strictly from OPFS and never falls back to the network", async () => {
+  const state = { files: new Map(), dirs: new Set(["", "d2", "d2/g-1"]) };
+  state.files.set(
+    "d2/active.json",
+    enc.encode(JSON.stringify({ build: "b", manifestHash: "h", gen: "g-1", at: 1 })),
+  );
+  state.files.set("d2/g-1/items.json", enc.encode('{"items":1}'));
+  const root = fakeDirHandle(state);
+  const manifest = {
+    cacheName: "d2s-shell-b-tag",
+    build: "b",
+    lockId: null,
+    urls: ["/play/"],
+  };
+  const sw = loadSw({
+    manifest,
+    root,
+    fetchImpl: async () => new FakeResponse("should not be fetched"),
+  });
+  const hit = await sw.dispatchFetch(getRequest("/d2/items.json"));
+  assert.equal(hit.status, 200);
+  assert.equal(await responseBody(hit), '{"items":1}');
+  const miss = await sw.dispatchFetch(getRequest("/d2/missing.json"));
+  assert.equal(miss.status, 404);
+  assert.equal(sw.calls.fetches.length, 0, "d2 requests never touch the network");
+
+  const dev = loadSw({ manifest: null, root });
+  const devHit = await dev.dispatchFetch(getRequest("/d2/items.json"));
+  assert.equal(devHit.status, 200);
+  assert.equal(await responseBody(devHit), '{"items":1}');
+});

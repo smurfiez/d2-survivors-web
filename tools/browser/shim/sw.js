@@ -8,9 +8,14 @@
 // path helpers from shim/opfs.js are inlined here instead of statically
 // imported. Keep in sync with shim/opfs.js.
 
-// build-web stamps the offline shell manifest over this line (build.js is
-// loaded in local dev and tests, where there is no manifest).
+// build-web stamps the offline shell manifest over this line (local dev and
+// tests keep null, which leaves only the /d2/* OPFS path active).
 const APP_SHELL_MANIFEST = null;
+
+const CACHE_PREFIX = "d2s-shell-";
+const NAV_TIMEOUT_MS = 2500;
+const NEVER_CACHE_PREFIXES = ["/d2/", "/v1/", "/auth/", "/ws-"];
+const NEVER_CACHE_PATHS = new Set(["/build.json", "/sw.js", "/changelog.json", "/site.json"]);
 
 const TYPES = {
   ".json": "application/json; charset=utf-8",
@@ -155,13 +160,133 @@ async function handleD2Asset(pathname) {
   }
 }
 
+function isShellNavigation(pathname) {
+  return (
+    pathname === "/play" ||
+    pathname === "/play/" ||
+    pathname === "/play/index.html" ||
+    pathname === "/setup" ||
+    pathname === "/setup/" ||
+    pathname === "/setup.html" ||
+    pathname === "/shim/sync.html"
+  );
+}
+
+function isShellAsset(pathname) {
+  return (
+    pathname.startsWith("/assets/") ||
+    pathname.startsWith("/shim/") ||
+    pathname === "/boot.js" ||
+    pathname === "/import/worker.js"
+  );
+}
+
+function shellCacheKey(url) {
+  return `${url.pathname}${url.search}`;
+}
+
+function fetchWithNavigationTimeout(request, init) {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      reject(new Error("navigation network timeout"));
+    }, NAV_TIMEOUT_MS);
+    Promise.resolve()
+      .then(() => fetch(request, init))
+      .then(
+        (response) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          resolve(response);
+        },
+        (error) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          reject(error);
+        },
+      );
+  });
+}
+
+async function handleShellNavigation(request, url) {
+  const canonical = url.pathname === "/play" ? "/play/" : url.pathname;
+  let networkResponse = null;
+  let networkError = null;
+  try {
+    const init =
+      url.pathname === "/play" || url.pathname === "/play/" || url.pathname === "/play/index.html"
+        ? { cache: "no-store" }
+        : undefined;
+    networkResponse = await fetchWithNavigationTimeout(request, init);
+    if (networkResponse && networkResponse.ok) return networkResponse;
+  } catch (err) {
+    networkError = err;
+  }
+  const cache = await caches.open(APP_SHELL_MANIFEST.cacheName);
+  const cached = await cache.match(canonical);
+  if (cached) return cached;
+  const fallback = await caches.match(canonical);
+  if (fallback) return fallback;
+  if (networkResponse) return networkResponse;
+  throw networkError ?? new Error(`offline and no cached shell for ${canonical}`);
+}
+
+async function handleShellAsset(request, url) {
+  const cache = await caches.open(APP_SHELL_MANIFEST.cacheName);
+  const cached = await cache.match(shellCacheKey(url));
+  if (cached) return cached;
+  return fetch(request);
+}
+
 if (typeof self !== "undefined" && typeof self.addEventListener === "function") {
-  self.addEventListener("install", () => {
-    self.skipWaiting();
+  self.addEventListener("install", (event) => {
+    const manifest = APP_SHELL_MANIFEST;
+    if (!manifest || !Array.isArray(manifest.urls) || manifest.urls.length === 0) {
+      self.skipWaiting();
+      return;
+    }
+    event.waitUntil((async () => {
+      const fetched = [];
+      for (const url of manifest.urls) {
+        const reload = url === "/play/" || url.startsWith("/play/") || url.endsWith(".html");
+        const response = await fetch(url, reload ? { cache: "reload" } : undefined);
+        if (!response || !response.ok) {
+          throw new Error(`app-shell precache failed for ${url}`);
+        }
+        fetched.push([url, response]);
+      }
+      const cache = await caches.open(manifest.cacheName);
+      try {
+        for (const [url, response] of fetched) await cache.put(url, response);
+      } catch (err) {
+        await caches.delete(manifest.cacheName).catch(() => {});
+        throw err;
+      }
+      // Keep an update waiting behind an already controlled page so the
+      // running module graph is never swapped out mid-session.
+      if (!self.registration || !self.registration.active) self.skipWaiting();
+    })());
   });
 
   self.addEventListener("activate", (event) => {
-    event.waitUntil(self.clients.claim());
+    event.waitUntil((async () => {
+      const keep = APP_SHELL_MANIFEST && APP_SHELL_MANIFEST.cacheName;
+      const keys = await caches.keys();
+      for (const key of keys) {
+        if (key.startsWith(CACHE_PREFIX) && key !== keep) await caches.delete(key);
+      }
+      await self.clients.claim();
+    })());
+  });
+
+  self.addEventListener("message", (event) => {
+    if (event && event.data && event.data.type === "d2s:sw:skipWaiting") {
+      self.skipWaiting();
+    }
   });
 
   self.addEventListener("fetch", (event) => {
@@ -174,7 +299,21 @@ if (typeof self !== "undefined" && typeof self.addEventListener === "function") 
       return;
     }
     if (url.origin !== self.location.origin) return;
-    if (!url.pathname.startsWith("/d2/")) return;
-    event.respondWith(handleD2Asset(url.pathname));
+    if (url.pathname.startsWith("/d2/")) {
+      event.respondWith(handleD2Asset(url.pathname));
+      return;
+    }
+    if (!APP_SHELL_MANIFEST) return;
+    if (
+      NEVER_CACHE_PATHS.has(url.pathname) ||
+      NEVER_CACHE_PREFIXES.some((prefix) => url.pathname.startsWith(prefix))
+    ) {
+      return;
+    }
+    if (isShellNavigation(url.pathname)) {
+      event.respondWith(handleShellNavigation(request, url));
+    } else if (isShellAsset(url.pathname)) {
+      event.respondWith(handleShellAsset(request, url));
+    }
   });
 }
