@@ -11,6 +11,8 @@
 //   storage mirror under the `session` key (raw token string; a JSON
 //   `{ token }` value is also accepted on read).
 
+import { createRunBridge } from "./ws-run-adapter.js";
+
 export const SIGNIN_VERIFIER_KEY = "d2s:online-verifier";
 export const SIGNIN_BASE_KEY = "d2s:online-base";
 
@@ -251,6 +253,14 @@ export function createOnline(deps = {}) {
   const getLocation = () => deps.location ?? globalThis.location;
   const getStorage = () => resolveStorage(deps.sessionStorage);
   let pending = null;
+  const runBridge = createRunBridge({
+    getWsRun: () => {
+      const supplied = typeof deps.wsRun === "function" ? deps.wsRun() : deps.wsRun;
+      if (supplied) return supplied;
+      const app = deps.target?.d2app ?? (typeof globalThis !== "undefined" ? globalThis.d2app : null);
+      return app?.wsRun ?? null;
+    },
+  });
 
   async function request(base, build, method, path, body) {
     const url = `${normalizeBase(base)}${path}`;
@@ -262,6 +272,20 @@ export function createOnline(deps = {}) {
           ? body
           : JSON.stringify(body);
     const requestBuild = resolveForkBuild(deps.build) ?? build;
+    if (typeof path === "string" && path.startsWith("/v1/run/")) {
+      try {
+        const wsRun = typeof deps.wsRun === "function" ? deps.wsRun() : (deps.wsRun ?? (typeof globalThis !== "undefined" ? globalThis.d2app?.wsRun : null));
+        if (wsRun) {
+          const answer = await runBridge.call({ wsRun, method, path, body: payload, build: requestBuild });
+          if (answer) {
+            return {
+              status: answer.status,
+              body: answer.body === null || answer.body === undefined ? null : JSON.stringify(answer.body),
+            };
+          }
+        }
+      } catch { /* fall through to HTTP */ }
+    }
     const requestKit = resolveKitId(deps.kit);
     const headers = { "x-d2s-build": requestBuild };
     if (requestKit) headers["x-d2s-kit"] = requestKit;

@@ -133,3 +133,40 @@ test("ws transport sendNow sends a frame synchronously without waiting for a rep
     ws.close();
   });
 });
+
+test("run bridge translates HTTP run calls to the WS protocol and holds idle pauses", async () => {
+  const { createRunBridge } = await import("../shim/ws-run-adapter.js");
+  const { TurnWriter } = await import("../shim/ws-turn-codec.js");
+  const calls = [];
+  const wsRun = {
+    async startRun(ask) {
+      calls.push(["start", ask]);
+      return { type: "run_start_ack", runId: "r1", save: { version: 26, gold: 10, heroes: {}, inventoryByClass: {} }, saveVersion: 26, seed0: 7, pauseBudgetMs: 600000 };
+    },
+    async requestOfferSeed(m) { calls.push(["offer", m]); return { seed: 99 }; },
+    async commitEpoch(m) { calls.push(["epoch", m]); return { type: "epoch_seed", nextSeed: 1, ...(m.actCompleted ? { nextActSeed: 8 } : {}) }; },
+    async pauseStart(reason) { calls.push(["pauseStart", reason]); return { paused: true }; },
+    async pauseEnd() { calls.push(["pauseEnd"]); return { paused: false }; },
+    async finishRun(end, summary, opts) { calls.push(["finish", end, summary, opts]); return { type: "run_queued", saveVersion: 27 }; },
+    async sendNow() { return false; },
+  };
+  const bridge = createRunBridge({ getWsRun: () => wsRun });
+  const w = new TurnWriter();
+  for (let i = 0; i < 10; i++) w.write({ move: { x: 0, y: 0.5 } });
+  const turns = Buffer.from(w.bytes()).toString("base64");
+  const start = await bridge.call({ wsRun, method: "POST", path: "/v1/run/softcore/start", body: JSON.stringify({ cls: "amazon", kind: "run", difficulty: "normal", tier: 0, data: "d", version: 26, hash: "h", key: "k" }), build: "b" });
+  assert.equal(start.status, 200);
+  assert.equal(start.body.run, "r1");
+  assert.equal(calls.find((c) => c[0] === "start")[1].version, 26);
+  const batch = await bridge.call({ wsRun, method: "POST", path: "/v1/run/softcore/batch", build: "b", body: JSON.stringify({ run: "r1", n: 1, prev: "", ticks: 10, count: 10, act: 1, turns, patch: { base: "h", ops: [] }, hash: "h1", builtOn: 26, sum: 1, log: null, events: [] }) });
+  assert.equal(batch.status, 200);
+  assert.equal(batch.body.ticks, 10);
+  assert.equal(calls.filter((c) => c[0] === "epoch").length, 1);
+  assert.equal(calls.find((c) => c[0] === "epoch")[1].tickEnd, 10);
+  // Zero-turn batch starts a server-stamped pause; the next active batch ends it before committing.
+  await bridge.call({ wsRun, method: "POST", path: "/v1/run/softcore/batch", build: "b", body: JSON.stringify({ run: "r1", n: 2, prev: "", ticks: 10, count: 0, act: 1, turns: "", patch: { base: "h1", ops: [] }, hash: "h2", builtOn: 26, sum: 1, log: null, events: [] }) });
+  assert.equal(calls.some((c) => c[0] === "pauseStart"), true);
+  await bridge.call({ wsRun, method: "POST", path: "/v1/run/softcore/batch", build: "b", body: JSON.stringify({ run: "r1", n: 3, prev: "", ticks: 10, count: 0, act: 1, end: "quit", turns: "", patch: { base: "h1", ops: [] }, hash: "h2", builtOn: 26, sum: 1, log: null, events: [] }) });
+  assert.equal(calls.some((c) => c[0] === "pauseEnd"), true);
+  assert.equal(calls.some((c) => c[0] === "finish"), true);
+});

@@ -36,11 +36,12 @@ export function createWsRunClient(wsTransport, { target = globalThis, now = () =
   return {
     get runId() { return runId; },
     get nextEpochIdx() { return nextEpochIdx; },
-    async startRun({ mode, cls, kind = "run", difficulty = "normal", tier = 0, dataHash = "", build = "", version, hash, key }) {
+    async startRun({ mode, cls, kind = "run", difficulty = "normal", tier = 0, dataHash = "", build = "", version, hash, key, integrity }) {
       const msg = { v: WS_PROTO_VERSION, type: "run_start", mode, cls, kind, difficulty, tier, dataHash, build };
       if (version !== undefined) msg.version = version;
       if (hash !== undefined) msg.hash = hash;
       if (key !== undefined) msg.key = key;
+      if (integrity && typeof integrity === "object") msg.integrity = integrity;
       const res = await request(msg);
       if (res?.runId) { runId = res.runId; nextEpochIdx = 0; offerSeq = 0; }
       return res;
