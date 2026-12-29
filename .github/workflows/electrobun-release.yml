@@ -51,6 +51,13 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
+      - name: Checkout @d2s/replay sibling
+        uses: actions/checkout@v6
+        with:
+          repository: smurfiez/d2-replay
+          path: ../d2-replay
+          token: ${{ secrets.D2_REPLAY_TOKEN || github.token }}
+
       - name: Install Hutch on macOS or Linux
         if: runner.os != 'Windows'
         shell: bash
@@ -86,6 +93,7 @@ jobs:
       - name: Build release
         working-directory: tools/electrobun
         env:
+          D2S_PACKAGED: "1"
           ELECTROBUN_DEVELOPER_ID: ${{ secrets.ELECTROBUN_DEVELOPER_ID }}
           ELECTROBUN_APPLEID: ${{ secrets.ELECTROBUN_APPLEID }}
           ELECTROBUN_APPLEIDPASS: ${{ secrets.ELECTROBUN_APPLEIDPASS }}

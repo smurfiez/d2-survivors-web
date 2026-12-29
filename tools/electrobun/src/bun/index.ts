@@ -1,11 +1,4 @@
-import Electrobun, {
-  ApplicationMenu,
-  type ApplicationMenuItemConfig,
-  BrowserWindow,
-  Screen,
-  Updater,
-  Utils,
-} from "electrobun/main";
+import type { ApplicationMenuItemConfig } from "electrobun/main";
 
 import {
   AUTH_ORIGINS,
@@ -22,6 +15,9 @@ process.argv = hardenProcessArgs(process.argv);
 
 const WINDOW_TITLE = "D2 Survivors";
 const GAME_URL = resolveGameUrl();
+
+async function main(): Promise<void> {
+const { default: Electrobun, ApplicationMenu, BrowserWindow, Screen, Updater, Utils } = await import("electrobun/main");
 
 // The desktop build's 4:3 content window: 90% of the primary display height,
 // clamped to 800x600 .. 1280x960.
@@ -210,3 +206,9 @@ if (process.platform !== "linux") {
     }
   });
 }
+}
+
+void main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

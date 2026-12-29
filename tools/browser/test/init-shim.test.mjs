@@ -407,7 +407,7 @@ test("the app bridge drives the replay manager with the real transport and beare
   assert.equal(posted.length, 1);
   assert.equal(posted[0].type, "run");
   assert.deepEqual(posted[0].job, { id: "job-1" });
-  assert.equal(posted[0].publicDir, "/kit/public");
+  assert.equal(posted[0].publicDir, "/");
   assert.equal(posted[0].d2Dir, "/d2");
   assert.equal(posted[0].due, 1e9);
 

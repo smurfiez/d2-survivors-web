@@ -408,6 +408,10 @@ export class OnlineRun {
   private nextSeed: { n: number; seed: number } | null = null;
   /** The seed for the act about to begin (the ticket's for the first, nextAct's after), till it begins (takeSeed). */
   private seedReady: number | null;
+  /** Server-stamped pause state over /ws-game: pause_start/pause_end around the game's clock stops. */
+  private pauseChain: Promise<void> = Promise.resolve();
+  private pauseResume: Promise<void> | null = null;
+  private serverPaused = false;
   /** How it ended, once it has: nothing more is sent. */
   over: RunEnded | null = null;
   ranked = true;
@@ -557,6 +561,7 @@ export class OnlineRun {
     this.timer = setInterval(() => this.second(), 1000);
     // Counted for the page's session (HOR-8849, pageSession.ts), which each act's header carries.
     noteRunBegan();
+    if (this.stopped) this.queuePauseStart(this.stopped.kind);
     try {
       storage()?.setItem(RUN_KEY(this.mode), this.ticket.run);
     } catch {
@@ -621,6 +626,7 @@ export class OnlineRun {
   private second() {
     if (this.over) return;
     if (this.mode === 'hardcore') this.keepTail();
+    if (this.stopped) return;
     if (!this.sending && this.clock() - this.sentAt >= this.ticket.every) void this.send();
   }
 
@@ -646,29 +652,36 @@ export class OnlineRun {
    */
   async requestOfferSeed(): Promise<number | null> {
     if (this.over) return null;
-    let lastError: unknown = null;
-    for (let attempt = 0; attempt < 3; attempt++) {
-      if (this.over) return null;
-      try {
-        for (let flush = 0; flush < 4 && !this.over && this.ticks < this.offerTurns.length; flush++) {
-          await this.send();
-        }
+    await this.pauseChain.catch(() => undefined);
+    const wasPaused = this.serverPaused;
+    if (wasPaused) await this.releasePause();
+    try {
+      let lastError: unknown = null;
+      for (let attempt = 0; attempt < 3; attempt++) {
         if (this.over) return null;
-        if (this.ticks < this.offerTurns.length) {
-          throw Object.assign(new Error('ws_timeout'), { code: 'ws_timeout' });
+        try {
+          for (let flush = 0; flush < 4 && !this.over && this.ticks < this.offerTurns.length; flush++) {
+            await this.send();
+          }
+          if (this.over) return null;
+          if (this.ticks < this.offerTurns.length) {
+            throw Object.assign(new Error('ws_timeout'), { code: 'ws_timeout' });
+          }
+          const prefix = this.offerTurns.slice(0, this.ticks);
+          const hash = await turnsHashOf(prefix);
+          const seed = await requestWsOfferSeed({ runId: this.ticket.run, tick: prefix.length, turnsHash: hash });
+          if (seed === null) return null;
+          return seed;
+        } catch (err) {
+          lastError = err;
+          if (!isTransientWsError(err) || attempt === 2) break;
         }
-        const prefix = this.offerTurns.slice(0, this.ticks);
-        const hash = await turnsHashOf(prefix);
-        const seed = await requestWsOfferSeed({ runId: this.ticket.run, tick: prefix.length, turnsHash: hash });
-        if (seed === null) return null;
-        return seed;
-      } catch (err) {
-        lastError = err;
-        if (!isTransientWsError(err) || attempt === 2) break;
       }
+      if (lastError instanceof Error) throw lastError;
+      throw Object.assign(new Error('offer_seed_failed'), { code: 'offer_seed_failed' });
+    } finally {
+      if (wasPaused && !this.over) await this.reacquirePause();
     }
-    if (lastError instanceof Error) throw lastError;
-    throw Object.assign(new Error('offer_seed_failed'), { code: 'offer_seed_failed' });
   }
 
   /**
@@ -766,6 +779,62 @@ export class OnlineRun {
     if (now) void this.send();
   }
 
+  private wsRun(): any {
+    return (globalThis as { d2app?: { wsRun?: unknown } }).d2app?.wsRun ?? null;
+  }
+
+  private pauseReason(kind: StopKind): 'menu' | 'hidden' | 'panel' {
+    if (this.hid) return 'hidden';
+    return kind === 'pause' ? 'menu' : 'panel';
+  }
+
+  private queuePauseStart(kind: StopKind) {
+    const ws = this.wsRun();
+    if (!ws || typeof ws.pauseStart !== 'function') return;
+    const reason = this.pauseReason(kind);
+    const flush = this.send({ keepalive: this.hid !== null });
+    this.pauseChain = this.pauseChain.then(async () => {
+      await flush.catch(() => undefined);
+      if (this.over) return;
+      try {
+        await ws.pauseStart(reason, this.ticket.run);
+        this.serverPaused = true;
+      } catch { /* a refused pause leaves the server clock running */ }
+    }).catch(() => undefined);
+  }
+
+  private queuePauseEnd() {
+    const ws = this.wsRun();
+    if (!ws || typeof ws.pauseEnd !== 'function') return;
+    const next = this.pauseChain.then(async () => {
+      if (!this.serverPaused) return;
+      this.serverPaused = false;
+      try { await ws.pauseEnd(this.ticket.run); } catch { /* best-effort */ }
+    }).catch(() => undefined);
+    this.pauseChain = next;
+    this.pauseResume = next;
+  }
+
+  private async releasePause() {
+    if (!this.serverPaused) return;
+    this.serverPaused = false;
+    const ws = this.wsRun();
+    if (ws && typeof ws.pauseEnd === 'function') {
+      try { await ws.pauseEnd(this.ticket.run); } catch { /* best-effort */ }
+    }
+  }
+
+  private async reacquirePause() {
+    const ws = this.wsRun();
+    if (!ws || typeof ws.pauseStart !== 'function') return;
+    const kind = this.stopped?.kind;
+    if (!kind) return;
+    try {
+      await ws.pauseStart(this.pauseReason(kind), this.ticket.run);
+      this.serverPaused = true;
+    } catch { /* best-effort */ }
+  }
+
   /**
    * The run's clock stops or goes on (null): a pause ('pause': the Esc menu, a hidden page, the character screen), a
    * loading screen ('load'), or the level-up's cards ('pick', apart from the pauses: decision 8).
@@ -776,6 +845,7 @@ export class OnlineRun {
     // commands, so the server credits a batch's stop time only where its turns show the run stood.
     if (kind && !this.over) this.marks.push({ game: 'stop', args: [kind] });
     const now = this.clock();
+    const wasStopped = !!this.stopped;
     if (this.stopped) {
       const ms = now - this.stopped.since;
       if (this.stopped.kind === 'load') this.loading += ms;
@@ -783,6 +853,10 @@ export class OnlineRun {
       else this.paused += ms;
     }
     this.stopped = kind ? { kind, since: now } : null;
+    if (!this.over) {
+      if (!wasStopped && kind) this.queuePauseStart(kind);
+      else if (wasStopped && !kind) this.queuePauseEnd();
+    }
   }
 
   /** The time stopped so far, the stretch under way counted up to now. */
@@ -875,6 +949,8 @@ export class OnlineRun {
     // asks for its batch from inside a tick: the frame's ticks end first. Taken after the copy's hash instead, the
     // checksum was some frames later than the turns, and an honest run's replay parted from it.
     await Promise.resolve();
+    if (this.pauseResume) await this.pauseResume;
+    if (this.serverPaused) await this.releasePause();
     // An end goes with the turns up to the world its checksum was taken from (takeEnd), however late it's sent.
     const count = this.ending?.tick !== undefined ? Math.max(0, Math.min(this.turns.length, this.ending.tick - this.ticks)) : this.turns.length;
     const sent = this.turns.slice(0, count);

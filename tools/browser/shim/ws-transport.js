@@ -1,6 +1,6 @@
 // Native /ws-game WebSocket transport: first-frame auth, gzip >4KiB with 0x01 prefix and 1 MiB cap,
 // exponential backoff reconnect, reqId retry buffer and server push dispatch.
-import { WS_PROTO_VERSION, WS_GZIP_PREFIX, WS_MAX_DECOMPRESSED_BYTES } from "./ws-game-protocol.js";
+import { WS_PROTO_VERSION, WS_GZIP_PREFIX, WS_MAX_DECOMPRESSED_BYTES, WS_MAX_FRAME_BYTES } from "./ws-game-protocol.js";
 const GZIP_ABOVE = 4 * 1024;
 const MAX_RETRY_BUFFER = 32;
 export async function encodeFrame(message, { gzip = typeof CompressionStream === "function" } = {}) {
@@ -50,11 +50,33 @@ export function createWsTransport({ wsUrl, getAuth, onPush = () => {}, WebSocket
   function sendRaw(message) {
     if (!ws || ws.readyState !== 1) throw new Error("ws_not_open");
     const wsRef = ws;
+    // Small frames go out synchronously so a pagehide/visibility keepalive reaches the socket before teardown.
+    try {
+      const text = JSON.stringify(message);
+      if (typeof text === "string") {
+        const bytes = new TextEncoder().encode(text);
+        if (bytes.length <= GZIP_ABOVE) {
+          ws.send(bytes);
+          return Promise.resolve(bytes.length);
+        }
+      }
+    } catch { /* fall back to the async encoder */ }
     return encodeFrame(message).then((bytes) => {
       if (ws !== wsRef || ws.readyState !== 1) throw new Error("ws_not_open");
       ws.send(bytes);
       return bytes.length;
     });
+  }
+  function sendNow(message) {
+    if (!ws || ws.readyState !== 1) return false;
+    try {
+      const out = setReqId(message);
+      const bytes = new TextEncoder().encode(JSON.stringify(out));
+      if (bytes.length > WS_MAX_FRAME_BYTES) return false;
+      ws.send(bytes);
+      noteRetry(out);
+      return true;
+    } catch { return false; }
   }
   function setReqId(msg, reqId) {
     const out = { v: WS_PROTO_VERSION, ...msg };
@@ -158,5 +180,5 @@ export function createWsTransport({ wsUrl, getAuth, onPush = () => {}, WebSocket
     pending.clear();
     try { ws?.close(code, reason); } catch {}
   }
-  return { connect, send, request, close, handleMessage, get state() { return { closed, authed, readyState: ws?.readyState ?? 0, pending: pending.size, retry: retry.size }; }, async sendPush(type, payload = {}) { return send({ type, ...payload }); } };
+  return { connect, send, request, close, handleMessage, sendNow, get state() { return { closed, authed, readyState: ws?.readyState ?? 0, pending: pending.size, retry: retry.size }; }, async sendPush(type, payload = {}) { return send({ type, ...payload }); } };
 }

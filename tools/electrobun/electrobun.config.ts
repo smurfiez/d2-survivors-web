@@ -25,7 +25,7 @@ export default {
   app: {
     name: "D2 Survivors",
     identifier: "dev.smurf.d2-survivors",
-    version: "0.1.0",
+    version: "0.2.0",
     description: "D2 Survivors browser port in an Electrobun desktop shell",
   },
   scripts: {

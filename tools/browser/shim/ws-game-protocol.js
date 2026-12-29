@@ -22,6 +22,9 @@ function validateMessage(m) {
       return null;
     case "run_start":
       if (!isMode(m.mode) || !isStr(m.cls) || !isStr(m.kind) || !isStr(m.difficulty) || !isNum(m.tier) || !isStr(m.dataHash)) return "run_start";
+      if (m.version !== undefined && !isInt(m.version)) return "run_start";
+      if (m.hash !== undefined && typeof m.hash !== "string") return "run_start";
+      if (m.key !== undefined && (!isStr(m.key) || m.key.length > 128)) return "run_start";
       return null;
     case "epoch_commit":
       if (!isStr(m.runId) || !isInt(m.epochIdx) || !isInt(m.act) || !isInt(m.tickStart) || !isInt(m.tickEnd) || m.tickEnd < m.tickStart) return "epoch_commit";

@@ -249,7 +249,7 @@ export function createReplayManager(deps) {
     runner.postMessage({
       type: "run",
       job,
-      publicDir: deps.publicDir ?? "/kit/public",
+      publicDir: deps.publicDir ?? "/",
       d2Dir: deps.d2Dir ?? "/d2",
       due,
       ...(kitId ? { kitId } : {}),

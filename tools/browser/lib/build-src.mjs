@@ -1,7 +1,8 @@
-// Source-build helper: ensures the pre-bundled @d2s/replay browser worker is present in work/dist.
+// Source-build helper: rebuilds the pre-bundled @d2s/replay browser worker and verifies it against replay.lock.json.
 // Usage: node tools/browser/lib/build-src.mjs [--build <id>]
 import fs from "node:fs";
 import path from "node:path";
+import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -9,14 +10,13 @@ const REPO_ROOT = path.resolve(HERE, "../../..");
 const REPLAY_ROOT = path.resolve(REPO_ROOT, "../d2-replay");
 function argValue(name) { const i = process.argv.indexOf(name); return i >= 0 ? process.argv[i + 1] : null; }
 const build = argValue("--build") || process.env.D2S_BUILD || "dev";
+const r = spawnSync("bun", ["run", "src/runtimes/buildRuntimes.ts"], { cwd: REPLAY_ROOT, stdio: "inherit" });
+if (r.status !== 0) throw new Error("build-src: failed to build @d2s/replay browser worker");
 const workerSrc = path.join(REPLAY_ROOT, "dist", "browser-worker.js");
-if (!fs.existsSync(workerSrc)) {
-  const r = spawnSync("bun", ["run", "src/runtimes/buildRuntimes.ts"], { cwd: REPLAY_ROOT, stdio: "inherit" });
-  if (r.status !== 0) throw new Error("build-src: failed to build @d2s/replay browser worker");
-}
 if (!fs.existsSync(workerSrc)) throw new Error(`build-src: missing ${workerSrc}`);
-const out = path.join(REPO_ROOT, "work", "dist", "replay-worker.js");
-fs.mkdirSync(path.dirname(out), { recursive: true });
-fs.copyFileSync(workerSrc, out);
-fs.writeFileSync(path.join(REPO_ROOT, "work", "dist", "build.json"), `${JSON.stringify({ build, replayWorker: "replay-worker.js" }, null, 2)}\n`);
-console.log(`build-src: ${path.relative(REPO_ROOT, out)} (build ${build})`);
+const lockPath = path.join(REPO_ROOT, "replay.lock.json");
+const lock = JSON.parse(fs.readFileSync(lockPath, "utf8"));
+const actual = createHash("sha256").update(fs.readFileSync(workerSrc)).digest("hex");
+if (lock.build !== build) throw new Error(`build-src: replay.lock build ${lock.build} != ${build}`);
+if (lock.workerSha256 !== actual) throw new Error(`build-src: worker drift (lock ${lock.workerSha256} != actual ${actual})`);
+console.log(`build-src: ${path.relative(REPO_ROOT, workerSrc)} verified against ${lock.lockId}`);

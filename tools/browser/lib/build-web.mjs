@@ -263,10 +263,16 @@ export function verifyReplayLock(lockPath, replayWorker, build) {
   }
   const actual = sha256File(replayWorker);
   const drift = [];
-  if (typeof lock.workerSha256 !== "string" || !lock.workerSha256) {
-    drift.push("workerSha256 (missing from lock)");
+  if (typeof lock.replayCommit !== "string" || !/^[0-9a-f]{7,40}$/.test(lock.replayCommit)) {
+    drift.push("replayCommit (missing or invalid in lock)");
+  }
+  if (typeof lock.workerSha256 !== "string" || !/^[0-9a-f]{64}$/.test(lock.workerSha256)) {
+    drift.push("workerSha256 (missing or invalid in lock)");
   } else if (lock.workerSha256 !== actual) {
     drift.push(`workerSha256 (lock ${lock.workerSha256} != actual ${actual})`);
+  }
+  for (const field of ["protocolSha256", "guardsSha256"]) {
+    if (lock[field] != null && !/^[0-9a-f]{64}$/.test(lock[field])) drift.push(`${field} (invalid in lock)`);
   }
   if (typeof lock.build !== "string" || !lock.build) {
     drift.push("build (missing from lock)");
@@ -275,6 +281,11 @@ export function verifyReplayLock(lockPath, replayWorker, build) {
   }
   if (typeof lock.lockId !== "string" || !lock.lockId) {
     drift.push("lockId (missing from lock)");
+  } else {
+    const expectedLockId = `${lock.build}-${lock.replayCommit}-${String(lock.workerSha256 ?? "").slice(0, 12)}`;
+    if (lock.lockId !== expectedLockId) {
+      drift.push(`lockId (lock ${lock.lockId} != expected ${expectedLockId})`);
+    }
   }
   if (drift.length > 0) {
     throw new Error(`build-web: replay worker drift against ${lockPath}: ${drift.join("; ")}`);
@@ -709,6 +720,14 @@ export function buildWeb(options = {}) {
       .replaceAll("YOUR-INVITE", "QPdAMTSeNu")
       .replaceAll("analytics.example", "analytics.d2s.smurfiez.com")
       .replace(/new URL\((["'`])setup\.html([^"'`]*)\1,\s*document\.baseURI\)/g, (_, q, rest) => `new URL(${q}/setup.html${rest}${q}, location.origin)`);
+    const workerHash = createHash("sha256").update(workerText).digest("hex");
+    if (shouldVerifyReplay && lockId) {
+      let lockWorker = null;
+      try { lockWorker = JSON.parse(fs.readFileSync(replayLockPath, "utf8")).workerSha256; } catch { lockWorker = null; }
+      if (lockWorker && workerHash !== lockWorker) {
+        throw new Error(`build-web: deployed replay worker drift after site transforms (${workerHash} != ${lockWorker})`);
+      }
+    }
     fs.writeFileSync(path.join(output, "shim/replay-worker.js"), workerText);
   }
 

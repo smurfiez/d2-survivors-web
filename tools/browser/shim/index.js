@@ -517,36 +517,7 @@ function createWsRuntime({ target, online, onPush, WebSocket: WebSocketImpl }) {
 // Prefers Electrobun's native Bun pool bridge when present; otherwise spawns
 // the pre-bundled @d2s/replay browser worker at /shim/replay-worker.js.
 function createReplaySpawn(target, WorkerImpl) {
-  const nativeBridge = target?.__d2sElectrobunReplay;
-  if (nativeBridge && typeof nativeBridge.run === "function") {
-    return (handlers) => {
-      let alive = true;
-      return {
-        postMessage(message) {
-          if (!alive || !message || message.type !== "run") return;
-          Promise.resolve()
-            .then(() => nativeBridge.run(message.job, message.due))
-            .then(
-              (verdict) => {
-                if (alive) handlers.onMessage({ type: "verdict", verdict });
-              },
-              (error) => {
-                if (alive) {
-                  handlers.onMessage({
-                    type: "error",
-                    message: error?.message ?? String(error),
-                  });
-                }
-              },
-            );
-        },
-        terminate() {
-          alive = false;
-        },
-      };
-    };
-  }
-  return (handlers) => {
+  const spawnWorker = (handlers) => {
     const Ctor =
       WorkerImpl ??
       target?.Worker ??
@@ -580,6 +551,46 @@ function createReplaySpawn(target, WorkerImpl) {
       },
     };
   };
+  const nativeBridge = target?.__d2sElectrobunReplay;
+  if (nativeBridge && typeof nativeBridge.run === "function") {
+    return (handlers) => {
+      let alive = true;
+      let fallback = null;
+      let pending = null;
+      const useWorker = () => {
+        if (!alive || fallback) return;
+        fallback = spawnWorker(handlers);
+        const message = pending;
+        pending = null;
+        if (message) fallback.postMessage(message);
+      };
+      return {
+        postMessage(message) {
+          if (!alive || !message || message.type !== "run") return;
+          pending = message;
+          Promise.resolve()
+            .then(() => nativeBridge.run(message.job, message.due))
+            .then(
+              (verdict) => {
+                if (!alive || fallback || !verdict || typeof verdict !== "object") {
+                  useWorker();
+                  return;
+                }
+                pending = null;
+                handlers.onMessage({ type: "verdict", verdict });
+              },
+              () => useWorker(),
+            );
+        },
+        terminate() {
+          alive = false;
+          pending = null;
+          try { fallback?.terminate(); } catch { /* already gone */ }
+        },
+      };
+    };
+  }
+  return spawnWorker;
 }
 
 function installTouchIfNeeded(target, options, touchInstaller) {
@@ -727,6 +738,13 @@ export async function initShim(options = {}) {
 
   let manager;
   let wsRuntime = null;
+  const announceWorkerReady = () => {
+    if (!wsRuntime?.wsRun || typeof wsRuntime.wsRun.workerReady !== "function") return;
+    try {
+      const family = target?.__d2sElectrobunReplay ? "electrobun" : "browser";
+      void Promise.resolve(wsRuntime.wsRun.workerReady(1, family)).catch(() => {});
+    } catch { /* worker readiness is best-effort */ }
+  };
   try {
     wsRuntime = createWsRuntime({
       target,
@@ -736,6 +754,7 @@ export async function initShim(options = {}) {
         if (msg.type === "verify_job" && msg.job) {
           manager?.handlePushedLease?.(msg);
         }
+        if (msg.type === "auth_ok") announceWorkerReady();
       },
     });
   } catch {
@@ -883,7 +902,9 @@ export async function initShim(options = {}) {
     const explicitSocket = replayOpts.WebSocket ?? options.WebSocket;
     const realBrowser = typeof globalThis.window !== "undefined" && target === globalThis.window;
     if (explicitSocket || realBrowser) {
-      void wsRuntime.wsTransport.connect().catch(() => {});
+      void wsRuntime.wsTransport.connect().then(() => announceWorkerReady()).catch(() => {});
+    } else if (wsRuntime.wsTransport.state?.authed) {
+      announceWorkerReady();
     }
   }
   installers.installDesktopBridge(target, setupDeps);

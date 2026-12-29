@@ -231,6 +231,54 @@ async function sha256Hex(text: string): Promise<string> {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+/** Synchronous SHA-256 for pagehide keepalive frames that cannot wait for crypto.subtle. */
+function sha256HexSync(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  const K = new Uint32Array([
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+  ]);
+  const H = new Uint32Array([0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19]);
+  const l = bytes.length;
+  const padded = new Uint8Array((((l + 9 + 63) >> 6) << 6));
+  padded.set(bytes);
+  padded[l] = 0x80;
+  const bits = l * 8;
+  const dv = new DataView(padded.buffer);
+  dv.setUint32(padded.length - 8, Math.floor(bits / 0x100000000));
+  dv.setUint32(padded.length - 4, bits >>> 0);
+  const w = new Uint32Array(64);
+  const rotr = (x: number, n: number) => (x >>> n) | (x << (32 - n));
+  for (let off = 0; off < padded.length; off += 64) {
+    for (let i = 0; i < 16; i++) w[i] = dv.getUint32(off + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+      const s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+    }
+    let [a, b, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++) {
+      const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+      const ch = (e & f) ^ (~e & g);
+      const t1 = (h + S1 + ch + K[i] + w[i]) >>> 0;
+      const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+      const maj = (a & b) ^ (a & c) ^ (b & c);
+      const t2 = (S0 + maj) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0;
+      d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0; H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;
+    H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0; H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
+  }
+  return [...H].map((x) => x.toString(16).padStart(8, '0')).join('');
+}
+
 /** SHA-256 of a turn list's base64 TurnWriter bytes: the hash the replay validates epochs and offers against. */
 export async function turnsHash(turns: readonly LoggedTurn[]): Promise<string> {
   return sha256Hex(encodeTurnList(turns));
@@ -423,9 +471,10 @@ async function commitEpochChunk(
   actCompleted: boolean,
   final: boolean,
   segments: Record<string, unknown>[],
+  fire = false,
 ): Promise<any> {
   const turnsB64 = encodeTurnList(chunk);
-  const turnsHashValue = await sha256Hex(turnsB64);
+  const turnsHashValue = sha256HexSync(turnsB64);
   const meta: Record<string, unknown> = { act, count: chunk.length, segmented: true };
   if (segments.length) {
     meta.segments = segments;
@@ -436,7 +485,7 @@ async function commitEpochChunk(
   }
   const tickStart = state.ticks;
   const tickEnd = tickStart + chunk.length;
-  const res = await commitEpochMessage(ws, {
+  const epochMsg = {
     runId: state.runId,
     epochIdx: state.epochIdx,
     act,
@@ -447,7 +496,10 @@ async function commitEpochChunk(
     checkpoints: [meta],
     ...(actCompleted ? { actCompleted: true } : {}),
     ...(final ? { final: true } : {}),
-  });
+  };
+  const res = fire && typeof ws.sendNow === 'function'
+    ? (ws.sendNow('epoch_commit', epochMsg), { type: 'epoch_seed' })
+    : await commitEpochMessage(ws, epochMsg);
   state.epochIdx += 1;
   state.ticks = tickEnd;
   const version = serverVersion(res);
@@ -459,18 +511,19 @@ async function commitEpochChunk(
 async function flushPending(
   ws: any,
   state: WsRunState,
-  opts: { actCompleted: boolean; final: boolean; act?: number },
+  opts: { actCompleted: boolean; final: boolean; act?: number; fire?: boolean },
 ): Promise<void> {
   if (!state.pendingTurns.length) return;
   const chunk = state.pendingTurns.splice(0);
   const segments = consumeSources(state, chunk);
-  await commitEpochChunk(ws, state, chunk, opts.act ?? state.pendingAct, opts.actCompleted, opts.final, segments);
+  await commitEpochChunk(ws, state, chunk, opts.act ?? state.pendingAct, opts.actCompleted, opts.final, segments, opts.fire === true);
 }
 
 async function commitBatchTurns(
   ws: any,
   state: WsRunState,
   batch: Record<string, any>,
+  fire = false,
 ): Promise<void> {
   const act = Number(batch.act ?? 1);
   const count = Number.isInteger(Number(batch.count)) ? Math.max(0, Number(batch.count)) : 0;
@@ -489,7 +542,7 @@ async function commitBatchTurns(
     throw Object.assign(new Error('bad_turns'), { code: 'bad_turns' });
   }
   if (state.pendingTurns.length && state.pendingAct !== act) {
-    await flushPending(ws, state, { actCompleted: true, final: false, act: state.pendingAct });
+    await flushPending(ws, state, { actCompleted: true, final: false, act: state.pendingAct, fire });
   }
   if (!state.pendingTurns.length) state.pendingAct = act;
   state.pendingTurns.push(...decoded);
@@ -516,25 +569,30 @@ async function commitBatchTurns(
     const segments = consumeSources(state, chunk);
     const completed = actEnd && state.pendingTurns.length === 0;
     if (completed) actCompletedSent = true;
-    await commitEpochChunk(ws, state, chunk, state.pendingAct, completed, false, segments);
+    await commitEpochChunk(ws, state, chunk, state.pendingAct, completed, false, segments, fire);
   }
   if (actEnd) {
     if (state.pendingTurns.length > 0) {
       const chunk = state.pendingTurns.splice(0);
       const segments = consumeSources(state, chunk);
-      await commitEpochChunk(ws, state, chunk, state.pendingAct, true, false, segments);
+      await commitEpochChunk(ws, state, chunk, state.pendingAct, true, false, segments, fire);
     } else if (!actCompletedSent) {
       // Zero turns left for the act's completion (an act ended before another turn, or a zero-turn batch): commit an
       // empty zero-span epoch marked actCompleted so the server mints nextActSeed and the next act starts at this tick.
       const segments = consumeSources(state, []);
-      await commitEpochChunk(ws, state, [], state.pendingAct, true, false, segments);
+      await commitEpochChunk(ws, state, [], state.pendingAct, true, false, segments, fire);
     }
   } else if (runEnd) {
     if (state.pendingTurns.length > 0) {
       const chunk = state.pendingTurns.splice(0);
       const segments = consumeSources(state, chunk);
-      await commitEpochChunk(ws, state, chunk, state.pendingAct, false, true, segments);
+      await commitEpochChunk(ws, state, chunk, state.pendingAct, false, true, segments, fire);
     }
+  } else if (state.pendingTurns.length > 0) {
+    // Flush the remainder as a partial epoch so offer seeds can land at any committed tick.
+    const chunk = state.pendingTurns.splice(0);
+    const segments = consumeSources(state, chunk);
+    await commitEpochChunk(ws, state, chunk, state.pendingAct, false, false, segments, fire);
   }
 }
 
@@ -577,13 +635,15 @@ function wsFailure(err: unknown, fallback = 'refused'): Answer<any> {
   return emptyAnswer(WS_TRANSPORT_ERRORS.has(code) ? null : 400, { error: code });
 }
 
-async function wsRunCall(method: Method, path: string, body: unknown, build: string): Promise<Answer<any> | null> {
+async function wsRunCall(method: Method, path: string, body: unknown, build: string, keepalive = false): Promise<Answer<any> | null> {
   const ws = wsClient();
   if (!ws || method !== 'POST') return null;
   const match = /^\/v1\/run\/(softcore|hardcore)\/(start|batch|tail|end)$/.exec(path);
   if (!match) return null;
   const mode = match[1] as 'softcore' | 'hardcore';
   const action = match[2];
+  // Hardcore tails stay on the still-live HTTP tail route (stored even when a WS is open).
+  if (action === 'tail') return null;
   let payload: any = body;
   if (typeof payload === 'string') {
     try { payload = JSON.parse(payload); } catch { payload = null; }
@@ -594,7 +654,13 @@ async function wsRunCall(method: Method, path: string, body: unknown, build: str
       const ack = await ws.startRun({
         mode, cls: ask.cls, kind: ask.kind, difficulty: ask.difficulty,
         tier: Number.isFinite(Number(ask.tier)) ? Number(ask.tier) : 0, dataHash: String(ask.data ?? ''), build,
+        ...(ask.version !== undefined ? { version: ask.version } : {}),
+        ...(ask.hash !== undefined ? { hash: ask.hash } : {}),
+        ...(ask.key !== undefined ? { key: ask.key } : {}),
       });
+      if (ack?.type === 'run_start_differs' || ack?.error === 'differs' || ack?.differs === true) {
+        return emptyAnswer(409, { error: 'differs', save: ack.save, version: ack.version });
+      }
       const rawVersion = ack.saveVersion ?? (ack.save as { version?: unknown } | undefined)?.version;
       const parsedVersion = Number(rawVersion);
       const version = rawVersion !== undefined && rawVersion !== null && Number.isFinite(parsedVersion) ? parsedVersion : 0;
@@ -624,16 +690,6 @@ async function wsRunCall(method: Method, path: string, body: unknown, build: str
       return wsFailure(err, 'offline');
     }
   }
-  if (action === 'tail') {
-    const tailFn = typeof ws.tailRun === 'function' ? ws.tailRun : typeof ws.tail === 'function' ? ws.tail : null;
-    if (!tailFn) return emptyAnswer(501, { error: 'tail_unsupported' });
-    try {
-      const res = await tailFn.call(ws, payload);
-      return emptyAnswer(200, res && typeof res === 'object' ? res : { stored: true, locked: false });
-    } catch (err) {
-      return wsFailure(err);
-    }
-  }
   if (action === 'end') {
     const state = wsRunState;
     if (!state || state.mode !== mode) {
@@ -650,15 +706,26 @@ async function wsRunCall(method: Method, path: string, body: unknown, build: str
       }
     }
     const snapshot = snapshotState(state);
+    const fire = keepalive && typeof ws.sendNow === 'function';
     try {
-      if (state.pendingTurns.length > 0) await flushPending(ws, state, { actCompleted: false, final: true });
+      if (state.pendingTurns.length > 0) await flushPending(ws, state, { actCompleted: false, final: true, fire });
     } catch (err) {
       restoreState(state, snapshot);
       return wsFailure(err);
     }
     try {
       const patchOps = zeroSourcePatches(state);
-      const ack = await ws.finishRun('quit', claimedSummary(state.save, state.initialSave, state.cls), {
+      const summary = claimedSummary(state.save, state.initialSave, state.cls);
+      if (fire) {
+        ws.sendNow('run_finish', {
+          runId: state.runId, endReason: 'quit', claimedSummary: summary,
+          ...(patchOps ? { patch: { ops: patchOps } } : {}),
+        });
+        const version = state.version;
+        wsRunState = null;
+        return emptyAnswer(200, { version });
+      }
+      const ack = await ws.finishRun('quit', summary, {
         runId: state.runId,
         ...(patchOps ? { patch: { ops: patchOps } } : {}),
       });
@@ -681,11 +748,26 @@ async function wsRunCall(method: Method, path: string, body: unknown, build: str
   }
   const snapshot = snapshotState(state);
   state.nextActSeed = undefined;
+  const fire = keepalive && typeof ws.sendNow === 'function';
   try {
-    await commitBatchTurns(ws, state, batch);
+    await commitBatchTurns(ws, state, batch, fire);
     if (batch.end) {
       const patchOps = zeroSourcePatches(state);
-      const ack = await ws.finishRun(String(batch.end), claimedSummary(nextSave, state.initialSave, state.cls), {
+      const summary = claimedSummary(nextSave, state.initialSave, state.cls);
+      if (fire) {
+        ws.sendNow('run_finish', {
+          runId: state.runId, endReason: String(batch.end), claimedSummary: summary,
+          ...(patchOps ? { patch: { ops: patchOps } } : {}),
+        });
+        const version = state.version;
+        wsRunState = null;
+        return emptyAnswer(200, {
+          n: Number(batch.n), chain: String(batch.prev ?? ''), ticks: state.ticks, version,
+          hash: String(batch.hash ?? ''), ranked: true, pauseLeft: 600_000,
+          ended: { reason: batch.end, ranked: true, locked: false },
+        });
+      }
+      const ack = await ws.finishRun(String(batch.end), summary, {
         runId: state.runId,
         ...(patchOps ? { patch: { ops: patchOps } } : {}),
       });
@@ -693,7 +775,7 @@ async function wsRunCall(method: Method, path: string, body: unknown, build: str
       state.version = version;
       state.save = nextSave;
       const answer: BatchAnswer = {
-        n: Number(batch.n), chain: String(batch.prev ?? ''), ticks: Number(batch.ticks ?? state.ticks),
+        n: Number(batch.n), chain: String(batch.prev ?? ''), ticks: state.ticks,
         version, hash: String(batch.hash ?? ''), ranked: true,
         pauseLeft: 600_000, ended: { reason: batch.end, ranked: true, locked: false },
       };
@@ -702,7 +784,7 @@ async function wsRunCall(method: Method, path: string, body: unknown, build: str
     }
     state.save = nextSave;
     const answer: BatchAnswer = {
-      n: Number(batch.n), chain: String(batch.prev ?? ''), ticks: Number(batch.ticks ?? state.ticks),
+      n: Number(batch.n), chain: String(batch.prev ?? ''), ticks: state.ticks,
       version: state.version, hash: String(batch.hash ?? ''), ranked: true, pauseLeft: 600_000,
       ...(batch.next && state.nextActSeed !== undefined
         ? { next: { n: Number(batch.act ?? 1) + 1, seed: state.nextActSeed } }
@@ -761,7 +843,7 @@ export function webTransport(base: string, build = onlineBuild(), page = globalT
       const held = bearer ? token.get() : null;
       const sent = bearer && SIGN_INS.includes(path) && body && typeof body === 'object' ? { ...body, session: 'bearer' } : body;
       const text = sent === undefined ? undefined : JSON.stringify(sent);
-      const wsAnswer = await wsRunCall(method, path, sent, build);
+      const wsAnswer = await wsRunCall(method, path, sent, build, keepalive === true);
       if (wsAnswer) return wsAnswer;
       // Given up on after CALL_WAIT_MS, its answer's reading too (a stall can come mid-answer).
       const giveUp = typeof AbortController === 'function' ? new AbortController() : null;
@@ -803,7 +885,7 @@ export function desktopTransport(base: string, build = onlineBuild()): Transport
   const online = app.online.bind(app);
   return {
     async call(method, path, body) {
-      const wsAnswer = await wsRunCall(method, path, body, build);
+      const wsAnswer = await wsRunCall(method, path, body, build, false);
       if (wsAnswer) return wsAnswer;
       try {
         const answer = await online(base, build, method, path, body === undefined ? undefined : JSON.stringify(body));

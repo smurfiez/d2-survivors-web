@@ -101,3 +101,35 @@ test("replay manager handles pushed leases without HTTP polling", async () => {
   assert.equal(posted.length, 1); assert.equal(posted[0].type, "run");
   assert.equal(calls.some((c) => c[0] === "lease"), false);
 });
+
+test("ws run client sends worker_ready and CAS fields through the transport", async () => {
+  const sent = []; const requested = [];
+  const transport = {
+    async request(msg) {
+      requested.push(msg);
+      if (msg.type === "run_start") return { v: 1, type: "run_start_ack", runId: "r9", seed0: 1, saveRev: 0, epochTicks: 300 };
+      return { v: 1, type: "auth_ok" };
+    },
+    async send(msg) { sent.push(msg); return "r1"; },
+  };
+  const client = createWsRunClient(transport);
+  await client.workerReady(2, "electrobun");
+  assert.equal(sent.at(-1).type, "worker_ready");
+  assert.equal(sent.at(-1).engineFamily, "electrobun");
+  assert.equal(requested.some((m) => m.type === "worker_ready"), false);
+  await client.startRun({ mode: "hardcore", cls: "amazon", dataHash: "d", build: "b", version: 4, hash: "h4", key: "k4" });
+  const start = requested.find((m) => m.type === "run_start");
+  assert.equal(start.version, 4); assert.equal(start.hash, "h4"); assert.equal(start.key, "k4");
+});
+
+test("ws transport sendNow sends a frame synchronously without waiting for a reply", () => {
+  FakeWebSocket.instances = [];
+  const ws = createWsTransport({ wsUrl: "ws://test/ws-game", WebSocket: FakeWebSocket, getAuth: () => ({ token: "tok", build: "b", lockId: "l", engineFamily: "browser" }), schedule: (fn) => { fn(); return 1; }, clearSchedule: () => {} });
+  const p = ws.connect(); const sock = FakeWebSocket.instances.at(-1); sock.open();
+  return p.then(() => {
+    const before = sock.sent.length;
+    assert.equal(ws.sendNow({ type: "run_finish", runId: "r1" }), true);
+    assert.equal(sock.sent.length, before + 1);
+    ws.close();
+  });
+});

@@ -147,9 +147,17 @@ function signalUrl(req) {
 
 const jsString = (value) => JSON.stringify(String(value ?? "")).replace(/</g, "\\u003c");
 
+let replayLockId = null;
+try {
+  const lockPath = path.join(repoRoot, "replay.lock.json");
+  const lock = JSON.parse(fs.readFileSync(lockPath, "utf8"));
+  if (typeof lock?.lockId === "string" && lock.lockId) replayLockId = lock.lockId;
+} catch { replayLockId = null; }
+
 function runtimeConfigTag(req, build = null) {
   const buildPart = build ? ` window.__d2Build = ${jsString(build)};` : "";
-  return `<script>window.__d2ApiBase = ${jsString(apiBase ?? "")}; window.__d2SignalUrl = ${jsString(signalUrl(req))};${buildPart}</script>\n    `;
+  const lockPart = replayLockId ? ` window.__d2LockId = ${jsString(replayLockId)};` : "";
+  return `<script>window.__d2ApiBase = ${jsString(apiBase ?? "")}; window.__d2SignalUrl = ${jsString(signalUrl(req))};${buildPart}${lockPart}</script>\n    `;
 }
 
 function injectRuntimeConfig(html, req, build = null) {

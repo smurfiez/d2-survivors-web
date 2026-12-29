@@ -36,9 +36,13 @@ export function createWsRunClient(wsTransport, { target = globalThis, now = () =
   return {
     get runId() { return runId; },
     get nextEpochIdx() { return nextEpochIdx; },
-    async startRun({ mode, cls, kind = "run", difficulty = "normal", tier = 0, dataHash = "", build = "" }) {
-      const res = await request({ v: WS_PROTO_VERSION, type: "run_start", mode, cls, kind, difficulty, tier, dataHash, build });
-      runId = res?.runId ?? runId; nextEpochIdx = 0; offerSeq = 0;
+    async startRun({ mode, cls, kind = "run", difficulty = "normal", tier = 0, dataHash = "", build = "", version, hash, key }) {
+      const msg = { v: WS_PROTO_VERSION, type: "run_start", mode, cls, kind, difficulty, tier, dataHash, build };
+      if (version !== undefined) msg.version = version;
+      if (hash !== undefined) msg.hash = hash;
+      if (key !== undefined) msg.key = key;
+      const res = await request(msg);
+      if (res?.runId) { runId = res.runId; nextEpochIdx = 0; offerSeq = 0; }
       return res;
     },
     async commitEpoch({ runId: id = runId, epochIdx = nextEpochIdx, act = 1, tickStart, tickEnd, turns, turnsHash, checkpoints = [], actCompleted, turnsB64, final } = {}) {
@@ -65,7 +69,8 @@ export function createWsRunClient(wsTransport, { target = globalThis, now = () =
       return request({ v: WS_PROTO_VERSION, type: "run_finish", runId: id, endReason, claimedSummary: { gold: 0, essences: {}, xp: 0, level: 1, tier: 0, items: [], ...claimedSummary }, ...(signals ? { tamperSignals: signals } : {}), ...(patch && typeof patch === "object" ? { patch } : {}) });
     },
     async sendTownAction(mode, clientRev, action, payload = {}) { return request({ v: WS_PROTO_VERSION, type: "town_action", mode, clientRev, action, payload }); },
-    async workerReady(maxConcurrent = 1, engineFamily = "browser") { return request({ v: WS_PROTO_VERSION, type: "worker_ready", maxConcurrent, engineFamily }); },
+    async workerReady(maxConcurrent = 1, engineFamily = "browser") { const msg = { v: WS_PROTO_VERSION, type: "worker_ready", maxConcurrent, engineFamily }; return typeof wsTransport.send === "function" ? wsTransport.send(msg) : request(msg); },
+    sendNow(type, payload = {}) { if (typeof wsTransport.sendNow !== "function") return false; return wsTransport.sendNow({ v: WS_PROTO_VERSION, type, ...payload }); },
     async sendVerdict(lease, verdict) {
       const msg = { v: WS_PROTO_VERSION, type: "verify_verdict", lease, verdict };
       return typeof wsTransport.send === "function" ? wsTransport.send(msg) : request(msg);

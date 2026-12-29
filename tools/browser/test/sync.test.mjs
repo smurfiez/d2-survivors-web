@@ -1096,7 +1096,7 @@ test("serve.mjs injects runtime config into /shim/sync.html before its scripts",
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
     assert.ok(html, `sync page was not served (stderr: ${stderr.slice(0, 400)})`);
-    assert.match(html, /<script>window\.__d2ApiBase = ""; window\.__d2SignalUrl = "ws:\/\/127\.0\.0\.1:\d+\/ws-signal";<\/script>/);
+    assert.match(html, /<script>window\.__d2ApiBase = ""; window\.__d2SignalUrl = "ws:\/\/127\.0\.0\.1:\d+\/ws-signal";(?: window\.__d2LockId = "[^"]+";)?<\/script>/);
     assert.match(html, new RegExp(`window\\.__d2SignalUrl = "ws://127\\.0\\.0\\.1:${port}/ws-signal"`));
     const configIdx = html.indexOf("window.__d2ApiBase");
     const headEndIdx = html.indexOf("</head>");

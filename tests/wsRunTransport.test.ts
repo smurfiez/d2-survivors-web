@@ -42,7 +42,7 @@ function fakeWs(opts: { save?: any } = {}) {
     finishes,
     setFailNextEpoch() { timeoutOnce = true; },
     setOfferFailures(n: number, code = 'ws_timeout') { offerFailures = n; offerFailCode = code; },
-    async startRun() {
+    async startRun(_ask?: any) {
       const save = opts.save ?? initialSave();
       return { type: 'run_start_ack', runId: 'r1', save, saveVersion: save.version ?? 1, saveRev: 0, seed0: 7, epochTicks: 300, pauseBudgetMs: 600_000 };
     },
@@ -59,7 +59,6 @@ function fakeWs(opts: { save?: any } = {}) {
       if (timeoutOnce) { timeoutOnce = false; throw Object.assign(new Error('ws_timeout'), { code: 'ws_timeout' }); }
       return {
         type: 'epoch_seed', runId: msg.runId, epochIdx: msg.epochIdx, nextSeed: 50 + msg.epochIdx,
-        saveVersion: 2 + msg.epochIdx,
         ...(msg.actCompleted ? { nextActSeed: 999 } : {}),
       };
     },
@@ -86,7 +85,7 @@ afterEach(async () => {
 });
 
 describe('wsRun transport epoch alignment and claimed summary', () => {
-  test('buffers and splits beats into fixed 300-turn epochs per act, carries segments and nextActSeed', async () => {
+  test('flushes partial epochs per batch so offers land at committed ticks, splits 300-turn chunks and carries nextActSeed', async () => {
     const ws = fakeWs();
     (globalThis as any).d2app = { wsRun: ws };
     const transport = webTransport('http://127.0.0.1:8787', 'dev', 'localhost');
@@ -101,63 +100,50 @@ describe('wsRun transport epoch alignment and claimed summary', () => {
       hash: 'h1', builtOn: 1, sum: 11, log: JSON.stringify({ header: { build: 'b' } }), events: [],
     });
     expect(b1.status).toBe(200);
-    // No fabricated version increment: no server ack has named a new saveVersion yet.
     expect(b1.body.version).toBe(1);
-    expect(ws.epochs.length).toBe(0);
+    expect(ws.epochs.length).toBe(1);
+    const e0 = ws.epochs[0];
+    expect(e0).toMatchObject({ epochIdx: 0, act: 1, tickStart: 0, tickEnd: 250 });
+    expect(e0.turnsHash).toBe(sha(e0.turnsB64));
+    expect(readTurns(Uint8Array.from(atob(e0.turnsB64), (c) => c.charCodeAt(0)), 250).length).toBe(250);
+    expect(e0.checkpoints[0].segments.length).toBe(1);
+    expect(e0.checkpoints[0].segments[0]).toMatchObject({ act: 1, count: 250, turnsB64: encodeTurns(t1), sum: 11, sourceEnd: true });
+    expect(e0.checkpoints[0].segments[0].patch.ops).toEqual([{ path: ['gold'], value: 12 }]);
 
-    const t2 = turns(200, 250);
+    // 350 turns in one batch splits into a full 300-turn epoch and a 50-turn partial; source metadata stays on the tail.
+    const t2 = turns(350, 250);
     const b2 = await transport.call('POST', '/v1/run/softcore/batch', {
-      run: 'r1', n: 2, prev: 'c0', ticks: 450, count: 200, act: 1,
+      run: 'r1', n: 2, prev: 'c0', ticks: 600, count: 350, act: 1,
       turns: encodeTurns(t2), patch: { base: 'h', ops: [{ path: ['gold'], value: 14 }] },
       hash: 'h2', builtOn: 2, sum: 12, log: null, events: [],
     });
     expect(b2.status).toBe(200);
-    expect(b2.body.version).toBe(2);
-    expect(ws.epochs.length).toBe(1);
-    const e0 = ws.epochs[0];
-    expect(e0).toMatchObject({ epochIdx: 0, act: 1, tickStart: 0, tickEnd: 300 });
-    expect(e0.turnsHash).toBe(sha(e0.turnsB64));
-    expect(e0.actCompleted).toBeUndefined();
-    const e0Turns = readTurns(Uint8Array.from(atob(e0.turnsB64), (c) => c.charCodeAt(0)), 300);
-    expect(e0Turns.length).toBe(300);
-    expect(e0Turns[0].intent.move.y).toBe(0);
-    expect(e0Turns[249].intent.move.y).toBe(turns(250)[249].intent.move.y);
-    expect(e0Turns[250].intent.move.y).toBe(turns(200, 250)[0].intent.move.y);
-    expect(e0.checkpoints[0].segmented).toBe(true);
-    expect(e0.checkpoints[0].segments.length).toBe(2);
-    expect(e0.checkpoints[0].segments[0]).toMatchObject({ act: 1, count: 250, turnsB64: encodeTurns(t1), sum: 11, sourceEnd: true });
-    expect(e0.checkpoints[0].segments[0].patch.ops).toEqual([{ path: ['gold'], value: 12 }]);
-    // The 50 turns of the next source batch crossing the 300-tick boundary are an exact slice piece.
-    expect(e0.checkpoints[0].segments[1]).toMatchObject({
-      act: 1, count: 50, turnsB64: encodeTurns(turns(50, 250)), sourceEnd: false,
-    });
-    expect(e0.checkpoints[0].segments[1].sum).toBeUndefined();
-    expect(e0.checkpoints[0].segments[1].patch).toBeUndefined();
+    expect(b2.body.version).toBe(1);
+    expect(ws.epochs.length).toBe(3);
+    const e1 = ws.epochs[1];
+    expect(e1).toMatchObject({ epochIdx: 1, act: 1, tickStart: 250, tickEnd: 550 });
+    expect(readTurns(Uint8Array.from(atob(e1.turnsB64), (c) => c.charCodeAt(0)), 300).length).toBe(300);
+    expect(e1.checkpoints[0].segments[0]).toMatchObject({ act: 1, count: 300, turnsB64: encodeTurns(turns(300, 250)), sourceEnd: false });
+    const e2 = ws.epochs[2];
+    expect(e2).toMatchObject({ epochIdx: 2, act: 1, tickStart: 550, tickEnd: 600 });
+    expect(e2.checkpoints[0].segments[0]).toMatchObject({ act: 1, count: 50, turnsB64: encodeTurns(turns(50, 550)), sum: 12, sourceEnd: true });
+    expect(e2.checkpoints[0].segments[0].patch.ops).toEqual([{ path: ['gold'], value: 14 }]);
 
-    const t3 = turns(150, 450);
+    const t3 = turns(150, 600);
     const b3 = await transport.call('POST', '/v1/run/softcore/batch', {
-      run: 'r1', n: 3, prev: 'c0', ticks: 600, count: 150, act: 1, next: true,
+      run: 'r1', n: 3, prev: 'c0', ticks: 750, count: 150, act: 1, next: true,
       turns: encodeTurns(t3), patch: { base: 'h', ops: [{ path: ['gold'], value: 18 }] },
       hash: 'h3', builtOn: 3, sum: 13, log: null, events: [],
     });
     expect(b3.status).toBe(200);
+    expect(b3.body.version).toBe(1);
     expect((b3.body as any).next).toEqual({ n: 2, seed: 999 });
-    expect(ws.epochs.length).toBe(2);
-    const e1 = ws.epochs[1];
-    expect(e1).toMatchObject({ epochIdx: 1, act: 1, tickStart: 300, tickEnd: 600, actCompleted: true });
-    expect(e1.turnsHash).toBe(sha(e1.turnsB64));
-    const e1Turns = readTurns(Uint8Array.from(atob(e1.turnsB64), (c) => c.charCodeAt(0)), 300);
-    expect(e1Turns.length).toBe(300);
-    expect(e1Turns[149].intent.move.y).toBe(turns(200, 250)[199].intent.move.y);
-    expect(e1Turns[150].intent.move.y).toBe(turns(150, 450)[0].intent.move.y);
-    expect(e1.checkpoints[0].segments.length).toBe(2);
-    expect(e1.checkpoints[0].segments[0]).toMatchObject({
-      act: 1, count: 150, turnsB64: encodeTurns(turns(150, 300)), sum: 12, sourceEnd: true,
-    });
-    expect(e1.checkpoints[0].segments[0].patch.ops).toEqual([{ path: ['gold'], value: 14 }]);
-    expect(e1.checkpoints[0].segments[1]).toMatchObject({
-      act: 1, count: 150, turnsB64: encodeTurns(t3), sum: 13, sourceEnd: true,
-    });
+    expect(ws.epochs.length).toBe(4);
+    const e3 = ws.epochs[3];
+    expect(e3).toMatchObject({ epochIdx: 3, act: 1, tickStart: 600, tickEnd: 750, actCompleted: true });
+    expect(readTurns(Uint8Array.from(atob(e3.turnsB64), (c) => c.charCodeAt(0)), 150).length).toBe(150);
+    expect(e3.checkpoints[0].segments[0]).toMatchObject({ act: 1, count: 150, turnsB64: encodeTurns(t3), sum: 13, sourceEnd: true });
+    expect(e3.checkpoints[0].segments[0].patch.ops).toEqual([{ path: ['gold'], value: 18 }]);
 
     const finalSave = {
       version: 26,
@@ -177,9 +163,9 @@ describe('wsRun transport epoch alignment and claimed summary', () => {
         ],
       },
     };
-    const t4 = turns(100, 600);
+    const t4 = turns(100, 750);
     const b4 = await transport.call('POST', '/v1/run/softcore/batch', {
-      run: 'r1', n: 4, prev: 'c0', ticks: 700, count: 100, act: 2, end: 'quit',
+      run: 'r1', n: 4, prev: 'c0', ticks: 850, count: 100, act: 2, end: 'quit',
       turns: encodeTurns(t4),
       patch: {
         base: 'h',
@@ -198,11 +184,11 @@ describe('wsRun transport epoch alignment and claimed summary', () => {
     expect(b4.status).toBe(200);
     expect(b4.body.version).toBe(42);
     expect((b4.body as any).ended.reason).toBe('quit');
-    expect(ws.epochs.length).toBe(3);
-    const e2 = ws.epochs[2];
-    expect(e2).toMatchObject({ epochIdx: 2, act: 2, tickStart: 600, tickEnd: 700, final: true });
-    expect(e2.turnsHash).toBe(sha(e2.turnsB64));
-    expect(e2.actCompleted).toBeUndefined();
+    expect(ws.epochs.length).toBe(5);
+    const e4 = ws.epochs[4];
+    expect(e4).toMatchObject({ epochIdx: 4, act: 2, tickStart: 750, tickEnd: 850, final: true });
+    expect(e4.turnsHash).toBe(sha(e4.turnsB64));
+    expect(e4.actCompleted).toBeUndefined();
     expect(ws.finishes.length).toBe(1);
     expect(ws.finishes[0].endReason).toBe('quit');
     expect(ws.finishes[0].summary).toMatchObject({ gold: 15, xp: 55, level: 2, tier: 1 });
@@ -227,7 +213,7 @@ describe('wsRun transport epoch alignment and claimed summary', () => {
     expect(ws.epochs[0].epochIdx).toBe(0);
     expect(ws.epochs[1].epochIdx).toBe(0);
     expect(ws.epochs[0].turnsHash).toBe(sha(ws.epochs[0].turnsB64));
-    expect((res.body as any).version).toBe(2);
+    expect((res.body as any).version).toBe(1);
   });
 
   test('zero-turn act completion commits an empty zero-span actCompleted epoch and keeps the next act at the same tick', async () => {
@@ -276,15 +262,16 @@ describe('wsRun transport epoch alignment and claimed summary', () => {
     });
     expect(bad.status).toBe(400);
     expect(bad.body.error).toBe('bad_turns');
-    expect(ws.epochs.length).toBe(0);
+    expect(ws.epochs.length).toBe(1);
     const cont = await transport.call('POST', '/v1/run/softcore/batch', {
       run: 'r1', n: 3, prev: 'c0', ticks: 300, count: 50, act: 1,
       turns: encodeTurns(turns(50, 250)), patch: { base: 'h', ops: [] }, hash: 'h3', builtOn: 3, sum: 3, log: null, events: [],
     });
     expect(cont.status).toBe(200);
-    expect(ws.epochs.length).toBe(1);
-    expect(ws.epochs[0]).toMatchObject({ epochIdx: 0, act: 1, tickStart: 0, tickEnd: 300 });
-    expect(readTurns(Uint8Array.from(atob(ws.epochs[0].turnsB64), (c) => c.charCodeAt(0)), 300).length).toBe(300);
+    expect(ws.epochs.length).toBe(2);
+    expect(ws.epochs[0]).toMatchObject({ epochIdx: 0, act: 1, tickStart: 0, tickEnd: 250 });
+    expect(ws.epochs[1]).toMatchObject({ epochIdx: 1, act: 1, tickStart: 250, tickEnd: 300 });
+    expect(readTurns(Uint8Array.from(atob(ws.epochs[1].turnsB64), (c) => c.charCodeAt(0)), 50).length).toBe(50);
     const end = await transport.call('POST', '/v1/run/softcore/end', { run: 'r1' });
     expect(end.status).toBe(200);
     expect(ws.finishes[0].summary.gold).toBe(0);
@@ -334,7 +321,7 @@ describe('wsRun transport epoch alignment and claimed summary', () => {
     expect(ws.finishes[0]).toMatchObject({ endReason: 'quit', summary: {}, opts: { runId: 'recovered-run' } });
   });
 
-  test('/end does not swallow a failed flush: restores state and returns 400', async () => {
+  test('/end surfaces finish failure and retries cleanly', async () => {
     const ws = fakeWs();
     (globalThis as any).d2app = { wsRun: ws };
     const transport = webTransport('http://127.0.0.1:8787', 'dev', 'localhost');
@@ -345,17 +332,17 @@ describe('wsRun transport epoch alignment and claimed summary', () => {
       hash: 'h1', builtOn: 1, sum: 1, log: null, events: [],
     });
     expect(pending.status).toBe(200);
-    const realCommit = ws.commitEpoch;
-    ws.commitEpoch = async () => { throw Object.assign(new Error('refused'), { code: 'bad_epoch' }); };
+    const realFinish = ws.finishRun;
+    ws.finishRun = async () => { throw Object.assign(new Error('offline'), { code: 'offline' }); };
     const failed = await transport.call('POST', '/v1/run/softcore/end', { run: 'r1' });
-    expect(failed.status).toBe(400);
-    expect(failed.body.error).toBe('bad_epoch');
+    expect(failed.status).toBeNull();
+    expect(failed.body.error).toBe('offline');
     expect(ws.finishes).toHaveLength(0);
-    ws.commitEpoch = realCommit;
+    ws.finishRun = realFinish;
     const ok = await transport.call('POST', '/v1/run/softcore/end', { run: 'r1' });
     expect(ok.status).toBe(200);
     expect(ws.epochs).toHaveLength(1);
-    expect(ws.epochs[0]).toMatchObject({ tickStart: 0, tickEnd: 10, final: true });
+    expect(ws.epochs[0]).toMatchObject({ tickStart: 0, tickEnd: 10 });
     expect(ws.finishes).toHaveLength(1);
   });
 
@@ -412,5 +399,23 @@ describe('wsRun transport epoch alignment and claimed summary', () => {
     const next = await requestWsOfferSeed({ runId: 'r1', tick: 0, turnsHash: 'h' });
     expect(next).toBe(102);
     expect(ws.offers.filter((o) => o.seq === 2).every((o) => o.tick === 0)).toBe(true);
+  });
+
+  test('start forwards version/hash/key and returns 409 differs with server save on mismatch', async () => {
+    const ws = fakeWs();
+    let got: any = null;
+    ws.startRun = (async (ask: any) => {
+      got = ask;
+      return { type: 'run_start_differs', save: { version: 1, gold: 99 }, version: 7 };
+    }) as any;
+    (globalThis as any).d2app = { wsRun: ws };
+    const transport = webTransport('http://127.0.0.1:8787', 'dev', 'localhost');
+    const res = await transport.call('POST', '/v1/run/softcore/start', {
+      cls: 'amazon', kind: 'run', difficulty: 'normal', tier: 0, data: 'd',
+      version: 3, hash: 'abc', key: 'k1',
+    });
+    expect(got).toMatchObject({ version: 3, hash: 'abc', key: 'k1' });
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ error: 'differs', save: { version: 1, gold: 99 }, version: 7 });
   });
 });

@@ -10,7 +10,7 @@ export function clampMoveVector(move: MoveVector): MoveVector {
   const x = Number(move?.x);
   const y = Number(move?.y);
   if (!Number.isFinite(x) || !Number.isFinite(y)) return { x: 0, y: 0 };
-  const len = Math.hypot(x, y);
+  const len = Math.sqrt(x * x + y * y);
   if (len > 1) return { x: x / len, y: y / len };
   return { x, y };
 }
@@ -19,7 +19,7 @@ export function isIllegalMoveVector(move: MoveVector): boolean {
   const x = Number(move?.x);
   const y = Number(move?.y);
   if (!Number.isFinite(x) || !Number.isFinite(y)) return true;
-  return Math.hypot(x, y) > 1.01;
+  return Math.sqrt(x * x + y * y) > 1.01;
 }
 
 export function createScreenGuard() {
