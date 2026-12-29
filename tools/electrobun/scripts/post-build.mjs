@@ -4,8 +4,24 @@
 // plist Electron uses for its helpers. postBuild runs after the full macOS
 // .app wrapper (including Contents/Frameworks) exists and before update
 // packaging/signing, so release artifacts carry the fixed helper bundles.
-import { existsSync, readdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+const NOTICES = ["LICENSE.txt", "LEGAL.md", "AUTHOR.md"];
+
+function copyNotices(destDir) {
+  if (!destDir) return;
+  mkdirSync(destDir, { recursive: true });
+  for (const name of NOTICES) {
+    const src = path.join(REPO_ROOT, name);
+    if (existsSync(src)) copyFileSync(src, path.join(destDir, name));
+  }
+}
+
+const buildDirEnv = process.env.ELECTROBUN_BUILD_DIR;
+if (buildDirEnv) copyNotices(buildDirEnv);
 
 if (process.env.ELECTROBUN_OS === "macos") {
   const buildDir = process.env.ELECTROBUN_BUILD_DIR;
@@ -14,6 +30,7 @@ if (process.env.ELECTROBUN_OS === "macos") {
     throw new Error("post-build: ELECTROBUN_BUILD_DIR and ELECTROBUN_APP_NAME must be set");
   }
   const bundlePath = path.join(buildDir, `${appName}.app`);
+  copyNotices(path.join(bundlePath, "Contents", "Resources"));
   const identifier = process.env.ELECTROBUN_APP_IDENTIFIER || "dev.smurf.d2-survivors";
   const version = process.env.ELECTROBUN_APP_VERSION || "0.0.0";
   const frameworks = path.join(bundlePath, "Contents", "Frameworks");
