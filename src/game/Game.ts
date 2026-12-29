@@ -7721,13 +7721,16 @@ export class Game {
   }
 
   private offerLevelUp() {
-    this.withOfferSeed((seed) => this.showLevelUpOffers(seed));
-  }
-
-  private showLevelUpOffers(seed: number | null) {
-    // A continued run's new slots first (HOR-375): cards of new skills, then of new passives, while there's room.
+    if (this.offerSeedWaiting) return;
+    // Consume the queued pick before withOfferSeed() flushes pending turns so the batch checksum matches
+    // replay (which decrements pendingLevelUps / shifts slotPicks synchronously on this tick).
     const fill = this.slotPicks.shift();
     if (!fill) this.pendingLevelUps--;
+    this.withOfferSeed((seed) => this.showLevelUpOffers(seed, fill));
+  }
+
+  private showLevelUpOffers(seed: number | null, fill?: Fill) {
+    // A continued run's new slots first (HOR-375): cards of new skills, then of new passives, while there's room.
     const build = this.build;
     // A saved run keeps it owed until it's taken (runHost's run(), HOR-765): CONTINUE offers it again, never twice.
     // The weapon in hand, for its mastery in place of another's (HOR-1102). Its attribute points within D2's for her

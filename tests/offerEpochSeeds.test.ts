@@ -79,3 +79,109 @@ describe('seeded offer rolls never touch the global simRandom stream', () => {
     expect(wantsSecondPick(hell, 'hell')).toBe(true);
   });
 });
+
+describe('Game.offerLevelUp consumes pendingLevelUps and slotPicks before requesting offer seed', () => {
+  async function loadGameProto() {
+    (globalThis as Record<string, unknown>).window ??= globalThis;
+    (globalThis as Record<string, unknown>).document ??= { hidden: false };
+    const { Game } = await import('../src/game/Game.ts');
+    return Game.prototype as unknown as Record<string, unknown>;
+  }
+
+  test('decrements pendingLevelUps synchronously before requestOfferSeed() runs and ignores re-entrant calls while waiting', async () => {
+    const proto = await loadGameProto();
+    let resolveSeed!: (seed: number) => void;
+    const seenAtRequest: Array<{ pendingLevelUps: number; slotPicks: string[]; state: string }> = [];
+    const run = {
+      over: false,
+      requestOfferSeed: vi.fn(() => {
+        seenAtRequest.push({
+          pendingLevelUps: game.hero.pendingLevelUps,
+          slotPicks: [...game.hero.slotPicks],
+          state: game.state,
+        });
+        return new Promise<number>((resolve) => {
+          resolveSeed = resolve;
+        });
+      }),
+    };
+    const showSpy = vi.fn();
+    const hero = { pendingLevelUps: 2, slotPicks: [] as string[] };
+    const game = Object.create(proto) as any;
+    Object.defineProperty(game, 'hero', { value: hero, configurable: true });
+    Object.assign(game, {
+      onlineRun: run,
+      replayMode: false,
+      offerSeedWaiting: false,
+      stateNow: 'playing',
+      input: { release: () => {} },
+      through: (fn: () => void) => fn(),
+      showLevelUpOffers: showSpy,
+    });
+
+    game.offerLevelUp();
+
+    expect(run.requestOfferSeed).toHaveBeenCalledTimes(1);
+    expect(seenAtRequest).toEqual([{ pendingLevelUps: 1, slotPicks: [], state: 'levelUp' }]);
+    expect(game.offerSeedWaiting).toBe(true);
+
+    // Re-entrant call while waiting for the offer seed must not double-decrement or re-request.
+    game.offerLevelUp();
+    expect(run.requestOfferSeed).toHaveBeenCalledTimes(1);
+    expect(game.hero.pendingLevelUps).toBe(1);
+
+    resolveSeed(12345);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(game.offerSeedWaiting).toBe(false);
+    expect(showSpy).toHaveBeenCalledWith(12345, undefined);
+    expect(game.hero.pendingLevelUps).toBe(1);
+  });
+
+  test('shifts slotPicks synchronously before requestOfferSeed() runs and passes the shifted fill to showLevelUpOffers', async () => {
+    const proto = await loadGameProto();
+    let resolveSeed!: (seed: number) => void;
+    const seenAtRequest: Array<{ pendingLevelUps: number; slotPicks: string[] }> = [];
+    const run = {
+      over: false,
+      requestOfferSeed: vi.fn(() => {
+        seenAtRequest.push({
+          pendingLevelUps: game.hero.pendingLevelUps,
+          slotPicks: [...game.hero.slotPicks],
+        });
+        return new Promise<number>((resolve) => {
+          resolveSeed = resolve;
+        });
+      }),
+    };
+    const showSpy = vi.fn();
+    const hero = { pendingLevelUps: 2, slotPicks: ['first', 'skill'] };
+    const game = Object.create(proto) as any;
+    Object.defineProperty(game, 'hero', { value: hero, configurable: true });
+    Object.assign(game, {
+      onlineRun: run,
+      replayMode: false,
+      offerSeedWaiting: false,
+      stateNow: 'playing',
+      input: { release: () => {} },
+      through: (fn: () => void) => fn(),
+      showLevelUpOffers: showSpy,
+    });
+
+    game.offerLevelUp();
+
+    expect(seenAtRequest).toEqual([{ pendingLevelUps: 2, slotPicks: ['skill'] }]);
+
+    // Re-entrant call while waiting must not shift the next slotPick.
+    game.offerLevelUp();
+    expect(game.hero.slotPicks).toEqual(['skill']);
+    expect(game.hero.pendingLevelUps).toBe(2);
+
+    resolveSeed(67890);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(showSpy).toHaveBeenCalledWith(67890, 'first');
+  });
+});
