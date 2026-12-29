@@ -609,7 +609,7 @@ export function youRows(settings: LbSettings, most = Infinity): LbRow[] {
     label: 'Your name',
     labelColor: 'white',
     line: settings.name ? { text: settings.name, color: 'gold' } : { text: 'None, so your rows show your class', color: 'grey' },
-    hover: [{ text: '2 to 15 letters, one - or _ inside', color: 'white' }],
+    hover: [{ text: '2 to 15 characters: letters, numbers, and - or _ inside', color: 'white' }],
   };
   // Her Terror clears being checked, newest first.
   const pending = (settings.pending ?? [])

@@ -46,7 +46,7 @@ export interface OnlineBook {
   rename(name: string): Promise<void>;
 }
 
-const NAME_WRONG = { length: '2 to 15 letters', letters: 'Letters only, and one - or _ inside', blocked: "That name can't be used" } as const;
+const NAME_WRONG = { length: '2 to 15 characters', letters: 'Letters, numbers, and - or _ inside only', blocked: "That name can't be used" } as const;
 
 export class LeaderboardScreen {
   private state: LbState = { tab: 'terror', page: 0, tier: null, strip: null, cls: null, naming: false };

@@ -186,8 +186,8 @@ function sections(): Section[] {
           `계정의 이름이 두 모드의 순위표에 나옵니다. 처음 로그인할 때 ${chooseName.ko}에서 고르고, 책의 ${you.ko} 탭에서 바꿉니다.`,
         ),
         line(
-          `A name follows Diablo II’s rule for a character’s: <b>${NAME_MIN}</b> to <b>${NAME_MAX}</b> letters, Korean too, with at most one - or _ inside and never at either end. A short list of slurs is refused.`,
-          `이름은 디아블로 II의 캐릭터 이름 규칙을 따릅니다. <b>${NAME_MIN}</b>~<b>${NAME_MAX}</b>자의 글자이며 한글도 되고, 가운데에 - 또는 _ 하나까지 넣을 수 있고 양 끝에는 넣을 수 없습니다. 일부 비하 표현은 거부됩니다.`,
+          `A name is <b>${NAME_MIN}</b> to <b>${NAME_MAX}</b> characters: letters (English or Korean), numbers, and - or _ anywhere inside (never at either end). A short list of slurs is refused.`,
+          `이름은 <b>${NAME_MIN}</b>~<b>${NAME_MAX}</b>자이며 영문·한글·숫자와 가운데의 - 또는 _를 쓸 수 있고 양 끝에는 - 또는 _를 넣을 수 없습니다. 일부 비하 표현은 거부됩니다.`,
         ),
         line(`A name is one account’s, in any case: “Dana” and “DANA” are one name.`, `이름은 대소문자와 관계없이 한 계정만 씁니다. “Dana”과 “DANA”은 같은 이름입니다.`),
         line(

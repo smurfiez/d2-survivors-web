@@ -140,11 +140,17 @@ describe('the record', () => {
 });
 
 describe('names', () => {
-  test("D2's rule: 2-15 letters, one hyphen or underscore inside, Korean syllables too", () => {
-    for (const ok of ['Ab', 'Kashya', 'Blood-Raven', 'Iron_Wolf', '아마존', 'Lady바알']) expect(cleanName(ok)).toBe(ok);
-    for (const bad of ['A', 'ABCDEFGHIJKLMNOP', '-Akara', 'Akara-', 'A-k-a', 'Ak4ra', 'Ak ara', '', 42]) expect(cleanName(bad)).toBeNull();
+  test('2-15 characters: letters (English/Korean), numbers, and hyphens/underscores inside (not at ends)', () => {
+    for (const ok of ['Ab', '12', 'Kashya', 'Ak4ra', 'Smurf123', 'Blood-Raven', 'Iron_Wolf', 'A-k-a', 'Blood_Raven-2', '아마존', 'Lady바알99']) {
+      expect(cleanName(ok)).toBe(ok);
+    }
+    for (const bad of ['A', 'ABCDEFGHIJKLMNOP', '-Akara', 'Akara-', '_Akara', 'Akara_', 'Ak ara', 'Ak@ra', '', 42]) {
+      expect(cleanName(bad)).toBeNull();
+    }
     expect(nameProblem('A')).toBe('length');
-    expect(nameProblem('Ak4ra')).toBe('letters');
+    expect(nameProblem('Ak ara')).toBe('letters');
+    expect(nameProblem('-Akara')).toBe('letters');
+    expect(nameProblem('Ak4ra')).toBeNull();
   });
 
   test('slurs are refused, ordinary words that hold a short one are not', () => {

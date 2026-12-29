@@ -1,14 +1,13 @@
 // A leaderboard name (HOR-2716): optional, set in the board's panel, checked by the game and again by the server.
-// D2's rule for a character's name (2-15 letters, one hyphen or underscore, never at either end), with Korean syllables
-// allowed as D2R's Korean client allows them, and a short list of slurs refused. No name, or one refused: the row shows
-// the hero's class.
+// 2-15 characters: English or Korean letters, numbers (0-9), and hyphens/underscores anywhere inside (never at either
+// end), with a short list of slurs refused. No name, or one refused: the row shows the hero's class.
 
-/** D2's: 2 to 15 characters. */
+/** 2 to 15 characters. */
 export const NAME_MIN = 2;
 export const NAME_MAX = 15;
 
-const LETTER = 'A-Za-z가-힣';
-const SHAPE = new RegExp(`^[${LETTER}]+(?:[-_][${LETTER}]+)?$`);
+const CHAR = 'A-Za-z0-9가-힣';
+const SHAPE = new RegExp(`^[${CHAR}](?:[${CHAR}-_]*[${CHAR}])?$`);
 
 /**
  * Slurs no name may hold anywhere, folded as `fold` folds a name (lowercase, the separator gone). Kept short on purpose:

@@ -75,7 +75,7 @@ export const wrongCode = (left: number) => `Wrong code. ${left} tries left.`;
 
 export const NAME = {
   title: 'CHOOSE A NAME',
-  line: 'Other players see it on the boards. 2 to 15 letters, with one - or _ inside at most.',
+  line: 'Other players see it on the boards. 2 to 15 characters: letters, numbers, and - or _ inside.',
   field: 'Name',
   /** A moderator reset the name (HOR-7092, the terms' rule on names): the generic one stands in the field. */
   reset: 'A moderator reset your name: a name may not insult, show hate or pretend to be someone else. Keep this one or choose another.',
@@ -83,11 +83,11 @@ export const NAME = {
 
 /**
  * A name refused on the player's own screen, before it's sent (HOR-8907): which rule it breaks (name.ts nameProblem), so
- * a digit or a space isn't read as a wall. A blocked one keeps the plain line, not naming the list.
+ * a space or bad character isn't read as a wall. A blocked one keeps the plain line, not naming the list.
  */
 export const NAME_REFUSED = {
-  length: "That name can't be used: it's 2 to 15 letters.",
-  letters: "That name can't be used: letters only, with one - or _ inside at most.",
+  length: "That name can't be used: it's 2 to 15 characters.",
+  letters: "That name can't be used: letters, numbers, and - or _ inside only.",
   blocked: "That name can't be used.",
 } as const;
 

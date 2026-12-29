@@ -257,9 +257,9 @@ describe("PLAY ONLINE's screens (HOR-7092's design)", () => {
     expect(frame(screen)).toEqual(expect.arrayContaining([NAME.title, NAME.line, 'OK', 'SIGN OUT']));
     // A name refused on the player's own screen says which rule it breaks (HOR-8907): every name read alike before.
     await enter(field, 'x');
-    expect(frame(screen)).toContain("That name can't be used: it's 2 to 15 letters.");
+    expect(frame(screen)).toContain("That name can't be used: it's 2 to 15 characters.");
     await enter(field, 'Deckard 2');
-    expect(frame(screen)).toContain("That name can't be used: letters only, with one - or _ inside at most.");
+    expect(frame(screen)).toContain("That name can't be used: letters, numbers, and - or _ inside only.");
     await enter(field, 'Deckard');
     expect(calls).toEqual(['me', 'code', 'verify', 'verify', 'name', 'claim']);
     // The account under its first popup: what online is, each look carried over in gold, what wasn't in grey.
