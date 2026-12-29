@@ -78,14 +78,15 @@ export function unloadPages(urls: string[], first: Promise<unknown> = Promise.re
  * if it hasn't been extracted.
  */
 export async function loadFloors(url: string, first?: string): Promise<Floors | null> {
-  let manifest: { areas?: Record<string, FloorInfo> };
+  let manifest: { areas?: Record<string, FloorInfo> } | null;
   try {
     const response = await fetch(url);
+    if (!response.ok) return null;
     manifest = await response.json();
   } catch {
     return null;
   }
-  if (!manifest.areas) return null;
+  if (!manifest?.areas) return null;
   const floors: Floors = { manifest: manifest.areas, loaded: new Map(), ready: new Map() };
   if (first) await loadFloor(floors, first);
   return floors;

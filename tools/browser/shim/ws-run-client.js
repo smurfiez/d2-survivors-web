@@ -12,7 +12,7 @@ function isAllowedScriptSrc(rawSrc, pageOrigin) {
   try {
     const parsed = new URL(rawSrc, pageOrigin || undefined);
     if (pageOrigin && parsed.origin === pageOrigin) return true;
-    if (parsed.hostname === "challenges.cloudflare.com") return true;
+    if (parsed.hostname === "challenges.cloudflare.com" || parsed.hostname === "static.cloudflareinsights.com") return true;
   } catch { return false; }
   return false;
 }
@@ -21,7 +21,8 @@ export function detectClientTamper(g = globalThis, doc = g?.document) {
     const isElectrobunKeepAlive = Boolean(
       g?.__d2sKeepAlive &&
       (typeof g?.__d2sElectrobunReplay === "function" ||
-        typeof g?.__d2sElectrobunReplay?.run === "function")
+        typeof g?.__d2sElectrobunReplay?.run === "function" ||
+        typeof g?.__d2sElectrobunSignIn === "function")
     );
     const patched = [];
     const checks = [

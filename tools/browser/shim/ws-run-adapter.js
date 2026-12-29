@@ -152,14 +152,6 @@ export function createRunBridge(deps = {}) {
     } catch { /* no DOM */ }
   }
 
-  async function pauseForIdle(ws, stateRef) {
-    if (serverPaused) return;
-    pauseChain = pauseChain.then(async () => {
-      if (serverPaused) return;
-      try { await ws.pauseStart("panel", stateRef.runId); serverPaused = true; } catch {}
-    }).catch(() => {});
-    await pauseChain;
-  }
   async function endPause(ws, runId) {
     await pauseChain;
     if (!serverPaused) return;
@@ -446,7 +438,6 @@ export function createRunBridge(deps = {}) {
         };
       }
       s.save = nextSave;
-      if (Number(batch.count ?? 0) === 0) await pauseForIdle(wsRun, s);
       return {
         status: 200,
         body: {

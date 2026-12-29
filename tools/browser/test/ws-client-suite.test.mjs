@@ -134,7 +134,7 @@ test("ws transport sendNow sends a frame synchronously without waiting for a rep
   });
 });
 
-test("run bridge translates HTTP run calls to the WS protocol and holds idle pauses", async () => {
+test("run bridge translates HTTP run calls to the WS protocol and only pauses on visibilitychange", async () => {
   const { createRunBridge } = await import("../shim/ws-run-adapter.js");
   const { TurnWriter } = await import("../shim/ws-turn-codec.js");
   const calls = [];
@@ -150,25 +150,62 @@ test("run bridge translates HTTP run calls to the WS protocol and holds idle pau
     async finishRun(end, summary, opts) { calls.push(["finish", end, summary, opts]); return { type: "run_queued", saveVersion: 27 }; },
     async sendNow() { return false; },
   };
-  const bridge = createRunBridge({ getWsRun: () => wsRun });
-  const w = new TurnWriter();
-  for (let i = 0; i < 10; i++) w.write({ move: { x: 0, y: 0.5 } });
-  const turns = Buffer.from(w.bytes()).toString("base64");
-  const start = await bridge.call({ wsRun, method: "POST", path: "/v1/run/softcore/start", body: JSON.stringify({ cls: "amazon", kind: "run", difficulty: "normal", tier: 0, data: "d", version: 26, hash: "h", key: "k" }), build: "b" });
-  assert.equal(start.status, 200);
-  assert.equal(start.body.run, "r1");
-  assert.equal(calls.find((c) => c[0] === "start")[1].version, 26);
-  const batch = await bridge.call({ wsRun, method: "POST", path: "/v1/run/softcore/batch", build: "b", body: JSON.stringify({ run: "r1", n: 1, prev: "", ticks: 10, count: 10, act: 1, turns, patch: { base: "h", ops: [] }, hash: "h1", builtOn: 26, sum: 1, log: null, events: [] }) });
-  assert.equal(batch.status, 200);
-  assert.equal(batch.body.ticks, 10);
-  assert.equal(calls.filter((c) => c[0] === "epoch").length, 1);
-  assert.equal(calls.find((c) => c[0] === "epoch")[1].tickEnd, 10);
-  // Zero-turn batch starts a server-stamped pause; the next active batch ends it before committing.
-  await bridge.call({ wsRun, method: "POST", path: "/v1/run/softcore/batch", build: "b", body: JSON.stringify({ run: "r1", n: 2, prev: "", ticks: 10, count: 0, act: 1, turns: "", patch: { base: "h1", ops: [] }, hash: "h2", builtOn: 26, sum: 1, log: null, events: [] }) });
-  assert.equal(calls.some((c) => c[0] === "pauseStart"), true);
-  await bridge.call({ wsRun, method: "POST", path: "/v1/run/softcore/batch", build: "b", body: JSON.stringify({ run: "r1", n: 3, prev: "", ticks: 10, count: 0, act: 1, end: "quit", turns: "", patch: { base: "h1", ops: [] }, hash: "h2", builtOn: 26, sum: 1, log: null, events: [] }) });
-  assert.equal(calls.some((c) => c[0] === "pauseEnd"), true);
-  assert.equal(calls.some((c) => c[0] === "finish"), true);
+  let onVisibilityChange = null;
+  const fakeDoc = {
+    hidden: false,
+    addEventListener(type, fn) { if (type === "visibilitychange") onVisibilityChange = fn; },
+  };
+  const prevDoc = globalThis.document;
+  globalThis.document = fakeDoc;
+  try {
+    const bridge = createRunBridge({ getWsRun: () => wsRun });
+    const w = new TurnWriter();
+    for (let i = 0; i < 10; i++) w.write({ move: { x: 0, y: 0.5 } });
+    const turns = Buffer.from(w.bytes()).toString("base64");
+    const start = await bridge.call({ wsRun, method: "POST", path: "/v1/run/softcore/start", body: JSON.stringify({ cls: "amazon", kind: "run", difficulty: "normal", tier: 0, data: "d", version: 26, hash: "h", key: "k" }), build: "b" });
+    assert.equal(start.status, 200);
+    assert.equal(start.body.run, "r1");
+    assert.equal(calls.find((c) => c[0] === "start")[1].version, 26);
+    assert.equal(typeof onVisibilityChange, "function");
+
+    // Continue act-advance batch (count: 0, next: true) must NOT start a pause.
+    const actAdvance = await bridge.call({ wsRun, method: "POST", path: "/v1/run/softcore/batch", build: "b", body: JSON.stringify({ run: "r1", n: 1, prev: "", ticks: 0, count: 0, act: 1, next: true, turns: "", patch: { base: "h", ops: [] }, hash: "h0", builtOn: 26, sum: 1, log: null, events: [] }) });
+    assert.equal(actAdvance.status, 200);
+    assert.equal(actAdvance.body.next?.n, 2);
+    assert.equal(calls.some((c) => c[0] === "pauseStart"), false);
+
+    const batch = await bridge.call({ wsRun, method: "POST", path: "/v1/run/softcore/batch", build: "b", body: JSON.stringify({ run: "r1", n: 2, prev: "", ticks: 10, count: 10, act: 2, turns, patch: { base: "h0", ops: [] }, hash: "h1", builtOn: 26, sum: 1, log: null, events: [] }) });
+    assert.equal(batch.status, 200);
+    assert.equal(batch.body.ticks, 10);
+    assert.equal(calls.filter((c) => c[0] === "epoch").length, 2);
+    assert.equal(calls.filter((c) => c[0] === "epoch").at(-1)[1].tickEnd, 10);
+
+    // Zero-turn idle batch must NOT start a pause either.
+    await bridge.call({ wsRun, method: "POST", path: "/v1/run/softcore/batch", build: "b", body: JSON.stringify({ run: "r1", n: 3, prev: "", ticks: 10, count: 0, act: 2, turns: "", patch: { base: "h1", ops: [] }, hash: "h2", builtOn: 26, sum: 1, log: null, events: [] }) });
+    assert.equal(calls.some((c) => c[0] === "pauseStart"), false);
+
+    // Real visibilitychange still pauses with "hidden" and resumes on visible or next commit/end.
+    fakeDoc.hidden = true;
+    onVisibilityChange();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.deepEqual(calls.filter((c) => c[0] === "pauseStart"), [["pauseStart", "hidden"]]);
+    fakeDoc.hidden = false;
+    onVisibilityChange();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(calls.filter((c) => c[0] === "pauseEnd").length, 1);
+
+    // If hidden when finish batch arrives, endPause flushes pauseEnd before finishing.
+    fakeDoc.hidden = true;
+    onVisibilityChange();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(calls.filter((c) => c[0] === "pauseStart").length, 2);
+    await bridge.call({ wsRun, method: "POST", path: "/v1/run/softcore/batch", build: "b", body: JSON.stringify({ run: "r1", n: 4, prev: "", ticks: 10, count: 0, act: 2, end: "quit", turns: "", patch: { base: "h1", ops: [] }, hash: "h2", builtOn: 26, sum: 1, log: null, events: [] }) });
+    assert.equal(calls.filter((c) => c[0] === "pauseEnd").length, 2);
+    assert.equal(calls.some((c) => c[0] === "finish"), true);
+  } finally {
+    if (prevDoc === undefined) delete globalThis.document;
+    else globalThis.document = prevDoc;
+  }
 });
 
 test("detectClientTamper is silent when clean and detects patched globals, __D2ZH, and foreign scripts", () => {
@@ -185,6 +222,7 @@ test("detectClientTamper is silent when clean and detects patched globals, __D2Z
       { src: "/boot.js?v=1" },
       { src: "https://play.d2s.example/assets/extra.js" },
       { src: "https://challenges.cloudflare.com/turnstile/v0/api.js" },
+      { src: "https://static.cloudflareinsights.com/beacon.min.js/v123" },
     ],
   };
   assert.equal(detectClientTamper(cleanEnv, cleanDoc), undefined);
@@ -224,6 +262,13 @@ test("detectClientTamper is silent when clean and detects patched globals, __D2Z
   assert.equal(
     detectClientTamper(
       { __d2sKeepAlive: true, __d2sElectrobunReplay: () => {}, requestAnimationFrame: () => 1 },
+      { scripts: [] },
+    ),
+    undefined,
+  );
+  assert.equal(
+    detectClientTamper(
+      { __d2sKeepAlive: true, __d2sElectrobunSignIn: () => {}, requestAnimationFrame: () => 1 },
       { scripts: [] },
     ),
     undefined,
