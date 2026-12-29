@@ -11,7 +11,7 @@
 //   storage mirror under the `session` key (raw token string; a JSON
 //   `{ token }` value is also accepted on read).
 
-import { createRunBridge } from "./ws-run-adapter.js";
+import { createRunBridge } from "./ws-run-adapter.js?v=2";
 
 export const SIGNIN_VERIFIER_KEY = "d2s:online-verifier";
 export const SIGNIN_BASE_KEY = "d2s:online-base";

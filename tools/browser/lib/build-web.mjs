@@ -42,7 +42,7 @@ const SETUP_SCRIPT_TAGS = [
   '<script type="module" src="/setup/setup.js"></script>',
 ];
 const SETUP_BOOTSTRAP_TAG =
-  '<script type="module">import { initSetup } from "/shim/index.js?v=4"; await initSetup();</script>\n    ';
+  '<script type="module">import { initSetup } from "/shim/index.js?v=5"; await initSetup();</script>\n    ';
 const SETUP_SYNC_LINK =
   '<p id="d2s-sync-link" style="margin: calc(10 * var(--u, 1px)) 0 0; font-size: calc(12 * var(--u, 1px));">' +
   '<a href="/shim/sync.html" style="color: var(--gold, #d9b867);">Send/receive files from another device</a>' +
@@ -229,6 +229,27 @@ function walkFiles(dir, out = []) {
 
 function sha256File(file) {
   return createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+}
+
+function computeShimTag(shimDir) {
+  const hash = createHash("sha256");
+  const files = walkFiles(shimDir)
+    .filter((file) => {
+      const ext = path.extname(file).toLowerCase();
+      return ext === ".js" || ext === ".mjs";
+    })
+    .map((file) => ({
+      file,
+      rel: path.relative(shimDir, file).split(path.sep).join("/"),
+    }))
+    .sort((a, b) => (a.rel < b.rel ? -1 : a.rel > b.rel ? 1 : 0));
+  for (const { file, rel } of files) {
+    hash.update(rel);
+    hash.update("\0");
+    hash.update(fs.readFileSync(file));
+    hash.update("\0");
+  }
+  return hash.digest("hex").slice(0, 8);
 }
 
 const SAFE_SCAN_EXTENSIONS = new Set([".html", ".htm", ".js", ".mjs", ".cjs", ".txt", ".xml"]);
@@ -684,8 +705,13 @@ export function buildWeb(options = {}) {
   let playHtml = transformPlayHtml(fs.readFileSync(playIndexSrc, "utf8"));
   playHtml = injectBuild(playHtml, build);
   playHtml = injectRuntimeConfig(playHtml, apiBase, signalUrl, null, lockId);
-  // Cache-bust the boot module URL with the build id (long-lived CDN/browser caches).
-  playHtml = playHtml.replace(BOOT_TAG, `<script type="module" src="/boot.js?v=${encodeURIComponent(build)}"></script>`);
+  // Cache-bust the boot module URL with the build id and a deterministic shim
+  // content hash so edits to /shim/*.js bust 1-hour CDN/CEF caches immediately.
+  const shimTag = computeShimTag(shimDir);
+  playHtml = playHtml.replace(
+    BOOT_TAG,
+    `<script type="module" src="/boot.js?v=${encodeURIComponent(build)}-${shimTag}"></script>`,
+  );
   fs.writeFileSync(path.join(output, "play/index.html"), playHtml);
 
   // 4. Shim at /shim/** plus /boot.js and /sw.js at the root.

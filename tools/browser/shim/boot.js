@@ -3,7 +3,7 @@
 //
 // ?sync=<code> routes to the sync page before gating; otherwise the game only
 // boots once the shim finds an active OPFS generation, else -> /setup.html.
-import { initShim } from "/shim/index.js?v=4";
+import { initShim } from "/shim/index.js?v=5";
 
 const sync = new URLSearchParams(location.search).get("sync");
 if (sync !== null) {

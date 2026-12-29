@@ -208,6 +208,104 @@ test("run bridge translates HTTP run calls to the WS protocol and only pauses on
   }
 });
 
+test("Continue-run sequence commits all epochs contiguously with zero pauseStart calls", async () => {
+  const { createRunBridge } = await import("../shim/ws-run-adapter.js");
+  const { TurnWriter } = await import("../shim/ws-turn-codec.js");
+  const calls = [];
+  const wsRun = {
+    async startRun(ask) {
+      calls.push(["start", ask]);
+      return { type: "run_start_ack", runId: "r-cont", save: { version: 26, gold: 10, heroes: {}, inventoryByClass: {} }, saveVersion: 26, seed0: 7, pauseBudgetMs: 600000 };
+    },
+    async requestOfferSeed(m) { calls.push(["offer", m]); return { seed: 99 }; },
+    async commitEpoch(m) {
+      calls.push(["epoch", m]);
+      return { type: "epoch_seed", nextSeed: 1, ...(m.actCompleted ? { nextActSeed: 8 } : {}) };
+    },
+    async pauseStart(reason) { calls.push(["pauseStart", reason]); return { paused: true }; },
+    async pauseEnd() { calls.push(["pauseEnd"]); return { paused: false }; },
+    async finishRun(end, summary, opts) { calls.push(["finish", end, summary, opts]); return { type: "run_queued", saveVersion: 27 }; },
+    async sendNow() { return false; },
+  };
+  const encodeTurns = (count) => {
+    const w = new TurnWriter();
+    for (let i = 0; i < count; i++) w.write({ move: { x: 0.25, y: 0.5 } });
+    return Buffer.from(w.bytes()).toString("base64");
+  };
+  const prevDoc = globalThis.document;
+  globalThis.document = { hidden: false, addEventListener() {} };
+  try {
+    const bridge = createRunBridge({ getWsRun: () => wsRun });
+    const start = await bridge.call({
+      wsRun,
+      method: "POST",
+      path: "/v1/run/softcore/start",
+      build: "b",
+      body: JSON.stringify({ cls: "amazon", kind: "run", difficulty: "normal", tier: 0, data: "d", version: 26, hash: "h", key: "k" }),
+    });
+    assert.equal(start.status, 200);
+
+    const b0 = await bridge.call({
+      wsRun,
+      method: "POST",
+      path: "/v1/run/softcore/batch",
+      build: "b",
+      body: JSON.stringify({ run: "r-cont", n: 0, prev: "", ticks: 0, count: 0, act: 1, next: true, turns: "", patch: { base: "h", ops: [] }, hash: "h0", builtOn: 26, sum: 1, log: null, events: [] }),
+    });
+    assert.equal(b0.status, 200);
+    assert.equal(b0.body.next?.n, 2);
+
+    const b1 = await bridge.call({
+      wsRun,
+      method: "POST",
+      path: "/v1/run/softcore/batch",
+      build: "b",
+      body: JSON.stringify({ run: "r-cont", n: 1, prev: "h0", ticks: 269, count: 269, act: 2, turns: encodeTurns(269), patch: { base: "h0", ops: [] }, hash: "h1", builtOn: 26, sum: 1, log: null, events: [] }),
+    });
+    assert.equal(b1.status, 200);
+    assert.equal(b1.body.ticks, 269);
+
+    const b2 = await bridge.call({
+      wsRun,
+      method: "POST",
+      path: "/v1/run/softcore/batch",
+      build: "b",
+      body: JSON.stringify({ run: "r-cont", n: 2, prev: "h1", ticks: 569, count: 300, act: 2, turns: encodeTurns(300), patch: { base: "h1", ops: [] }, hash: "h2", builtOn: 26, sum: 1, log: null, events: [] }),
+    });
+    assert.equal(b2.status, 200);
+    assert.equal(b2.body.ticks, 569);
+
+    const b3 = await bridge.call({
+      wsRun,
+      method: "POST",
+      path: "/v1/run/softcore/batch",
+      build: "b",
+      body: JSON.stringify({ run: "r-cont", n: 3, prev: "h2", ticks: 869, count: 300, act: 2, end: "won", turns: encodeTurns(300), patch: { base: "h2", ops: [] }, hash: "h3", builtOn: 26, sum: 1, log: null, events: [] }),
+    });
+    assert.equal(b3.status, 200);
+    assert.equal(b3.body.ticks, 869);
+    assert.equal(b3.body.ended?.reason, "won");
+
+    assert.equal(calls.filter((c) => c[0] === "pauseStart").length, 0);
+    const epochs = calls.filter((c) => c[0] === "epoch").map((c) => c[1]);
+    assert.equal(epochs.length, 4);
+    assert.deepEqual(
+      epochs.map((e) => ({ epochIdx: e.epochIdx, act: e.act, tickStart: e.tickStart, tickEnd: e.tickEnd })),
+      [
+        { epochIdx: 0, act: 1, tickStart: 0, tickEnd: 0 },
+        { epochIdx: 1, act: 2, tickStart: 0, tickEnd: 269 },
+        { epochIdx: 2, act: 2, tickStart: 269, tickEnd: 569 },
+        { epochIdx: 3, act: 2, tickStart: 569, tickEnd: 869 },
+      ],
+    );
+    assert.equal(epochs[0].actCompleted, true);
+    assert.equal(calls.some((c) => c[0] === "finish" && c[1] === "won"), true);
+  } finally {
+    if (prevDoc === undefined) delete globalThis.document;
+    else globalThis.document = prevDoc;
+  }
+});
+
 test("detectClientTamper is silent when clean and detects patched globals, __D2ZH, and foreign scripts", () => {
   const cleanEnv = {
     location: { origin: "https://play.d2s.example" },
