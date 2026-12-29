@@ -72,6 +72,23 @@ test("maps /shim/* under shimDir and /boot.js /sw.js directly", () => {
   if (sync) assert.equal(sync.file, path.join(shimDir, "sync.html"));
 });
 
+test("serves /claim pages from siteDir and falls back to site assets", () => {
+  const siteDir = path.resolve("tools/browser/site");
+  assert.equal(resolveRoute("/claim", { webDir }), null);
+  assert.equal(resolveRoute("/claim/", { webDir }), null);
+  for (const pathname of ["/claim", "/claim/"]) {
+    const route = resolveRoute(pathname, { webDir, siteDir });
+    assert.ok(route, pathname);
+    assert.equal(route.file, path.join(siteDir, "claim/index.html"));
+    assert.equal(route.type, "text/html; charset=utf-8");
+  }
+  const siteAsset = resolveRoute("/assets/notes-EV4SWQPN.css", { webDir, siteDir });
+  assert.ok(siteAsset);
+  assert.equal(siteAsset.file, path.join(siteDir, "assets/notes-EV4SWQPN.css"));
+  assert.equal(siteAsset.type, "text/css; charset=utf-8");
+  assert.equal(resolveRoute("/assets/notes-EV4SWQPN.css", { webDir }), null);
+});
+
 test("serves /extract-worker.cjs with a JS content type", () => {
   const extractWorker = path.resolve("extracted/desktop/dist/extract-worker.cjs");
   assert.equal(resolveRoute("/extract-worker.cjs", { webDir }), null);

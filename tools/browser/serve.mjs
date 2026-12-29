@@ -69,6 +69,7 @@ const opts = {
   kitDir: pickDir([kitDir]),
   shimDir: path.join(repoRoot, "tools/browser/shim"),
   libDir: path.join(repoRoot, "tools/browser/lib"),
+  siteDir: path.join(repoRoot, "tools/browser/site"),
   extractWorker: fs.existsSync(extractWorkerPath) ? extractWorkerPath : null,
 };
 
@@ -334,7 +335,12 @@ const server = http.createServer(async (req, res) => {
     }
 
     let body = fs.readFileSync(route.file);
-    if (pathname === "/shim/sync.html") {
+    if (pathname === "/claim" || pathname === "/claim/") {
+      body = Buffer.from(
+        injectRuntimeConfig(body.toString("utf8"), req, build),
+        "utf8",
+      );
+    } else if (pathname === "/shim/sync.html") {
       // The sync page reads window.__d2ApiBase / window.__d2SignalUrl, so
       // inject the same runtime config as play/setup HTML before its scripts.
       body = Buffer.from(injectRuntimeConfig(body.toString("utf8"), req), "utf8");

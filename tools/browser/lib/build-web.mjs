@@ -576,6 +576,7 @@ export function buildWeb(options = {}) {
   requireFile(path.join(siteDir, "index.html"), "site index.html");
   requireFile(path.join(siteDir, "leaderboards/index.html"), "site leaderboards/index.html");
   requireFile(path.join(siteDir, "patch-notes/index.html"), "site patch-notes/index.html");
+  requireFile(path.join(siteDir, "claim/index.html"), "site claim/index.html");
   requireDir(path.join(siteDir, "assets"), "site assets directory");
   for (const name of SITE_DOCS) {
     requireFile(path.join(siteDir, "docs", `${name}.html`), `site docs/${name}.html`);
@@ -645,7 +646,7 @@ export function buildWeb(options = {}) {
     path.join(output, "index.html"),
     injectRootSyncForward(fs.readFileSync(path.join(siteDir, "index.html"), "utf8")),
   );
-  for (const dir of ["leaderboards", "patch-notes"]) {
+  for (const dir of ["leaderboards", "patch-notes", "claim"]) {
     copyTreeNoOverwrite(path.join(siteDir, dir), path.join(output, dir));
   }
   const copiedSiteAssets = [];
@@ -672,12 +673,13 @@ export function buildWeb(options = {}) {
   for (const file of [
     path.join(output, "leaderboards/index.html"),
     path.join(output, "patch-notes/index.html"),
+    path.join(output, "claim/index.html"),
   ]) {
     assertCleanSiteHtml(file, fs.readFileSync(file, "utf8"));
     siteHtmlFiles.push(file);
   }
   for (const file of siteHtmlFiles) {
-    const html = injectRuntimeConfig(fs.readFileSync(file, "utf8"), apiBase, signalUrl, null, lockId);
+    const html = injectRuntimeConfig(fs.readFileSync(file, "utf8"), apiBase, signalUrl, build, lockId);
     assertCleanSiteHtml(file, html);
     fs.writeFileSync(file, html);
   }

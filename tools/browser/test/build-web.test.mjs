@@ -125,6 +125,14 @@ const SITE_PATCH_NOTES_HTML =
   '<script type="module" src="../assets/notes-Test123.js"></script>\n</head>\n' +
   '<body class="site"><main class="page notes"></main></body></html>\n';
 
+const SITE_CLAIM_HTML =
+  '<!doctype html>\n<html lang="en"><head>\n<title>Claim</title>\n' +
+  '<link rel="stylesheet" href="../assets/notes-Test123.css" />\n' +
+  '<script type="module" src="../assets/notes-Test123.js"></script>\n' +
+  '<script type="module" src="/shim/site-auth.js"></script>\n' +
+  '<script type="module" src="/shim/claim.js"></script>\n</head>\n' +
+  '<body class="site"><main class="page"><div id="claim-flow"></div></main></body></html>\n';
+
 const SITE_DOC = (title, desc, en, ko, body) =>
   '<!doctype html>\n<html lang="en">\n  <head>\n' +
   `    <title>${title}</title>\n` +
@@ -211,6 +219,7 @@ function makeFixture(t) {
   write(path.join(fx.site, "index.html"), SITE_INDEX_HTML);
   write(path.join(fx.site, "leaderboards/index.html"), SITE_LEADERBOARDS_HTML);
   write(path.join(fx.site, "patch-notes/index.html"), SITE_PATCH_NOTES_HTML);
+  write(path.join(fx.site, "claim/index.html"), SITE_CLAIM_HTML);
   write(path.join(fx.site, "docs/faq.html"), SITE_DOC(
     "FAQ · Test", "Questions about the test game", "FAQ · Test", "자주 묻는 질문 · Test", "faq body",
   ));
@@ -467,17 +476,21 @@ test("builds a complete Pages tree with all transforms", (t) => {
   // shell; runtime config injected before </head>; site bundles use it as
   // their API base; vendored assets, fonts and latest.yml are copied.
   const siteConfig =
-    `<script>window.__d2ApiBase = "${API}"; window.__d2SignalUrl = "wss://${API_HOST}/ws-signal"; window.__d2LockId = "${fx.lock.lockId}";</script>`;
+    `<script>window.__d2ApiBase = "${API}"; window.__d2SignalUrl = "wss://${API_HOST}/ws-signal"; window.__d2Build = "${BUILD}"; window.__d2LockId = "${fx.lock.lockId}";</script>`;
   const homeHtml = read(fx.output, "index.html");
   assert.ok(homeHtml.includes("<h1>Home page</h1>"));
   assert.ok(homeHtml.includes('location.replace("/play/" + location.search + location.hash)'));
   assert.ok(homeHtml.includes(siteConfig));
   assert.ok(homeHtml.indexOf(siteConfig) < homeHtml.indexOf("</head>"));
-  for (const page of ["leaderboards/index.html", "patch-notes/index.html"]) {
+  for (const page of ["leaderboards/index.html", "patch-notes/index.html", "claim/index.html"]) {
     const html = read(fx.output, page);
     assert.ok(html.includes(siteConfig), page);
     assert.ok(html.indexOf(siteConfig) < html.indexOf("</head>"), page);
   }
+  const claimHtml = read(fx.output, "claim/index.html");
+  assert.ok(claimHtml.includes("window.__d2ApiBase"));
+  assert.ok(claimHtml.includes("window.__d2Build"));
+  assert.ok(claimHtml.includes("window.__d2LockId"));
 
   const faq = read(fx.output, "faq/index.html");
   assert.ok(faq.includes("<title>FAQ · Test</title>"));
@@ -928,6 +941,16 @@ test("deploy assets: Pages headers, deploy script and Linux notes", () => {
   assert.match(blocks.get("/play/*")["cache-control"], /no-cache/);
   assert.match(blocks.get("/assets/*")["cache-control"], /immutable/);
   assert.match(blocks.get("/shim/*")["cache-control"], /no-cache/);
+  for (const claimPath of ["/claim", "/claim/*"]) {
+    const h = blocks.get(claimPath);
+    assert.ok(h, `${claimPath} block present`);
+    assert.match(h["cache-control"], /no-cache/);
+    assert.equal(
+      h["content-security-policy"],
+      blocks.get("/leaderboards/*")["content-security-policy"],
+      `${claimPath} CSP matches /leaderboards/*`,
+    );
+  }
   assert.match(blocks.get("/boot.js")["cache-control"], /no-cache/);
   assert.match(blocks.get("/sw.js")["cache-control"], /no-cache/);
   for (const [routePath, h] of blocks) {
@@ -980,6 +1003,7 @@ test("vendored site tree has the official pages, assets, fonts and clean markup"
     "index.html",
     "leaderboards/index.html",
     "patch-notes/index.html",
+    "claim/index.html",
     "docs/faq.html",
     "docs/privacy.html",
     "docs/legal.html",
@@ -1000,6 +1024,7 @@ test("vendored site tree has the official pages, assets, fonts and clean markup"
     "index.html",
     "leaderboards/index.html",
     "patch-notes/index.html",
+    "claim/index.html",
     "docs/faq.html",
     "docs/privacy.html",
     "docs/legal.html",
