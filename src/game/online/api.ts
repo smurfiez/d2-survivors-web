@@ -433,12 +433,14 @@ function consumeSources(state: WsRunState, chunk: LoggedTurn[]): Record<string, 
   return segments;
 }
 
-function zeroSourcePatches(state: WsRunState): unknown[] | null {
+function zeroSourcePatches(state: WsRunState): { base?: string; ops: unknown[] } | null {
   const ops: unknown[] = [];
   const seen = new Set<string>();
+  let base: string | undefined;
   while (state.sources.length && state.sources[0].remaining <= 0) {
     const src = state.sources.shift()!;
     if (!Array.isArray(src.patch?.ops)) continue;
+    if (base === undefined && typeof src.patch?.base === 'string') base = src.patch.base;
     for (const op of src.patch.ops) {
       const key = JSON.stringify(op);
       if (seen.has(key)) continue;
@@ -446,7 +448,7 @@ function zeroSourcePatches(state: WsRunState): unknown[] | null {
       ops.push(op);
     }
   }
-  return ops.length ? ops : null;
+  return ops.length ? { ...(base ? { base } : {}), ops } : null;
 }
 
 async function commitEpochMessage(ws: any, msg: Record<string, unknown>): Promise<any> {
@@ -719,7 +721,7 @@ async function wsRunCall(method: Method, path: string, body: unknown, build: str
       if (fire) {
         ws.sendNow('run_finish', {
           runId: state.runId, endReason: 'quit', claimedSummary: summary,
-          ...(patchOps ? { patch: { ops: patchOps } } : {}),
+          ...(patchOps ? { patch: patchOps } : {}),
         });
         const version = state.version;
         wsRunState = null;
@@ -727,7 +729,7 @@ async function wsRunCall(method: Method, path: string, body: unknown, build: str
       }
       const ack = await ws.finishRun('quit', summary, {
         runId: state.runId,
-        ...(patchOps ? { patch: { ops: patchOps } } : {}),
+        ...(patchOps ? { patch: patchOps } : {}),
       });
       const version = serverVersion(ack) ?? state.version;
       wsRunState = null;
@@ -757,7 +759,7 @@ async function wsRunCall(method: Method, path: string, body: unknown, build: str
       if (fire) {
         ws.sendNow('run_finish', {
           runId: state.runId, endReason: String(batch.end), claimedSummary: summary,
-          ...(patchOps ? { patch: { ops: patchOps } } : {}),
+          ...(patchOps ? { patch: patchOps } : {}),
         });
         const version = state.version;
         wsRunState = null;
@@ -769,7 +771,7 @@ async function wsRunCall(method: Method, path: string, body: unknown, build: str
       }
       const ack = await ws.finishRun(String(batch.end), summary, {
         runId: state.runId,
-        ...(patchOps ? { patch: { ops: patchOps } } : {}),
+        ...(patchOps ? { patch: patchOps } : {}),
       });
       const version = serverVersion(ack) ?? state.version;
       state.version = version;
