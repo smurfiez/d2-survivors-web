@@ -7,7 +7,7 @@
 import { onlineBuild, onlinePage } from './config.ts';
 import { ONLINE_BASE } from '../../leaderboard/api.ts';
 import type { UnrankedCause } from './unranked.ts';
-import { applyPatch, essencesIn, heroGrowth, itemsOf, itemWhats } from './runPatch.ts';
+import { applyPatch, essencesIn, heroGrowth, itemsOf, itemWhats, progressOf } from './runPatch.ts';
 import { readTurns, TurnWriter, type LoggedTurn } from '../inputLog.ts';
 
 /** A call's answer: its status and JSON body; `status` null when no answer came (offline, the server unreachable). */
@@ -133,12 +133,41 @@ export function sameSite(page: string, server: string): boolean {
  */
 /** SHA-256 of the empty turn stream's base64 (replayTurnsHash([])), used for the initial offer seed. */
 const EMPTY_TURNS_HASH = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
+/** Transport failures where a call may be retried (and the caller sees no server answer, status null). */
+const WS_TRANSPORT_ERRORS = new Set(['ws_timeout', 'ws_closed', 'ws_not_open', 'offline']);
+
+/** The code an error carries, or its message where the transport throws a plain Error. */
+export function wsErrorCode(err: unknown, fallback = 'refused'): string {
+  const e = err as { code?: unknown; message?: unknown } | null | undefined;
+  if (typeof e?.code === 'string' && e.code) return e.code;
+  if (typeof e?.message === 'string' && e.message) return e.message;
+  return fallback;
+}
+
+/** Whether an error is a transport failure worth retrying, not a server refusal. */
+export function isTransientWsError(err: unknown): boolean {
+  return WS_TRANSPORT_ERRORS.has(wsErrorCode(err));
+}
+
+/** The save version a server ack carries (`saveVersion`), where it has one. */
+function serverVersion(value: unknown): number | undefined {
+  const raw = (value as { saveVersion?: unknown } | null | undefined)?.saveVersion;
+  if (raw === undefined || raw === null) return undefined;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : undefined;
+}
 
 interface WsSource {
   act: number;
   count: number;
   turnsB64: string;
+  /** Decoded turns of this source batch, used to slice exact per-epoch pieces. */
+  turns: LoggedTurn[];
+  /** Turns of this source already emitted in earlier epochs. */
+  offset: number;
   remaining: number;
+  /** Unique key identifying this source across its split epoch pieces. */
+  source: number;
   sum?: number;
   check?: unknown;
   log?: unknown;
@@ -165,6 +194,7 @@ interface WsRunState {
   pendingAct: number;
   pendingTurns: LoggedTurn[];
   sources: WsSource[];
+  sourceSeq: number;
   offerSeq: number;
   nextActSeed?: number;
 }
@@ -206,16 +236,41 @@ export async function turnsHash(turns: readonly LoggedTurn[]): Promise<string> {
   return sha256Hex(encodeTurnList(turns));
 }
 
-/** Asks the live /ws-game run for an offer seed (the run's next sequence). Null where no run or ws client is active. */
+/**
+ * Asks the live /ws-game run for an offer seed (the run's next sequence). Null only where no ws client or run state
+ * exists (offline). A transient failure is retried with the SAME sequence (the server's offer_commit is idempotent on
+ * `(runId, seq)`), and the sequence is marked used only once an answer with a seed arrives; a persistent failure throws
+ * so the caller never silently rolls an unseeded offer.
+ */
 export async function requestWsOfferSeed(opts: { runId?: string; tick: number; turnsHash: string }): Promise<number | null> {
   const ws = wsClient();
   const state = wsRunState;
-  if (!ws || !state || typeof ws.requestOfferSeed !== 'function') return null;
-  if (opts.runId !== undefined && opts.runId !== state.runId) return null;
-  const seq = state.offerSeq++;
-  const res = await ws.requestOfferSeed({ runId: state.runId, seq, tick: opts.tick, turnsHash: opts.turnsHash });
-  const seed = Number(res?.seed);
-  return Number.isFinite(seed) ? seed : null;
+  if (!ws || !state) return null;
+  if (typeof ws.requestOfferSeed !== 'function') {
+    throw Object.assign(new Error('no_offer_seed'), { code: 'no_offer_seed' });
+  }
+  if (opts.runId !== undefined && opts.runId !== state.runId) {
+    throw Object.assign(new Error('run_mismatch'), { code: 'run_mismatch' });
+  }
+  const seq = state.offerSeq;
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const res = await ws.requestOfferSeed({ runId: state.runId, seq, tick: opts.tick, turnsHash: opts.turnsHash });
+      const rawSeed = res?.seed;
+      const seed = rawSeed === null || rawSeed === undefined || rawSeed === '' ? NaN : Number(rawSeed);
+      if (!Number.isFinite(seed)) {
+        throw Object.assign(new Error('bad_offer_seed'), { code: 'bad_offer_seed' });
+      }
+      state.offerSeq = Math.max(state.offerSeq, seq + 1);
+      return seed;
+    } catch (err) {
+      lastError = err;
+      if (!isTransientWsError(err) || attempt === 2) break;
+    }
+  }
+  if (lastError instanceof Error) throw lastError;
+  throw Object.assign(new Error('offer_seed_failed'), { code: 'offer_seed_failed' });
 }
 
 /** The structured claimed summary from the run's copy at its end (server ws-runs.ts onRunFinish). */
@@ -250,8 +305,16 @@ function claimedSummary(save: unknown, initial: unknown, cls: string) {
   } catch { /* no items */ }
   const startGold = Number((initial as { gold?: unknown } | null)?.gold) || 0;
   const gold = Math.max(0, (Number((save as { gold?: unknown } | null)?.gold) || 0) - startGold);
+  let tierProgress = 0;
+  try {
+    const startBest = Number(progressOf(initial, cls).best) || 0;
+    const endBest = Number(progressOf(save, cls).best) || 0;
+    tierProgress = Math.max(0, endBest - startBest);
+  } catch { /* empty copy */ }
   const startTier = Number((initial as { tier?: unknown } | null)?.tier) || 0;
-  const tier = Math.max(0, (Number((save as { tier?: unknown } | null)?.tier) || 0) - startTier);
+  const endTier = Number((save as { tier?: unknown } | null)?.tier) || 0;
+  const tierField = Math.max(0, endTier - startTier);
+  const tier = Math.max(tierProgress, tierField);
   return {
     gold,
     essences,
@@ -262,12 +325,15 @@ function claimedSummary(save: unknown, initial: unknown, cls: string) {
   };
 }
 
-function sourceSegment(src: WsSource) {
+function sourceSegment(src: WsSource, slice: LoggedTurn[], last: boolean) {
   const seg: Record<string, unknown> = {
     act: src.act,
-    count: src.count,
-    turnsB64: src.turnsB64,
+    count: slice.length,
+    turnsB64: encodeTurnList(slice),
+    source: src.source,
+    sourceEnd: last,
   };
+  if (!last) return seg;
   if (src.sum !== undefined) seg.sum = src.sum;
   if (src.check !== undefined) seg.check = src.check;
   if (src.log !== undefined) seg.log = src.log;
@@ -282,31 +348,55 @@ function sourceSegment(src: WsSource) {
   return seg;
 }
 
-function consumeSources(state: WsRunState, turns: number): Record<string, unknown>[] {
+/**
+ * Consumes the sources covering `chunk` into exact per-epoch segment pieces. A source split across an epoch boundary
+ * emits one piece per epoch; only its final piece carries the source batch's sum/check/log/patch metadata, so the server
+ * can reassemble the original batch and replay batches stay aligned with the client's checksums.
+ */
+function consumeSources(state: WsRunState, chunk: LoggedTurn[]): Record<string, unknown>[] {
   const segments: Record<string, unknown>[] = [];
-  let need = turns;
+  const emitZero = () => {
+    while (state.sources.length && state.sources[0].count === 0) {
+      const src = state.sources.shift()!;
+      segments.push(sourceSegment(src, [], true));
+    }
+  };
+  if (chunk.length === 0) {
+    emitZero();
+    return segments;
+  }
+  let need = chunk.length;
   while (need > 0 && state.sources.length) {
     const src = state.sources[0];
-    const take = Math.min(need, src.remaining);
-    src.remaining -= take;
-    need -= take;
-    if (src.remaining <= 0) {
+    if (src.count === 0) {
       state.sources.shift();
-      segments.push(sourceSegment(src));
+      segments.push(sourceSegment(src, [], true));
+      continue;
     }
-  }
-  while (state.sources.length && state.sources[0].remaining <= 0) {
-    const src = state.sources.shift()!;
-    segments.push(sourceSegment(src));
+    const take = Math.min(need, src.remaining);
+    const slice = src.turns.slice(src.offset, src.offset + take);
+    src.offset += take;
+    src.remaining -= take;
+    need -= slice.length;
+    const last = src.remaining <= 0;
+    if (last) state.sources.shift();
+    segments.push(sourceSegment(src, slice, last));
   }
   return segments;
 }
 
 function zeroSourcePatches(state: WsRunState): unknown[] | null {
   const ops: unknown[] = [];
+  const seen = new Set<string>();
   while (state.sources.length && state.sources[0].remaining <= 0) {
     const src = state.sources.shift()!;
-    if (Array.isArray(src.patch?.ops)) ops.push(...src.patch!.ops!);
+    if (!Array.isArray(src.patch?.ops)) continue;
+    for (const op of src.patch.ops) {
+      const key = JSON.stringify(op);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      ops.push(op);
+    }
   }
   return ops.length ? ops : null;
 }
@@ -318,8 +408,7 @@ async function commitEpochMessage(ws: any, msg: Record<string, unknown>): Promis
       return await ws.commitEpoch(msg);
     } catch (err) {
       lastError = err;
-      const code = (err as { code?: string; message?: string })?.code ?? (err as Error)?.message;
-      if (attempt === 0 && (code === 'ws_timeout' || code === 'offline' || code === 'ws_closed')) continue;
+      if (attempt === 0 && isTransientWsError(err)) continue;
       throw err;
     }
   }
@@ -336,6 +425,7 @@ async function commitEpochChunk(
   segments: Record<string, unknown>[],
 ): Promise<any> {
   const turnsB64 = encodeTurnList(chunk);
+  const turnsHashValue = await sha256Hex(turnsB64);
   const meta: Record<string, unknown> = { act, count: chunk.length, segmented: true };
   if (segments.length) {
     meta.segments = segments;
@@ -353,12 +443,15 @@ async function commitEpochChunk(
     tickStart,
     tickEnd,
     turnsB64,
+    turnsHash: turnsHashValue,
     checkpoints: [meta],
     ...(actCompleted ? { actCompleted: true } : {}),
     ...(final ? { final: true } : {}),
   });
   state.epochIdx += 1;
   state.ticks = tickEnd;
+  const version = serverVersion(res);
+  if (version !== undefined) state.version = version;
   if (actCompleted && res?.nextActSeed !== undefined) state.nextActSeed = Number(res.nextActSeed);
   return res;
 }
@@ -370,7 +463,7 @@ async function flushPending(
 ): Promise<void> {
   if (!state.pendingTurns.length) return;
   const chunk = state.pendingTurns.splice(0);
-  const segments = consumeSources(state, chunk.length);
+  const segments = consumeSources(state, chunk);
   await commitEpochChunk(ws, state, chunk, opts.act ?? state.pendingAct, opts.actCompleted, opts.final, segments);
 }
 
@@ -391,33 +484,9 @@ async function commitBatchTurns(
     } catch { decoded = null; }
   }
   if (decoded === null) {
-    // Undecodable turns can't be split: commit them as one epoch and let the server validate its bounds.
-    state.nextActSeed = undefined;
-    const meta: Record<string, unknown> = {
-      act,
-      count,
-      ...(batch.sum !== undefined ? { sum: batch.sum } : {}),
-      ...(batch.check !== undefined ? { check: batch.check } : {}),
-      ...(batch.log !== undefined ? { log: batch.log } : {}),
-      ...(batch.events !== undefined ? { events: batch.events } : {}),
-      ...(batch.patch !== undefined ? { patch: batch.patch } : {}),
-    };
-    const tickStart = state.ticks;
-    const res = await commitEpochMessage(ws, {
-      runId: state.runId,
-      epochIdx: state.epochIdx,
-      act,
-      tickStart,
-      tickEnd: tickStart + count,
-      turnsB64: turnsRaw,
-      checkpoints: [meta],
-      ...(batch.next ? { actCompleted: true } : {}),
-      ...(batch.end ? { final: true } : {}),
-    });
-    state.epochIdx += 1;
-    state.ticks = tickStart + count;
-    if (batch.next && res?.nextActSeed !== undefined) state.nextActSeed = Number(res.nextActSeed);
-    return;
+    // Undecodable turns can't be split or hashed against the log: abort before mutating ordering, so the caller
+    // restores its snapshot and answers 400 bad_turns instead of committing at the wrong ticks.
+    throw Object.assign(new Error('bad_turns'), { code: 'bad_turns' });
   }
   if (state.pendingTurns.length && state.pendingAct !== act) {
     await flushPending(ws, state, { actCompleted: true, final: false, act: state.pendingAct });
@@ -425,7 +494,7 @@ async function commitBatchTurns(
   if (!state.pendingTurns.length) state.pendingAct = act;
   state.pendingTurns.push(...decoded);
   const source: WsSource = {
-    act, count, turnsB64: turnsRaw, remaining: count,
+    act, count, turnsB64: turnsRaw, turns: decoded, offset: 0, remaining: count, source: ++state.sourceSeq,
     ...(batch.sum !== undefined ? { sum: batch.sum } : {}),
     ...(batch.check !== undefined ? { check: batch.check } : {}),
     ...(batch.log !== undefined ? { log: batch.log } : {}),
@@ -441,22 +510,29 @@ async function commitBatchTurns(
   state.sources.push(source);
   const actEnd = batch.next === true;
   const runEnd = batch.end !== undefined && batch.end !== null;
+  let actCompletedSent = false;
   while (state.pendingTurns.length >= EPOCH_TICKS) {
     const chunk = state.pendingTurns.splice(0, EPOCH_TICKS);
-    const segments = consumeSources(state, chunk.length);
+    const segments = consumeSources(state, chunk);
     const completed = actEnd && state.pendingTurns.length === 0;
+    if (completed) actCompletedSent = true;
     await commitEpochChunk(ws, state, chunk, state.pendingAct, completed, false, segments);
   }
   if (actEnd) {
     if (state.pendingTurns.length > 0) {
       const chunk = state.pendingTurns.splice(0);
-      const segments = consumeSources(state, chunk.length);
+      const segments = consumeSources(state, chunk);
       await commitEpochChunk(ws, state, chunk, state.pendingAct, true, false, segments);
+    } else if (!actCompletedSent) {
+      // Zero turns left for the act's completion (an act ended before another turn, or a zero-turn batch): commit an
+      // empty zero-span epoch marked actCompleted so the server mints nextActSeed and the next act starts at this tick.
+      const segments = consumeSources(state, []);
+      await commitEpochChunk(ws, state, [], state.pendingAct, true, false, segments);
     }
   } else if (runEnd) {
     if (state.pendingTurns.length > 0) {
       const chunk = state.pendingTurns.splice(0);
-      const segments = consumeSources(state, chunk.length);
+      const segments = consumeSources(state, chunk);
       await commitEpochChunk(ws, state, chunk, state.pendingAct, false, true, segments);
     }
   }
@@ -482,6 +558,7 @@ function restoreState(target: WsRunState, snap: WsRunState) {
   target.pendingAct = snap.pendingAct;
   target.pendingTurns = snap.pendingTurns;
   target.sources = snap.sources;
+  target.sourceSeq = snap.sourceSeq;
   target.offerSeq = snap.offerSeq;
   target.nextActSeed = snap.nextActSeed;
 }
@@ -495,6 +572,11 @@ function emptyAnswer(status: number | null, body: unknown): Answer {
  * over the WebSocket (/ws-game): run_start -> epoch_commit every 300 ticks -> run_finish, instead of the retired HTTP
  * /v1/run/* mutation endpoints (which answer 426 ws_required). Read-only GET /v1/run/* still goes over HTTP.
  */
+function wsFailure(err: unknown, fallback = 'refused'): Answer<any> {
+  const code = wsErrorCode(err, fallback);
+  return emptyAnswer(WS_TRANSPORT_ERRORS.has(code) ? null : 400, { error: code });
+}
+
 async function wsRunCall(method: Method, path: string, body: unknown, build: string): Promise<Answer<any> | null> {
   const ws = wsClient();
   if (!ws || method !== 'POST') return null;
@@ -511,16 +593,20 @@ async function wsRunCall(method: Method, path: string, body: unknown, build: str
     try {
       const ack = await ws.startRun({
         mode, cls: ask.cls, kind: ask.kind, difficulty: ask.difficulty,
-        tier: Number.isFinite(Number(ask.tier)) ? Number(ask.tier) : 0, dataHash: String(ask.data ?? ''),
+        tier: Number.isFinite(Number(ask.tier)) ? Number(ask.tier) : 0, dataHash: String(ask.data ?? ''), build,
       });
+      const rawVersion = ack.saveVersion ?? (ack.save as { version?: unknown } | undefined)?.version;
+      const parsedVersion = Number(rawVersion);
+      const version = rawVersion !== undefined && rawVersion !== null && Number.isFinite(parsedVersion) ? parsedVersion : 0;
       wsRunState = {
         mode, cls: String(ask.cls ?? ''), runId: String(ack.runId), epochIdx: 0, ticks: 0,
-        version: Number((ack.save as { version?: unknown } | undefined)?.version ?? 0),
+        version,
         save: ack.save ?? {},
         initialSave: ack.save ?? {},
         pendingAct: 1,
         pendingTurns: [],
         sources: [],
+        sourceSeq: 0,
         offerSeq: 1,
       };
       try {
@@ -535,30 +621,56 @@ async function wsRunCall(method: Method, path: string, body: unknown, build: str
       };
       return emptyAnswer(200, ticket);
     } catch (err) {
-      const code = (err as { code?: string; message?: string })?.code ?? (err as Error)?.message ?? 'offline';
-      return emptyAnswer(code === 'offline' ? null : 400, { error: code });
+      return wsFailure(err, 'offline');
+    }
+  }
+  if (action === 'tail') {
+    const tailFn = typeof ws.tailRun === 'function' ? ws.tailRun : typeof ws.tail === 'function' ? ws.tail : null;
+    if (!tailFn) return emptyAnswer(501, { error: 'tail_unsupported' });
+    try {
+      const res = await tailFn.call(ws, payload);
+      return emptyAnswer(200, res && typeof res === 'object' ? res : { stored: true, locked: false });
+    } catch (err) {
+      return wsFailure(err);
+    }
+  }
+  if (action === 'end') {
+    const state = wsRunState;
+    if (!state || state.mode !== mode) {
+      const runId = payload && typeof payload === 'object'
+        ? String(payload.run ?? payload.runId ?? '')
+        : '';
+      if (!runId) return emptyAnswer(409, { error: 'no_run' });
+      try {
+        const ack = await ws.finishRun('quit', {}, { runId });
+        const version = serverVersion(ack);
+        return emptyAnswer(200, version !== undefined ? { version } : {});
+      } catch (err) {
+        return wsFailure(err);
+      }
+    }
+    const snapshot = snapshotState(state);
+    try {
+      if (state.pendingTurns.length > 0) await flushPending(ws, state, { actCompleted: false, final: true });
+    } catch (err) {
+      restoreState(state, snapshot);
+      return wsFailure(err);
+    }
+    try {
+      const patchOps = zeroSourcePatches(state);
+      const ack = await ws.finishRun('quit', claimedSummary(state.save, state.initialSave, state.cls), {
+        runId: state.runId,
+        ...(patchOps ? { patch: { ops: patchOps } } : {}),
+      });
+      const version = serverVersion(ack) ?? state.version;
+      wsRunState = null;
+      return emptyAnswer(200, { version });
+    } catch (err) {
+      return wsFailure(err);
     }
   }
   if (!wsRunState || wsRunState.mode !== mode) return emptyAnswer(409, { error: 'no_run' });
   const state = wsRunState;
-  if (action === 'tail') return emptyAnswer(200, { stored: true, locked: false });
-  if (action === 'end') {
-    try {
-      if (state.pendingTurns.length > 0) {
-        try { await flushPending(ws, state, { actCompleted: false, final: true }); } catch { /* close anyway */ }
-      }
-      const patchOps = zeroSourcePatches(state);
-      await ws.finishRun('quit', claimedSummary(state.save, state.initialSave, state.cls), {
-        runId: state.runId,
-        ...(patchOps ? { patch: { ops: patchOps } } : {}),
-      });
-      wsRunState = null;
-      return emptyAnswer(200, {});
-    } catch (err) {
-      const code = (err as { code?: string; message?: string })?.code ?? (err as Error)?.message ?? 'refused';
-      return emptyAnswer(400, { error: code });
-    }
-  }
   const batch = payload && typeof payload === 'object' ? payload : {};
   let nextSave = state.save;
   if (Array.isArray(batch.patch?.ops)) {
@@ -573,20 +685,21 @@ async function wsRunCall(method: Method, path: string, body: unknown, build: str
     await commitBatchTurns(ws, state, batch);
     if (batch.end) {
       const patchOps = zeroSourcePatches(state);
-      await ws.finishRun(String(batch.end), claimedSummary(nextSave, state.initialSave, state.cls), {
+      const ack = await ws.finishRun(String(batch.end), claimedSummary(nextSave, state.initialSave, state.cls), {
         runId: state.runId,
         ...(patchOps ? { patch: { ops: patchOps } } : {}),
       });
-      state.version += 1;
+      const version = serverVersion(ack) ?? state.version;
+      state.version = version;
+      state.save = nextSave;
       const answer: BatchAnswer = {
         n: Number(batch.n), chain: String(batch.prev ?? ''), ticks: Number(batch.ticks ?? state.ticks),
-        version: state.version, hash: String(batch.hash ?? ''), ranked: true,
+        version, hash: String(batch.hash ?? ''), ranked: true,
         pauseLeft: 600_000, ended: { reason: batch.end, ranked: true, locked: false },
       };
       wsRunState = null;
       return emptyAnswer(200, answer);
     }
-    state.version += 1;
     state.save = nextSave;
     const answer: BatchAnswer = {
       n: Number(batch.n), chain: String(batch.prev ?? ''), ticks: Number(batch.ticks ?? state.ticks),
@@ -598,8 +711,7 @@ async function wsRunCall(method: Method, path: string, body: unknown, build: str
     return emptyAnswer(200, answer);
   } catch (err) {
     restoreState(state, snapshot);
-    const code = (err as { code?: string; message?: string })?.code ?? (err as Error)?.message ?? 'refused';
-    return emptyAnswer(400, { error: code });
+    return wsFailure(err);
   }
 }
 

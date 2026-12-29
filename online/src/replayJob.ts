@@ -137,6 +137,17 @@ export interface ReplayJob {
   /** Server commit-reveal seeds per 10s epoch and per offer sequence. */
   epochSeeds?: Record<number, { seed: number; turnsHash: string }>;
   offerSeeds?: Record<number, { tick: number; seed: number; turnsHash: string }>;
+  /** The run's committed epochs as the server holds them (turns hash, act bounds and next seed). */
+  epochs?: Array<{
+    idx: number;
+    act: number;
+    tickStart: number;
+    tickEnd: number;
+    turnsHash: string;
+    actCompleted?: boolean;
+    final?: boolean;
+    nextSeed: number;
+  }>;
 }
 
 /** What the replay saw: the service's answer. */

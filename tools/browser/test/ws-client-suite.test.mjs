@@ -49,7 +49,8 @@ test("ws run client sends pause start/end and attaches silent tamper signals", a
   globalThis.__d2DiagTamper = () => ({ raf: "non_native", foreignScript: "https://evil.example/x.js" });
   try {
     const client = createWsRunClient(transport);
-    await client.startRun({ mode: "softcore", cls: "amazon", dataHash: "abc" });
+    await client.startRun({ mode: "softcore", cls: "amazon", dataHash: "abc", build: "web-build-1" });
+    assert.equal(sent.find((m) => m.type === "run_start").build, "web-build-1");
     await client.commitEpoch({ epochIdx: 0, act: 1, tickStart: 0, tickEnd: 300, turns: "AA==", turnsHash: "h" });
     const commit = sent.find((m) => m.type === "epoch_commit");
     assert.equal(commit.tickEnd, 300); assert.equal(commit.tamperSignals.raf, "non_native");
@@ -60,6 +61,31 @@ test("ws run client sends pause start/end and attaches silent tamper signals", a
     await client.finishRun("won", { gold: 12, xp: 3, level: 2, tier: 0, items: [] }, { runId: "r1" });
     assert.equal(sent.find((m) => m.type === "run_finish").tamperSignals.foreignScript, "https://evil.example/x.js");
   } finally { delete globalThis.__d2DiagTamper; }
+});
+
+test("ws run client keeps offer seq on failure and advances only on success", async () => {
+  const sent = [];
+  let failOffer = true;
+  const transport = {
+    async request(msg) {
+      sent.push(msg);
+      if (msg.type === "run_start") return { v: 1, type: "run_start_ack", runId: "r2", seed0: 1, saveRev: 0, epochTicks: 300 };
+      if (msg.type === "offer_commit") {
+        if (failOffer) { failOffer = false; throw Object.assign(new Error("ws_timeout"), { code: "ws_timeout" }); }
+        return { v: 1, type: "offer_seed", runId: msg.runId, seq: msg.seq, seed: 50 + msg.seq };
+      }
+      return { v: 1, type: "auth_ok" };
+    },
+    async send(msg) { sent.push(msg); },
+  };
+  const client = createWsRunClient(transport);
+  await client.startRun({ mode: "softcore", cls: "amazon", dataHash: "abc", build: "b" });
+  await assert.rejects(() => client.requestOfferSeed({ runId: "r2", seq: 1, tick: 0, turnsHash: "h" }), /ws_timeout/);
+  const ok = await client.requestOfferSeed({ runId: "r2", seq: 1, tick: 0, turnsHash: "h" });
+  assert.equal(ok.seed, 51);
+  const next = await client.requestOfferSeed({ runId: "r2", tick: 0, turnsHash: "h" });
+  assert.equal(next.seed, 52);
+  assert.deepEqual(sent.filter((m) => m.type === "offer_commit").map((m) => m.seq), [1, 1, 2]);
 });
 test("replay manager handles pushed leases without HTTP polling", async () => {
   const { createReplayManager } = await import("../shim/replay-manager.js");

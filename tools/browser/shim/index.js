@@ -508,11 +508,9 @@ function createWsRuntime({ target, online, onPush, WebSocket: WebSocketImpl }) {
     WebSocket: WebSocketImpl,
   });
   const wsRun = createWsRunClient(wsTransport, { target });
-  try {
-    wsRun.attachVisibilityPause(target?.document);
-  } catch {
-    // A minimal target may not expose a document yet.
-  }
+  // OnlineRun owns pause accounting (hidden() / stop()) and sends hidden-page epochs through the run protocol, so the
+  // automatic visibility pause hook is not installed here: it double-counted pause_start/pause_end beside the run's
+  // own hidden batch. attachVisibilityPause remains available for explicit, standalone use.
   return { wsTransport, wsRun };
 }
 

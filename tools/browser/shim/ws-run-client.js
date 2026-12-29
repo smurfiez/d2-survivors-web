@@ -36,8 +36,8 @@ export function createWsRunClient(wsTransport, { target = globalThis, now = () =
   return {
     get runId() { return runId; },
     get nextEpochIdx() { return nextEpochIdx; },
-    async startRun({ mode, cls, kind = "run", difficulty = "normal", tier = 0, dataHash = "" }) {
-      const res = await request({ v: WS_PROTO_VERSION, type: "run_start", mode, cls, kind, difficulty, tier, dataHash });
+    async startRun({ mode, cls, kind = "run", difficulty = "normal", tier = 0, dataHash = "", build = "" }) {
+      const res = await request({ v: WS_PROTO_VERSION, type: "run_start", mode, cls, kind, difficulty, tier, dataHash, build });
       runId = res?.runId ?? runId; nextEpochIdx = 0; offerSeq = 0;
       return res;
     },

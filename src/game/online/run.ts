@@ -32,7 +32,7 @@ import type { Intent } from '../intent.ts';
 import type { Save } from '../meta.ts';
 import { apply, type ActionBody } from '../saveActions.ts';
 import { integrityNote } from '../diagnostics.ts';
-import { requestWsOfferSeed, turnsHash as turnsHashOf, type BatchAnswer, type OnlineClient, type OnlineNotice, type RunAsk, type RunEnded, type RunState, type RunTicket, type RunTrouble, type UpdateNotice } from './api.ts';
+import { isTransientWsError, requestWsOfferSeed, turnsHash as turnsHashOf, type BatchAnswer, type OnlineClient, type OnlineNotice, type RunAsk, type RunEnded, type RunState, type RunTicket, type RunTrouble, type UpdateNotice } from './api.ts';
 import type { UnrankedCause } from './unranked.ts';
 import { noteRunBegan, type ActDiag } from './pageSession.ts';
 import { diffSave } from './runPatch.ts';
@@ -639,17 +639,36 @@ export class OnlineRun {
   }
 
   /**
-   * Asks the server for an offer seed at the run's current turn count (the prefix hash the replay validates). Null when
-   * the run is over or no /ws-game client answers; the caller rolls from its own seeded stream then.
+   * Asks the server for an offer seed at the run's current turn count (the prefix hash the replay validates). Pending
+   * turns are flushed first so the tick and hash cover only server-committed turns. Null when the run is over or no
+   * /ws-game client exists (offline); a persistent transport failure throws so the caller retries instead of rolling
+   * an unseeded offer.
    */
   async requestOfferSeed(): Promise<number | null> {
     if (this.over) return null;
-    try {
-      const hash = await turnsHashOf(this.offerTurns);
-      return await requestWsOfferSeed({ runId: this.ticket.run, tick: this.offerTurns.length, turnsHash: hash });
-    } catch {
-      return null;
+    let lastError: unknown = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (this.over) return null;
+      try {
+        for (let flush = 0; flush < 4 && !this.over && this.ticks < this.offerTurns.length; flush++) {
+          await this.send();
+        }
+        if (this.over) return null;
+        if (this.ticks < this.offerTurns.length) {
+          throw Object.assign(new Error('ws_timeout'), { code: 'ws_timeout' });
+        }
+        const prefix = this.offerTurns.slice(0, this.ticks);
+        const hash = await turnsHashOf(prefix);
+        const seed = await requestWsOfferSeed({ runId: this.ticket.run, tick: prefix.length, turnsHash: hash });
+        if (seed === null) return null;
+        return seed;
+      } catch (err) {
+        lastError = err;
+        if (!isTransientWsError(err) || attempt === 2) break;
+      }
     }
+    if (lastError instanceof Error) throw lastError;
+    throw Object.assign(new Error('offer_seed_failed'), { code: 'offer_seed_failed' });
   }
 
   /**

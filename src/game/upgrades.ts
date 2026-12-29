@@ -484,7 +484,7 @@ export function rollChoices(build: Build, count = 3, fill?: Fill, difficulty: Di
   }
   const unbanned = unbanished(build);
   const open = (c: Choice) => unbanned(c) && keep(c);
-  const pool = [...upgradePool(build, true), ...(trees ? sinkChoices(build).filter((c) => c.type === 'tree') : [])].filter(open);
+  const pool = [...upgradePool(build, true, random), ...(trees ? sinkChoices(build).filter((c) => c.type === 'tree') : [])].filter(open);
   // The weapon in hand's mastery in place of another's (HOR-1102), `held` being its D2 item type (items.ts heldType).
   const swap = held === undefined ? undefined : masteryChoice(build, held);
   if (swap && open(swap)) pool.push(swap);
@@ -569,10 +569,10 @@ export const HELL_OPENING_IMMUNE: readonly Element[] = ['fire'];
  * as a D2 character comes into Hell with points in two elements. Her own choice either way, and only where it's needed:
  * HOR-359 gave the fire classes a second skill whatever they would have picked.
  */
-export function wantsSecondPick(build: Build, difficulty: Difficulty) {
+export function wantsSecondPick(build: Build, difficulty: Difficulty, random: () => number = simRandom) {
   if (difficulty !== 'hell' || build.skills.length !== 1) return false;
   const { element } = SKILLS[build.skills[0].id];
-  return HELL_OPENING_IMMUNE.includes(element) && firstChoices(build, difficulty).length > 0;
+  return HELL_OPENING_IMMUNE.includes(element) && firstChoices(build, difficulty, random).length > 0;
 }
 
 /**
@@ -1032,7 +1032,7 @@ export function openChest(build: Build, world: World, actBoss: boolean, roll?: C
       // level-up in it, attribute points (within D2's for her level) or +1 to a tree, else the chest's item. Never a
       // banished card (HOR-823).
       const open = unbanished(build);
-      let pool = levels ? shuffle(upgradePool(build, false).filter(open), offerWeight(build), random) : [];
+      let pool = levels ? shuffle(upgradePool(build, false, random).filter(open), offerWeight(build), random) : [];
       if (pool.length === 0) {
         const sinks = sinkChoices(build).filter(open);
         const room = statPointsRoom(build, world);
@@ -1580,7 +1580,7 @@ function levelCap(build: Build, id: SkillId | PassiveId, maxLevel: number) {
  * Everything that can still level up; with `includeNew`, also skills and passives that would fill a free slot. Only
  * what the character's level has opened (D2's required levels), and only as high as it allows.
  */
-function upgradePool(build: Build, includeNew: boolean): Choice[] {
+function upgradePool(build: Build, includeNew: boolean, random: () => number = simRandom): Choice[] {
   const pool: Choice[] = [];
   const bases = baseSkills(build.kit);
   const open = (id: SkillId | PassiveId) => requiredLevel(build, id) <= build.level;
@@ -1597,7 +1597,7 @@ function upgradePool(build: Build, includeNew: boolean): Choice[] {
   if (build.skills.length < skillSlots(build)) {
     for (const id of bases) if (learnable(build, id) && open(id) && usable(build, id)) pool.push(skill(id, 1));
   } else {
-    const respec = respecChoice(build, bases);
+    const respec = respecChoice(build, bases, random);
     if (respec) pool.push(respec);
   }
   const free = passiveSlots(build) - Object.keys(build.passives).length;
@@ -1649,7 +1649,7 @@ const LATE_TIER = 18;
  * the character levels (settleBanked), as a respecced D2 character spends his points again. At most one a level-up, so
  * the cards still mostly grow the build.
  */
-function respecChoice(build: Build, bases: SkillId[]): Choice | undefined {
+function respecChoice(build: Build, bases: SkillId[], random: () => number = simRandom): Choice | undefined {
   const offers: Choice[] = [];
   for (const id of bases) {
     if (REQ_LEVELS[id] < LATE_TIER || requiredLevel(build, id) > build.level || build.banished.has(`skill:${id}`)) continue;
@@ -1660,7 +1660,7 @@ function respecChoice(build: Build, bases: SkillId[]): Choice | undefined {
     const level = Math.max(1, Math.min(total, levelCap(build, id, def.maxLevel)));
     offers.push({ type: 'respec', id, replaces: old.id, level, banked: total - level });
   }
-  return offers[Math.floor(simRandom() * offers.length)];
+  return offers[Math.floor(random() * offers.length)];
 }
 
 /**

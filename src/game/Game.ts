@@ -7665,10 +7665,17 @@ export class Game {
   /** Whether an online offer roll is waiting for its server offer seed (the run stands at 'levelUp' meanwhile). */
   private offerSeedWaiting = false;
 
+  /** Clears 'levelUp' when the waiting offer's run is gone or over: no seed will ever arrive for it. */
+  private releaseOfferWait(run: OnlineRun) {
+    this.offerSeedWaiting = false;
+    if (this.state === 'levelUp' && (this.onlineRun !== run || !!run.over)) this.state = 'playing';
+  }
+
   /**
    * Runs `go` with an offer seed from the server first when this is a live online run whose OnlineRun can ask for one
    * (a replay's stand-in cannot, and rolls from the act's own stream exactly as before). The run's clock stops at
-   * 'pick' while the seed is on its way.
+   * 'pick' while the seed is on its way. A rejected ask (the server unreachable while the run is still live) is tried
+   * again shortly, never falling back to an unseeded roll; only a null seed (no /ws-game client, offline) does that.
    */
   private withOfferSeed(go: (seed: number | null) => void) {
     const run = this.onlineRun as (OnlineRun & { requestOfferSeed?: () => Promise<number | null> }) | null;
@@ -7678,32 +7685,35 @@ export class Game {
     }
     this.offerSeedWaiting = true;
     this.state = 'levelUp';
-    void run.requestOfferSeed().then((seed) => {
+    const ask = () => {
       if (this.onlineRun !== run || run.over) {
-        this.offerSeedWaiting = false;
-        if (this.onlineRun !== run && this.state === 'levelUp') this.state = 'playing';
+        this.releaseOfferWait(run);
         return;
       }
-      this.offerSeedWaiting = false;
-      this.through(() => {
+      void run.requestOfferSeed().then((seed) => {
         if (this.onlineRun !== run || run.over) {
-          if (this.state === 'levelUp') this.state = 'playing';
+          this.releaseOfferWait(run);
           return;
         }
-        this.state = 'playing';
-        go(seed);
+        this.offerSeedWaiting = false;
+        this.through(() => {
+          if (this.onlineRun !== run || run.over) {
+            this.releaseOfferWait(run);
+            return;
+          }
+          this.state = 'playing';
+          go(seed);
+        });
+      }, () => {
+        if (this.onlineRun !== run || run.over) {
+          this.releaseOfferWait(run);
+          return;
+        }
+        // Keep the screen waiting on 'levelUp' and ask again; never roll this offer unseeded.
+        setTimeout(() => ask(), 250);
       });
-    }, () => {
-      this.offerSeedWaiting = false;
-      if (this.onlineRun !== run || run.over) {
-        if (this.onlineRun !== run && this.state === 'levelUp') this.state = 'playing';
-        return;
-      }
-      this.through(() => {
-        this.state = 'playing';
-        go(null);
-      });
-    });
+    };
+    ask();
   }
 
   private offerLevelUp() {
@@ -7737,7 +7747,7 @@ export class Game {
         pick: (i) => {
           applyChoice(build, this.world, choices[i]);
           // Hell's opening is immune to a fire first pick: a second one follows, from her other trees (HOR-420).
-          if (fill === 'first' && wantsSecondPick(build, this.difficulty)) this.slotPicks.unshift('first');
+          if (fill === 'first' && wantsSecondPick(build, this.difficulty, random)) this.slotPicks.unshift('first');
           this.notePacing();
           this.keepClassArt();
           this.state = 'playing';
