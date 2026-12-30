@@ -5,6 +5,7 @@ import { describe, expect, test } from 'vitest';
 import { ACTION_KINDS, oddValues, readAction } from '../src/game/online/actionCheck.ts';
 import {
   AFFIX_RULES, ETH_RULES, LOOT_ACTIONS, LOOT_RULES, ROLL_MIN_OPTIONS, lineActions, oddLootValues, readLootFilter,
+  type LootFilter,
 } from '../src/game/lootFilter.ts';
 import { decodeFilter, encodeFilter } from '../src/game/lootProfiles.ts';
 import { clampMoveVector, createScreenGuard, isIllegalMoveVector, stripDebugHandles } from '../src/game/anticheatGuards.ts';
@@ -108,9 +109,6 @@ describe('honest actions pass the anti-cheat reader and oddValues', () => {
     const variants: Array<Record<string, unknown>> = [
       { kind: 'buyRank', id: POWER_UP_IDS[0], count: 1 },
       { kind: 'buyRank', id: POWER_UP_IDS[0], count: MAX_BULK_RANKS },
-      { kind: 'swapWeapons', cls: CLS, from: 'world' },
-      { kind: 'swapWeapons', cls: CLS, from: 'character', button: true },
-      { kind: 'swapWeapons', cls: CLS, from: 'stash', button: true },
       { kind: 'useQuest', cls: CLS, item: 'item-1' },
       { kind: 'useQuest', cls: CLS, item: 'item-1', choice: 1 },
       { kind: 'useQuest', cls: CLS, item: 'item-1', choice: ATTRIBUTES[0] },
@@ -131,6 +129,15 @@ describe('honest actions pass the anti-cheat reader and oddValues', () => {
       { kind: 'buyBack', buyer: null, item: 'item-1' },
       { kind: 'buyBack', buyer: CLS, item: 'item-1' },
     ];
+    const grids = ['inventory', 'charms', ...STASH_TABS];
+    const sortModes = ['sort', 'compact'] as const;
+    for (const grid of grids) {
+      for (const mode of sortModes) variants.push({ kind: 'sortGrid', cls: CLS, grid, mode });
+    }
+    for (const from of ['world', 'character', 'stash']) {
+      variants.push({ kind: 'swapWeapons', cls: CLS, from });
+      variants.push({ kind: 'swapWeapons', cls: CLS, from, button: true });
+    }
     for (const raw of variants) {
       const read = readAction(raw);
       expect(read, JSON.stringify(raw)).not.toBeNull();
@@ -140,16 +147,21 @@ describe('honest actions pass the anti-cheat reader and oddValues', () => {
   });
 });
 
-const maximalFilter = () => ({
-  ...Object.fromEntries(LOOT_RULES.map((rule) => [rule, 'sell'])),
-  ethOnly: Object.fromEntries(ETH_RULES.map((rule) => [rule, true])),
-  keepAll: ['Harlequin Crest'],
-  sellAll: ['Gheed\'s Fortune'],
-  chaseJewels: false,
-  affixRules: [...AFFIX_RULES],
-  rollMin: ROLL_MIN_OPTIONS[0],
-  ethUpgrade: true,
-});
+const maximalFilter = (): LootFilter => {
+  const ethOnly: Partial<Record<(typeof ETH_RULES)[number], true>> = {};
+  for (const rule of ETH_RULES) ethOnly[rule] = true;
+  const filter: LootFilter = {
+    ethOnly,
+    keepAll: ['Harlequin Crest'],
+    sellAll: ['Gheed\'s Fortune'],
+    chaseJewels: false,
+    affixRules: [...AFFIX_RULES],
+    rollMin: ROLL_MIN_OPTIONS[0],
+    ethUpgrade: true,
+  };
+  for (const rule of LOOT_RULES) filter[rule] = 'sell';
+  return filter;
+};
 
 describe('honest loot filters never raise oddValues', () => {
   test('every rule and action the game offers is accepted', () => {
@@ -180,13 +192,16 @@ describe('honest loot filters never raise oddValues', () => {
     const code = encodeFilter(raw);
     const decoded = decodeFilter(code);
     expect(decoded.ok, JSON.stringify(decoded)).toBe(true);
-    if (decoded.ok) expect(oddValues({ kind: 'lootFilter', filter: decoded.filter })).toEqual([]);
+    if (decoded.ok) {
+      expect(decoded.filter).toEqual(raw);
+      expect(oddValues({ kind: 'lootFilter', filter: decoded.filter })).toEqual([]);
+    }
   });
 
   test('every field declared on the LootFilter type is exercised by the maximal fixture', () => {
-    const source = readFileSync(new URL('../src/game/lootFilter.ts', import.meta.url), 'utf8');
+    const source = readFileSync(new URL('../src/game/lootFilter.ts', import.meta.url).pathname, 'utf8');
     const block = /export type LootFilter =[^{]*\{([\s\S]*?)\};/.exec(source)?.[1] ?? '';
-    const keys = [...block.matchAll(/^\s{2}(\w+)\?:/gm)].map((m) => m[1]);
+    const keys = [...block.matchAll(/^\s+(\w+)\??:/gm)].map((m) => m[1]);
     expect(keys.length).toBeGreaterThan(0);
     const raw = maximalFilter();
     for (const key of keys) expect(Object.hasOwn(raw, key), key).toBe(true);
@@ -195,9 +210,9 @@ describe('honest loot filters never raise oddValues', () => {
 
 describe('anticheat guards cover every screen and boundary', () => {
   test('every ScreenName opens and consumes through createScreenGuard', () => {
-    const source = readFileSync(new URL('../src/game/anticheatGuards.ts', import.meta.url), 'utf8');
+    const source = readFileSync(new URL('../src/game/anticheatGuards.ts', import.meta.url).pathname, 'utf8');
     const union = /export type ScreenName = ([^;]+);/.exec(source)?.[1] ?? '';
-    const names = [...union.matchAll(/'([^']+)'/g)].map((m) => m[1]);
+    const names = [...union.matchAll(/(['"])([^'"]+)\1/g)].map((m) => m[2]);
     expect(names.length).toBeGreaterThan(0);
     for (const name of names) {
       const guard = createScreenGuard();
@@ -211,7 +226,10 @@ describe('anticheat guards cover every screen and boundary', () => {
 
   test('move vector guards clamp and flag at the boundary', () => {
     expect(clampMoveVector({ x: 3, y: 4 })).toEqual({ x: 0.6, y: 0.8 });
+    expect(clampMoveVector({ x: NaN, y: 0 })).toEqual({ x: 0, y: 0 });
+    expect(clampMoveVector({ x: 0.3, y: 0.4 })).toEqual({ x: 0.3, y: 0.4 });
     expect(isIllegalMoveVector({ x: 1.005, y: 0 })).toBe(false);
+    expect(isIllegalMoveVector({ x: 1.01, y: 0 })).toBe(false);
     expect(isIllegalMoveVector({ x: 1.02, y: 0 })).toBe(true);
     expect(isIllegalMoveVector({ x: NaN, y: 0 })).toBe(true);
   });
