@@ -2,7 +2,7 @@
 
 > **Unofficial, non-commercial fan project. Not affiliated with, endorsed, sponsored or approved by Blizzard Entertainment, Inc.** Diablo®, Diablo II®, Lord of Destruction® and Blizzard Entertainment® are trademarks or registered trademarks of Blizzard Entertainment, Inc. in the U.S. and/or other countries. Diablo II ©2000, Diablo II: Lord of Destruction ©2001 and Diablo II: Resurrected ©2021 Blizzard Entertainment, Inc. All rights reserved. This repo contains no Blizzard files; you need your own copy of Diablo II to play. See [LEGAL.md](LEGAL.md).
 
-A browser port (fork) of **D2 Survivors by framara** (https://github.com/framara): the game runs in the browser only — no Electron, no Node runtime for game logic — with in-browser extraction of the player's own Diablo II / D2R files gating play, client-side replay verification, LAN-only P2P asset sync, a private server for online play and signaling, and touch-first support for phones and tablets. An optional Electrobun desktop shell wraps the deployed browser game.
+A browser port (fork) of **D2 Survivors by framara** (https://github.com/framara): the game runs in the browser only — no Electron, no Node runtime for game logic — with in-browser extraction of the player's own Diablo II / D2R files gating play, client-side replay verification, P2P asset sync, a private server for online play and signaling, and touch-first support for phones and tablets. An optional Electrobun desktop shell wraps the deployed browser game.
 
 The fork now builds directly from the upstream **TypeScript source** imported at the repository root. There is no de-minified tree, no extracted desktop bundle and no client-side patching of minified JavaScript: game, setup screen, extractor worker and replay kit are all built from source.
 
@@ -31,10 +31,9 @@ The fork now builds directly from the upstream **TypeScript source** imported at
 - `tools/browser/shim/audio-aac.js` probes both encoding and decoding. Browsers with AAC encode and decode get AAC-LC `.m4a`; Chromium/CEF builds without an AAC decoder get Opus-in-MP4 `.m4a` at 48 kHz (~64/72 kbps); PCM `.wav` is the last resort.
 - `tools/browser/shim/replay.worker.js`, `replay-manager.js`, `validator-key.js` and `verdict-proof.js` verify online runs client-side; replay verification is always on. The standalone replay engine and kit live in the split repository beside this one (`../d2-replay`, `@d2s/replay`), extracted at the same upstream commit and verified to reproduce the untouched `20261224.1` simulation output. This repo keeps the browser replay shim and builds the client kit into the static site.
 
-### LAN-only P2P asset sync and phones
+### P2P asset sync and phones
 
-- `tools/browser/shim/sync.html`, `sync.js`, `asset-sync.js`, `asset-pack.mjs` and `asset-pack.worker.js` move a `d2s-asset-pack/1` zip between devices over a WebRTC data channel. The private server's `/ws-signal` relay carries only small JSON; asset bytes go device-to-device using LAN host candidates (no STUN/TURN). Different networks, guest Wi-Fi/client isolation or VPN fall back to downloading and importing the `.zip` file; no server upload is involved.
-- On browsers that can request microphone permission, the sender asks once to expose this device's Wi-Fi address instead of an mDNS `.local` name; the stream is stopped immediately and nothing is recorded or sent. If denied, transfer can continue without a microphone or via the `.zip` fallback.
+- `tools/browser/shim/sync.html`, `sync.js`, `asset-sync.js`, `asset-pack.mjs` and `asset-pack.worker.js` move a `d2s-asset-pack/1` zip between devices over a WebRTC data channel. The private server's `/ws-signal` relay carries only small JSON; asset bytes go device-to-device using STUN only (no TURN). If a direct connection fails (8 s timeout, blocked network, guest Wi-Fi/client isolation, or VPN), the sender downloads the `.zip` pack and the receiver imports it with **Import .zip File** — no server upload is involved.
 - The title menu's **PLAY ON MOBILE** entry opens `/shim/sync.html?mode=send&from=play` (phone-focused sender QR page). After installing a pack the sync page shows an Add to Home Screen card for fullscreen offline play. Storage quota is checked up front and `QuotaExceededError` is reported without breaking the existing generation.
 
 ### Online play, passkeys and Electrobun
@@ -95,7 +94,7 @@ The harness serves the shim, setup UI, replay kit and source-built web output, p
 
 ### Deploy
 
-- **Static client — Cloudflare Pages.** Build then deploy with `tools/browser/deploy/pages/deploy.sh --api-base <url> --build <id> --project-name <name>`. The `_headers` and `_redirects` files come from `tools/browser/deploy/pages/`; COOP/COEP apply only to `/setup*` and the setup extractor worker, and microphone permission is allowed for LAN sync.
+- **Static client — Cloudflare Pages.** Build then deploy with `tools/browser/deploy/pages/deploy.sh --api-base <url> --build <id> --project-name <name>`. The `_headers` and `_redirects` files come from `tools/browser/deploy/pages/`; COOP/COEP apply only to `/setup*` and the setup extractor worker, and microphone permission is allowed on the sync page.
 - **Dynamic server — Linux private server.** Auth, saves, runs, leaderboard, replay lease/verdict, attestation and `/ws-signal` live in the private server repository (sibling `d2-private-server` repo); it serves no game assets. Set `D2S_CORS_ORIGINS` and `D2S_WEB_ORIGINS` to the Pages origin plus local dev origins, and enable `D2S_ALLOW_DESKTOP_REDIRECT=1` for Electrobun loopback sign-in. See [`deploy/README.md`](deploy/README.md) and the server repository's docs.
 - **Desktop shell — Electrobun GitHub Releases.** Build locally with `hutch run build` in `tools/electrobun` or release via tags `electrobun/v*` in `.github/workflows/electrobun-release.yml`. See [`tools/electrobun/README.md`](tools/electrobun/README.md).
 
