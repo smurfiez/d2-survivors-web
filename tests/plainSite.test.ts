@@ -163,7 +163,7 @@ describe('the plain website', () => {
       const text = readFileSync(`src/site/${name}`, 'utf8');
       expect(ALLOWED_FILES.test(name.replace(/\.ts$/, '.js')), name).toBe(true);
       for (const [, from] of text.matchAll(/^import [^'"]*['"]([^'"]+)['"]/gm)) {
-        expect(from, `${name} imports ${from}`).toMatch(/^\.\/|^\.\.\/leaderboard\/api\.ts$|^\.\.\/wiki\/wiki\.css$|^\.\.\/leaderboard\/(api|rules|forge|pack)\.ts$|^\.\.\/game\/classes\/(everyClassTrees|kit)\.ts$|^\.\.\/\.\.\/tools\/site\/words\.ts$|^\.\.\/provenance\.ts$/);
+        expect(from, `${name} imports ${from}`).toMatch(/^\.\/|^\.\.\/leaderboard\/api\.ts$|^\.\.\/wiki\/wiki\.css$|^\.\.\/leaderboard\/(api|rules|forge|pack)\.ts$|^\.\.\/game\/classes\/(everyClassTrees|kit)\.ts$|^\.\.\/\.\.\/tools\/site\/words\.ts$|^\.\.\/(provenance|noContextMenu)\.ts$/);
       }
       if (name.endsWith('.css')) expect(auditFile(name, text), name).toBeNull();
     }

@@ -7,6 +7,7 @@
 // First: a preview build at /next/ keeps its own storage (src/game/previewStorage.ts), so its toggle never reaches the
 // live game's language.
 import '../game/previewStorage.ts';
+import { installNoContextMenu } from '../noContextMenu.ts';
 import { SITE_TEXT, type Lang } from './siteText.ts';
 
 export type { Lang };
@@ -69,6 +70,7 @@ export interface Site {
 
 /** Starts the chrome: the language drawn now, the switch live. */
 export function startSite(options: SiteOptions = {}): Site {
+  installNoContextMenu();
   let lang = savedLanguage();
   const line = (key: string) => options.text?.[lang][key] ?? SITE_TEXT[lang][key] ?? '';
 

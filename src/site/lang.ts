@@ -1,6 +1,7 @@
 // The plain website's language (HOR-8691): English or Korean, kept in the game's own key (d2s:lang, as
 // src/landing/site.ts), so a player's choice carries over. Text in both languages sits in the page (data-in); this only
 // sets the page's language and the buttons. `onApply` runs after each change, for text a script writes.
+import { installNoContextMenu } from '../noContextMenu.ts';
 import { markOrigin } from '../provenance.ts';
 
 export type Lang = 'en' | 'ko';
@@ -18,7 +19,8 @@ function saved(): Lang {
 }
 
 export function startLang(onApply?: (lang: Lang) => void): { lang: () => Lang } {
-  // Every plain-site page starts here: the original's record first (HOR-9404, src/provenance.ts).
+  // Every plain-site page starts here: the browser's menu shut, then the original's record (HOR-9404, src/provenance.ts).
+  installNoContextMenu();
   markOrigin();
   let lang = saved();
   const apply = () => {

@@ -195,7 +195,8 @@ The web page's root: the boot that starts the game, beside src/d2's decoders, sr
 | File | What it holds |
 |---|---|
 | [provenance.ts](../../src/provenance.ts) | The original's record (HOR-9404, [Provenance](provenance.md)): the project's mark (`PROJECT_MARK`) and `markOrigin`, which sets the frozen `globalThis.__D2S_ORIGIN__` once as a page starts (the game, the landing, the plain site, the setup screen), with the release's mark stamped in as `__D2S_RELEASE__`. Read by nothing; identifies the software, never the player. |
-| [main.ts](../../src/main.ts) | Boots the game page: diagnostics, the own-files gate, d2/ fetches with timeouts and retries, Pixi's Application, then the front end and `Game`, or the plain page. |
+| [noContextMenu.ts](../../src/noContextMenu.ts) | Keeps the browser's own right-click menu shut on the game's and website's pages (`installNoContextMenu`): a capture-phase `contextmenu` listener calls `preventDefault` without stopping the event, so each element's own right-click action still runs. |
+| [main.ts](../../src/main.ts) | Boots the game page: shuts the browser's right-click menu, diagnostics, the own-files gate, d2/ fetches with timeouts and retries, Pixi's Application, then the front end and `Game`, or the plain page. |
 
 ## src/d2/
 

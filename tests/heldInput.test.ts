@@ -3,6 +3,7 @@
 // after a right-click that nothing claimed, or anything that takes the input from the run (Input.release).
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { Input } from '../src/game/input.ts';
+import { installNoContextMenu } from '../src/noContextMenu.ts';
 
 /** The page's window and the game's canvas, as much of them as Input listens to. */
 let page: EventTarget;
@@ -194,6 +195,16 @@ describe('the keys let go', () => {
     const menu = new Event('contextmenu', { cancelable: true });
     menu.preventDefault();
     dispatch(page, menu);
+    expect(input.moveVector()).toEqual({ x: -1, y: 0 });
+  });
+
+  test("not when the page keeps the browser's own menu shut, as every page does", () => {
+    installNoContextMenu(globalThis as unknown as EventTarget);
+    const input = attached();
+    key('keydown', 'ArrowLeft');
+    const menu = new Event('contextmenu', { cancelable: true });
+    dispatch(page, menu);
+    expect(menu.defaultPrevented).toBe(true);
     expect(input.moveVector()).toEqual({ x: -1, y: 0 });
   });
 

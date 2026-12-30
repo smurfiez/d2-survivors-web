@@ -91,6 +91,8 @@
       } catch {
         // No storage: English.
       }
+      // The browser's own right-click menu stays shut, as on the game's pages (src/noContextMenu.ts).
+      document.addEventListener('contextmenu', (e) => e.preventDefault());
     </script>
   </head>
   <body>
