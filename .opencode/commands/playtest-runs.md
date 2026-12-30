@@ -2,7 +2,7 @@
 description: Play live browser runs against an isolated local d2-private-server and verify clean recording, replay verdicts, and zero anti-cheat false flags
 ---
 
-Run the live browser playtest harness from `/Users/smurf/games/d2-survivors-web`:
+Run the live browser playtest harness from the repo root:
 
 ```sh
 node tools/browser/playtest/run-recording.mjs $ARGUMENTS
@@ -49,7 +49,7 @@ If any scenario has `ok: false`, do not weaken test assertions. Pinpoint the roo
 3. **Re-adjudicate locally.**
 
    ```sh
-   D2S_D2_DIR="/Users/smurf/Library/Application Support/D2 Survivors/d2" bun tools/browser/playtest/db-helper.ts adjudicate --db work/playtest-*/d2s.db --run <runId>
+   D2S_D2_DIR="$HOME/Library/Application Support/D2 Survivors/d2" bun tools/browser/playtest/db-helper.ts adjudicate --db work/playtest-*/d2s.db --run <runId>
    ```
 
    Compare the local verdict against the recorded `verdictOutcome` to isolate replay determinism mismatches from server-side flag logic.
