@@ -511,6 +511,14 @@ function createWsRuntime({ target, online, onPush, WebSocket: WebSocketImpl }) {
           // A frozen target may reject writes; the push was still handled.
         }
       }
+      if (msg.type === "save_restored") {
+        const CustomEventImpl = target?.CustomEvent ?? globalThis.CustomEvent;
+        if (typeof CustomEventImpl === "function" && typeof target?.dispatchEvent === "function") {
+          try {
+            target.dispatchEvent(new CustomEventImpl("d2s:save-restored", { detail: msg }));
+          } catch { /* the game may not be listening yet */ }
+        }
+      }
     },
     WebSocket: WebSocketImpl,
   });

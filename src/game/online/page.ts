@@ -115,6 +115,36 @@ let page: OnlinePage | null = null;
 /** This page's online play, once open; null on an offline page. */
 export const onlineHere = () => page;
 
+/**
+ * What a pushed admin save restore (import, rollback or lineage restore) asks this
+ * online page to do: an idle camp reloads the authoritative save in place through
+ * OnlineSync, while a run under way needs a page reload because the server has
+ * already aborted it. Pushes for another account or mode are ignored.
+ */
+export function restoredSaveDecision(live: OnlinePage, msg: unknown): 'reload' | 'reload_save' | null {
+  const detail = msg && typeof msg === 'object' ? (msg as Record<string, unknown>) : null;
+  if (!detail || detail.type !== 'save_restored') return null;
+  if (detail.accountId !== live.account.id || detail.mode !== live.mode) return null;
+  return (live.run || live.sync.run) ? 'reload' : 'reload_save';
+}
+
+/** Listen for pushed save restores on this page; returns a function to stop listening. */
+export function listenSaveRestored(live: OnlinePage): () => void {
+  const listener = (ev: Event) => {
+    const action = restoredSaveDecision(live, (ev as Event & { detail?: unknown }).detail);
+    if (action === 'reload') globalThis.location?.reload?.();
+    else if (action === 'reload_save') void live.sync.reload('save_restored');
+  };
+  globalThis.addEventListener?.('d2s:save-restored', listener);
+  const queued = (globalThis as { __d2sLastPush?: unknown }).__d2sLastPush;
+  if (queued && restoredSaveDecision(live, queued)) {
+    const queuedEvent = new Event('d2s:save-restored') as Event & { detail?: unknown };
+    queuedEvent.detail = queued;
+    listener(queuedEvent);
+  }
+  return () => globalThis.removeEventListener?.('d2s:save-restored', listener);
+}
+
 
 /** Why the last page went back to offline play, kept for the tab across the reload so the main menu says it (HOR-7092). */
 const LEFT_KEY = 'd2s:online-left';
@@ -209,5 +239,6 @@ export async function openOnlinePage(mode: SaveMode, client = onlineClient()): P
     else void sync.flush(true);
   });
   page = { mode, account, client, sync, hooks, run: null, campNotes };
+  listenSaveRestored(page);
   return page;
 }
