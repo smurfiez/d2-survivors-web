@@ -13428,5 +13428,6 @@
   "Passkey": "通行金鑰",
   "SIGN IN WITH PASSKEY": "使用通行金鑰登入",
   "PLAY ON MOBILE": "在手機上遊玩",
-  "Equipping gear on your mercenary mid-run no longer fails online replay verification": "在遊戲途中給傭兵穿戴裝備不再導致線上回放驗證失敗"
+  "Equipping gear on your mercenary mid-run no longer fails online replay verification": "在遊戲途中給傭兵穿戴裝備不再導致線上回放驗證失敗",
+  "Visiting a smith or vendor mid-run no longer fails online replay verification": "在遊戲途中拜訪鐵匠或商人不再導致線上回放驗證失敗"
 }
