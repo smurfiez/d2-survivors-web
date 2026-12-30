@@ -1,6 +1,6 @@
 # Card P1 — Alias `'pixi.js' → pixiDrawless` in Bun, Drawless Asset Skip, JSON Cache & Sync Clock Fast Path
 
-## Write Scope (ONLY these files in `/Users/smurf/games/d2-replay`)
+## Write Scope (ONLY these files in `~/games/d2-replay`)
 - `src/runner/replay/drawlessPlugin.ts` *(new)*
 - `src/runner/replay/pixiDrawless.ts`
 - `src/runner/replay/staticLoader.ts`
@@ -79,7 +79,7 @@ Add a fast test verifying:
 ## Verification
 ```bash
 bun run typecheck && bun test
-D2S_D2_DIR="/Users/smurf/Library/Application Support/D2 Survivors/d2" bun run src/runner/replay/bench.ts --dir work/golden-replays --runner static --against work/baseline-oracle.json --runs 2 --mode jit
-D2S_D2_DIR="/Users/smurf/Library/Application Support/D2 Survivors/d2" bun run src/runner/replay/bench.ts --dir work/bench-10k --runner static --against work/bench-10k-oracle.json --runs 2 --mode jit
+D2S_D2_DIR="$HOME/Library/Application Support/D2 Survivors/d2" bun run src/runner/replay/bench.ts --dir work/golden-replays --runner static --against work/baseline-oracle.json --runs 2 --mode jit
+D2S_D2_DIR="$HOME/Library/Application Support/D2 Survivors/d2" bun run src/runner/replay/bench.ts --dir work/bench-10k --runner static --against work/bench-10k-oracle.json --runs 2 --mode jit
 ```
 Confirm **100% oracle match** on both suites and peak RSS drops dramatically (`<= 220 MB`).

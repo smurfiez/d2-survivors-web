@@ -1,7 +1,7 @@
 # OpenCode (`deepseek1214flash`) Swarm Plan — `d2-replay` Memory (`−75%`) & 10k-Tick Speed (`2×+`)
 
-Target repo: `/Users/smurf/games/d2-replay` (branch: `feat/replay-perf-v2` off `main` @ `d94a37e`).
-Companion sync at Final Gate only: `/Users/smurf/games/d2-private-server` & `/Users/smurf/games/d2-survivors-web` (`replay.lock.json` via `sync-replay-lock.ts`).
+Target repo: `~/games/d2-replay` (branch: `feat/replay-perf-v2` off `main` @ `d94a37e`).
+Companion sync at Final Gate only: `~/games/d2-private-server` & `~/games/d2-survivors-web` (`replay.lock.json` via `sync-replay-lock.ts`).
 
 ---
 
@@ -18,7 +18,7 @@ Companion sync at Final Gate only: `/Users/smurf/games/d2-private-server` & `/Us
 
 ## 2. Parallel Card Index & Disjoint Write Scopes
 
-All 4 cards are **100% file-disjoint** inside `/Users/smurf/games/d2-replay` and can run concurrently in separate `git worktree`s:
+All 4 cards are **100% file-disjoint** inside `~/games/d2-replay` and can run concurrently in separate `git worktree`s:
 
 | Card | File | Write Scope (STRICT — no other files) | Primary Impact |
 | :--- | :--- | :--- | :--- |
@@ -38,25 +38,25 @@ All 4 cards are **100% file-disjoint** inside `/Users/smurf/games/d2-replay` and
    ```bash
    cd <worktree>
    bun run typecheck && bun test
-   D2S_D2_DIR="/Users/smurf/Library/Application Support/D2 Survivors/d2" \
+   D2S_D2_DIR="$HOME/Library/Application Support/D2 Survivors/d2" \
      bun run src/runner/replay/bench.ts --dir work/golden-replays --runner static --against work/baseline-oracle.json --runs 1 --mode jit
-   D2S_D2_DIR="/Users/smurf/Library/Application Support/D2 Survivors/d2" \
+   D2S_D2_DIR="$HOME/Library/Application Support/D2 Survivors/d2" \
      bun run src/runner/replay/bench.ts --dir work/bench-10k --runner static --against work/bench-10k-oracle.json --runs 1 --mode jit
    ```
-   *(Note: symlink `work` from `/Users/smurf/games/d2-replay/work` into each worktree so `work/golden-replays`, `work/bench-10k`, and both oracle JSONs are available without copying.)*
+   *(Note: symlink `work` from `~/games/d2-replay/work` into each worktree so `work/golden-replays`, `work/bench-10k`, and both oracle JSONs are available without copying.)*
 
 ---
 
 ## 4. Orchestrator Worktree Spawn & Merge Runbook
 
 ```bash
-cd /Users/smurf/games/d2-replay
+cd ~/games/d2-replay
 git checkout -b feat/replay-perf-v2 main
 
 for card in p1 p2 p3 p4; do
   git worktree add -b "perf/$card" "/tmp/d2-replay-$card" feat/replay-perf-v2
-  ln -s /Users/smurf/games/d2-replay/node_modules "/tmp/d2-replay-$card/node_modules"
-  ln -s /Users/smurf/games/d2-replay/work "/tmp/d2-replay-$card/work"
+  ln -s ~/games/d2-replay/node_modules "/tmp/d2-replay-$card/node_modules"
+  ln -s ~/games/d2-replay/work "/tmp/d2-replay-$card/work"
 done
 ```
 
@@ -65,7 +65,7 @@ Launch 4 parallel OpenCode (`deepseek1214flash`) workers, each given **only** th
 ### Merge & Final Gate
 
 ```bash
-cd /Users/smurf/games/d2-replay
+cd ~/games/d2-replay
 for card in p1 p2 p3 p4; do
   git merge --no-ff "perf/$card" -m "perf(replay): merge $card"
   git worktree remove --force "/tmp/d2-replay-$card"
@@ -77,7 +77,7 @@ bun run src/runtimes/buildRuntimes.ts
 bun run typecheck && bun test
 
 # 2. Verify 100% parity + measure final 10k-tick JIT & AOT speed + RSS
-export D2S_D2_DIR="/Users/smurf/Library/Application Support/D2 Survivors/d2"
+export D2S_D2_DIR="$HOME/Library/Application Support/D2 Survivors/d2"
 bun run src/runner/replay/bench.ts --dir work/golden-replays --runner static --against work/baseline-oracle.json --runs 3 --mode jit --report work/bench-short-v2.json
 bun run src/runner/replay/bench.ts --dir work/bench-10k --runner static --against work/bench-10k-oracle.json --runs 2 --mode jit --report work/bench-10k-jit-v2.json
 bun run scripts/build-aot.ts && ./work/d2-replay-aot-v2 --dir work/bench-10k --runner static --against work/bench-10k-oracle.json --runs 2 --mode aot --report work/bench-10k-aot-v2.json
@@ -91,7 +91,7 @@ D2S_D2_DIR="$TMPD2" bun run src/runner/replay/bench.ts --dir work/bench-10k --ru
 rm -rf "$TMPD2"
 
 # 4. Sync replay.lock.json across d2-private-server and d2-survivors-web (after committing d2-replay)
-cd /Users/smurf/games/d2-private-server && bun run bin/sync-replay-lock.ts && bun run bin/check-repo-sync.ts && bun test
+cd ~/games/d2-private-server && bun run bin/sync-replay-lock.ts && bun run bin/check-repo-sync.ts && bun test
 ```
 
 ### Final Acceptance Criteria

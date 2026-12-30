@@ -1,6 +1,6 @@
 # Online Run Recording & Zero-False-Flag Browser Playtest — Swarm Implementation Plan
 
-> **Target Repo:** `/Users/smurf/games/d2-survivors-web` (spawning local `/Users/smurf/games/d2-private-server` as an isolated test subprocess — **read-only** toward `d2-private-server` and `d2-replay`)
+> **Target Repo:** `~/games/d2-survivors-web` (spawning local `~/games/d2-private-server` as an isolated test subprocess — **read-only** toward `d2-private-server` and `d2-replay`)
 > **Stop Boundary:** Scoped local git commit in `d2-survivors-web` + passing unit & live E2E playtest verification + passing independent Wave 3 code review. **Do NOT push to any remote, do NOT deploy, and do NOT modify game simulation or server production code.**
 > **Execution Mode:** Swarm-friendly (4 disjoint-ownership parallel workers in Wave 1 → Coordinator integration, live E2E run, & scoped local commit in Wave 2 → independent read-only reviewer in Wave 3).
 
@@ -28,7 +28,7 @@ Build an automated browser end-to-end playtest suite (`tools/browser/playtest/`)
 
 1. **NEVER run `git add -A` or `git add .`!** `d2-survivors-web` has pre-existing unrelated modified and untracked files in the working tree. Stage **only** the exact files listed in Section 3.
 2. **Strict test-only scope:**
-   - **Do NOT edit** any files in `/Users/smurf/games/d2-private-server` or `/Users/smurf/games/d2-replay`.
+   - **Do NOT edit** any files in `~/games/d2-private-server` or `~/games/d2-replay`.
    - **Do NOT edit** game simulation, shim, or server runtime files (`src/`, `tools/browser/shim/`, `tools/browser/serve.mjs`, `tools/video/browser.ts`, `replay.lock.json`, `public/changelog.json`).
    - **Do NOT weaken assertions** if a live playtest run fails! If genuine gameplay triggers a real anti-cheat flag, invariant fault, or replay parting during Wave 2, **fail loudly**, preserve the temp DB snapshot + adjudication verdict + screenshots under `work/playtest-<ts>/`, report the exact root cause and evidence, and **stop** (do not commit a broken or watered-down test).
 3. **Zero client tampering in test code:**
@@ -79,7 +79,7 @@ flowchart TD
 
 #### Task W1-db: Bun SQLite & Adjudicator Helper (`tools/browser/playtest/db-helper.ts`)
 
-Create `/Users/smurf/games/d2-survivors-web/tools/browser/playtest/db-helper.ts` (invoked via `bun tools/browser/playtest/db-helper.ts <cmd> ...`).
+Create `~/games/d2-survivors-web/tools/browser/playtest/db-helper.ts` (invoked via `bun tools/browser/playtest/db-helper.ts <cmd> ...`).
 
 **Why Bun:** `d2-private-server` uses `bun:sqlite` and `@d2s/replay/bun-pool`. Running DB seeding, inspection, and adjudication via Bun imports the server's exact modules without schema or SQLite driver drift.
 
@@ -89,7 +89,7 @@ Create `/Users/smurf/games/d2-survivors-web/tools/browser/playtest/db-helper.ts`
 - `REPLAY_LOCK, BUILD` from `../../../../d2-private-server/src/config.ts`
 - `adjudicateRun` from `../../../../d2-private-server/src/replay/adjudicator.ts`
 - `shutdownWarmWorker` from `../../../../d2-private-server/src/replay/verify.ts`
-*(Verify exact relative depth from `/Users/smurf/games/d2-survivors-web/tools/browser/playtest/db-helper.ts` → `../../../../d2-private-server/src/...` = 4 levels up to `/Users/smurf/games/`.)*
+*(Verify exact relative depth from `~/games/d2-survivors-web/tools/browser/playtest/db-helper.ts` → `../../../../d2-private-server/src/...` = 4 levels up to `~/games/`.)*
 
 **Subcommands (all print a single JSON object to stdout, exit `0` on success, non-zero with error JSON on stderr/stdout on failure):**
 
@@ -136,7 +136,7 @@ rm -f "$TMPDB" "$TMPDB-wal" "$TMPDB-shm"
 
 #### Task W2-assert: Anti-Cheat & Recording Assertions + Unit Tests (`tools/browser/playtest/assert-run.mjs` & `tools/browser/test/playtest-assert.test.mjs`)
 
-1. **Create `/Users/smurf/games/d2-survivors-web/tools/browser/playtest/assert-run.mjs`:**
+1. **Create `~/games/d2-survivors-web/tools/browser/playtest/assert-run.mjs`:**
    - Export `DEFAULT_PACE_MIN_HZ = 21`, `DEFAULT_PACE_MAX_HZ = 33`.
    - Export `evaluateCleanRun(snapshot, expectations = {})` returning `{ ok: boolean, failures: string[], metrics: { ... } }` and `assertCleanRun(snapshot, expectations = {})` throwing a detailed `Error` listing **every** failure (do not stop at the first failure—report all violations together!).
    - `snapshot` shape:
@@ -215,7 +215,7 @@ rm -f "$TMPDB" "$TMPDB-wal" "$TMPDB-shm"
          - `(uncaughtErrors ?? []).length === 0`
          - `(consoleErrors ?? []).length === 0`
 
-2. **Create `/Users/smurf/games/d2-survivors-web/tools/browser/test/playtest-assert.test.mjs`:**
+2. **Create `~/games/d2-survivors-web/tools/browser/test/playtest-assert.test.mjs`:**
    - Use `node:test` + `node:assert/strict` (matching all sibling tests in `tools/browser/test/`).
    - Build a clean fixture `makeCleanSnapshot()` and test:
      - Clean run passes `assertCleanRun`.
@@ -242,7 +242,7 @@ node --test tools/browser/test/playtest-assert.test.mjs
 
 #### Task W3-browser: Persistent-Profile CDP Browser Driver & Playable OPFS Seeder (`tools/browser/playtest/cdp-browser.mjs` & `tools/browser/playtest/opfs-seed.mjs`)
 
-1. **Create `/Users/smurf/games/d2-survivors-web/tools/browser/playtest/cdp-browser.mjs`:**
+1. **Create `~/games/d2-survivors-web/tools/browser/playtest/cdp-browser.mjs`:**
    - Import `findChrome`, `platformFlags`, `Cdp`, `sleep` from `../../video/browser.ts` (do **not** modify `tools/video/browser.ts`).
    - Export `launchPlaytestBrowser({ port, profileDir, width = 1280, height = 720, scale = 1, gpu = process.platform === 'darwin', headed = false })`:
      - Creates `profileDir` (`mkdirSync(profileDir, { recursive: true })`) and launches Chrome with `--user-data-dir=${profileDir}`, `--remote-debugging-port=${port}`, `--window-size=${width},${height}`, `--mute-audio`, `--autoplay-policy=no-user-gesture-required`, `--no-first-run`, `--no-default-browser-check`, GPU flags when `gpu` is true (`--use-angle=metal` on darwin + `--enable-gpu`, `--ignore-gpu-blocklist`) else `--enable-unsafe-swiftshader`, plus `platformFlags()`.
@@ -260,7 +260,7 @@ node --test tools/browser/test/playtest-assert.test.mjs
        - `setIndexedDbSession(cdp, token)`: **only called on `/shim/seed.html` before navigating to `/play/`** — opens IndexedDB `d2s-web` (version 1, objectStore `kv`), writes `put(token, 'session')` and clears stale run keys (`localStorage.removeItem(...)` only for non-OPFS session leftovers, keeping `d2s:files` intact), never patching any prototypes!
        - `close({ deleteProfile = false })`: closes both CDP sockets, sends `SIGTERM` → `SIGKILL` fallback to Chrome, and only removes `profileDir` when `deleteProfile === true`.
 
-2. **Create `/Users/smurf/games/d2-survivors-web/tools/browser/playtest/opfs-seed.mjs`:**
+2. **Create `~/games/d2-survivors-web/tools/browser/playtest/opfs-seed.mjs`:**
    - Reuse `zipSync` from `../shim/vendor/fflate.js` (same library `tools/browser/smoke.mjs` uses).
    - Export `pickDataDir(explicitPath)`: checks `explicitPath`, `process.env.D2_DATA_DIR`, `~/Library/Application Support/D2 Survivors/d2`, `~/Library/Application Support/D2 Survivors CDP/d2`.
    - Export `hasActiveOpfsSeed(cdp)`: on `/shim/seed.html`, reads OPFS `d2/active.json` (read-only) and checks whether `active?.gen` exists and `d2/<gen>/items.json` + `d2/<gen>/tiles.json` + `d2/<gen>/hirelings.json` exist.
@@ -282,7 +282,7 @@ node --check tools/browser/playtest/cdp-browser.mjs && node --check tools/browse
 
 #### Task W4-opencode: OpenCode Slash Command & NPM Script (`.opencode/commands/playtest-runs.md` & `package.json`)
 
-1. **Create `/Users/smurf/games/d2-survivors-web/.opencode/commands/playtest-runs.md`:**
+1. **Create `~/games/d2-survivors-web/.opencode/commands/playtest-runs.md`:**
    - Frontmatter:
      ```markdown
      ---
@@ -290,13 +290,13 @@ node --check tools/browser/playtest/cdp-browser.mjs && node --check tools/browse
      ---
      ```
    - Body instructs OpenCode:
-     1. Run `node tools/browser/playtest/run-recording.mjs $ARGUMENTS` from `/Users/smurf/games/d2-survivors-web` (do not pass `--keep-artifacts` unless debugging, or mention useful flags: `--scenarios standard,pause-visibility,continue-midrun`, `--headed`, `--fresh-profile`, `--play-seconds <n>`, `--keep-artifacts`).
+     1. Run `node tools/browser/playtest/run-recording.mjs $ARGUMENTS` from `~/games/d2-survivors-web` (do not pass `--keep-artifacts` unless debugging, or mention useful flags: `--scenarios standard,pause-visibility,continue-midrun`, `--headed`, `--fresh-profile`, `--play-seconds <n>`, `--keep-artifacts`).
      2. Parse the final JSON summary printed to stdout.
      3. Report a concise table for every scenario: `scenario`, `runId`, `ticks`, `epochs`, `measuredHz`, `serverPauseMs`, `verifiedStopMs`, `tamperSignals`, `serverFlags`, `rankedEligible`, `softFlagScore`, `verdictOutcome`, and `ok`.
      4. If **all** scenarios pass (`ok: true`), confirm that runs were recorded properly, adjudicated `pass`, and triggered zero anti-cheat flags.
      5. If **any** scenario fails (`ok: false`), inspect the failure diagnostics, saved DB snapshot (`work/playtest-*/d2s.db` via `bun tools/browser/playtest/db-helper.ts inspect`), and failure screenshots (`work/playtest-*/*.png`), and pinpoint which exact anti-cheat check, tamper signal, invariant fault, or replay mismatch triggered and which file/line in `d2-survivors-web`, `d2-private-server`, or `d2-replay` is responsible—**without weakening test assertions**.
 
-2. **Edit `/Users/smurf/games/d2-survivors-web/package.json`:**
+2. **Edit `~/games/d2-survivors-web/package.json`:**
    - Add `"test:playtest": "node tools/browser/playtest/run-recording.mjs"` inside `"scripts"` (next to `"test"`).
 
 **Worker Verification (`W4-opencode`):**
@@ -328,7 +328,7 @@ Wire together all Wave 1 modules into the main executable orchestrator:
    - Read `replay.lock.json` for `{ build, lockId }`.
    - Create `work/playtest-<timestamp>/` with `dbPath = path.join(runDir, 'd2s.db')`.
    - Run `bun tools/browser/playtest/db-helper.ts seed-account --db <dbPath>` → capture `{ accountId, token }`.
-   - Spawn `bun run src/index.ts` in `/Users/smurf/games/d2-private-server` with env:
+   - Spawn `bun run src/index.ts` in `~/games/d2-private-server` with env:
      ```js
      {
        ...process.env,
@@ -344,7 +344,7 @@ Wire together all Wave 1 modules into the main executable orchestrator:
      }
      ```
    - Wait for `GET http://127.0.0.1:${apiPort}/health` to return HTTP 200.
-   - Spawn `node tools/browser/serve.mjs --port ${webPort} --api-base http://127.0.0.1:${apiPort} --build ${build}` in `/Users/smurf/games/d2-survivors-web`.
+   - Spawn `node tools/browser/serve.mjs --port ${webPort} --api-base http://127.0.0.1:${apiPort} --build ${build}` in `~/games/d2-survivors-web`.
    - Wait for `GET http://127.0.0.1:${webPort}/shim/seed.html` to return HTTP 200.
    - Launch Chrome via `launchPlaytestBrowser({ port: cdpPort, profileDir, gpu: process.platform === 'darwin', headed })`.
    - Seed OPFS if needed via `seedOpfsViaPage(pageCdp, seedUrl, dataDir, runDir, { force: freshProfile })`.
@@ -427,8 +427,8 @@ git commit -m "test(browser): add local E2E playtest harness for run recording a
 Spawn a fresh **read-only** reviewer agent (`W5-reviewer`) with no implementation bias to audit the finished work:
 
 1. **Inspect commit & working tree:**
-   - Run `git show --stat HEAD` and `git show HEAD` in `/Users/smurf/games/d2-survivors-web`.
-   - Run `git status -s` in `/Users/smurf/games/d2-survivors-web`, `/Users/smurf/games/d2-private-server`, and `/Users/smurf/games/d2-replay`.
+   - Run `git show --stat HEAD` and `git show HEAD` in `~/games/d2-survivors-web`.
+   - Run `git status -s` in `~/games/d2-survivors-web`, `~/games/d2-private-server`, and `~/games/d2-replay`.
 2. **Audit Checklist (every item must pass):**
    - [ ] **No unrelated files committed:** Only the 8 plan files above appear in `git show --stat HEAD`; zero pre-existing modified/untracked files were swept in; zero changes in `d2-private-server` or `d2-replay`.
    - [ ] **Zero tamper / authentic browser control:** No code in `tools/browser/playtest/` patches `requestAnimationFrame`, `performance.now`, `WeakMap.prototype.get`, `Storage.prototype.setItem`, `CanvasRenderingContext2D.prototype.drawImage`, or injects `<script>` tags into `/play/`.

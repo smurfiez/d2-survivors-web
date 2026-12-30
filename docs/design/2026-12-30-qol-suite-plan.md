@@ -3,9 +3,9 @@
 - **Date:** 2026-12-30
 - **Target Model / Harness:** `deepseek-flash-1214` via OpenCode Swarm
 - **Target Repos:**
-  - Client: `/Users/smurf/games/d2-survivors-web`
-  - Shared Replay Sim: `/Users/smurf/games/d2-replay`
-  - Private Server (lock/parity checks): `/Users/smurf/games/d2-private-server`
+  - Client: `~/games/d2-survivors-web`
+  - Shared Replay Sim: `~/games/d2-replay`
+  - Private Server (lock/parity checks): `~/games/d2-private-server`
 - **Target Local Build ID:** `20261230.2` *(local sync only — **NEVER** deploy live or push remotes)*
 - **Reference Docs:** [Save actions](../reference/save-actions.md) · [Items & Forge](../reference/items.md) · [Camp](../reference/camp.md) · [Menus & controls](../reference/menus-and-controls.md) · [Ideas](../history/ideas.md)
 
@@ -454,9 +454,9 @@ Wave 5 (Dedicated Final Review & Audit)
 - **Wave 4 Client Gate:** `npx tsc && npx tsc -p desktop && npx vitest run`
 
 #### Worker `w4-replay-sync` (Serial — runs ONLY after `w4-integrator` passes full `d2-survivors-web` test suite)
-- **Repos Touched:** `/Users/smurf/games/d2-replay`, `/Users/smurf/games/d2-private-server`, `/Users/smurf/games/d2-survivors-web/replay.lock.json`
+- **Repos Touched:** `~/games/d2-replay`, `~/games/d2-private-server`, `~/games/d2-survivors-web/replay.lock.json`
 - **Exact Steps:**
-  1. Mirror the modified/new shared sim files from `/Users/smurf/games/d2-survivors-web/src/game/` into `/Users/smurf/games/d2-replay/src/sim/`:
+  1. Mirror the modified/new shared sim files from `~/games/d2-survivors-web/src/game/` into `~/games/d2-replay/src/sim/`:
      - `meta.ts`
      - `gridSort.ts` *(new)*
      - `lootFilter.ts`
@@ -465,10 +465,10 @@ Wave 5 (Dedicated Final Review & Audit)
      - `saveActions.ts`
      - `online/actionCheck.ts`
      *(Check import paths in `d2-replay/src/sim/` match its existing relative conventions!)*
-  2. In `/Users/smurf/games/d2-replay`:
+  2. In `~/games/d2-replay`:
      - Run `npm run typecheck && npm run test && bun run build:runtimes`
      - Commit the mirrored changes locally in `d2-replay` (`git add ... && git commit -m "feat(sim): mirror QoL SaveActions (bulk buyRank, sortGrid) and LootFilter v2"` — **NO git push**, required because `check-repo-sync.ts` checks `replayCommit` matches `d2-replay HEAD`!).
-  3. In `/Users/smurf/games/d2-private-server`:
+  3. In `~/games/d2-private-server`:
      - Run `D2S_BUILD=20261230.2 bun run bin/sync-replay-lock.ts` (updates `replay.lock.json` in both `d2-private-server` and `d2-survivors-web` and runs `check-repo-sync.ts` automatically).
      - Run `bun test` and `bun run bin/check-repo-sync.ts`.
 - **Wave 4 Parity Gate:** `d2-replay` tests pass, `d2-private-server` `bun test` passes, `check-repo-sync.ts` prints `X/X checks clean`.
@@ -511,7 +511,7 @@ Launch **3 parallel read-only reviewers** after Wave 4 passes all tests:
    - Apply all valid `[P0]` and `[P1]` fixes (plus quick `[P2]` polish).
    - If any shared sim/action file changed during review fixes, re-mirror to `../d2-replay`, amend/commit locally in `../d2-replay`, and re-run `D2S_BUILD=20261230.2 bun run bin/sync-replay-lock.ts`.
    - Run the **Final Full Gate**:
-     - In `/Users/smurf/games/d2-survivors-web`: `npx tsc && npx tsc -p desktop && npx vitest run`
-     - In `/Users/smurf/games/d2-replay`: `npm run typecheck && npm run test`
-     - In `/Users/smurf/games/d2-private-server`: `bun test && bun run bin/check-repo-sync.ts`
+     - In `~/games/d2-survivors-web`: `npx tsc && npx tsc -p desktop && npx vitest run`
+     - In `~/games/d2-replay`: `npm run typecheck && npm run test`
+     - In `~/games/d2-private-server`: `bun test && bun run bin/check-repo-sync.ts`
    - Report final summary: all 13 features status, review findings resolved, test/check results, and git status across all 3 repos.

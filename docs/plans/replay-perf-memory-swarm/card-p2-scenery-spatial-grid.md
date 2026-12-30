@@ -1,6 +1,6 @@
 # Card P2 — Static Spatial Grid for `scenery.ts` Obstacles (`#1` CPU Hotspot: `17.4%`)
 
-## Write Scope (ONLY these files in `/Users/smurf/games/d2-replay`)
+## Write Scope (ONLY these files in `~/games/d2-replay`)
 - `src/sim/scenery.ts`
 - `tests/sceneryGridParity.test.ts` *(new)*
 
@@ -66,7 +66,7 @@ Write a focused test verifying `queryObstacles` returns identical obstacle sets 
 ## Verification
 ```bash
 bun run typecheck && bun test
-D2S_D2_DIR="/Users/smurf/Library/Application Support/D2 Survivors/d2" bun run src/runner/replay/bench.ts --dir work/golden-replays --runner static --against work/baseline-oracle.json --runs 1 --mode jit
-D2S_D2_DIR="/Users/smurf/Library/Application Support/D2 Survivors/d2" bun run src/runner/replay/bench.ts --dir work/bench-10k --runner static --against work/bench-10k-oracle.json --runs 1 --mode jit
+D2S_D2_DIR="$HOME/Library/Application Support/D2 Survivors/d2" bun run src/runner/replay/bench.ts --dir work/golden-replays --runner static --against work/baseline-oracle.json --runs 1 --mode jit
+D2S_D2_DIR="$HOME/Library/Application Support/D2 Survivors/d2" bun run src/runner/replay/bench.ts --dir work/bench-10k --runner static --against work/bench-10k-oracle.json --runs 1 --mode jit
 ```
 **100% SHA-256 oracle match required on all 8 jobs (5 short + 3 × 10k).**
