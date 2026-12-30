@@ -22,6 +22,35 @@ class FakeResponse {
   }
 }
 
+class FakeResponseWithHeaders extends FakeResponse {
+  constructor(body = "", init = {}) {
+    super(body, init);
+    this.headers = new Map(
+      Object.entries(init.headers ?? {}).map(([name, value]) => [name.toLowerCase(), value]),
+    );
+  }
+  get(name) {
+    return this.headers.get(String(name).toLowerCase()) ?? null;
+  }
+}
+
+function precacheType(url) {
+  const path = String(url).split(/[?#]/, 1)[0];
+  if (path === "/play" || path === "/play/" || path.endsWith(".html")) return "text/html; charset=utf-8";
+  if (path.endsWith(".js") || path.endsWith(".mjs")) return "application/javascript";
+  if (path.endsWith(".css")) return "text/css; charset=utf-8";
+  if (path.endsWith(".json")) return "application/json";
+  if (path.endsWith(".woff2")) return "font/woff2";
+  return "application/octet-stream";
+}
+
+function typedResponse(url, body, init = {}) {
+  return new FakeResponseWithHeaders(body, {
+    ...init,
+    headers: { "content-type": precacheType(url), ...(init.headers ?? {}) },
+  });
+}
+
 function createFakeCaches(initial = {}) {
   const store = new Map();
   const handles = new Map();
@@ -48,6 +77,9 @@ function createFakeCaches(initial = {}) {
             }
           }
           return undefined;
+        },
+        async keys() {
+          return [...entries.keys()];
         },
       });
     }
@@ -99,7 +131,7 @@ function createFakeTimers() {
 
 function loadSw({
   manifest = null,
-  fetchImpl = async (url) => new FakeResponse(`network:${url}`),
+  fetchImpl = async (url) => typedResponse(url, `network:${url}`),
   caches = createFakeCaches(),
   timers = null,
   registrationActive = null,
@@ -112,13 +144,24 @@ function loadSw({
     source = source.replace(marker, `const APP_SHELL_MANIFEST = ${JSON.stringify(manifest)};`);
   }
   const listeners = new Map();
-  const calls = { skipWaiting: 0, claim: 0, fetches: [] };
+  const calls = { skipWaiting: 0, claim: 0, fetches: [], navigated: [] };
   const self = {
     location: { origin: ORIGIN },
     registration: { active: registrationActive },
     clients: {
       async claim() {
         calls.claim += 1;
+      },
+      async matchAll() {
+        return [
+          {
+            url: `${ORIGIN}/play/`,
+            navigate(url) {
+              calls.navigated.push(url);
+              return Promise.resolve();
+            },
+          },
+        ];
       },
     },
     async skipWaiting() {
@@ -136,7 +179,7 @@ function loadSw({
       calls.fetches.push({ input, init });
       return fetchImpl(input, init);
     },
-    Response: FakeResponse,
+    Response: FakeResponseWithHeaders,
     URL,
     console,
     setTimeout: timers ? timers.setTimeout : setTimeout,
@@ -201,7 +244,7 @@ test("install precaches the whole app shell and only skips waiting on first inst
   const playFetch = sw.calls.fetches.find((call) => call.input === "/play/");
   assert.equal(playFetch.init.cache, "reload");
   const assetFetch = sw.calls.fetches.find((call) => call.input === "/assets/a.js");
-  assert.equal(assetFetch.init, undefined);
+  assert.equal(assetFetch.init.cache, "reload", "every shell fetch bypasses the HTTP cache");
 
   // An already controlled client keeps the new worker waiting.
   const updated = loadSw({
@@ -234,8 +277,8 @@ test("a failed shell precache rejects install and leaves the previous cache unto
     caches,
     fetchImpl: async (url) => {
       n += 1;
-      if (url === "/shim/index.js?v=tag2") return new FakeResponse("broken", { status: 500 });
-      return new FakeResponse(`ok:${url}`);
+      if (url === "/shim/index.js?v=tag2") return typedResponse(url, "broken", { status: 500 });
+      return typedResponse(url, `ok:${url}`);
     },
   });
   await assert.rejects(() => sw.dispatchLifecycle("install"), /precache failed/);
@@ -244,6 +287,89 @@ test("a failed shell precache rejects install and leaves the previous cache unto
   assert.equal(caches.store.has(manifest.cacheName), false, "no partial cache left behind");
   assert.equal(caches.store.get("d2s-shell-old-tag").get("/play/"), oldResponse);
   assert.equal(await responseBody(oldResponse), "old shell");
+});
+
+test("a poisoned old shell cache makes the repair worker take over and reload windows", async () => {
+  const caches = createFakeCaches({
+    "d2s-shell-poisoned": {
+      "/play/": typedResponse("/play/", "old shell"),
+      "/assets/app.js": new FakeResponseWithHeaders("<!doctype html>", {
+        headers: { "content-type": "text/html; charset=utf-8" },
+      }),
+    },
+  });
+  const manifest = {
+    cacheName: "d2s-shell-repair",
+    build: "b-repair",
+    lockId: null,
+    urls: ["/play/", "/assets/app.js"],
+  };
+  const sw = loadSw({
+    manifest,
+    caches,
+    fetchImpl: async (url) => typedResponse(url, `ok:${url}`),
+    registrationActive: { state: "activated" },
+  });
+  await sw.dispatchLifecycle("install");
+  assert.equal(sw.calls.skipWaiting, 1, "repair worker skips waiting despite an active worker");
+  await sw.dispatchLifecycle("activate");
+  assert.deepEqual(sorted(await sw.caches.keys()), ["d2s-shell-repair"]);
+  assert.equal(sw.calls.claim, 1);
+  assert.deepEqual(sw.calls.navigated, [`${ORIGIN}/play/`], "poisoned windows reload once the repair worker activates");
+});
+
+test("a clean old shell cache keeps the update waiting (no mid-session swap)", async () => {
+  const caches = createFakeCaches({
+    "d2s-shell-old": {
+      "/play/": typedResponse("/play/", "old shell"),
+      "/assets/app.js": typedResponse("/assets/app.js", "old script"),
+    },
+  });
+  const manifest = {
+    cacheName: "d2s-shell-normal",
+    build: "b-normal",
+    lockId: null,
+    urls: ["/play/", "/assets/app.js"],
+  };
+  const sw = loadSw({
+    manifest,
+    caches,
+    fetchImpl: async (url) => typedResponse(url, `ok:${url}`),
+    registrationActive: { state: "activated" },
+  });
+  await sw.dispatchLifecycle("install");
+  assert.equal(sw.calls.skipWaiting, 0);
+  await sw.dispatchLifecycle("activate");
+  assert.deepEqual(sw.calls.navigated, []);
+});
+
+test("a 200 HTML fallback for a script URL rejects install and is never cached", async () => {
+  const oldResponse = new FakeResponse("old shell");
+  const caches = createFakeCaches({
+    "d2s-shell-old-tag": { "/play/": oldResponse },
+  });
+  const manifest = {
+    cacheName: "d2s-shell-html-poison",
+    build: "b-poison",
+    lockId: null,
+    urls: ["/play/", "/assets/app.js"],
+  };
+  const sw = loadSw({
+    manifest,
+    caches,
+    fetchImpl: async (url) => {
+      if (url === "/assets/app.js") {
+        return new FakeResponseWithHeaders("<!doctype html><title>Home</title>", {
+          headers: { "content-type": "text/html; charset=utf-8" },
+        });
+      }
+      return typedResponse(url, `ok:${url}`);
+    },
+  });
+  await assert.rejects(() => sw.dispatchLifecycle("install"), /precache failed/);
+  assert.equal(caches.store.has(manifest.cacheName), false, "poisoned shell cache deleted");
+  assert.equal(caches.store.get("d2s-shell-old-tag").get("/play/"), oldResponse);
+  assert.equal(sw.calls.skipWaiting, 0);
 });
 
 test("install precaches with bounded concurrency (6), streams cache.put, and cleans up on mid-batch failure", async () => {
@@ -293,7 +419,7 @@ test("install precaches with bounded concurrency (6), streams cache.put, and cle
 
   // Resolve the first URL while others are still pending -> cache.put streams immediately.
   const firstUrl = urls[0];
-  pending.get(firstUrl)(new FakeResponse(`ok:${firstUrl}`));
+  pending.get(firstUrl)(typedResponse(firstUrl, `ok:${firstUrl}`));
   pending.delete(firstUrl);
   for (let i = 0; i < 10 && putOrder.length === 0; i++) await Promise.resolve();
   assert.deepEqual(putOrder, [firstUrl], "streams cache.put before remaining fetches finish");
@@ -302,7 +428,7 @@ test("install precaches with bounded concurrency (6), streams cache.put, and cle
   while (pending.size > 0 || putOrder.length < urls.length) {
     for (const [url, resolve] of [...pending]) {
       pending.delete(url);
-      resolve(new FakeResponse(`ok:${url}`));
+      resolve(typedResponse(url, `ok:${url}`));
     }
     await Promise.resolve();
   }
@@ -344,12 +470,12 @@ test("install precaches with bounded concurrency (6), streams cache.put, and cle
   assert.equal(failMaxInFlight, 6);
 
   // Resolve 2 OK, then fail the 3rd while others in the batch are still in flight.
-  failPending.get(urls[0])(new FakeResponse("ok-0"));
+  failPending.get(urls[0])(typedResponse(urls[0], "ok-0"));
   failPending.delete(urls[0]);
-  failPending.get(urls[1])(new FakeResponse("ok-1"));
+  failPending.get(urls[1])(typedResponse(urls[1], "ok-1"));
   failPending.delete(urls[1]);
   for (let i = 0; i < 10 && failPending.size < 6; i++) await Promise.resolve();
-  failPending.get(urls[2])(new FakeResponse("err", { status: 500 }));
+  failPending.get(urls[2])(typedResponse(urls[2], "err", { status: 500 }));
   failPending.delete(urls[2]);
 
   await assert.rejects(() => failInstall, /precache failed/);
@@ -359,7 +485,7 @@ test("install precaches with bounded concurrency (6), streams cache.put, and cle
   // Even when remaining in-flight fetches settle later, they must not recreate the cache.
   for (const [url, resolve] of [...failPending]) {
     failPending.delete(url);
-    resolve(new FakeResponse(`late:${url}`));
+    resolve(typedResponse(url, `late:${url}`));
   }
   await Promise.resolve();
   await Promise.resolve();

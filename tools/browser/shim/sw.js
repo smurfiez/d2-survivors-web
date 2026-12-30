@@ -214,6 +214,85 @@ function fetchWithNavigationTimeout(request, init) {
   });
 }
 
+function precacheTypeFor(url) {
+  const path = String(url).split(/[?#]/, 1)[0];
+  if (path === "/play" || path === "/play/" || path.endsWith(".html")) return "text/html";
+  const dot = path.lastIndexOf(".");
+  const ext = dot > path.lastIndexOf("/") ? path.slice(dot).toLowerCase() : "";
+  if (ext === ".js" || ext === ".mjs") return "javascript";
+  if (ext === ".css") return "text/css";
+  if (ext === ".json") return "json";
+  if (ext === ".woff2" || ext === ".woff") return "font/";
+  if (ext === ".png") return "image/png";
+  if (ext === ".webp") return "image/webp";
+  if (ext === ".svg") return "image/svg+xml";
+  if (ext === ".ico") return "image/x-icon";
+  if (ext === ".wasm") return "application/wasm";
+  return null;
+}
+
+function hasPrecacheType(url, response) {
+  const expected = precacheTypeFor(url);
+  if (!expected) return true;
+  let contentType = "";
+  try {
+    contentType = String(response.headers.get("content-type") ?? "").toLowerCase();
+  } catch {
+    return false;
+  }
+  if (!contentType) return true;
+  return expected === "font/" ? contentType.startsWith("font/") : contentType.includes(expected);
+}
+
+function requestPath(request) {
+  const raw = typeof request === "string" ? request : request?.url ?? "";
+  try {
+    return new URL(raw, "https://cache.invalid").pathname;
+  } catch {
+    return "";
+  }
+}
+
+// An earlier worker could have cached an HTML fallback under a script or
+// style URL. Detect that in an older shell cache so the repair worker can
+// take over immediately instead of waiting behind a blank page.
+async function poisonedShellCache(keepName) {
+  let names = [];
+  try {
+    names = await caches.keys();
+  } catch {
+    return false;
+  }
+  for (const name of names) {
+    if (!name.startsWith(CACHE_PREFIX) || name === keepName) continue;
+    let cache;
+    try {
+      cache = await caches.open(name);
+    } catch {
+      continue;
+    }
+    if (typeof cache.keys !== "function") continue;
+    let requests;
+    try {
+      requests = await cache.keys();
+    } catch {
+      continue;
+    }
+    for (const request of requests) {
+      const path = requestPath(request);
+      if (!/\.(?:js|mjs|css)$/i.test(path)) continue;
+      let response = null;
+      try {
+        response = await cache.match(request);
+      } catch {
+        response = null;
+      }
+      if (response && !hasPrecacheType(path, response)) return true;
+    }
+  }
+  return false;
+}
+
 async function handleShellNavigation(request, url) {
   const canonical = url.pathname === "/play" ? "/play/" : url.pathname;
   const init =
@@ -271,11 +350,16 @@ if (typeof self !== "undefined" && typeof self.addEventListener === "function") 
             nextIndex += 1;
             if (index >= manifest.urls.length) return;
             const url = manifest.urls[index];
-            const reload = url === "/play/" || url.startsWith("/play/") || url.endsWith(".html");
-            const response = await fetch(url, reload ? { cache: "reload" } : undefined);
+            // Always bypass the HTTP cache for the shell: a previously poisoned
+            // immutable response (for example an HTML fallback cached under a
+            // script URL during a deploy) must never seed the new shell cache.
+            const response = await fetch(url, { cache: "reload" });
             if (aborted) return;
             if (!response || !response.ok) {
               throw new Error(`app-shell precache failed for ${url}`);
+            }
+            if (!hasPrecacheType(url, response)) {
+              throw new Error(`app-shell precache failed for ${url}: unexpected content-type`);
             }
             if (aborted) return;
             const putPromise = Promise.resolve(cache.put(url, response));
@@ -297,19 +381,34 @@ if (typeof self !== "undefined" && typeof self.addEventListener === "function") 
         throw err;
       }
       // Keep an update waiting behind an already controlled page so the
-      // running module graph is never swapped out mid-session.
-      if (!self.registration || !self.registration.active) self.skipWaiting();
+      // running module graph is never swapped out mid-session. A shell cache
+      // poisoned with HTML-as-script is the exception: take over now.
+      const poisoned = await poisonedShellCache(manifest.cacheName).catch(() => false);
+      if (!self.registration || !self.registration.active || poisoned) self.skipWaiting();
     })());
   });
 
   self.addEventListener("activate", (event) => {
     event.waitUntil((async () => {
       const keep = APP_SHELL_MANIFEST && APP_SHELL_MANIFEST.cacheName;
+      const poisoned = keep ? await poisonedShellCache(keep).catch(() => false) : false;
       const keys = await caches.keys();
       for (const key of keys) {
         if (key.startsWith(CACHE_PREFIX) && key !== keep) await caches.delete(key);
       }
       await self.clients.claim();
+      if (poisoned && typeof self.clients.matchAll === "function") {
+        try {
+          const windows = await self.clients.matchAll({ type: "window" });
+          for (const client of windows) {
+            if (client && typeof client.navigate === "function" && client.url) {
+              Promise.resolve(client.navigate(client.url)).catch(() => {});
+            }
+          }
+        } catch {
+          // Reloading poisoned pages is best-effort; the next visit uses this worker.
+        }
+      }
     })());
   });
 

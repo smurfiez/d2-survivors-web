@@ -679,6 +679,7 @@ function stampAppShellManifest(outputDir, { build, lockId, shimTag, webRev }) {
   if (fs.existsSync(assetsDir)) {
     for (const file of walkFiles(assetsDir)) {
       const rel = path.relative(assetsDir, file).split(path.sep).join("/");
+      if (rel === "404.html") continue;
       urls.add(`/assets/${rel}`);
     }
   }
@@ -691,6 +692,21 @@ function stampAppShellManifest(outputDir, { build, lockId, shimTag, webRev }) {
   };
   const stamped = `const APP_SHELL_MANIFEST = ${JSON.stringify(manifest, null, 2)};`;
   fs.writeFileSync(swPath, source.replace(APP_SHELL_MANIFEST_MARKER, () => stamped));
+}
+
+// A script/style/font URL must never treat a Cloudflare Pages index.html
+// fallback as its file: missing paths in the asset directories return 404
+// instead of the SPA root, while client-side routes keep their fallback.
+export const ASSET_NOT_FOUND_HTML =
+  '<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><title>404 Not Found</title></head><body>Not Found</body></html>\n';
+const ASSET_NOT_FOUND_DIRS = ["assets", "fonts-ko", "fonts-zh", "fonts-zh-tw"];
+
+function writeAssetNotFoundPages(outputDir) {
+  for (const dir of ASSET_NOT_FOUND_DIRS) {
+    const full = path.join(outputDir, dir);
+    if (!fs.existsSync(full) || !fs.statSync(full).isDirectory()) continue;
+    fs.writeFileSync(path.join(full, "404.html"), ASSET_NOT_FOUND_HTML);
+  }
 }
 
 // Copy a site directory into the output tree without overwriting game files.
@@ -1138,6 +1154,7 @@ export function buildWeb(options = {}) {
 
   // 8. Cache-bust changed assets, compute the deterministic web client
   // revision, then write build metadata and the offline shell manifest.
+  writeAssetNotFoundPages(output);
   const fingerprintedAssets = fingerprintChangedAssets(output, changedAssets);
   const webRev = computeWebRev(output, { build, lockId, shimTag });
   const playIndexOut = path.join(output, "play/index.html");

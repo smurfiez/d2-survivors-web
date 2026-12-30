@@ -738,12 +738,15 @@ test("stamps shim imports with the content tag and writes the offline shell mani
   assert.equal(urls.some((url) => url.startsWith("/shim/replay-worker.js?")), false);
 
   // Every output asset (after fingerprinting) is precached, nothing else under /assets.
+  // The asset-directory 404 page is served for missing paths, never precached.
+  assert.match(read(fx.output, "assets/404.html"), /<title>404 Not Found<\/title>/);
   const assetFiles = snapshot(fx.output)
     .map(([rel]) => rel)
-    .filter((rel) => rel.startsWith("assets/"))
+    .filter((rel) => rel.startsWith("assets/") && rel !== "assets/404.html")
     .map((rel) => `/${rel}`);
   const manifestAssets = urls.filter((url) => url.startsWith("/assets/"));
   assert.deepEqual(manifestAssets, [...assetFiles].sort());
+  assert.equal(manifestAssets.includes("/assets/404.html"), false);
   assert.ok(manifestAssets.includes(`/${fingerprinted(fx.output, "assets/screens-Scn123")}`));
 
   // The stamped sw.js stays a classic worker script.
