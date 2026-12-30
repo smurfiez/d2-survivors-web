@@ -66,10 +66,10 @@ jobs:
         working-directory: tools/browser
         run: npm ci
       - name: Electrobun shell tests
-        run: node --test tools/electrobun/test/
+        run: node --test tools/electrobun/test/*.test.mjs
       - name: Browser port tests
-        run: node --test tools/browser/test/
+        run: node --test tools/browser/test/*.test.mjs
       - name: Leaderboard tests
-        run: node --test tools/leaderboard/test/
+        run: node --test tools/leaderboard/test/*.test.mjs
       - name: Reddit tooling tests
-        run: node --test reddit/test/
+        run: node --test reddit/test/*.test.mjs

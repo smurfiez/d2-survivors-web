@@ -969,7 +969,6 @@ export function sendAssets(opts = {}) {
         if (settled) return;
         if (!allConnected()) fallback("timeout");
       }, timeoutMs);
-      if (timerId && typeof timerId.unref === "function") timerId.unref();
     };
 
     if (!peerKnown) armConnectTimer("peer");
@@ -1652,7 +1651,6 @@ export function receiveAssets(opts = {}) {
           expectedCount > 0 && pcs.size >= expectedCount && connectedCount >= expectedCount;
         if (!ready) settleFallback("timeout");
       }, timeoutMs);
-      if (timerId && typeof timerId.unref === "function") timerId.unref();
     };
 
     const handlers = {
