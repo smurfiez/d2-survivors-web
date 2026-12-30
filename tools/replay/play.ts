@@ -39,6 +39,8 @@ const CAMP_AFTER_RELOAD = 'd2s:camp-after-reload';
 const AUTO_STATS = 'd2s:auto-stats';
 /** Options' PULL LOOT kept off (endPull.ts, HOR-8113): the act's end leaves its gear and chests where they fell. */
 const END_PULL = 'd2s:end-pull';
+/** Options' AUTO OPEN CHESTS kept off (openChests.ts): the act's end leaves its unopened chests on the floor. */
+const OPEN_CHESTS = 'd2s:auto-open-chests';
 
 const fromBase64 = (text: string) => new Uint8Array(Buffer.from(text, 'base64'));
 
@@ -441,7 +443,7 @@ export async function replayJob(l: Loader, job: ReplayJob, { timeout = job.timeo
     for (const until = realNow() + (realNow() - since) * (slow - 1); realNow() < until; );
   };
   const done = (extra: Partial<ReplayVerdict> = {}) => ({ ...verdict, ...extra, ...benchParts(), seconds: (Date.now() - started) / 1000 - verdict.bootSeconds, maxRssMB: Math.round(process.resourceUsage().maxRSS / 1024) });
-  const first = firstHeader(job) as { view?: { halfW: number; halfH: number }; field?: string; lockstep?: boolean; start?: { autoStats?: boolean; endPull?: false; trade?: false }; act?: number } | null;
+  const first = firstHeader(job) as { view?: { halfW: number; halfH: number }; field?: string; lockstep?: boolean; start?: { autoStats?: boolean; endPull?: false; openChests?: false; trade?: false }; act?: number } | null;
   if (!first?.view || !first.field) return done({ error: 'the run sent no header for its first act' });
   // A run from another build's page (HOR-7802): no replay of this simulation can judge it, so it's said unplayable, held
   // "being checked" against no one (online/src/replays.ts), never refused.
@@ -450,7 +452,7 @@ export async function replayJob(l: Loader, job: ReplayJob, { timeout = job.timeo
   const start = JSON.parse(job.start) as Record<string, any>;
   // The page as the player's online page opened: in the camp, its mode's save in memory, AUTO STATS and PULL LOOT as
   // the act began.
-  const storage: Record<string, string> = { [CAMP_AFTER_RELOAD]: job.mode, ...(first.start?.autoStats && { [AUTO_STATS]: '1' }), ...(first.start?.endPull === false && { [END_PULL]: '0' }) };
+  const storage: Record<string, string> = { [CAMP_AFTER_RELOAD]: job.mode, ...(first.start?.autoStats && { [AUTO_STATS]: '1' }), ...(first.start?.endPull === false && { [END_PULL]: '0' }), ...(first.start?.openChests === false && { [OPEN_CHESTS]: '0' }) };
   const query = `?field=${encodeURIComponent(first.field)}&view=${first.view.halfW}x${first.view.halfH}${first.lockstep ? '&lockstep' : ''}`;
   const booted = await boot(l, {
     query,

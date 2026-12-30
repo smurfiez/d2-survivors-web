@@ -1013,6 +1013,8 @@ export function landItems(world: World, dt: number, droppedOnly = false) {
  */
 export function sweepFloor(world: World, sideTrip = false) {
   const { player } = world;
+  // The act's end pile is done with the act (its pieces left behind or swept up).
+  endPiles.delete(world);
   let xp = 0;
   const chests: boolean[] = [];
   let boonChests = 0;
@@ -1148,9 +1150,13 @@ export const PILE_DOWN = 28;
 const PILE_CLEAR = 8;
 /** Gear and chests already this near her stay where they lie (HOR-8004): the pile is for what she'd walk the map for. */
 export const PILE_NEAR = 96;
-/** The pile's rows above and below her, and spots either side of her (HOR-8004): 357 spots, 280 px up and down. */
-const PILE_ROWS = 10;
-const PILE_COLS = 8;
+/**
+ * The pile's rows above and below her, and spots either side of her: the nearest 357 (rows ±10, columns ±8, HOR-8004)
+ * fill first, and past them further pieces still come to spots further out, up to 81 rows × 65 columns (5,265 spots),
+ * 1,120 px up and down and 1,408 px across round where she stood.
+ */
+const PILE_ROWS = 40;
+const PILE_COLS = 32;
 /** The pile's spots round the hero, nearest first (by the squared distance, whole numbers, so in the same order everywhere). */
 const PILE_OFFSETS: readonly { x: number; y: number; d2: number }[] = (() => {
   const spots: { x: number; y: number; d2: number }[] = [];
@@ -1165,51 +1171,125 @@ const PILE_OFFSETS: readonly { x: number; y: number; d2: number }[] = (() => {
 })();
 
 /**
- * The act's end, once its portal opens (HOR-8004, the owner, 15 Nov: "pull all chest and items closer to the player"):
+ * The act's end's pile in a world while its portal waits: where the hero stood as it opened (its spots are laid round
+ * there, however she moves after), which piece it sent to which spot (so one that leaves the floor frees its spot), the
+ * offsets a piece has freed, nearest first, and the next offset it has not yet tried. Never saved or hashed: both sides
+ * make it again from what plays.
+ */
+interface EndPileState {
+  hx: number;
+  hy: number;
+  spots: Map<Pickup, number>;
+  freed: number[];
+  next: number;
+}
+const endPiles = new WeakMap<World, EndPileState>();
+
+/**
+ * AUTO OPEN CHESTS (openChests.ts, the owner, 31 Dec): every unopened chest on the floor, an act boss's and an elite's,
+ * opens at once as walking onto it would (`collect`), queued as a chest the hero opened (Game.ts pendingChests), so its
+ * level-ups, evolution or gold come without walking to it and it takes no pile spot. The Siege's golden boon chest stays
+ * (BOON_CHEST), as do nothing's in Tools of the Trade's won run (HOR-8942). Nearest the hero first, nothing random drawn;
+ * returns how many opened.
+ */
+export function openEndChests(world: World): number {
+  if (world.craft?.won) return 0;
+  const { player } = world;
+  const chests = world.pickups
+    .map((p, i) => ({ p, i, d2: (p.x - player.x) ** 2 + (p.y - player.y) ** 2 }))
+    .filter(({ p }) => !p.dead && !p.flight && p.kind === 'chest' && !isBoonChest(p))
+    .sort((a, b) => a.d2 - b.d2 || a.i - b.i);
+  for (const { p } of chests) {
+    if (world.reaching === p) world.reaching = null;
+    collect(world, p);
+  }
+  return chests.length;
+}
+
+const NO_KEEP_OFF = () => false;
+
+/**
+ * The act's end, once its portal opens (HOR-8004, the owner, 15 Nov: "pull all chest and item closer to the player"):
  * every piece of gear on the floor and every unopened chest flies to a spot round the hero, as its gold flies to her
  * (pullStep), and lands there, still on the floor: she picks each up herself, as in D2 (the owner, 29 Oct). The spots
  * are rows round her a walk-onto reach apart, nearest first, past her own reach, on open ground she can walk to
  * (World.clearOfProps), clear of the floor's other things and of `keepOff` (the portal's gate, HOR-3782, and who stands
- * by it). Not what she dropped herself (`discarded`), what the LOOT FILTER hides, the keys, organs and essences
- * pullActFloor brings to her hands, nor what lies within PILE_NEAR of her already; with no spot left, a piece stays
- * where it lies. Nothing is picked up, opened or sold, and nothing random is drawn, so a replay pulls the same. Returns
- * how many it moved; none for Tools of the Trade's won run.
+ * by it); past the first 357 spots, further pieces come to spots further out (PILE_ROWS, PILE_COLS). Not what she
+ * dropped herself (`discarded`), what the LOOT FILTER hides, the keys, organs and essences pullActFloor brings to her
+ * hands, nor what lies within PILE_NEAR of her already. As its pieces leave the floor — picked up, or sold by the
+ * filter's SELL rule — their spots are free for the next pieces out there (refillEndPile). Nothing is picked up, opened
+ * or sold, and nothing random is drawn, so a replay pulls the same. Returns how many it moved; none for Tools of the
+ * Trade's won run.
  */
-export function pullEndPile(world: World, keepOff: (x: number, y: number) => boolean = () => false) {
+export function pullEndPile(world: World, keepOff: (x: number, y: number) => boolean = NO_KEEP_OFF) {
   // Tools of the Trade's won run takes no gear (HOR-8942: takeEndGear took what fits as he fell, updatePickups takes no
   // more): what's left stays where it lies, not piled round her out of reach.
   if (world.craft?.won) return 0;
   const { player } = world;
-  const hx = player.x;
-  const hy = player.y;
+  endPiles.set(world, { hx: player.x, hy: player.y, spots: new Map(), freed: [], next: 0 });
+  return refillEndPile(world, keepOff);
+}
+
+/**
+ * The act's end's pile filled, and filled again as its pieces leave the floor: a piece picked up or sold frees its spot
+ * (or a blocker's spot, past what the first pass skipped), and the next of the act's gear or chests still lying out of
+ * the pile flies into the nearest free spot, or a further one when none's free. The spot checks are pullEndPile's;
+ * called each tick the portal waits (Game.ts). Nothing for a world with no pile, or Tools of the Trade's won run; returns
+ * how many it moved.
+ */
+export function refillEndPile(world: World, keepOff: (x: number, y: number) => boolean = NO_KEEP_OFF): number {
+  const state = endPiles.get(world);
+  if (!state || world.craft?.won) return 0;
+  // A piece that has left the floor frees its spot, nearest first among the spots freed.
+  for (const [p, i] of state.spots) {
+    if (!p.dead) continue;
+    state.spots.delete(p);
+    state.freed.push(i);
+  }
+  if (state.freed.length > 1) state.freed.sort((a, b) => a - b);
+  const { player } = world;
   const comes = (p: Pickup) => !p.dead && !p.flight && (p.kind === 'chest' || (!!p.item && !p.discarded && !unnamed(p.loot) && !endLoot(p)));
-  const away = (p: Pickup) => (p.x - hx) ** 2 + (p.y - hy) ** 2;
+  const away = (p: Pickup) => (p.x - player.x) ** 2 + (p.y - player.y) ** 2;
   const movers = world.pickups
     .map((p, i) => ({ p, i, d2: away(p) }))
-    .filter(({ p, d2 }) => comes(p) && (d2 > PILE_NEAR * PILE_NEAR || keepOff(p.x, p.y)))
-    .sort((a, b) => a.d2 - b.d2 || a.i - b.i);
+    .filter(({ p, d2 }) => !state.spots.has(p) && comes(p) && (d2 > PILE_NEAR * PILE_NEAR || keepOff(p.x, p.y)))
+    .sort((a, b) => a.d2 - b.d2 || a.i - b.i)
+    .map(({ p }) => p);
   if (movers.length === 0) return 0;
   // What a spot must keep clear of: everything else lying on the floor (gems fold away, gold and keys fly to her), and
   // each spot taken.
-  const moving = new Set(movers.map(({ p }) => p));
+  const moving = new Set(movers);
   const taken = world.pickups.filter((p) => !p.dead && !moving.has(p) && p.kind !== 'xp' && !p.magnet).map((p) => p.flight ?? { x: p.x, y: p.y });
   // Apart as two of the pile's own spots are: half a step along, or a row down.
   const free = (x: number, y: number) => taken.every((t) => Math.abs(t.x - x) >= PILE_ACROSS / 2 || Math.abs(t.y - y) >= PILE_DOWN);
   const clear = (player.radius + ITEM_REACH + PILE_CLEAR) ** 2;
-  let next = 0;
   let moved = 0;
-  for (const { p } of movers) {
+  for (const p of movers) {
     let spot: { x: number; y: number } | null = null;
-    // Spots only ever get taken, so one passed over stays passed over: one walk through them for the whole pile.
-    while (!spot && next < PILE_OFFSETS.length) {
-      const at = PILE_OFFSETS[next++];
+    // A spot a piece freed comes first, nearest first; then further spots the pile has not yet tried (one passed over
+    // stays passed over, so one walk through them).
+    while (!spot && state.freed.length > 0) {
+      const i = state.freed.shift()!;
+      const at = PILE_OFFSETS[i];
+      const x = state.hx + at.x;
+      const y = state.hy + at.y;
+      if (at.d2 < clear || keepOff(x, y) || !free(x, y)) continue;
+      const open = world.clearOfProps?.(x, y, DROP_ROOM, player);
+      if (open && (open.x !== x || open.y !== y)) continue;
+      spot = { x, y };
+      state.spots.set(p, i);
+    }
+    while (!spot && state.next < PILE_OFFSETS.length) {
+      const i = state.next++;
+      const at = PILE_OFFSETS[i];
       if (at.d2 < clear) continue;
-      const x = hx + at.x;
-      const y = hy + at.y;
+      const x = state.hx + at.x;
+      const y = state.hy + at.y;
       if (keepOff(x, y) || !free(x, y)) continue;
       const open = world.clearOfProps?.(x, y, DROP_ROOM, player);
       if (open && (open.x !== x || open.y !== y)) continue;
       spot = { x, y };
+      state.spots.set(p, i);
     }
     if (!spot) break;
     taken.push(spot);

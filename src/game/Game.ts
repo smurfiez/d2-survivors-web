@@ -260,7 +260,7 @@ import { akaraPotionsFor, akaraStockFor, BELT_SHUT_NOTE, boughtLine, boughtOf, H
 import { beltAutoRefill, loadBeltMix, missingForRefill, saveBeltMix, setBeltAutoRefill } from './beltPrefs.ts';
 import { bestWishlistChoice, loadWishlist, redraftAutoPickOn, setRedraftAutoPick } from './wishlist.ts';
 import { RESIST_POTIONS } from './potionStates.ts';
-import { drink, dropItem, floorItemAt, landItems, layItem, manaPotionFor, MAX_ITEM_LEVEL, pitChest, pullActFloor, pullEndPile, refilterFloor, resettleFloor, spawnPickup, sweepFloor, takeEndGear, takeEndLoot, undrawn, unparkFloor, updatePickups } from './pickups.ts';
+import { drink, dropItem, floorItemAt, landItems, layItem, manaPotionFor, MAX_ITEM_LEVEL, openEndChests, pitChest, pullActFloor, pullEndPile, refillEndPile, refilterFloor, resettleFloor, spawnPickup, sweepFloor, takeEndGear, takeEndLoot, undrawn, unparkFloor, updatePickups } from './pickups.ts';
 import { PIT, pitTier, plainTier } from './pit.ts';
 import { cullWorld, viewCentre } from './cull.ts';
 import { rollThief, spawnThiefInto, THIEF_ARRIVES, THIEF_ART_WAIT, THIEF_ESCAPED, THIEF_KIND, ThiefArrows, thiefDue, type ThiefChase } from './thief.ts';
@@ -360,6 +360,7 @@ import { applyChoice, autoAssign, autoAssignChest, damageAttribute, bankPoints, 
 import { actMoment, type VoiceMoment } from './voice.ts';
 import { autoStats, setAutoStats, watchAutoStats } from './autoStats.ts';
 import { endPull, setEndPull, watchEndPull } from './endPull.ts';
+import { openChests, setOpenChests, watchOpenChests } from './openChests.ts';
 import { SaleTally } from './autoSell.ts';
 import { filtering, filterKeeps, fromAutoSell, lootAction, lootCommand, lootCommanded, withTwinChoice, type LootAction, type TwinChoice } from './lootFilter.ts';
 import { viewScale, type RenderScale } from './renderScale.ts';
@@ -1964,6 +1965,8 @@ export class Game {
     watchAutoStats((on) => this.logCommand({ game: 'autoStatsOn' }, [on]));
     // PULL LOOT too (HOR-8113): the act's end pulls its gear and chests to her or leaves them, as it says.
     watchEndPull((on) => this.logCommand({ game: 'endPullOn' }, [on]));
+    // AUTO OPEN CHESTS too: the act's unopened chests open as its portal opens, or wait on the floor as before.
+    watchOpenChests((on) => this.logCommand({ game: 'openChestsOn' }, [on]));
     this.hud.bindMods({
       points: () => modPoints(this.save, this.kit.id),
       options: (id) => SKILL_MODS[id] ?? [],
@@ -5765,7 +5768,7 @@ export class Game {
       act: world.act,
       stream: this.actStream(),
       seed: world.random.state,
-      start: { kind, query: location.search, save: this.runStartSave, key: saveKeys().save, autoStats: autoStats(), ...(!endPull() && { endPull: false as const }), cls: this.kit.id, ...(!this.walkUpTrade && { trade: false as const }) },
+      start: { kind, query: location.search, save: this.runStartSave, key: saveKeys().save, autoStats: autoStats(), ...(!endPull() && { endPull: false as const }), ...(!openChests() && { openChests: false as const }), cls: this.kit.id, ...(!this.walkUpTrade && { trade: false as const }) },
       view: { halfW: world.view.halfW, halfH: world.view.halfH },
       field: this.bank.field,
       lockstep: this.bank.lockstep,
@@ -5998,6 +6001,8 @@ export class Game {
         return this.optionSet(() => setAutoStats(!!a));
       case 'endPullOn':
         return this.optionSet(() => setEndPull(!!a));
+      case 'openChestsOn':
+        return this.optionSet(() => setOpenChests(!!a));
       case 'lootFilter':
       case 'lootRules':
       case 'lootTwin': {
@@ -6907,8 +6912,11 @@ export class Game {
       // Both cast their shadows when both stand there.
       const casters = [clearing.smith?.sprite, clearing.tyrael?.sprite].filter((sprite) => sprite !== undefined);
       if (casters.length) this.shadows.casters = casters;
-      // The floor's gear and unopened chests fly to a pile round her (HOR-8004), still on the floor for her to pick up,
-      // off the portal's gate and clear of who stands by it; with Options' PULL LOOT off (HOR-8113) they lie where they fell.
+      // The floor's unopened chests open on their own with Options' AUTO OPEN CHESTS (openChests.ts), queued as a chest
+      // the hero walked onto, before the gear takes the pile's spots. Then its gear (and any chest left) flies to a pile
+      // round her (HOR-8004), still on the floor for her to pick up, off the portal's gate and clear of who stands by it;
+      // with Options' PULL LOOT off (HOR-8113) they lie where they fell.
+      this.queueEndChests(world);
       const standing = [clearing.smith, clearing.tyrael].filter((s) => s !== undefined && s !== null);
       if (endPull()) pullEndPile(world, offThePile(clearing.portal, standing));
       // Out of the Secret Cow Level (HOR-375), the portal leads back to the act it was opened in; Baal's to Harrogath.
@@ -6924,6 +6932,9 @@ export class Game {
       } else void this.travel(world.farm ? 'back' : 'act');
       return true;
     }
+    // As the pile's pieces leave the floor — picked up, or sold — the next out of the pile flies into the freed spot, or
+    // a further spot when none's free (pickups.ts refillEndPile).
+    if (clearing.portal && endPull()) refillEndPile(world, offThePile(clearing.portal, [clearing.smith, clearing.tyrael].filter((s) => s !== undefined && s !== null)));
     this.tendTyrael(dt);
     if (this.tendSmith(dt)) return true;
     // The backstop's last seconds, counted down so the pull through isn't a surprise.
@@ -6933,6 +6944,21 @@ export class Game {
       this.hud.banner(`The portal takes you in ${second}…`, 'normal', { key: 'portal-countdown' });
     }
     return false;
+  }
+
+  /**
+   * AUTO OPEN CHESTS at an act's end (openChests.ts): with it on, the floor's unopened chests open as its portal opens
+   * (pickups.ts openEndChests), their chest events queued into the run's pending chests here in the tick they open: the
+   * frame's event pass already ran, and a run checkpoint saved before the next one must keep them (runSave.ts capture).
+   */
+  private queueEndChests(world: World) {
+    if (!openChests() || openEndChests(world) === 0) return;
+    const chests = world.events.filter((e) => e.type === 'chest');
+    if (chests.length === 0) return;
+    for (const e of chests) if (e.type === 'chest') this.pendingChests.push(e.actBoss);
+    const rest = world.events.filter((e) => e.type !== 'chest');
+    world.events.length = 0;
+    world.events.push(...rest);
   }
 
   /**
@@ -9553,8 +9579,17 @@ export class Game {
     if (world.time - clearing.at < PORTAL_DELAY) return false;
     pullActFloor(world);
     if (!clearing.exits) this.openExits();
+    if (clearing.exits && endPull()) refillEndPile(world, this.exitPileKeepOff());
     this.tendTyrael(dt);
     return this.tendSmith(dt) || this.tendChest();
+  }
+
+  /** Where an endgame level's end pile may not put a piece: off every portal's gate, and off the smith, chest and Tyrael by them. */
+  private exitPileKeepOff() {
+    const clearing = this.clearing!;
+    const exits = clearing.exits!;
+    const standing = [...(clearing.smith ? [clearing.smith] : []), ...(clearing.chest ? [clearing.chest] : []), ...(clearing.tyrael ? [clearing.tyrael] : [])];
+    return offThePile(exits.gate(), [...exits.portals, ...standing]);
   }
 
   /**
@@ -9623,8 +9658,8 @@ export class Game {
       loadSounds((key) => key === 'quest.done');
       this.shadows.casters = [clearing.smith?.sprite, clearing.tyrael.sprite].filter((sprite) => sprite !== undefined);
     }
-    const standing = [...(clearing.smith ? [clearing.smith] : []), ...(clearing.chest ? [clearing.chest] : []), ...(clearing.tyrael ? [clearing.tyrael] : [])];
-    if (endPull()) pullEndPile(world, offThePile(exits.gate(), [...exits.portals, ...standing]));
+    this.queueEndChests(world);
+    if (endPull()) pullEndPile(world, this.exitPileKeepOff());
     this.hud.banner(EXITS_LINE, 'normal', { key: 'exits', ms: 6000 });
     // A Pit tier's clear in gold, its cleared screen's first lines (endLines.ts tierClearBanner): its time, what it opened.
     const won = this.won;

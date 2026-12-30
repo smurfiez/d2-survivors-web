@@ -56,7 +56,7 @@ export const SCREEN_EXITS: Partial<Record<ScreenName, string>> = { gear: 'close'
  * interact (to the smith, Tyrael or the nearest red portal), a potion
  * from the belt (1-4), the weapon set swapped (W), a skill (or her gear's) rested, stat points placed by the "+" or AUTO STATS, and the
  * harness's two steering calls a click would make (walk to a point, call the act's portal); a Tome's attribute and a
- * Book of Skill's tree chosen, a skill modifier set, AUTO STATS turned on or off, and the LOOT FILTER changed (`lootFilter`,
+ * Book of Skill's tree chosen, a skill modifier set, AUTO STATS, PULL LOOT or AUTO OPEN CHESTS turned on or off, and the LOOT FILTER changed (`lootFilter`,
  * HOR-7689: unlogged, a replay kept the run's old filter, kept or sold the floor's gear otherwise, and parted; its lines
  * alone `lootRules`, a kept card's KEEP or SELL `lootTwin`, HOR-9443: lootFilter.ts lootCommand). And SAVE AND EXIT before a fallen
  * boss's portal (`leave`): what his portal would have done, the floor's gold, gems and chests the run's (HOR-7457). And
@@ -77,7 +77,7 @@ export const SCREEN_EXITS: Partial<Record<ScreenName, string>> = { gear: 'close'
  * And `seed` (HOR-8421), no player's: where an online run's roll's wait ended on the page (sync.ts `settled`: its seed
  * in, or refused), so a replay takes nothing while it waits either, and settles it there (Game.ts replayMarked).
  */
-export type GameCall = 'character' | 'merc' | 'interact' | 'drink' | 'swap' | 'rest' | 'gearRest' | 'spend' | 'autoStats' | 'walk' | 'portal' | 'tome' | 'tree' | 'mod' | 'autoStatsOn' | 'endPullOn' | 'lootFilter' | 'lootRules' | 'lootTwin' | 'stop' | 'leave' | 'afterBaal' | 'siegeDoor' | 'exitPortal' | 'seed';
+export type GameCall = 'character' | 'merc' | 'interact' | 'drink' | 'swap' | 'rest' | 'gearRest' | 'spend' | 'autoStats' | 'walk' | 'portal' | 'tome' | 'tree' | 'mod' | 'autoStatsOn' | 'endPullOn' | 'openChestsOn' | 'lootFilter' | 'lootRules' | 'lootTwin' | 'stop' | 'leave' | 'afterBaal' | 'siegeDoor' | 'exitPortal' | 'seed';
 
 export type Command = { screen: ScreenName; call: string; args: unknown[] } | { game: GameCall; args: unknown[] };
 

@@ -245,7 +245,7 @@ function delays(from: number) {
 export async function replayAct(l: Loader, log: ActLog, { late = 0, burst = false, onTick, prepare }: ReplayPace = {}): Promise<Replayed> {
   const { header } = log;
   const { start } = header;
-  const storage: Record<string, string> = { [start.key]: start.save, ...(start.autoStats && { 'd2s:auto-stats': '1' }), ...(start.endPull === false && { 'd2s:end-pull': '0' }) };
+  const storage: Record<string, string> = { [start.key]: start.save, ...(start.autoStats && { 'd2s:auto-stats': '1' }), ...(start.endPull === false && { 'd2s:end-pull': '0' }), ...(start.openChests === false && { 'd2s:auto-open-chests': '0' }) };
   // CONTINUE (ActStart 'continue'): the save's saved run gone back into as the page loads, no new run's ?class=.
   if (start.kind === 'continue') {
     if (!start.cls) throw new Error("a CONTINUE's log names no class");
@@ -355,7 +355,9 @@ export async function replayAct(l: Loader, log: ActLog, { late = 0, burst = fals
  * act's end must pull them to her. What comes into her hands is counted as it comes (`globalThis.__endCarried`), and her
  * save as each comes is kept sealed (`__endLoot`): the harness's bot drops what it carries but can't wear every few
  * seconds, so the save as the last piece came could lack an essence that came a moment before it (HOR-8154: a path
- * where the pieces came 0.3 s apart, not 0.06).
+ * where the pieces came 0.3 s apart, not 0.06). A rare Long Sword and an elite's chest land far off too: with Options'
+ * AUTO OPEN CHESTS on, the chest opens by itself as the portal opens (HOR-8004's pile takes the gear alone, still on the
+ * floor for her to pick up).
  */
 async function layEndLoot(l: Loader) {
   const { Game } = await l.load('/src/game/Game.ts');
@@ -386,7 +388,8 @@ async function layEndLoot(l: Loader) {
     layItem(world, makeEssence(30, 1, ESSENCE), x - 500, y - 400);
     layItem(world, pandemoniumItem('pk1', newId()), x + 200, y - 600);
     spawnPickup(world, 'gold', x - 700, y + 300, 500);
-    // HOR-8004: gear and a chest far off, which the portal's opening brings to a pile round her, unpicked.
+    // HOR-8004: gear and a chest far off; the portal's opening opens the chest by itself and brings the gear to a pile
+    // round her, unpicked.
     const blade = rollBase('Long Sword', 'rare', 1, 1);
     layItem(world, blade, x - 900, y + 700);
     const sword = world.pickups.find((p: any) => p.item === blade);
@@ -394,7 +397,7 @@ async function layEndLoot(l: Loader) {
     this.__pile = { pieces: [sword, chest], at: null };
     return result;
   };
-  // The first tick both have landed: how far each lies from her, and whether it's still on the floor.
+  // The first tick both have landed (or the chest opened): how far each lies from her, and whether it's still on the floor.
   const waitForPortal = Game.prototype.waitForPortal;
   Game.prototype.waitForPortal = function (this: any, ...args: unknown[]) {
     const pile = this.__pile;
@@ -407,8 +410,12 @@ async function layEndLoot(l: Loader) {
   };
 }
 
-/** Both of the pile's pieces landed near her, still lying on the floor (HOR-8004): within 260 units, past her 44 reach. */
-const pileNear = (at: { d: number; lying: boolean }[] | null) => !!at && at.length === 2 && at.every((p) => p.lying && p.d < 260 && p.d >= 44);
+/**
+ * The gear landed near her, still lying on the floor (HOR-8004): within 260 units, past her 44 reach; and the chest
+ * opened by itself (AUTO OPEN CHESTS): no longer lying on the floor.
+ */
+const pileNear = (at: { kind: string; d: number; lying: boolean }[] | null) =>
+  !!at && at.length === 2 && at.every((p) => (p.kind === 'chest' ? !p.lying : p.lying && p.d < 260 && p.d >= 44));
 
 /** The essences the save's inventories hold, by base (each stack's count), and its Keys of Terror. */
 function heldEndLoot(save: any) {
@@ -552,7 +559,7 @@ if (main) {
     const sorted = (a: { essences: Record<string, number>; keys: number } | null) => a && JSON.stringify({ essences: Object.entries(a.essences).sort(), keys: a.keys });
     const same = (a: { essences: Record<string, number>; keys: number } | null) => sorted(a) === sorted(want);
     console.log(`${cls}, the act's end pulls its keys and essences into her hands: recorded ${JSON.stringify(held)}; replayed ${JSON.stringify(replayHeld)}; the save as the last came, read back ${JSON.stringify(back)} (sealed ${JSON.stringify(left?.held ?? null)})`);
-    console.log(`${cls}, the portal's opening brings its gear and chest to her, unpicked (HOR-8004): recorded ${JSON.stringify(pile)}; replayed ${JSON.stringify(replayPile)}`);
+    console.log(`${cls}, the portal's opening opens its chest and brings its gear to her, unpicked: recorded ${JSON.stringify(pile)}; replayed ${JSON.stringify(replayPile)}`);
     console.log(`${cls}, Act II through the portal (${act?.prior.length ?? 0} act before it), ${act?.turns.length ?? 0} ticks: ${result ? say(result.parted) : 'NOT REACHED'}`);
     // The save read back holds what it held as it was sealed, the last piece in her hands.
     const kept = !!left && JSON.stringify(back) === JSON.stringify(left.held) && back!.keys === want.keys;

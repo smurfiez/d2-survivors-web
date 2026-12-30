@@ -3,6 +3,7 @@ import { BUILD } from '../build.ts';
 import { audioSettings, canMixMusic, play, setMuted, setOtherMusic, setVolumes } from '../audio.ts';
 import { autoStats, setAutoStats } from '../autoStats.ts';
 import { endPull, setEndPull } from '../endPull.ts';
+import { openChests, setOpenChests } from '../openChests.ts';
 import { autoSwap, setAutoSwap } from '../autoSwap.ts';
 import { AUTO_POTION_LABELS, autoPotion, nextAutoPotion, setAutoPotion } from '../autoPotion.ts';
 import { setShowItemsOption, showItemsOption } from '../showItems.ts';
@@ -674,6 +675,7 @@ export function optionsScreen(c: Context, inGame?: { back: () => void }, startOn
     if (row.toggle === 'updates') return `AUTO UPDATE: ${updates.check ? 'ON' : 'OFF'}`;
     if (row.toggle === 'stats') return `AUTO STATS: ${autoStats() ? 'ON' : 'OFF'}`;
     if (row.toggle === 'pull') return `PULL LOOT: ${endPull() ? 'ON' : 'OFF'}`;
+    if (row.toggle === 'chests') return `AUTO OPEN CHESTS: ${openChests() ? 'ON' : 'OFF'}`;
     if (row.toggle === 'swap') return `AUTO SWAP: ${autoSwap() ? 'ON' : 'OFF'}`;
     if (row.toggle === 'potion') return `AUTO POTION: ${AUTO_POTION_LABELS[autoPotion()]}`;
     if (row.toggle === 'items') return `SHOW ITEMS: ${showItemsOption() ? 'ON' : 'OFF'}`;
@@ -691,6 +693,7 @@ export function optionsScreen(c: Context, inGame?: { back: () => void }, startOn
     if (row.toggle === 'updates') updates.setCheck(!updates.check);
     if (row.toggle === 'stats') setAutoStats(!autoStats());
     if (row.toggle === 'pull') setEndPull(!endPull());
+    if (row.toggle === 'chests') setOpenChests(!openChests());
     if (row.toggle === 'swap') setAutoSwap(!autoSwap());
     if (row.toggle === 'potion') setAutoPotion(nextAutoPotion());
     if (row.toggle === 'items') setShowItemsOption(!showItemsOption());

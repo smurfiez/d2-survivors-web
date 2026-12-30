@@ -8,6 +8,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, test } from 'vitest
 import type { Command } from '../src/game/commands.ts';
 import { autoStats, setAutoStats, watchAutoStats } from '../src/game/autoStats.ts';
 import { endPull, reloadEndPull, setEndPull, watchEndPull } from '../src/game/endPull.ts';
+import { openChests, reloadOpenChests, setOpenChests, watchOpenChests } from '../src/game/openChests.ts';
 
 type Bare = Record<string, any> & { replayCommand: (c: Command) => unknown; logCommand: (c: unknown, args: readonly unknown[]) => void };
 let Game: { prototype: object };
@@ -21,10 +22,13 @@ beforeAll(async () => {
 const clear = () => {
   watchAutoStats(null);
   watchEndPull(null);
+  watchOpenChests(null);
   setAutoStats(false);
   localStorage.removeItem('d2s:auto-stats');
   localStorage.removeItem('d2s:end-pull');
+  localStorage.removeItem('d2s:auto-open-chests');
   reloadEndPull();
+  reloadOpenChests();
 };
 beforeEach(clear);
 afterEach(clear);
@@ -47,6 +51,7 @@ function inRun() {
   // As Game's constructor wires them.
   watchAutoStats((on) => game.logCommand({ game: 'autoStatsOn' }, [on]));
   watchEndPull((on) => game.logCommand({ game: 'endPullOn' }, [on]));
+  watchOpenChests((on) => game.logCommand({ game: 'openChestsOn' }, [on]));
   return { game, commands };
 }
 
@@ -81,6 +86,21 @@ describe('an option turned on and off in one tick, replayed (HOR-8242)', () => {
     const replay = inRun();
     for (const c of page.commands) replay.game.replayCommand(c);
     expect(endPull()).toBe(true);
+  });
+
+  test('AUTO OPEN CHESTS: off and on again in one tick, the replay ends with it on', () => {
+    const page = inRun();
+    setOpenChests(false);
+    setOpenChests(true);
+    expect(page.commands).toEqual([
+      { game: 'openChestsOn', args: [false] },
+      { game: 'openChestsOn', args: [true] },
+    ]);
+
+    clear();
+    const replay = inRun();
+    for (const c of page.commands) replay.game.replayCommand(c);
+    expect(openChests()).toBe(true);
   });
 
   test('a replayed press still passes over what its own course logs that the log holds next (HOR-7724)', () => {

@@ -11,7 +11,7 @@ import { LOOT_FILTER_HINT } from '../lootFilter.ts';
 /** Options' first page, or one of its pages one level down. */
 export type OptionsPage = 'main' | 'sound' | 'video' | 'game';
 export type Slider = 'sfx' | 'music' | 'effects' | 'summons' | 'merc';
-export type Toggle = 'mute' | 'otherMusic' | 'updates' | 'stats' | 'pull' | 'swap' | 'potion' | 'lang' | 'items' | 'damage' | 'ranges' | 'weather' | 'fullScreen';
+export type Toggle = 'mute' | 'otherMusic' | 'updates' | 'stats' | 'pull' | 'chests' | 'swap' | 'potion' | 'lang' | 'items' | 'damage' | 'ranges' | 'weather' | 'fullScreen';
 
 export interface OptionRow {
   label: string;
@@ -59,6 +59,9 @@ export const AUTO_STATS_HINT = '3 on damage for 1 on Vitality';
 
 /** PULL LOOT's hint (HOR-8113): what the act's end brings her (HOR-8004, pickups.ts pullEndPile), one line on a phone. */
 export const PULL_LOOT_HINT = 'Gear and chests fly to you';
+
+/** AUTO OPEN CHESTS's hint (openChests.ts): what the act's end does with its unopened chests, one line on a phone. */
+export const OPEN_CHESTS_HINT = 'Chests open on their own';
 
 /** AUTO SWAP's hint (HOR-6746, autoSwap.ts): what set II's gear casts that lasts, cast for her (lastingCasts.ts). */
 export const AUTO_SWAP_HINT = "Casts set II's lasting skills";
@@ -117,6 +120,8 @@ export function optionRows(page: OptionsPage, where: OptionsPlace): OptionRow[] 
       { label: 'LOOT FILTER', lootFilter: true, hint: LOOT_FILTER_HINT },
       // The act's end pulling its gear and chests round her (HOR-8004), on unless turned off (HOR-8113, endPull.ts).
       { label: 'PULL LOOT', toggle: 'pull', hint: PULL_LOOT_HINT },
+      // The act's end opening its unopened chests by itself (openChests.ts), on unless turned off.
+      { label: 'AUTO OPEN CHESTS', toggle: 'chests', hint: OPEN_CHESTS_HINT },
       // Her W pressed for her to cast what lasts of set II's gear (HOR-6746, autoSwap.ts), off unless turned on.
       { label: 'AUTO SWAP', toggle: 'swap', hint: AUTO_SWAP_HINT },
       // Belt potions drunk when life, mana or an affliction runs low (autoPotion.ts), off unless turned on.

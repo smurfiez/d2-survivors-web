@@ -199,6 +199,7 @@ function sections(): Section[] {
   const [magicLine, rareLine, collected, runewordLine, other, charmLine, jewelLine, codexLine] = (['magic', 'rare', 'collected', 'runeword', 'other', 'charm', 'jewel', 'codex', 'quiver'] as const).map(filterName);
   const tempered = game('Tempered (3/6)', '강화 (3/6)');
   const pullLoot = { en: 'PULL LOOT', ko: ko('PULL LOOT') };
+  const openChestsName = { en: 'AUTO OPEN CHESTS', ko: ko('AUTO OPEN CHESTS') };
   const autoSwapName = { en: 'AUTO SWAP', ko: ko('AUTO SWAP') };
   const mf = [50, 100, 200, 300, 500, 1000];
   const boosts = [
@@ -883,8 +884,8 @@ function sections(): Section[] {
           ko: `판 사이에는 바닥이 없으므로 패널 밖에 내려놓은 아이템은 손에 남습니다. ${josa(leg.ko, '과', '와')} ${josa(ko('Horadric Codex'), '는', '는')} 영원히 버려집니다.`,
         },
         {
-          en: `When an act’s portal opens, the gear and unopened chests on the floor fly to spots round you, still on the floor for you to pick up, and its experience gems, keys, organs and essences fly to you as its gold does. Not what you dropped yourself, what the loot filter hides, or what lies near you already. ${pullLoot.en} in GAME OPTIONS turns the gear’s and chests’ flight off.`,
-          ko: `막의 차원문이 열리면 바닥의 장비와 열지 않은 상자가 주변 자리로 날아오며, 여전히 바닥에 있으므로 직접 주워야 합니다. 경험치 보석, 열쇠, 장기, 정수는 골드처럼 나에게 날아옵니다. 내가 떨어뜨린 것, 아이템 필터가 숨긴 것, 이미 가까이 있는 것은 날아오지 않습니다. ${ko('GAME OPTIONS')}의 ${pullLoot.ko}를 끄면 장비와 상자는 날아오지 않습니다.`,
+          en: `When an act’s portal opens, its experience gems, keys, organs and essences fly to you as its gold does. By default its unopened chests open by themselves, and its gear on the floor flies to spots round you, still on the floor for you to pick up. Not what you dropped yourself, what the loot filter hides, or what lies near you already. A piece you pick up or the filter sells frees its spot for the next, and past the near spots more land further out. ${pullLoot.en} and ${openChestsName.en} in GAME OPTIONS turn the gear’s flight and the chests’ opening off.`,
+          ko: `막의 차원문이 열리면 경험치 보석, 열쇠, 장기, 정수는 골드처럼 나에게 날아옵니다. 기본적으로 열지 않은 상자는 저절로 열리고, 바닥의 장비는 주변 자리로 날아오며 여전히 바닥에 있으므로 직접 주워야 합니다. 내가 떨어뜨린 것, 아이템 필터가 숨긴 것, 이미 가까이 있는 것은 그대로 남습니다. 주웠거나 필터가 판매한 물건의 자리는 다음 물건이 씁니다. 가까운 자리가 다 차면 더 먼 곳으로 날아옵니다. ${ko('GAME OPTIONS')}의 ${pullLoot.ko}와 ${openChestsName.ko}로 장비의 이동과 상자의 자동 열기를 끌 수 있습니다.`,
         },
         {
           en: `Gear left on the floor stays behind when you leave the act. A trip to Tristram or ${farm.en.replace(/^The /, 'the ')} and back finds Act I’s floor as you left it, but what you leave there stays there.`,
@@ -1246,6 +1247,7 @@ export const page: WrittenPage = {
     'src/game/pit.ts',
     'src/game/craftRun.ts',
     'src/game/endPull.ts',
+    'src/game/openChests.ts',
     'src/game/d2hud.ts',
     'src/game/frontend/optionRows.ts',
   ],

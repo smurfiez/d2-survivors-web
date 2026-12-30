@@ -11,7 +11,7 @@ import type { ItemArt } from '../src/game/itemArt.ts';
 import { MonsterBank } from '../src/game/monsterBank.ts';
 import { setWorldTextScale } from '../src/game/worldText.ts';
 import { stackLabels } from '../src/game/floorLabels.ts';
-import { ITEM_REACH, landItems, layItem, MERGE_REACH, PILE_ACROSS, PILE_DOWN, pullActFloor, pullEndPile, pullGems, spawnGem, spawnPickup, sweepFloor, takeEndLoot, unparkFloor, updatePickups } from '../src/game/pickups.ts';
+import { BOON_CHEST, ITEM_REACH, landItems, layItem, MERGE_REACH, openEndChests, PILE_ACROSS, PILE_DOWN, pullActFloor, pullEndPile, pullGems, refillEndPile, spawnGem, spawnPickup, sweepFloor, takeEndLoot, unparkFloor, updatePickups } from '../src/game/pickups.ts';
 import { ESSENCE, makeEssence, TERROR_ESSENCE } from '../src/game/items.ts';
 import { pandemoniumItem } from '../src/game/pandemonium.ts';
 import { offThePile } from '../src/game/actPortal.ts';
@@ -682,6 +682,92 @@ describe("the act's end brings its gear and chests to a pile round the hero, unp
     const { chests: along } = sweepFloor(world);
     expect(along).toEqual(chests.map((c) => c.value > 0));
     expect(carried).toEqual([]);
+  });
+});
+
+describe("AUTO OPEN CHESTS and the end pile's freed spots (the owner, 31 Dec)", () => {
+  test('openEndChests opens every unopened chest but the golden boon chest, nearest first, queued as a chest walked onto', () => {
+    const { world } = makeWorld();
+    const far = spawnPickup(world, 'chest', 500, 0, 0);
+    const boss = spawnPickup(world, 'chest', -200, 0, 1);
+    const boon = spawnPickup(world, 'chest', 100, 0, BOON_CHEST);
+    expect(openEndChests(world)).toBe(2);
+    expect([boss.dead, far.dead, boon.dead]).toEqual([true, true, false]);
+    expect(world.events).toEqual([
+      { type: 'chest', actBoss: true },
+      { type: 'chest', actBoss: false },
+    ]);
+    expect(world.pickups.filter((p) => !p.dead)).toEqual([boon]);
+  });
+
+  test('a won Tools of the Trade opens none of its chests', () => {
+    const { world } = makeWorld();
+    const chest = spawnPickup(world, 'chest', 300, 0, 0);
+    (world as unknown as { craft: unknown }).craft = { won: true };
+    expect(openEndChests(world)).toBe(0);
+    expect(chest.dead).toBe(false);
+    expect(world.events).toEqual([]);
+  });
+
+  test('past 357 spots, further gear still comes to spots further out, nearest first, none on another', () => {
+    const { world, carried } = makeWorld();
+    const items = Array.from({ length: 400 }, (_, i) => {
+      const item = gear('rare', `Far ${i}`, 'Ring');
+      layItem(world, item, 900 + (i % 20) * 30, -700 + Math.floor(i / 20) * 30);
+      return item;
+    });
+    walk(world, 0, 0, 2);
+    expect(pullEndPile(world)).toBe(400);
+    walk(world, 0, 0, 6);
+    expect(carried).toEqual([]);
+    const placed = items.map((item) => world.pickups.find((p) => p.item === item)!);
+    for (const p of placed) {
+      expect(p.dead).toBe(false);
+      expect(p.flight).toBeUndefined();
+    }
+    // Some lie past the first 357 spots' rows and columns, where the pile now reaches further out instead of leaving them.
+    expect(placed.some((p) => Math.abs(p.y) > 280 || Math.abs(p.x) > 374)).toBe(true);
+    placed.forEach((a, i) =>
+      placed.slice(i + 1).forEach((b) => {
+        expect(Math.abs(a.x - b.x) < PILE_ACROSS / 2 && Math.abs(a.y - b.y) < PILE_DOWN).toBe(false);
+      }),
+    );
+  });
+
+  test('a spot a piece leaves — sold by the filter or picked up — is taken by the next piece out there', () => {
+    const { world, carried } = makeWorld();
+    const sold: Item[] = [];
+    (world as unknown as { sell: (item: Item) => void }).sell = (item: Item) => void sold.push(item);
+    const first = gear('rare', 'First', 'Ring');
+    layItem(world, first, 900, 0);
+    walk(world, 0, 0, 2);
+    expect(pullEndPile(world)).toBe(1);
+    walk(world, 0, 0, 2);
+    const one = world.pickups.find((p) => p.item === first)!;
+    const spot = { x: one.x, y: one.y };
+    // Walked onto, the filter's SELL rule sells it and its spot frees.
+    one.loot = 'sell';
+    walk(world, spot.x, spot.y);
+    expect(sold).toEqual([first]);
+    expect(one.dead).toBe(true);
+    // A piece laid after the pull flies into the spot it freed.
+    const second = gear('rare', 'Second', 'Ring');
+    layItem(world, second, -900, 0);
+    walk(world, 0, 0, 2);
+    expect(refillEndPile(world)).toBe(1);
+    walk(world, 0, 0, 2);
+    const two = world.pickups.find((p) => p.item === second)!;
+    expect([two.x, two.y, two.flight]).toEqual([spot.x, spot.y, undefined]);
+    // Picked up, it frees the spot again for the next.
+    walk(world, spot.x, spot.y);
+    expect(carried).toEqual([second]);
+    const third = gear('rare', 'Third', 'Ring');
+    layItem(world, third, 800, 500);
+    walk(world, 0, 0, 2);
+    expect(refillEndPile(world)).toBe(1);
+    walk(world, 0, 0, 2);
+    const three = world.pickups.find((p) => p.item === third)!;
+    expect([three.x, three.y, three.flight]).toEqual([spot.x, spot.y, undefined]);
   });
 });
 

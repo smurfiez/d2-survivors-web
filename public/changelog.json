@@ -15,7 +15,9 @@
       { "kind": "new", "text": "Charsi sells ranks in bulk with Ctrl-click (5), Shift-click (10) and Ctrl+Shift-click (all you can afford)" },
       { "kind": "new", "text": "The inventory, stash and Charms window can sort or compact with one click, and Shift-click compacts" },
       { "kind": "new", "text": "Charsi's Forge adds Auto-Temper to land +1 on chosen lines and Repeat Last for one-click repeats" },
-      { "kind": "new", "text": "The loot filter adds eight curated affix rules, roll quality, ethereal upgrade, three profiles, four saved slots and D2SF1 share codes" }
+      { "kind": "new", "text": "The loot filter adds eight curated affix rules, roll quality, ethereal upgrade, three profiles, four saved slots and D2SF1 share codes" },
+      { "kind": "new", "text": "Game Options adds AUTO OPEN CHESTS under PULL LOOT so an act's unopened chests open themselves when its portal opens" },
+      { "kind": "new", "text": "End-of-run loot lands further from your hero when the spots around you fill, and a picked-up or sold piece frees its spot for the next" }
     ]
   },
   {

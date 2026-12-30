@@ -31,7 +31,7 @@ describe("GAME OPTIONS' AUTO SWAP (HOR-6746)", () => {
     expect(autoSwap()).toBe(false);
   });
 
-  test('GAME OPTIONS has its line under PULL LOOT, in a run too, with a short hint', () => {
+  test('GAME OPTIONS has its line under PULL LOOT and AUTO OPEN CHESTS, in a run too, with a short hint', () => {
     for (const where of [
       { inGame: false, updates: false, files: true },
       { inGame: false, updates: true, files: false },
@@ -40,7 +40,8 @@ describe("GAME OPTIONS' AUTO SWAP (HOR-6746)", () => {
       const rows = optionRows('game', where);
       const at = rows.findIndex((row) => row.toggle === 'swap');
       expect(rows[at]).toEqual({ label: 'AUTO SWAP', toggle: 'swap', hint: AUTO_SWAP_HINT });
-      expect(rows[at - 1].label).toBe('PULL LOOT');
+      expect(rows[at - 1].label).toBe('AUTO OPEN CHESTS');
+      expect(rows[at - 2].label).toBe('PULL LOOT');
     }
     expect(AUTO_SWAP_HINT.length).toBeLessThanOrEqual(30);
   });

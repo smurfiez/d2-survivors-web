@@ -1,8 +1,9 @@
 // HOR-6887: the act's end pulls its keys, organs and essences to the hero inside the simulation, so a replayed run gets
-// the same; and HOR-8004: its gear and a chest laid far off land in a pile near her, unpicked, alike in both: Act I from near Andariel into Act II with them laid far off as she falls (tools/harness/headless/replay.ts
-// --end-loot), the hero holding them in the recording and the replay, the save read back holding them, and the run's
-// checksums the same at every boundary. Booted in a process of its own from the extraction in public/d2 (skipped
-// without one, as tests/replay.test.ts is).
+// the same; HOR-8004: its gear laid far off lands in a pile near her, unpicked, and with AUTO OPEN CHESTS on the chest
+// laid far off opens by itself as the portal opens, alike in both: Act I from near Andariel into Act II with them laid
+// far off as she falls (tools/harness/headless/replay.ts --end-loot), the hero holding the keys and essences in the
+// recording and the replay, the save read back holding them, and the run's checksums the same at every boundary. Booted
+// in a process of its own from the extraction in public/d2 (skipped without one, as tests/replay.test.ts is).
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';

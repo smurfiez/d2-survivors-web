@@ -370,8 +370,8 @@ function sections(d: WikiData): Section[] {
           `차원문이 열리면 막의 경험치 보석과 골드가 어디에 있든 나에게 날아오고, 우버 열쇠, 장기, 정수도 함께 날아옵니다. 각각은 걸어가서 주운 것처럼 주워져 열쇠 옆의 개수로 들어가며, 그곳은 언제나 자리가 있습니다. 직접 버린 것은 그대로 남습니다.`,
         ),
         line(
-          `The rest of the floor’s gear and its unopened chests fly to the ground around you too, in rows clear of the portal, and land there: walk onto what you want to pick it up or open it. What you dropped yourself and what the loot filter hides stay where they lie. With PULL LOOT off in Game Options, all of them stay where they fell.`,
-          `바닥의 나머지 장비와 열지 않은 상자도 내 주변 땅으로 날아와, 차원문을 피해 줄지어 떨어집니다. 원하는 것 위로 걸어가면 줍거나 엽니다. 직접 버린 것과 전리품 필터가 숨긴 것은 그 자리에 남습니다. 게임 설정에서 아이템 끌어오기를 끄면 모두 떨어진 자리에 그대로 남습니다.`,
+          `The rest of the floor’s gear flies to the ground around you too, in rows clear of the portal, and lands there: walk onto what you want to pick it up. Unopened chests open by themselves instead of landing there. What you dropped yourself and what the loot filter hides stay where they lie; a piece you pick up or the filter sells frees its spot for the next, and past the near spots more land further out. With PULL LOOT off in Game Options the gear stays where it fell, and with AUTO OPEN CHESTS off the chests stay too.`,
+          `바닥의 나머지 장비도 내 주변 땅으로 날아와, 차원문을 피해 줄지어 떨어집니다. 원하는 것 위로 걸어가면 줍습니다. 열지 않은 상자는 거기 떨어지는 대신 저절로 열립니다. 직접 버린 것과 전리품 필터가 숨긴 것은 그 자리에 남습니다. 주웠거나 필터가 판매한 물건의 자리는 다음 물건이 쓰며, 가까운 자리가 다 차면 더 먼 곳으로 떨어집니다. 게임 설정에서 아이템 끌어오기를 끄면 장비는 떨어진 자리에 남고, 상자 자동 열기를 끄면 상자도 그 자리에 남습니다.`,
         ),
         line(
           `The portal takes you through when you click or tap it, or press the pad’s interact button: you walk to it and go in. Standing still anywhere in it <b>${PORTAL_DWELL}</b> ${PORTAL_DWELL === 1 ? 'second' : 'seconds'} takes you too, its fill shown round its foot. Walking through it doesn’t, so a click for the loot beside it doesn’t end the act. The first time in a session you walk in and out again, the game says how: “${PORTAL_HINT.keys}”.`,

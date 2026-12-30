@@ -17,6 +17,7 @@
 import type { Command } from './commands.ts';
 import type { Checksum } from './checksum.ts';
 import { SECTIONS } from './checksum.ts';
+import { clampMoveVector } from './anticheatGuards.ts';
 import type { Intent, Point } from './intent.ts';
 
 /**
@@ -35,13 +36,29 @@ const MAGIC = [0x44, 0x32, 0x53, 0x4c]; // "D2SL"
 
 // `|| 0`: a stick barely left of centre rounds to -0, which the log keeps as 0; the live game plays the 0 too, or the
 // hero's facing keeps the -0 for a tick and the world's checksum parts from its replay's (HOR-7090).
-const roundMove = (v: number) => Math.round(Math.max(-1, Math.min(1, v)) * MOVE_UNIT) / MOVE_UNIT || 0;
 const roundPoint = (v: number) => Math.round(v * POINT_UNIT) / POINT_UNIT || 0;
 const roundAt = (p: Point): Point => ({ x: roundPoint(p.x), y: roundPoint(p.y) });
 
+/**
+ * A move on the log's grid (MOVE_UNIT a side), inside the unit circle: `clampMoveVector` first, then the sides rounded,
+ * and a pair whose rounding leaves it just past a unit (15163/16384 and -6208/16384 is 1.000038 of one) steps its larger
+ * side back a unit until it fits. `Game.update`'s clamp moves no quantized move, so the run plays exactly the value a
+ * log keeps and a replay reads back (there, a clamped move rounded again after the clamp parted at its first turn).
+ */
+function roundMove(move: { x: number; y: number }): { x: number; y: number } {
+  const c = clampMoveVector(move);
+  let x = Math.round(c.x * MOVE_UNIT) || 0;
+  let y = Math.round(c.y * MOVE_UNIT) || 0;
+  while (x * x + y * y > MOVE_UNIT * MOVE_UNIT) {
+    if (Math.abs(x) >= Math.abs(y)) x -= Math.sign(x);
+    else y -= Math.sign(y);
+  }
+  return { x: x / MOVE_UNIT, y: y / MOVE_UNIT };
+}
+
 /** The intent in the whole units a log keeps (Game.sampleIntent rounds every one, logged or not). */
 export function quantizeIntent(intent: Intent): Intent {
-  const out: Intent = { move: { x: roundMove(intent.move.x), y: roundMove(intent.move.y) } };
+  const out: Intent = { move: roundMove(intent.move) };
   if (intent.press) out.press = roundAt(intent.press);
   if (intent.hold) out.hold = roundAt(intent.hold);
   if (intent.touch) out.touch = true;
@@ -68,6 +85,8 @@ export interface ActStart {
   autoStats?: boolean;
   /** Options' PULL LOOT as the act began (endPull.ts, HOR-8113): absent while it's on, as it was before it could be off. */
   endPull?: false;
+  /** Options' AUTO OPEN CHESTS as the act began (openChests.ts): absent while it's on, as PULL LOOT's is. */
+  openChests?: false;
   /** The page's storage key the save lives under (saveMode.ts saveKeys): Softcore's or Hardcore's. */
   key: string;
   /** False where walking up to the act's smith doesn't open her window (Game.walkUpTrade: the balance harness's runs). */

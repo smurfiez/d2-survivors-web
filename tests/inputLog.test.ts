@@ -94,8 +94,17 @@ describe('quantizeIntent', () => {
     expect(Math.abs(q.move.x - Math.SQRT1_2)).toBeLessThan(1 / MOVE_UNIT);
   });
 
-  it('holds a move within a side of 1', () => {
-    expect(quantizeIntent({ move: { x: 3, y: -2 } }).move).toEqual({ x: 1, y: -1 });
+  it('holds a move within a side of 1 and the unit circle, on the grid a log keeps', () => {
+    const long = quantizeIntent({ move: { x: 3, y: -2 } }).move;
+    expect(long).toEqual({ x: 0.83203125, y: -0.5546875 });
+    expect(Math.hypot(long.x, long.y)).toBeLessThanOrEqual(1);
+    // Rounding a full-length move to the grid can sit just past a unit (15163/16384, -6208/16384 is 1.000038): it steps
+    // back onto the circle, so Game.update's clamp moves no quantized move (the live run plays the log's value exactly).
+    const full = quantizeIntent({ move: { x: -15163 / 16384, y: -6208 / 16384 } }).move;
+    expect(Math.hypot(full.x, full.y)).toBeLessThanOrEqual(1);
+    expect(full.x * 16384).toBe(Math.round(full.x * 16384));
+    expect(full.y * 16384).toBe(Math.round(full.y * 16384));
+    expect(quantizeIntent({ move: full }).move).toEqual(full);
   });
 });
 

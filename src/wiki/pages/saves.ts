@@ -54,8 +54,8 @@ function sections(): Section[] {
           ko: `판의 골드는 판이 끝나거나 판을 떠날 때 보관되며, 판 도중 페이지가 가려지거나 닫힐 때도 보관됩니다. 그래서 탭을 닫아도 골드는 남습니다.`,
         },
         {
-          en: `The sound, video, keyboard and controller options, AUTO STATS, PULL LOOT and the language belong to the browser (or the desktop app), not to the save. The LOOT FILTER is the save’s.`,
-          ko: `사운드, 비디오, 키보드, 컨트롤러 설정, 능력치 자동 배분, ${game('PULL LOOT', '아이템 끌어오기').ko}, 언어는 저장 데이터가 아니라 브라우저(또는 데스크톱 앱)에 속합니다. 아이템 필터는 저장 데이터에 속합니다.`,
+          en: `The sound, video, keyboard and controller options, AUTO STATS, PULL LOOT, AUTO OPEN CHESTS and the language belong to the browser (or the desktop app), not to the save. The LOOT FILTER is the save’s.`,
+          ko: `사운드, 비디오, 키보드, 컨트롤러 설정, 능력치 자동 배분, ${game('PULL LOOT', '아이템 끌어오기').ko}, ${game('AUTO OPEN CHESTS', '상자 자동 열기').ko}, 언어는 저장 데이터가 아니라 브라우저(또는 데스크톱 앱)에 속합니다. 아이템 필터는 저장 데이터에 속합니다.`,
         },
         {
           en: `On the website the game asks the browser to keep its storage for good as it opens. Firefox is left out, as it would ask you.`,
