@@ -13,12 +13,30 @@ const DEFAULT_EXPECTATIONS = {
   expectedParentRunId: undefined,
   expectedSeq: undefined,
   requireVerdictPass: true,
+  requireLineageVerified: undefined,
+  allowZeroTicks: false,
 };
 
 const TAMPER_ACTION_RE = /rollback|invalidate|ban|strike/i;
+const DISALLOWED_FAULT_CODES = [
+  "forged_gold_delta",
+  "forged_essence_delta",
+  "item_claim",
+  "offer_seed_mismatch",
+];
 
 function isPresent(value) {
   return value != null && value !== "";
+}
+
+function serializedText(value) {
+  if (value == null) return "";
+  if (typeof value === "string") return value;
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return String(value);
+  }
 }
 
 function isJsonObjectString(value) {
@@ -33,6 +51,10 @@ function isJsonObjectString(value) {
 
 export function evaluateCleanRun(snapshot, expectations = {}) {
   const exp = { ...DEFAULT_EXPECTATIONS, ...expectations };
+  if (exp.requireLineageVerified == null) {
+    exp.requireLineageVerified = exp.requireVerdictPass === true && Number(exp.minTicks) > 0;
+  }
+  if (exp.allowZeroTicks == null) exp.allowZeroTicks = false;
   const failures = [];
 
   const snap = snapshot && typeof snapshot === "object" ? snapshot : {};
@@ -62,7 +84,11 @@ export function evaluateCleanRun(snapshot, expectations = {}) {
 
   // 2. Ticks and epochs.
   const ticks = Number(run?.ticks ?? 0);
-  if (!Number.isFinite(ticks) || ticks < exp.minTicks) {
+  if (exp.allowZeroTicks) {
+    if (!Number.isFinite(ticks) || ticks < 0) {
+      failures.push(`run.ticks: expected finite number >= 0 (allowZeroTicks), got ${JSON.stringify(run?.ticks)}`);
+    }
+  } else if (!Number.isFinite(ticks) || ticks < exp.minTicks) {
     failures.push(`run.ticks: expected >= ${exp.minTicks}, got ${JSON.stringify(run?.ticks)}`);
   }
   if (!Array.isArray(epochs)) {
@@ -106,7 +132,7 @@ export function evaluateCleanRun(snapshot, expectations = {}) {
           `epochs[${epochs.length - 1}].tick_end: expected run.ticks (${ticks}), got ${JSON.stringify(last?.tick_end)}`,
         );
       }
-    } else {
+    } else if (!exp.allowZeroTicks) {
       failures.push("epochs: empty; cannot verify final tick_end against run.ticks");
     }
   }
@@ -154,11 +180,25 @@ export function evaluateCleanRun(snapshot, expectations = {}) {
     );
   }
 
-  // 6. Zero server flags.
+  // 6. Zero server flags and disallowed adjudication fault codes.
   if (isPresent(run?.server_flags_json)) {
     failures.push(
       `run.server_flags_json: expected null/empty (zero server flags), got ${JSON.stringify(run.server_flags_json)}`,
     );
+  }
+  const serverFlagsText = serializedText(run?.server_flags_json);
+  const adjudicationDetailsText = serializedText(adjudication?.details_json);
+  for (const code of DISALLOWED_FAULT_CODES) {
+    if (adjudicationDetailsText.includes(code)) {
+      failures.push(
+        `adjudication.details_json: disallowed fault code ${JSON.stringify(code)} in ${JSON.stringify(adjudication?.details_json)}`,
+      );
+    }
+    if (serverFlagsText.includes(code)) {
+      failures.push(
+        `run.server_flags_json: disallowed fault code ${JSON.stringify(code)} in ${JSON.stringify(run?.server_flags_json)}`,
+      );
+    }
   }
 
   // 7. Eligibility.
@@ -182,17 +222,24 @@ export function evaluateCleanRun(snapshot, expectations = {}) {
       `run.invalidated_reason: expected null, got ${JSON.stringify(run.invalidated_reason)}`,
     );
   }
+  if (exp.requireLineageVerified && Number(run?.lineage_verified) !== 1) {
+    failures.push(
+      `run.lineage_verified: expected 1, got ${JSON.stringify(run?.lineage_verified)}`,
+    );
+  }
 
   // 8. Measured pace.
-  const measuredHz = Number(run?.measured_hz);
-  if (!Number.isFinite(measuredHz)) {
-    failures.push(
-      `run.measured_hz: expected finite number, got ${JSON.stringify(run?.measured_hz)}`,
-    );
-  } else if (measuredHz < exp.paceMinHz || measuredHz > exp.paceMaxHz) {
-    failures.push(
-      `run.measured_hz: expected within [${exp.paceMinHz}, ${exp.paceMaxHz}] Hz, got ${JSON.stringify(run?.measured_hz)}`,
-    );
+  if (!exp.allowZeroTicks) {
+    const measuredHz = Number(run?.measured_hz);
+    if (!Number.isFinite(measuredHz)) {
+      failures.push(
+        `run.measured_hz: expected finite number, got ${JSON.stringify(run?.measured_hz)}`,
+      );
+    } else if (measuredHz < exp.paceMinHz || measuredHz > exp.paceMaxHz) {
+      failures.push(
+        `run.measured_hz: expected within [${exp.paceMinHz}, ${exp.paceMaxHz}] Hz, got ${JSON.stringify(run?.measured_hz)}`,
+      );
+    }
   }
 
   // 9. Account signals.
@@ -222,6 +269,19 @@ export function evaluateCleanRun(snapshot, expectations = {}) {
         `accountSignals.confirmed_cheats: expected 0, got ${JSON.stringify(confirmedCheats)}`,
       );
     }
+  }
+
+  // 9b. Account standing and confirmed cheats.
+  if (account?.standing !== "ok") {
+    failures.push(
+      `account.standing: expected "ok", got ${JSON.stringify(account?.standing)}`,
+    );
+  }
+  const accountConfirmedCheats = Number(account?.confirmed_cheats ?? 0);
+  if (!Number.isFinite(accountConfirmedCheats) || accountConfirmedCheats !== 0) {
+    failures.push(
+      `account.confirmed_cheats: expected 0, got ${JSON.stringify(account?.confirmed_cheats)}`,
+    );
   }
 
   // 10. Replay verdict and audit log.
@@ -313,6 +373,9 @@ export function evaluateCleanRun(snapshot, expectations = {}) {
     serverFlags: run?.server_flags_json ?? null,
     rankedEligible: run?.ranked_eligible ?? null,
     forceServerVerify: run?.force_server_verify ?? null,
+    lineageVerified: run?.lineage_verified ?? null,
+    accountStanding: account?.standing ?? null,
+    confirmedCheats: account?.confirmed_cheats ?? null,
     softFlagScore: accountSignals?.soft_flag_score ?? null,
     verdictOutcome: run?.verdict_outcome ?? null,
   };

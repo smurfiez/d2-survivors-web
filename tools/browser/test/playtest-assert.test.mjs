@@ -24,6 +24,7 @@ function makeCleanSnapshot(overrides = {}) {
     invalidated_by: null,
     invalidated_reason: null,
     measured_hz: 25.5,
+    lineage_verified: 1,
     verdict_outcome: "pass",
     verdict_accepted_at: "2026-12-30T00:00:00Z",
     ...overrides.run,
@@ -52,14 +53,55 @@ function makeCleanSnapshot(overrides = {}) {
     epochs,
     acts,
     accountSignals,
+    account: {
+      standing: "ok",
+      confirmed_cheats: 0,
+      ...(overrides.account ?? {}),
+    },
     adjudication,
     auditLog,
     consoleErrors,
     uncaughtErrors,
   };
-  if (overrides.account) snap.account = overrides.account;
   return snap;
 }
+
+function makeZeroTickSnapshot(overrides = {}) {
+  return makeCleanSnapshot({
+    run: {
+      ticks: 0,
+      act: 1,
+      measured_hz: null,
+      lineage_verified: 0,
+      verdict_outcome: null,
+      verdict_accepted_at: null,
+      ...(overrides.run ?? {}),
+    },
+    epochs: overrides.epochs ?? [],
+    acts: overrides.acts ?? [{ act: 1 }],
+    adjudication: overrides.adjudication ?? { result: "pass", error: null, details_json: "{}" },
+    ...(overrides.account ? { account: overrides.account } : {}),
+    ...(overrides.auditLog ? { auditLog: overrides.auditLog } : {}),
+    ...(overrides.accountSignals ? { accountSignals: overrides.accountSignals } : {}),
+  });
+}
+
+const ZERO_TICK_EXPECTATIONS = {
+  scenario: "zero-tick-quit",
+  allowedEndReasons: ["quit", "left"],
+  minTicks: 0,
+  minEpochs: 0,
+  requireVerdictPass: false,
+  requireLineageVerified: false,
+  allowZeroTicks: true,
+};
+
+const FORBIDDEN_FAULT_CODES = [
+  "forged_gold_delta",
+  "forged_essence_delta",
+  "item_claim",
+  "offer_seed_mismatch",
+];
 
 test("default pace constants are 21..33 Hz", () => {
   assert.equal(DEFAULT_PACE_MIN_HZ, 21);
@@ -331,4 +373,152 @@ test("handles empty epochs without crashing and records failure", () => {
   const all = res.failures.join("\n");
   assert.match(all, /epochs/);
   assert.throws(() => assertCleanRun(snap), /epochs/);
+});
+
+test("clean fixture reports lineage and account metrics", () => {
+  const res = evaluateCleanRun(makeCleanSnapshot());
+  assert.equal(res.ok, true, res.failures.join("\n"));
+  assert.equal(res.metrics.lineageVerified, 1);
+  assert.equal(res.metrics.accountStanding, "ok");
+  assert.equal(res.metrics.confirmedCheats, 0);
+});
+
+test("fails when run.lineage_verified is not 1, including missing", () => {
+  for (const value of [0, 2, null, "0"]) {
+    const snap = makeCleanSnapshot({ run: { lineage_verified: value } });
+    const res = evaluateCleanRun(snap);
+    assert.equal(res.ok, false);
+    assert.match(res.failures.join("\n"), /run\.lineage_verified: expected 1/);
+  }
+  const missing = makeCleanSnapshot();
+  delete missing.run.lineage_verified;
+  const res = evaluateCleanRun(missing);
+  assert.equal(res.ok, false);
+  assert.match(res.failures.join("\n"), /run\.lineage_verified: expected 1/);
+  const explicitDefault = evaluateCleanRun(missing, { requireVerdictPass: true, minTicks: 600 });
+  assert.equal(explicitDefault.ok, false);
+  assert.match(explicitDefault.failures.join("\n"), /run\.lineage_verified/);
+});
+
+test("permissive lineage passes only when explicitly disabled", () => {
+  const missing = makeCleanSnapshot();
+  delete missing.run.lineage_verified;
+  assert.equal(evaluateCleanRun(missing).ok, false);
+  const allowingMissing = evaluateCleanRun(missing, { requireLineageVerified: false });
+  assert.equal(allowingMissing.ok, true, allowingMissing.failures.join("\n"));
+  const zero = makeCleanSnapshot({ run: { lineage_verified: 0 } });
+  assert.equal(evaluateCleanRun(zero).ok, false);
+  const allowingZero = evaluateCleanRun(zero, { requireLineageVerified: false });
+  assert.equal(allowingZero.ok, true, allowingZero.failures.join("\n"));
+});
+
+test("fails on each forbidden fault code in adjudication.details_json", () => {
+  for (const code of FORBIDDEN_FAULT_CODES) {
+    const stringDetails = JSON.stringify({ reason: code, faults: [{ code }] });
+    const objectDetails = { reason: code, faults: [code] };
+    for (const details of [stringDetails, objectDetails]) {
+      const snap = makeCleanSnapshot({
+        adjudication: { result: "pass", error: null, details_json: details },
+      });
+      const res = evaluateCleanRun(snap);
+      assert.equal(res.ok, false, `expected failure for ${code}`);
+      const all = res.failures.join("\n");
+      assert.match(all, /adjudication\.details_json/);
+      assert.ok(all.includes(`disallowed fault code ${JSON.stringify(code)}`), all);
+    }
+  }
+  const cleanDetails = makeCleanSnapshot({
+    adjudication: { result: "pass", error: null, details_json: JSON.stringify({ faults: [] }) },
+  });
+  assert.equal(evaluateCleanRun(cleanDetails).ok, true);
+});
+
+test("fails on each forbidden fault code in run.server_flags_json", () => {
+  for (const code of FORBIDDEN_FAULT_CODES) {
+    const snap = makeCleanSnapshot({ run: { server_flags_json: JSON.stringify({ flags: [code] }) } });
+    const res = evaluateCleanRun(snap);
+    assert.equal(res.ok, false, `expected failure for ${code}`);
+    const all = res.failures.join("\n");
+    assert.match(all, /run\.server_flags_json/);
+    assert.ok(all.includes(`disallowed fault code ${JSON.stringify(code)}`), all);
+  }
+});
+
+test("fails when account standing is not ok or account missing", () => {
+  for (const standing of ["unranked", "banned", null, undefined]) {
+    const snap = makeCleanSnapshot();
+    snap.account.standing = standing;
+    const res = evaluateCleanRun(snap);
+    assert.equal(res.ok, false);
+    assert.match(res.failures.join("\n"), /account\.standing: expected "ok"/);
+    assert.throws(() => assertCleanRun(snap), /account\.standing/);
+  }
+  const missing = makeCleanSnapshot();
+  delete missing.account;
+  const res = evaluateCleanRun(missing);
+  assert.equal(res.ok, false);
+  assert.match(res.failures.join("\n"), /account\.standing: expected "ok"/);
+});
+
+test("fails when account confirmed_cheats is greater than 0", () => {
+  for (const confirmed of [1, 2, 5]) {
+    const snap = makeCleanSnapshot({ account: { confirmed_cheats: confirmed } });
+    const res = evaluateCleanRun(snap);
+    assert.equal(res.ok, false);
+    const all = res.failures.join("\n");
+    assert.match(all, /account\.confirmed_cheats: expected 0/);
+    assert.ok(all.includes(JSON.stringify(confirmed)), all);
+    assert.throws(() => assertCleanRun(snap), /account\.confirmed_cheats/);
+  }
+});
+
+test("allowZeroTicks accepts 0 ticks and 0 epochs", () => {
+  const res = evaluateCleanRun(makeZeroTickSnapshot(), ZERO_TICK_EXPECTATIONS);
+  assert.equal(res.ok, true, res.failures.join("\n"));
+  assert.equal(res.metrics.ticks, 0);
+  assert.equal(res.metrics.epochs, 0);
+  assert.equal(res.metrics.lineageVerified, 0);
+  assert.equal(res.metrics.accountStanding, "ok");
+  assert.equal(res.metrics.confirmedCheats, 0);
+  const strict = evaluateCleanRun(makeZeroTickSnapshot());
+  assert.equal(strict.ok, false);
+  assert.match(strict.failures.join("\n"), /run\.ticks/);
+});
+
+test("allowZeroTicks still rejects tamper and rollback audit entries", () => {
+  for (const action of ["rollback_invalidate", "rollback_run", "admin_run_invalidate", "ban_wave_execute", "strike_account"]) {
+    const snap = makeZeroTickSnapshot({ auditLog: [{ action, target_id: "run-123" }] });
+    const res = evaluateCleanRun(snap, ZERO_TICK_EXPECTATIONS);
+    assert.equal(res.ok, false, `expected failure for ${action}`);
+    const all = res.failures.join("\n");
+    assert.match(all, /auditLog/);
+    assert.ok(all.includes(action), all);
+  }
+  const tampered = makeZeroTickSnapshot({
+    run: { tamper_signals_json: JSON.stringify({ patched: true }) },
+  });
+  const res = evaluateCleanRun(tampered, ZERO_TICK_EXPECTATIONS);
+  assert.equal(res.ok, false);
+  assert.match(res.failures.join("\n"), /run\.tamper_signals_json/);
+});
+
+test("allowZeroTicks still rejects account standing and confirmed_cheats violations", () => {
+  const badStanding = evaluateCleanRun(
+    makeZeroTickSnapshot({ account: { standing: "unranked", confirmed_cheats: 0 } }),
+    ZERO_TICK_EXPECTATIONS,
+  );
+  assert.equal(badStanding.ok, false);
+  assert.match(badStanding.failures.join("\n"), /account\.standing: expected "ok"/);
+  const banned = evaluateCleanRun(
+    makeZeroTickSnapshot({ account: { standing: "banned", confirmed_cheats: 0 } }),
+    ZERO_TICK_EXPECTATIONS,
+  );
+  assert.equal(banned.ok, false);
+  assert.match(banned.failures.join("\n"), /account\.standing: expected "ok"/);
+  const badCheats = evaluateCleanRun(
+    makeZeroTickSnapshot({ account: { standing: "ok", confirmed_cheats: 1 } }),
+    ZERO_TICK_EXPECTATIONS,
+  );
+  assert.equal(badCheats.ok, false);
+  assert.match(badCheats.failures.join("\n"), /account\.confirmed_cheats: expected 0/);
 });

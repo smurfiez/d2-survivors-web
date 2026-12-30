@@ -30,7 +30,7 @@ const SERVER_DIR = path.resolve(REPO_ROOT, '../d2-private-server');
 const DB_HELPER = path.join(REPO_ROOT, 'tools/browser/playtest/db-helper.ts');
 const BUILD_WEB_SCRIPT = path.join(REPO_ROOT, 'tools/browser/lib/build-web.mjs');
 const LOCK_PATH = path.join(REPO_ROOT, 'replay.lock.json');
-const KNOWN_SCENARIOS = ['standard', 'pause-visibility', 'continue-midrun'];
+const KNOWN_SCENARIOS = ['standard', 'pause-visibility', 'continue-midrun', 'zero-tick-quit'];
 
 const argv = process.argv.slice(2);
 const hasFlag = (name) => argv.includes(name);
@@ -711,11 +711,23 @@ async function waitForEpochs(cdp, accountId, runId, { minEpochs = 3, minTicks = 
 }
 
 function buildExpectations(scenario, previous) {
+  if (scenario === 'zero-tick-quit') {
+    return {
+      scenario: 'zero-tick-quit',
+      allowedEndReasons: ['quit', 'left'],
+      minTicks: 0,
+      minEpochs: 0,
+      requireVerdictPass: false,
+      requireLineageVerified: false,
+      allowZeroTicks: true,
+    };
+  }
   const base = {
     scenario,
     minEpochs: 3,
     minTicks: 600,
     requireVerdictPass: true,
+    requireLineageVerified: true,
   };
   if (scenario === 'pause-visibility') {
     return {
@@ -814,6 +826,27 @@ async function runScenario({ scenario, accountId, browserCdp, pageCdp, pageTarge
       };
       result.details.play = { first: c1, second: c2, third: c3 };
       earlyEnd = c1.ended || c2.ended || c3.ended;
+    } else if (scenario === 'zero-tick-quit') {
+      const beforeQuit = getRunRow(accountId, runId).run;
+      result.details.zeroTickQuit = {
+        beforeQuit: beforeQuit ? { status: beforeQuit.status, ticks: beforeQuit.ticks } : null,
+      };
+      // Clear the starting level-up cards first: the run clock is stopped under
+      // them, and pressing Escape on that screen never opens the pause menu.
+      const cardsUp = await waitUntilProbe(
+        pageCdp,
+        (p) => p.levelUpOpen,
+        3000,
+        'starting level-up cards',
+      ).catch(() => null);
+      result.details.zeroTickQuit.startingCards = !!cardsUp;
+      await pickCardsIfOpen(pageCdp);
+      await saveAndExit(pageCdp);
+      await waitForRunEnded(accountId, runId, 20000);
+      await waitForCampUi(pageCdp, 30000);
+      await sleep(400);
+      result.details.zeroTickQuit.ended = true;
+      earlyEnd = true;
     }
 
     const preEnd = getRunRow(accountId, runId).run;
@@ -848,13 +881,16 @@ async function runScenario({ scenario, accountId, browserCdp, pageCdp, pageTarge
     const errors = resources.browser ? resources.browser.getErrors() : { uncaughtErrors: [], consoleErrors: [] };
     const expectations = buildExpectations(scenario, previous);
     const apiLog = adjudicateRaw.auditLog ?? [];
+    const adjudication = adjudicateRaw.result && typeof adjudicateRaw.result === 'object'
+      ? { ...adjudicateRaw.result, details_json: adjudicateRaw.adjudicationRow?.details_json ?? null }
+      : adjudicateRaw.result;
     const snapshot = {
       run: adjudicateRaw.run,
       epochs,
       acts,
       accountSignals: adjudicateRaw.accountSignals ?? inspectRaw.accountSignals ?? null,
       account: inspectRaw.account ?? null,
-      adjudication: adjudicateRaw.result,
+      adjudication,
       auditLog: apiLog,
       consoleErrors: errors.consoleErrors,
       uncaughtErrors: errors.uncaughtErrors,
@@ -881,6 +917,9 @@ async function runScenario({ scenario, accountId, browserCdp, pageCdp, pageTarge
     result.serverFlags = verdict.metrics.serverFlags;
     result.rankedEligible = verdict.metrics.rankedEligible;
     result.forceServerVerify = verdict.metrics.forceServerVerify;
+    result.lineageVerified = verdict.metrics.lineageVerified;
+    result.accountStanding = verdict.metrics.accountStanding;
+    result.confirmedCheats = verdict.metrics.confirmedCheats;
     result.softFlagScore = verdict.metrics.softFlagScore;
     result.verdictOutcome = verdict.metrics.verdictOutcome;
     result.endReason = verdict.metrics.endReason;
@@ -893,7 +932,7 @@ async function runScenario({ scenario, accountId, browserCdp, pageCdp, pageTarge
     result.details.actionsCount = (inspectRaw.actionsByRun?.[runId] ?? []).length;
     result._raw = { inspect: inspectRaw, adjudicate: adjudicateRaw };
     logLine(
-      `scenario ${scenario}: ok=${result.ok} ticks=${result.ticks} epochs=${result.epochs} hz=${result.measuredHz} verdict=${result.verdictOutcome}`,
+      `scenario ${scenario}: ok=${result.ok} ticks=${result.ticks} epochs=${result.epochs} hz=${result.measuredHz} lineage=${result.lineageVerified} verdict=${result.verdictOutcome}`,
     );
   } catch (err) {
     result.ok = false;
