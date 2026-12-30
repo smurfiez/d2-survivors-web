@@ -1,5 +1,13 @@
 [
   {
+    "build": "20261230.2",
+    "date": "2026-12-30",
+    "at": "2026-12-30T12:00:00.000Z",
+    "lines": [
+      { "kind": "fix", "text": "Visiting a smith or vendor mid-run no longer fails online replay verification" }
+    ]
+  },
+  {
     "build": "20261230.1",
     "date": "2026-12-30",
     "at": "2026-12-30T00:00:00.000Z",

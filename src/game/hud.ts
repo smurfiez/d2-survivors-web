@@ -469,7 +469,7 @@ export class Hud {
   private toTown = el('to-town');
   private toMenu = el('to-menu');
   private town = el('town');
-  private townTitle = this.town.querySelector('h2')!;
+  private townTitle = this.town.querySelector('h2');
   private townGold = el('town-gold');
   private wares = el('wares');
   private townClose = el('town-close');
@@ -922,15 +922,15 @@ export class Hud {
   }
 
   showPause(actions: { exit: () => void; resume: () => void }, saved: string | null = null) {
-    const menu = this.paused.querySelector<HTMLElement>('.pause-menu')!;
-    const options = this.paused.querySelector<HTMLElement>('.pause-options')!;
+    const menu = this.paused.querySelector<HTMLElement>('.pause-menu');
+    const options = this.paused.querySelector<HTMLElement>('.pause-options');
     const sfx = el('option-sfx') as HTMLInputElement;
     const music = el('option-music') as HTMLInputElement;
     const mute = el('option-mute') as HTMLInputElement;
     const auto = el('option-auto-stats') as HTMLInputElement;
     const showOptions = (on: boolean) => {
-      menu.classList.toggle('hidden', on);
-      options.classList.toggle('hidden', !on);
+      menu?.classList.toggle('hidden', on);
+      options?.classList.toggle('hidden', !on);
       const settings = audioSettings();
       sfx.value = String(settings.sfx);
       music.value = String(settings.music);
@@ -954,7 +954,7 @@ export class Hud {
     this.open(this.paused, (e) => {
       if (e.code !== 'Escape' && !isKey(e, 'menu')) return;
       e.preventDefault();
-      if (options.classList.contains('hidden')) actions.resume();
+      if (!options || options.classList.contains('hidden')) actions.resume();
       else showOptions(false);
     });
   }
@@ -1067,7 +1067,7 @@ export class Hud {
     const gambling = this.townPage === 'gamble' ? gamble : null;
     const selling = this.townPage === 'sold' ? actions.sold : null;
     const title = gambling ? 'Gamble' : selling ? 'Buy Back' : `${actions.vendor}'s Wares`;
-    this.townTitle.textContent = gear ? `${title} · ${gear.view.className}` : title;
+    if (this.townTitle) this.townTitle.textContent = gear ? `${title} · ${gear.view.className}` : title;
     // What she keeps of what's sold, and for how long (meta.ts sellTo).
     this.townGold.textContent = selling
       ? `You have ${wholeNumber(gold)} gold · What a hero sells stays here until that hero's next run`

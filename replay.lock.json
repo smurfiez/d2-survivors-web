@@ -1,8 +1,8 @@
 {
-  "build": "20261230.1",
-  "replayCommit": "79b7832",
-  "workerSha256": "bbd1f5adb0281aa00de34c27c3307cb0b9c575d9a49cc162c717ef8d727fc88b",
+  "build": "20261230.2",
+  "replayCommit": "87a37df",
+  "workerSha256": "4aabbb5da26d2e72ad027cd1b4130c54a7ea90959e264df36dcb5acef826434f",
   "protocolSha256": "c4ca5037b31fbbb85b497a4bccb2fcab1ae2fa1a47029fddea84a6b10091040f",
   "guardsSha256": "4cd05953708870d657c4121da44e1b651c24ead763f703fe4adf811de39e9fc9",
-  "lockId": "20261230.1-79b7832-bbd1f5adb028"
+  "lockId": "20261230.2-87a37df-4aabbb5da26d"
 }
