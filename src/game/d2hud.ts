@@ -7,8 +7,8 @@ import { cardKey, withKey, type KeyAction } from './keys.ts';
 import { COLLECT_BUTTON, collectLine, collectTapAgain } from './uniquesTab.ts';
 import { GEAR_SET_EMPTY, GEAR_SET_FILL, GEAR_SET_KEEP, GEAR_SET_WEAR, gearSetCount, gearSetName } from './gearSets.ts';
 import type { KeyRow } from './pandemonium.ts';
-import { CHARMS_EMPTY, diffNumbers, DRAG_PX, endCompare, onCompareBox, pointHints, STASH_TAB_LABELS, STASH_TAB_NOTES, statPlus, uniquesCount, type Change, type CharacterView, type GearSetButtons, type StashView } from './character.ts';
-import { CHARMS, STASH_PAGES, type StashPage } from './itemGrid.ts';
+import { CHARMS_EMPTY, diffNumbers, DRAG_PX, endCompare, onCompareBox, pointHints, runSortGrid, sortButtonLines, STASH_TAB_LABELS, STASH_TAB_NOTES, statPlus, uniquesCount, type Change, type CharacterView, type GearSetButtons, type StashView } from './character.ts';
+import { CHARMS, STASH_PAGES, type GridName, type StashPage } from './itemGrid.ts';
 import { isLarzuk, STASH_COLS, STASH_ROWS, STASH_ROWS_BEFORE, type Item } from './items.ts';
 import type { EssenceCount } from './essences.ts';
 import type { HeroNumbers } from './heroStats.ts';
@@ -29,6 +29,8 @@ import { capBuffs, buffLines, drainShare, moreLines, SHOW_SECONDS, SHRINE_PICTUR
 import type { HirelingsManifest } from './hirelingArt.ts';
 import { HIRELING_SLOT, JEWEL_SLOTS, MERC_SLOTS, type MercSlot } from './mercGear.ts';
 import type { MercPanelView, MercPick, MercView } from './mercView.ts';
+import type { MercAuraInfo } from './merc.ts';
+import { FAST_CLEARS, TIER_TIME_LIMIT } from '../leaderboard/rules.ts';
 import { LiveText } from './liveText.ts';
 import { MercPortrait } from './mercPortrait.ts';
 import { PetPortraits } from './petPortraits.ts';
@@ -50,6 +52,7 @@ import { debuffSeconds, type DebuffId, type DebuffView } from './debuffs.ts';
 import { DEFENSE_ROLLS } from './defense.ts';
 import { asset, gameIcon, ICONS, itemIcon, potionPicture, RARITY_COLORS, skillIcon, type FontName, type Rgb, type TextColor, type TextOptions, type UiArt, type UiManifest } from './ui.ts';
 import { CARD_TEXT_WIDTH, choiceLines, evolutionHover, fitting, MOST_COMPACT, slotBarZoom, type Compact, type HoverLine } from './cardLayout.ts';
+import { clearWishlist, isChoiceWishlisted, loadWishlist, toggleWish } from './wishlist.ts';
 
 type Rect = [x: number, y: number, width: number, height: number];
 
@@ -65,6 +68,16 @@ function restMark(rested: boolean): HTMLElement[] {
 }
 
 export type { HoverLine } from './cardLayout.ts';
+
+/** The Terror clock's pace class (QoL suite #3) from the clock's time and FAST_CLEARS. */
+export type PaceClass = 'pace-3' | 'pace-2' | 'pace-1' | 'pace-late';
+export function paceClass(time: number): PaceClass {
+  const jump = FAST_CLEARS.find((clear) => time < clear.under)?.jump;
+  if (jump === 3) return 'pace-3';
+  if (jump === 2) return 'pace-2';
+  return time < TIER_TIME_LIMIT - 60 ? 'pace-1' : 'pace-late';
+}
+const PACE_CLASSES = ['pace-3', 'pace-2', 'pace-1', 'pace-late'] as const;
 
 type GameId = SkillId | PassiveId;
 
@@ -271,8 +284,16 @@ const STASH_SOCKET_Y = SOCKET_Y + STASH_MORE;
 // button lies over the inventory's, in their stone's grey (style.css). It fills their three holes as one (116 to 252,
 // 32 tall), and one socket's frame round it hides theirs (HOR-4800): their gold line and, 2 px outside it, their
 // bevel. One long socket, not a button laid over three.
-const STASH_COLLECT: Rect = [116, STASH_SOCKET_Y, 136, 32];
-const STASH_COLLECT_FRAME: Rect = [113, STASH_SOCKET_Y - 3, 142, 38];
+const STASH_COLLECT: Rect = [116, STASH_SOCKET_Y, 96, 32];
+const STASH_COLLECT_FRAME: Rect = [113, STASH_SOCKET_Y - 3, 102, 38];
+const STASH_COLLECT_FULL: Rect = [116, STASH_SOCKET_Y, 136, 32];
+const STASH_COLLECT_FULL_FRAME: Rect = [113, STASH_SOCKET_Y - 3, 142, 38];
+/** QoL suite #11: Sort beside Collect in the stash's footer, hidden on the Uniques tab. */
+const STASH_SORT: Rect = [216, STASH_SOCKET_Y, 52, 32];
+/** QoL suite #11: Sort in the inventory footer, between close and gold. */
+const INVENTORY_SORT: Rect = [52, 386, 52, 28];
+/** QoL suite #11: Arrange in the Charms window's header strip. */
+const CHARMS_ARRANGE: Rect = [236, 4, 80, 22];
 // The gear sets' buttons (HOR-8608): three small stones on the stone left of Collect, each in a socket's gold frame as
 // Collect's, on every tab but the Uniques tab, whose count lies there.
 const GEAR_SET_X = [16, 49, 82];
@@ -428,6 +449,8 @@ const NPC_PICKS: Rect[] = [
 // Each pick's level beside its icon, as the skill tree's numbers sit by theirs.
 const NPC_PICK_LEVEL = { dx: 50, dy: 14, width: 24, height: 20 };
 const NPC_LIFE: Rect = [164, 384, 104, 34];
+/** His active auras' strip (HOR-8232): between the stat rows and the bottom band. */
+const NPC_AURAS: Rect = [7, 357, 306, 19];
 const NPC_CLOSE: Rect = [272, SOCKET_Y, 32, 32];
 // His pool's icons over a pick (HOR-1682): a row of them across the panel, two rows for the Iron Wolf's eleven.
 const NPC_POOL = { left: 8, bottom: 372, size: 40, step: 44, perRow: 7 };
@@ -794,9 +817,15 @@ export class D2Hud {
   warm: HTMLImageElement[] = [];
   private hud = el('hud');
   private clock = el('clock');
+  private clockPace = el('clock-pace');
+  private paceFill = this.clockPace.querySelector<HTMLElement>('.pace-fill');
+  private paceShown = '';
   private runInfo = el('run-info');
   private area = el('area');
   private act = el('act');
+  private hcTag = el('hc-tag');
+  private trainingBar = el('training-bar');
+  private trainingKey = '';
   private kills = el('kills');
   private affixes = el('tier-affixes');
   private wave = el('tier-wave');
@@ -1008,6 +1037,8 @@ export class D2Hud {
   private picked: SkillId | null = null;
   /** The mercenary's portrait (HOR-1681). */
   private mercPortrait: MercPortrait;
+  /** His revive countdown over his face (QoL suite #4). */
+  private mercCountdown: HTMLElement | null = null;
   /** The summons' portraits after his (HOR-3187). */
   private petPortraits: PetPortraits;
   /** The corner's layout as last placed (placeCorner), so it's set only as it changes. */
@@ -1032,6 +1063,7 @@ export class D2Hud {
     el('build').append(this.strip);
     // His portrait in D2's top-left corner (HOR-1681), the strip sliding right beside it.
     this.mercPortrait = new MercPortrait(this, el('hud'));
+    this.mercCountdown = this.mercPortrait.node.querySelector<HTMLElement>('.merc-countdown');
     // A click on it opens his panel, as O and the Party button do (HOR-1682).
     this.mercPortrait.node.addEventListener('click', () => this.miniActions?.party());
     // The summons' after it, in a row, as D2's Hireables.cpp draws them (HOR-3187).
@@ -1091,11 +1123,13 @@ export class D2Hud {
       if (e.pointerType !== 'touch') this.hideHover();
     });
     addEventListener('blur', () => this.hideHover());
+    this.buildClockPace();
   }
 
   update(s: HudState) {
     this.last = s;
     this.mercPortrait.update(s.merc ?? null);
+    this.drawMercCountdown();
     this.petPortraits.update(s.pets ?? []);
     this.placeCorner(!!s.merc, this.petPortraits.count, Math.max(s.slots?.skills ?? MAX_SKILLS, s.slots?.passives ?? MAX_PASSIVES));
     // Party lights while there's a mercenary whose panel it opens: hired, dismissed or swapped, the portrait's.
@@ -1122,6 +1156,7 @@ export class D2Hud {
     this.printLive(this.manaLabel, `Mana: ${manaText(s.mana, s.maxMana)}`, 'font16', 'white', shadow);
     // In D2's red through a Terror tier's last minute (HOR-3409, tierClock.ts).
     this.print(this.clock, this.clock.textContent ?? '', 'font30', s.late ? 'red' : null, shadow);
+    this.updateClockPace(s);
     this.runRows(s);
     if (s.monster) {
       // As D2 1.14 draws it (HOR-1055): the name in white, whatever the monster's rank (the gold and blue are D2R's), in
@@ -1146,9 +1181,56 @@ export class D2Hud {
     this.hud.classList.toggle('covered', this.popupOpen || open.some((overlay) => overlay.id === 'level-up' || overlay.id === 'character'));
     this.updateLoadout(s.loadout, s.gearCasts ?? []);
     this.updateBelt(s.belt, !!s.beltShut);
+    this.updateTrainingBar(s);
     // Re-rendered or hidden anchors never get their mouseleave.
     if (this.hoverAnchor && !laidOut(this.hoverAnchor)) this.hideHover();
     this.refreshHover();
+  }
+
+  /** The clock's pace bar below it during a Terror tier's 10:00 limit (QoL suite #3). */
+  private updateClockPace(s: HudState) {
+    const show = s.limit === TIER_TIME_LIMIT;
+    this.clockPace.classList.toggle('hidden', !show);
+    if (s.limit !== TIER_TIME_LIMIT) return;
+    if (this.paceFill) this.paceFill.style.width = `${Math.min(100, (s.time / s.limit) * 100)}%`;
+    const pace = paceClass(s.time);
+    if (this.paceShown !== pace) {
+      this.paceShown = pace;
+      for (const name of PACE_CLASSES) this.clockPace.classList.toggle(name, name === pace);
+    }
+  }
+
+  /** D2 font6 labels on the pace bar's ticks (+3, +2), drawn once in the interface's own font. */
+  private buildClockPace() {
+    for (const tick of this.clockPace.querySelectorAll<HTMLElement>('.pace-tick')) {
+      const label = tick.dataset.label;
+      if (!label) continue;
+      tick.replaceChildren(this.canvas(label, 'font6', 'white', { shadow: true }));
+    }
+  }
+
+  /** The mercenary's revive countdown on his portrait in D2's white item-stack digits (QoL suite #4). */
+  private drawMercCountdown() {
+    const node = this.mercCountdown;
+    if (!node) return;
+    const text = node.classList.contains('hidden') ? '' : (node.dataset.countdownText ?? node.textContent ?? '');
+    if (node.querySelector('canvas') && node.dataset.countdown === text) return;
+    node.replaceChildren(...(text ? [this.canvas(text, 'font8', 'white', { shadow: true })] : []));
+    node.dataset.countdown = text;
+  }
+
+  /** The training ground's one-click bar (QoL suite #5): immunity cycle and meter reset, D2 stone buttons. */
+  private updateTrainingBar(s: HudState) {
+    const training = s.training ?? null;
+    this.trainingBar.classList.toggle('hidden', !training);
+    const key = training?.immunity ?? '';
+    if (this.trainingKey === key) return;
+    this.trainingKey = key;
+    if (!training) return this.trainingBar.replaceChildren();
+    const immunity = `${tr('Immunity')}: ${tr(training.immunity)}`;
+    const cycle = this.textButton([6, 4, 164, 26], immunity, () => [{ text: immunity, color: 'white' }], () => this.last?.training?.cycle());
+    const reset = this.textButton([176, 4, 98, 26], tr('Reset DPS'), () => [{ text: tr('Reset DPS'), color: 'white' }], () => this.last?.training?.reset());
+    this.trainingBar.replaceChildren(cycle, reset);
   }
 
   /**
@@ -1192,6 +1274,14 @@ export class D2Hud {
     };
     let moved = row(this.area, s.area, 'gold');
     moved = row(this.act, s.act, s.actColor ?? 'white') || moved;
+    // A Hardcore run's red tag outside the camp (QoL suite #2); the camp's act row already says "Hardcore".
+    const hardcore = !!s.hardcore && !s.camp;
+    this.hcTag.classList.toggle('hidden', !hardcore);
+    if (hardcore) moved = row(this.hcTag, 'HARDCORE', 'red') || moved;
+    else if (this.hcTag.firstChild) {
+      this.hcTag.replaceChildren();
+      moved = true;
+    }
     row(this.kills, `${wholeNumber(s.kills)} kills`, 'white', true);
     // A Terror tier's wave (HOR-3067), under the kills.
     // Too long for the column ("Wave 9 of 9 · 208 left · 4 elites"), it breaks at its last " · " rather than wrap a
@@ -1425,6 +1515,7 @@ export class D2Hud {
     this.hideHover();
     this.offer = { views, choose, status, held };
     this.useTreeKit(kit);
+    const wish = loadWishlist(kit.id);
     this.levelUpOverlay.classList.toggle('boons', !!held);
     const treeTab = this.levelUpOverlay.querySelector<HTMLElement>('.pt-tabs button[data-tab="tree"]');
     if (treeTab) treeTab.textContent = held ? 'Boons' : 'Skill Tree';
@@ -1440,6 +1531,11 @@ export class D2Hud {
         const key = div('key');
         key.append(this.canvas(cardKey(i), 'font16', 'gold'));
         row.append(key, this.choiceIcon(view), lines);
+        const badges = this.choiceBadges(view, wish);
+        if (badges) {
+          row.append(badges);
+          row.classList.add('has-badges');
+        }
         row.onclick = () => choose(i);
         // A Siege boon's skill or passive says what it does (HOR-8824), the tree's slots being boons there.
         if (view.lent) this.holdHover(row, () => lentLines(view.lent!));
@@ -1456,6 +1552,37 @@ export class D2Hud {
     if (held) return this.renderHeldBoons(held);
     const offered = views.map((v) => this.pageOf(v.key)).find((page) => page > 0);
     this.renderTree(views, choose, offered ?? 1);
+  }
+
+  /**
+   * A level-up card's sharp D2 corner tags (QoL suite #8/#9): EVOLVES in gold, CATALYST in blue with its held bases on
+   * hover, and the wishlist's pixel gold star; outside `.lines`, so `fitChoices` keeps them.
+   */
+  private choiceBadges(view: ChoiceView, wish: ReadonlySet<string>): HTMLElement | null {
+    const badges: HTMLElement[] = [];
+    if (view.readyToEvolve) {
+      const tag = div('badge-evolves');
+      tag.classList.add('badge');
+      tag.append(this.canvas('EVOLVES', 'font6', 'gold'));
+      badges.push(tag);
+    }
+    if (view.catalystForHeld?.length) {
+      const tag = div('badge-catalyst');
+      tag.classList.add('badge');
+      tag.append(this.canvas('CATALYST', 'font6', 'blue'));
+      const bases = view.catalystForHeld;
+      this.hover(tag, () => [{ text: 'Catalyst', color: 'blue' }, ...bases.map((text): HoverLine => ({ text, color: 'gold' }))]);
+      badges.push(tag);
+    }
+    if (isChoiceWishlisted(view, wish)) {
+      const tag = div('badge-wish');
+      tag.classList.add('badge');
+      badges.push(tag);
+    }
+    if (!badges.length) return null;
+    const wrap = div('card-badges');
+    wrap.append(...badges);
+    return wrap;
   }
 
   /**
@@ -1887,7 +2014,22 @@ export class D2Hud {
     this.charmsButtons = [button(CHARMS_BUTTON, 'on-frame'), button(CHARMS_PHONE_BUTTON, 'under-belt')];
     el('character-panels').append(this.charmsButtons[0]);
     el('inventory-panel').append(this.charmsButtons[1]);
+    const arrange = this.sortStone(CHARMS_ARRANGE, 'Arrange', 'charms');
+    arrange.classList.add('charm-sort');
+    panel.append(arrange);
     this.charmsOpen(false);
+  }
+
+  /** A Sort/Compact/Arrange stone (QoL suite #11): a Shift-click compacts. */
+  private sortStone(rect: Rect, label: string, grid: GridName) {
+    let shift = false;
+    const button = this.textButton(rect, label, () => sortButtonLines(label), () => runSortGrid(grid, shift ? 'compact' : 'sort'));
+    button.classList.add('sort-button');
+    button.dataset.sortGrid = grid;
+    button.addEventListener('pointerdown', (e) => (shift = !!(e as PointerEvent).shiftKey), true);
+    button.addEventListener('keydown', (e) => (shift = !!(e as KeyboardEvent).shiftKey), true);
+    button.addEventListener('click', (e) => (shift = (e as MouseEvent).shiftKey), true);
+    return button;
   }
 
   /**
@@ -1963,6 +2105,7 @@ export class D2Hud {
       if (merc.level >= pick.opensAt) boxes.push(this.fit(String(pick.level), [x + NPC_PICK_LEVEL.dx, y + NPC_PICK_LEVEL.dy, NPC_PICK_LEVEL.width, NPC_PICK_LEVEL.height], 'white'));
     });
     if (panel.choose && this.poolOpen !== null) boxes.push(...this.mercPool(panel, this.poolOpen));
+    boxes.push(...this.mercAuraNodes(merc));
     // A leaderboard run's merc (HOR-2716): his type's D2 portrait, as the corner's, over his weapon.
     if (panel.portrait) {
       const face = div('merc-face');
@@ -1971,6 +2114,49 @@ export class D2Hud {
       boxes.push(face);
     }
     this.mercPanel.replaceChildren(...boxes, ...this.jewelSockets(), el('merc-doll'), this.mercClose);
+  }
+
+  /** His active auras on the NpcInv panel strip (QoL suite #4): icon and compact line, blue hired or gold from gear. */
+  private mercAuraNodes(merc: MercView): HTMLElement[] {
+    const auras = merc.auras ?? [];
+    if (!auras.length) return [];
+    const row = div('merc-auras');
+    place(row, NPC_AURAS);
+    row.setAttribute('aria-label', tr('Auras'));
+    // The strip fits two auras comfortably; a third and beyond fold into a "+N" chip whose hover lists them all.
+    const shown = auras.slice(0, 2);
+    const rest = auras.slice(2);
+    const auraNode = (aura: MercAuraInfo) => {
+      const node = div('merc-aura');
+      node.dataset.pad = '';
+      const icon = div('merc-aura-icon');
+      icon.append(this.icon(aura.id));
+      const level = aura.d2Level ?? aura.level;
+      const parts = [tr('Lv'), String(level), tr(aura.name)];
+      if (aura.source === 'gear') parts.push(tr('(Gear)'));
+      const text = this.canvas(parts.join(' '), 'font6', aura.source === 'gear' ? 'gold' : 'blue', { shadow: true });
+      node.append(icon, text);
+      this.hover(node, () => this.mercAuraLines(aura));
+      return node;
+    };
+    for (const aura of shown) row.append(auraNode(aura));
+    if (rest.length) {
+      const more = div('merc-aura-more');
+      more.dataset.pad = '';
+      more.append(this.canvas(`+${rest.length}`, 'font6', 'white', { shadow: true }));
+      this.hover(more, () => rest.flatMap((aura) => this.mercAuraLines(aura)));
+      row.append(more);
+    }
+    return [row];
+  }
+
+  /** An aura's hover box: its name, its D2 level against its game level, and whether the hire or his gear grants it. */
+  private mercAuraLines(aura: MercAuraInfo): HoverLine[] {
+    const lines: HoverLine[] = [{ text: aura.name, color: 'gold' }];
+    if (aura.d2Level !== undefined) lines.push({ text: `${tr('D2 level')}: ${aura.d2Level}`, color: 'white' });
+    lines.push({ text: `${tr('Game level')}: ${aura.level}`, color: 'white' });
+    lines.push({ text: aura.source === 'gear' ? tr('Gear') : tr('Hired'), color: 'grey' });
+    return lines;
   }
 
   /**
@@ -2551,7 +2737,12 @@ export class D2Hud {
     // The pad's cursor reaches it (padFocus.ts), and its virtual mouse shows the box as a mouse's does.
     this.inventoryKeysNode.dataset.pad = '';
     this.inventoryKeysNode.setAttribute('aria-label', 'Keys');
-    inventory.append(this.inventoryGold, this.inventoryKeysNode, this.closeButton(INVENTORY_CLOSE));
+    const inventoryClose = this.closeButton(INVENTORY_CLOSE);
+    inventoryClose.classList.add('inventory-close');
+    inventory.append(this.inventoryGold, this.inventoryKeysNode, inventoryClose);
+    const sort = this.sortStone(INVENTORY_SORT, 'Sort', 'inventory');
+    sort.classList.add('inventory-sort');
+    inventory.append(sort);
     // A leaderboard run's hero (HOR-2716): her tree beside her stats, in the inventory's place; its close back.
     this.inspectTreeClose = this.closeButton([TREE_CLOSE_X.sorceress[0], TREE_CLOSE_Y, 32, 32], 'Inventory');
     this.inspectTreeClose.onclick = (e) => {
@@ -2587,7 +2778,9 @@ export class D2Hud {
       place(blank, [x, STASH_SOCKET_Y, 32, 32]);
       return blank;
     });
-    panel.append(title, ...blanks, this.closeButton(STASH_CLOSE));
+    const close = this.closeButton(STASH_CLOSE);
+    close.classList.add('stash-close');
+    panel.append(title, ...blanks, close);
   }
 
   /**
@@ -2639,12 +2832,25 @@ export class D2Hud {
       { text: COLLECT_BUTTON, color: 'white' },
       { text: collectLine(count), color: 'grey' },
     ];
-    const button = collect ? this.textButton(STASH_COLLECT, 'Collect', lines, collect, collectTapAgain(count)) : null;
+    const button = collect ? this.textButton(uniques ? STASH_COLLECT_FULL : STASH_COLLECT, 'Collect', lines, collect, collectTapAgain(count)) : null;
     button?.classList.add('stash-collect');
     button?.classList.toggle('greyed', count === 0);
     const frame = div('stash-collect-frame');
-    place(frame, STASH_COLLECT_FRAME);
-    node.replaceChildren(...buttons, note, ...(button ? [frame, button] : []), ...(uniques ? [] : this.gearSetButtons(stash, sets)));
+    place(frame, uniques ? STASH_COLLECT_FULL_FRAME : STASH_COLLECT_FRAME);
+    const sort = uniques ? null : this.sortStone(STASH_SORT, 'Sort', stash.open as GridName);
+    sort?.classList.add('stash-sort');
+    const sortFrame = sort ? div('stash-collect-frame') : null;
+    if (sortFrame) {
+      sortFrame.classList.add('stash-sort-frame');
+      place(sortFrame, [STASH_SORT[0] - 3, STASH_SORT[1] - 3, STASH_SORT[2] + 6, STASH_SORT[3] + 6]);
+    }
+    node.replaceChildren(
+      ...buttons,
+      note,
+      ...(button ? [frame, button] : []),
+      ...(sort && sortFrame ? [sortFrame, sort] : []),
+      ...(uniques ? [] : this.gearSetButtons(stash, sets)),
+    );
   }
 
   /**
@@ -3291,6 +3497,17 @@ export class D2Hud {
     }
 
     const loadout = build ? build.loadout : (this.last?.loadout ?? []);
+    // The wishlist (QoL suite #9): stars on the read-only tree, and Clear stars in its header while any are lit.
+    const wishCls = build ? null : this.last?.cls;
+    const wish = wishCls ? loadWishlist(wishCls) : new Set<string>();
+    if (wish.size > 0 && !choice) {
+      const clear = this.textButton([232, 68, 84, 24], 'Clear stars', () => [{ text: 'Clear stars', color: 'white' }], () => {
+        if (wishCls) clearWishlist(wishCls);
+        this.renderTree(views, choose, page, tree, points, build);
+      });
+      clear.classList.add('tree-clear');
+      nodes.push(clear);
+    }
     // What she has banished (HOR-4139): a red X on its icon and a line in its hover, saying how long it holds: an
     // evolution banished in a re-draft until her next re-draft (HOR-4849), any other until the run ends or goes on past
     // Baal (HOR-738). Not on another hero's tree.
@@ -3361,12 +3578,32 @@ export class D2Hud {
         // The skill whose options are open shows them alone: its own box came back over them as the tree drew again
         // under the pointer, till the mouse moved off it (HOR-2581). A tap on it closes them, as a click does.
         if (this.modsOpen !== id || !mods) this.hover(slot, () => [...(owned ? this.slotLines(owned, false, build) : unlearned()), ...ban, ...modLines()], options.length && !build ? 'Tap again to see its modifiers' : undefined);
-        if (options.length && !build) {
-          slot.onclick = () => {
+        // Wishlist star (QoL suite #9): a corner toggle inside the slot, and Shift+click anywhere on it; a plain click
+        // still opens the modifiers untouched.
+        const wishable = !!wishCls;
+        if (wishable) {
+          const star = div('wish-star');
+          if (wish.has(id)) star.classList.add('on');
+          star.onclick = (e: MouseEvent) => {
+            e.stopPropagation();
+            e.preventDefault();
+            toggleWish(wishCls!, id);
+            this.renderTree(views, choose, page, tree, points, build);
+          };
+          slot.append(star);
+        }
+        slot.onclick = (e: MouseEvent) => {
+          if (e.shiftKey && wishable) {
+            e.preventDefault();
+            toggleWish(wishCls!, id);
+            this.renderTree(views, choose, page, tree, points, build);
+            return;
+          }
+          if (options.length && !build) {
             this.modsOpen = this.modsOpen === id ? null : id;
             this.renderTreeView(page);
-          };
-        }
+          }
+        };
       }
       nodes.push(slot);
     }

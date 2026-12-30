@@ -23,7 +23,7 @@ export const SCREEN_CALLS = {
   // Larzuk's Essence off its count beside the keys too (`liftEssence`, HOR-9065): unlogged, one lifted and put down on an
   // item mid-run socketed it on the device and the server and never in the run's replay, whose hand was empty; the item
   // kept no socket there, and a player's honest Siege clear (3 Dec), its jewel put in that socket, was refused.
-  gear: ['equip', 'unequip', 'sell', 'toStash', 'fromStash', 'openStashTab', 'keepHeld', 'collectAll', 'swapTwin', 'moveHeld', 'pickUp', 'putDown', 'wear', 'sellHeld', 'release', 'drop', 'cantDrop', 'close', 'liftEssence'],
+  gear: ['equip', 'unequip', 'sell', 'toStash', 'fromStash', 'openStashTab', 'keepHeld', 'collectAll', 'sortGrid', 'swapTwin', 'moveHeld', 'pickUp', 'putDown', 'wear', 'sellHeld', 'release', 'drop', 'cantDrop', 'close', 'liftEssence'],
   // The hireling's own paper doll on his panel (HOR-7676): his slots' hands, apart from hers (`gear`). Unlogged, a weapon
   // put on him or taken off him mid-run happened on the device and the server and never in the run's replay, which parted
   // or found her hand empty and refused the honest run.

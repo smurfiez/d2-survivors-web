@@ -44,11 +44,58 @@ export type LineAction = LootAction | 'keep' | 'better';
 export type LootRule = 'magic' | 'rare' | 'collected' | 'runeword' | 'other' | Exclude<GearType, 'essence'> | 'codex';
 
 /**
+ * The curated affix rules of the LOOT FILTER (QoL #13): an item that rolls one is always picked up, whatever its
+ * lines say. Each is a short, bounded check over the item's mods, worked out without loading the item tables.
+ */
+export type AffixRuleId = 'skills2' | 'fcr20' | 'frw30' | 'allRes10' | 'skiller' | 'casterJewel' | 'iasEdJewel' | 'mf30';
+
+/** The eight affix rules in the panel's order. */
+export const AFFIX_RULES: readonly AffixRuleId[] = ['skills2', 'fcr20', 'frw30', 'allRes10', 'skiller', 'casterJewel', 'iasEdJewel', 'mf30'];
+
+/** Each affix rule's name on the panel. */
+export const AFFIX_RULE_NAMES: Record<AffixRuleId, string> = {
+  skills2: 'SKILLS +2',
+  fcr20: 'FCR 20',
+  frw30: 'FRW 30',
+  allRes10: 'RESISTANCES 10',
+  skiller: 'SKILLER CHARMS',
+  casterJewel: 'CASTER JEWELS',
+  iasEdJewel: 'IAS AND ED JEWELS',
+  mf30: 'MAGIC FIND 30',
+};
+
+/** What each affix rule picks up, one line on the panel. */
+export const AFFIX_RULE_HINTS: Record<AffixRuleId, string> = {
+  skills2: 'Picks up any item with +2 to all skills, a class or a tree',
+  fcr20: 'Picks up any item with 20% or more Faster Cast Rate',
+  frw30: 'Picks up any item with 30% or more Faster Run/Walk',
+  allRes10: 'Picks up any item with 10% or more to every resistance',
+  skiller: 'Picks up any charm with +1 or more to a skill tree',
+  casterJewel: 'Picks up any jewel with skill damage or lower enemy resistance',
+  iasEdJewel: 'Picks up any jewel with 15% attack speed or 30% enhanced damage',
+  mf30: 'Picks up any item with 30% or more Better Chance of Getting Magic Items',
+};
+
+/** The roll-perfection thresholds BETTER ONLY may keep (QoL #13); off is no key at all. */
+export type RollMinOption = 75 | 80 | 85 | 90 | 95 | 100;
+export const ROLL_MIN_OPTIONS: readonly RollMinOption[] = [75, 80, 85, 90, 95, 100];
+
+/**
  * The filter: each line that isn't at its default (LINE_DEFAULTS), and what it says instead. Empty: every line at its
  * default, nothing hidden or sold. A save from before KEEP has no CHARMS where the player left it at PICK UP, which no
- * other line could override then, so it reads as KEEP, which does the same now.
+ * other line could override then, so it reads as KEEP, which does the same now. AFFIX RULES (QoL #13) promote magic
+ * and rare drops rolling them to picked up; ROLL MIN keeps a twin at BETTER ONLY from a roll percentage up; ETHEREAL
+ * UPGRADE keeps an ethereal twin when the kept copy is not ethereal.
  */
-export type LootFilter = Partial<Record<LootRule, LineAction>> & { ethOnly?: Partial<Record<EthRule, true>>; keepAll?: string[]; sellAll?: string[]; chaseJewels?: false };
+export type LootFilter = Partial<Record<LootRule, LineAction>> & {
+  ethOnly?: Partial<Record<EthRule, true>>;
+  keepAll?: string[];
+  sellAll?: string[];
+  chaseJewels?: false;
+  affixRules?: AffixRuleId[];
+  rollMin?: RollMinOption;
+  ethUpgrade?: true;
+};
 
 /**
  * The key a unique, a set item or a runeword goes by in KEEP ALL (HOR-5272): its place's on the stash's Uniques tab
@@ -159,9 +206,9 @@ export function lootCommand(current: LootFilter, next: LootFilter): LootCommand 
 /** The filter a logged LOOT FILTER command (lootCommand) sets over `current`; null for one that doesn't read. */
 export function lootCommanded(current: LootFilter, call: string, args: readonly unknown[]): LootFilter | null {
   const [a, b] = args;
-  if (call === 'lootFilter') return a && typeof a === 'object' ? (a as LootFilter) : null;
+  if (call === 'lootFilter') return a && typeof a === 'object' && !Array.isArray(a) ? (a as LootFilter) : null;
   if (call === 'lootRules') {
-    if (!a || typeof a !== 'object') return null;
+    if (!a || typeof a !== 'object' || Array.isArray(a)) return null;
     const { keepAll: _k, sellAll: _s, ...rules } = a as LootFilter;
     return { ...rules, ...(current.keepAll && { keepAll: current.keepAll }), ...(current.sellAll && { sellAll: current.sellAll }) };
   }
@@ -348,7 +395,11 @@ export function presetName(filter: LootFilter): string {
   return LOOT_PRESETS.find((preset) => sameFilter(preset.filter, filter))?.name ?? 'CUSTOM';
 }
 
-/** The preset after (or before) the one `filter` is: from CUSTOM, the first after OFF. KEEP ALL (HOR-5272) stays as it was. */
+/**
+ * The preset after (or before) the one `filter` is: from CUSTOM, the first after OFF. KEEP ALL and SELL ALL (HOR-5272,
+ * HOR-9330) stay as they were. CHASED JEWELS, AFFIX RULES, ROLL MIN and ETHEREAL UPGRADE (QoL #13) reset with the
+ * lines, as no preset sets them and a preset replaces the filter whole.
+ */
 export function stepPreset(filter: LootFilter, step = 1): LootFilter {
   const at = LOOT_PRESETS.findIndex((preset) => sameFilter(preset.filter, filter));
   const from = at < 0 ? (step > 0 ? 0 : 1) : at;
@@ -360,10 +411,24 @@ export function stepPreset(filter: LootFilter, step = 1): LootFilter {
 }
 
 /**
- * Whether two filters say the same on every line, ETHEREAL ONLY too: no preset sets it, so one with it on is CUSTOM. Not
- * KEEP ALL (HOR-5272): the Uniques tab's KEEPs ride along with whatever preset the panel's lines are.
+ * Whether two filters say the same on every line, ETHEREAL ONLY too: no preset sets it, so one with it on is CUSTOM.
+ * CHASED JEWELS, AFFIX RULES, ROLL MIN and ETHEREAL UPGRADE (QoL #13) too: no preset sets them, so a filter using any
+ * is CUSTOM rather than a preset. Not KEEP ALL or SELL ALL (HOR-5272, HOR-9330): the Uniques tab's marks ride along
+ * with whatever preset the panel's lines are.
  */
-const sameFilter = (a: LootFilter, b: LootFilter) => LOOT_RULES.every((rule) => ruleAction(a, rule) === ruleAction(b, rule)) && ETH_RULES.every((rule) => ethOnly(a, rule) === ethOnly(b, rule));
+const sameFilter = (a: LootFilter, b: LootFilter) => {
+  const affixA = new Set(a.affixRules ?? []);
+  const affixB = new Set(b.affixRules ?? []);
+  return (
+    LOOT_RULES.every((rule) => ruleAction(a, rule) === ruleAction(b, rule)) &&
+    ETH_RULES.every((rule) => ethOnly(a, rule) === ethOnly(b, rule)) &&
+    chasesJewels(a) === chasesJewels(b) &&
+    affixA.size === affixB.size &&
+    [...affixA].every((id) => affixB.has(id)) &&
+    (a.rollMin ?? null) === (b.rollMin ?? null) &&
+    (a.ethUpgrade === true) === (b.ethUpgrade === true)
+  );
+};
 
 /**
  * How strict each action is: where two lines name a drop, the stricter wins, and KEEP over all. BETTER ONLY names no
@@ -417,6 +482,113 @@ export function withChaseJewels(filter: LootFilter, on: boolean): LootFilter {
 const chasedJewel = (item: { type: string; mods?: readonly { stat: string }[] }) => item.type === 'jewel' && !!item.mods?.some((mod) => CHASED_JEWEL_STATS.has(mod.stat));
 
 /**
+ * A mod as the affix checks read it: its stat and its rolled value. The filter takes items.ts's types alone and never
+ * loads the item tables here, so a missing value reads as 0.
+ */
+export interface LootFilterMod {
+  stat: string;
+  value?: number;
+}
+
+/** The item shape matchesAffixRules needs: its kind and its mods alone. */
+export interface LootFilterItem {
+  type: string;
+  mods?: readonly LootFilterMod[];
+}
+
+/** The four elemental resistances allRes10 requires together (each summed on its own). */
+const RESIST_STATS = ['fireResist', 'coldResist', 'lightningResist', 'poisonResist'] as const;
+/** The jewel caster rows (items.ts jewelCasterAffixes): +% Skill Damage of each element and magic, -% Enemy Resistance. */
+const CASTER_JEWEL_STATS: ReadonlySet<string> = new Set(['fireMastery', 'coldMastery', 'lightningMastery', 'poisonMastery', 'magicMastery', 'firePierce', 'coldPierce', 'lightningPierce', 'poisonPierce']);
+/** Real tree skills are skilltabN and class skills classskillsN (classes/trees.ts); the prefixed aliases are read too. */
+const TREE_SKILL_STAT = /^(?:skilltab\d+|tree:.+)$/;
+const CLASS_SKILL_STAT = /^(?:classskills\d+|class:.+)$/;
+
+/** Each stat's summed value across `mods`, so a stat split over several mods adds up. */
+function statTotals(mods: readonly LootFilterMod[] | undefined): Map<string, number> {
+  const totals = new Map<string, number>();
+  for (const mod of mods ?? []) {
+    if (!mod || typeof mod.stat !== 'string') continue;
+    const value = typeof mod.value === 'number' && Number.isFinite(mod.value) ? mod.value : 0;
+    totals.set(mod.stat, (totals.get(mod.stat) ?? 0) + value);
+  }
+  return totals;
+}
+
+/**
+ * Whether `item` rolls at least one of the filter's affix rules (QoL #13). Every threshold sums its stat's mods:
+ * skills2 wants one stat (allSkills, a class skill stat or a tree stat) at 2 or more, fcr20 fcr at 20, frw30 frw at 30,
+ * allRes10 each of the four elemental resistances at 10, mf30 magicFind at 30; skiller is a charm with one tree stat at
+ * 1 or more; casterJewel is a jewel with a caster row (items.ts jewelCasterAffixes); iasEdJewel is a jewel with attack
+ * speed at 15 or enhanced damage at 30.
+ */
+export function matchesAffixRules(rules: readonly AffixRuleId[], item: LootFilterItem): boolean {
+  if (!rules.length) return false;
+  const totals = statTotals(item.mods);
+  const any = (test: (stat: string, value: number) => boolean) => {
+    for (const [stat, value] of totals) if (test(stat, value)) return true;
+    return false;
+  };
+  return rules.some((rule) => {
+    switch (rule) {
+      case 'skills2':
+        return any((stat, value) => value >= 2 && (stat === 'allSkills' || TREE_SKILL_STAT.test(stat) || CLASS_SKILL_STAT.test(stat)));
+      case 'fcr20':
+        return (totals.get('fcr') ?? 0) >= 20;
+      case 'frw30':
+        return (totals.get('frw') ?? 0) >= 30;
+      case 'allRes10':
+        return RESIST_STATS.every((stat) => (totals.get(stat) ?? 0) >= 10);
+      case 'skiller':
+        return item.type === 'charm' && any((stat, value) => value >= 1 && TREE_SKILL_STAT.test(stat));
+      case 'casterJewel':
+        return item.type === 'jewel' && any((stat, value) => value > 0 && CASTER_JEWEL_STATS.has(stat));
+      case 'iasEdJewel':
+        return item.type === 'jewel' && ((totals.get('attackSpeed') ?? 0) >= 15 || (totals.get('enhancedDamage') ?? 0) >= 30);
+      case 'mf30':
+        return (totals.get('magicFind') ?? 0) >= 30;
+    }
+  });
+}
+
+const isAffixRule = (value: unknown): value is AffixRuleId => typeof value === 'string' && (AFFIX_RULES as readonly string[]).includes(value);
+const isRollMin = (value: unknown): value is RollMinOption => typeof value === 'number' && (ROLL_MIN_OPTIONS as readonly number[]).includes(value);
+/** An affixRules list as a client sends it: whitelisted ids, each once, at most all eight. */
+const isAffixRulesList = (value: unknown): value is AffixRuleId[] =>
+  Array.isArray(value) && value.length <= AFFIX_RULES.length && value.every(isAffixRule) && new Set(value).size === value.length;
+
+/** `filter` with affix rule `id` on or off, kept in AFFIX_RULES order; none left leaves out affixRules, as the save keeps it. */
+export function withAffixRule(filter: LootFilter, id: AffixRuleId, on: boolean): LootFilter {
+  const chosen = new Set(filter.affixRules ?? []);
+  if (on) chosen.add(id);
+  else chosen.delete(id);
+  const affixRules = AFFIX_RULES.filter((rule) => chosen.has(rule));
+  const next = { ...filter };
+  if (affixRules.length) next.affixRules = affixRules;
+  else delete next.affixRules;
+  return next;
+}
+
+/** `filter` with affix rule `id` flipped. */
+export const toggleAffixRule = (filter: LootFilter, id: AffixRuleId): LootFilter => withAffixRule(filter, id, !filter.affixRules?.includes(id));
+
+/** `filter` with ROLL MIN at `option`, or off at null; anything else leaves no rollMin key. */
+export function withRollMin(filter: LootFilter, option: RollMinOption | null): LootFilter {
+  const next: LootFilter = { ...filter };
+  if (option !== null && isRollMin(option)) next.rollMin = option;
+  else delete next.rollMin;
+  return next;
+}
+
+/** `filter` with ETHEREAL UPGRADE on or off; off leaves no ethUpgrade key. */
+export function withEthUpgrade(filter: LootFilter, on: boolean): LootFilter {
+  const next: LootFilter = { ...filter };
+  if (on) next.ethUpgrade = true;
+  else delete next.ethUpgrade;
+  return next;
+}
+
+/**
  * What `filter` does with `item` walked onto, `own` when it's the hero's class's (items.ts suitsClass), by the lines
  * naming it, its rarity's, its kind's and NOT FOR MY CLASS when it isn't hers: KEEP on any of them picks it up
  * (HOR-3153), and otherwise the strictest wins. A magic charm too, by CHARMS, at KEEP until the player sets it. A quest
@@ -436,9 +608,21 @@ const chasedJewel = (item: { type: string; mods?: readonly { stat: string }[] })
  * card on the Uniques tab is at KEEP (keepsAll, HOR-5272) is always picked up too, and so is every Annihilus, Hellfire
  * Torch and Gheed's Fortune (ALWAYS_PICKED, HOR-7178). One whose kept card is at SELL (sellsAll, HOR-9330) is sold
  * when `kept`, whatever its line or ETHEREAL ONLY says. So is a magic or rare jewel rolling a line players chase while
- * CHASED JEWELS is ON (HOR-9009, CHASED_JEWEL_STATS): JEWELS, and every other line, acts on the rest.
+ * CHASED JEWELS is ON (HOR-9009, CHASED_JEWEL_STATS): JEWELS, and every other line, acts on the rest. With AFFIX RULES
+ * set (QoL #13), a magic or rare item (a charm or jewel too) rolling one is always picked up, whatever its lines say;
+ * and at BETTER ONLY, a kept twin is also picked up when `rollPct` reaches ROLL MIN, or when `ethUpgradeMatch` says it
+ * is the ethereal twin of a non-ethereal kept copy and ETHEREAL UPGRADE is on.
  */
-export function lootAction(filter: LootFilter, item: Pick<Item, 'rarity' | 'type' | 'base'> & { name?: string; mods?: readonly { stat: string }[] }, own: boolean, kept = false, better = false, ethereal = false): LootAction {
+export function lootAction(
+  filter: LootFilter,
+  item: Pick<Item, 'rarity' | 'type' | 'base'> & { name?: string; mods?: readonly LootFilterMod[] },
+  own: boolean,
+  kept = false,
+  better = false,
+  ethereal = false,
+  rollPct: number | null = null,
+  ethUpgradeMatch = false,
+): LootAction {
   // The Standard of Heroes goes on, as a unique (HOR-8678): IN MY COLLECTION's, once one is kept on the tab.
   if (item.type === 'quest' && item.base !== STANDARD_BASE) return item.base === CODEX_BASE ? onDrop(ruleAction(filter, 'codex')) : 'pick';
   // One whose kept card is set to KEEP (HOR-5272): every copy picked up, as one not yet kept is.
@@ -448,14 +632,22 @@ export function lootAction(filter: LootFilter, item: Pick<Item, 'rarity' | 'type
   if (kept && (item.rarity === 'runeword' || item.rarity === 'unique' || item.rarity === 'set') && item.name !== undefined && !(item.rarity === 'unique' && ALWAYS_PICKED.has(item.name)) && sellsAll(filter, { rarity: item.rarity, name: item.name })) return 'sell';
   // The chase charms (HOR-7178): never hidden or sold by IN MY COLLECTION.
   if (item.rarity === 'unique' && item.name !== undefined && ALWAYS_PICKED.has(item.name)) return 'pick';
+  // At BETTER ONLY (HOR-3339): a twin that rolls higher, or reaches ROLL MIN, or is the ethereal upgrade kept (QoL #13).
+  const keepsBetter = (line: 'collected' | 'runeword'): boolean => {
+    if (better) return true;
+    if (ruleAction(filter, line) !== 'better') return false;
+    return (filter.rollMin !== undefined && rollPct != null && rollPct >= filter.rollMin) || (filter.ethUpgrade === true && ethUpgradeMatch);
+  };
   // A runeword by RUNEWORDS (HOR-4455): it drops on a random base (HOR-4434), so a kept one's twin is worth a look unless
   // the player says otherwise, and IN MY COLLECTION, set for uniques' twins, sold it unseen. A twin is one on the kind of
   // base kept (HOR-6356, uniquesTab.ts keepKey): Spirit on a shield, with only a sword kept, is picked up.
-  if (item.rarity === 'runeword') return kept && !(ethereal && ethOnly(filter, 'runeword')) ? onDrop(ruleAction(filter, 'runeword'), better) : 'pick';
-  if (item.rarity === 'unique' || item.rarity === 'set') return kept && !(ethereal && ethOnly(filter, 'collected')) ? onDrop(ruleAction(filter, 'collected'), better) : 'pick';
+  if (item.rarity === 'runeword') return kept && !(ethereal && ethOnly(filter, 'runeword')) ? onDrop(ruleAction(filter, 'runeword'), keepsBetter('runeword')) : 'pick';
+  if (item.rarity === 'unique' || item.rarity === 'set') return kept && !(ethereal && ethOnly(filter, 'collected')) ? onDrop(ruleAction(filter, 'collected'), keepsBetter('collected')) : 'pick';
   if ((item.rarity !== 'magic' && item.rarity !== 'rare') || item.type === 'essence' || item.type === 'quest') return 'pick';
   // A jewel with a chased line (HOR-9009): picked up, whatever JEWELS or the rarity's line says, while the switch is ON.
   if (chasedJewel(item) && chasesJewels(filter)) return 'pick';
+  // AFFIX RULES (QoL #13): magic or rare gear rolling a chosen rule is always picked up, as chased jewels are.
+  if (filter.affixRules?.length && matchesAffixRules(filter.affixRules, item)) return 'pick';
   const named: LootRule[] = own ? [item.rarity, item.type] : [item.rarity, item.type, 'other'];
   let action: LineAction = 'pick';
   for (const rule of named) {
@@ -526,6 +718,8 @@ export interface Outcome {
   except: { rule: LootRule | 'chase' | 'eth'; does: OutcomeAction }[];
   also: LootRule[];
   cards: { keep: number; sell: number } | null;
+  /** QoL #13 exceptions that cut across the lines: affix rules, ROLL MIN and ETHEREAL UPGRADE at BETTER ONLY. */
+  notes: string[];
   warn: boolean;
 }
 
@@ -537,6 +731,7 @@ export function outcome(filter: LootFilter, rule: LootRule): Outcome {
   const said = (line: LootRule) => ruleAction(filter, line);
   const except: Outcome['except'] = [];
   const also: LootRule[] = [];
+  const notes: string[] = [];
   /** The other line `line` names some of this one's items with: an exception where the two do otherwise. */
   const against = (line: LootRule) => {
     const both = together(does, said(line));
@@ -545,10 +740,19 @@ export function outcome(filter: LootFilter, rule: LootRule): Outcome {
   if (rule === 'collected' || rule === 'runeword') {
     // An ethereal twin is always picked up with the switch ON (HOR-6684); a card's KEEP or SELL wins (HOR-5272, HOR-9330).
     if (ethOnly(filter, rule) && does !== 'pick' && does !== 'keep') except.push({ rule: 'eth', does: 'pick' });
+    // At BETTER ONLY, ROLL MIN and ETHEREAL UPGRADE keep more twins than a better roll alone (QoL #13).
+    if (does === 'better') {
+      if (filter.rollMin !== undefined) notes.push(`BETTER ONLY also keeps a twin at ${filter.rollMin}% or better`);
+      if (filter.ethUpgrade === true) notes.push('BETTER ONLY also keeps an ethereal twin when the copy you kept is not ethereal');
+    }
     const cards = perItem(filter, rule);
-    return { rule, does, except, also, cards: cards.keep || cards.sell ? cards : null, warn: false };
+    return { rule, does, except, also, cards: cards.keep || cards.sell ? cards : null, notes, warn: false };
   }
-  if (rule === 'codex') return { rule, does, except, also, cards: null, warn: false };
+  if (rule === 'codex') return { rule, does, except, also, cards: null, notes, warn: false };
+  // AFFIX RULES (QoL #13) pick up a matching magic or rare item, charm or jewel whatever the line says.
+  if ((rule === 'magic' || rule === 'rare' || rule === 'charm' || rule === 'jewel' || rule === 'other' || KIND_PAGE.includes(rule)) && filter.affixRules?.length && takes(does)) {
+    notes.push('Items matching your affix rules are picked up instead');
+  }
   const rarities: LootRule[] = rule === 'charm' ? ['magic'] : ['magic', 'rare'];
   if (rule === 'magic' || rule === 'rare') for (const line of KIND_RULES) if (!(rule === 'rare' && line === 'charm')) against(line);
   if (rule === 'other') for (const line of [...rarities, ...KIND_RULES.filter((line) => line !== 'other')]) against(line);
@@ -562,7 +766,7 @@ export function outcome(filter: LootFilter, rule: LootRule): Outcome {
   // Red (HOR-4878, HOR-6928), on both lines as the warnings were: CHARMS or JEWELS not at KEEP whose items a stricter
   // line takes, or QUIVERS not at KEEP whose quivers NOT FOR MY CLASS takes.
   const overruled = does !== 'keep' && except.some((e) => taking(e) && ((rule === 'charm' || rule === 'jewel') && e.rule !== 'chase' ? true : rule === 'quiver' && e.rule === 'other'));
-  return { rule, does, except, also, cards: null, warn: also.length > 0 || overruled };
+  return { rule, does, except, also, cards: null, notes, warn: also.length > 0 || overruled };
 }
 
 /** What a line's items are, at the head of its sentence (HOR-9429): a kind's, "Magic and rare weapons". */
@@ -609,6 +813,7 @@ export function outcomeLines(o: Outcome, t: (english: string) => string = (engli
   const verb = t(OUTCOME_VERBS[o.does]);
   const also = o.also.map((rule) => t(RULE_NAMES[rule])).join(', ');
   const cards = o.cards ? [t(`Uniques tab: ${o.cards.keep} at KEEP and ${o.cards.sell} at SELL, over this line`)] : [];
+  const notes = o.notes.map((note) => t(note));
   // A kind's line, NOT FOR MY CLASS or JEWELS, every one of whose items is magic or rare: where MAGIC ITEMS and RARE
   // ITEMS both do otherwise, the line itself decides none of them, so the sentence says who does (HOR-9429: "Magic and
   // rare weapons: picked up, except MAGIC ITEMS, RARE ITEMS (sold)" read as picked up).
@@ -625,7 +830,7 @@ export function outcomeLines(o: Outcome, t: (english: string) => string = (engli
     ];
     if (rest) lines.push(t(`Except ${rest}`));
     if (also) lines.push(t(`It takes ${also} too`));
-    return [...lines, ...cards];
+    return [...lines, ...cards, ...notes];
   }
   // Every magic charm is MAGIC ITEMS's too: where it does otherwise, it does it to them all.
   const by = o.rule === 'charm' && magic;
@@ -642,7 +847,7 @@ export function outcomeLines(o: Outcome, t: (english: string) => string = (engli
               : `${head}: ${verb}`,
     ),
   ];
-  return [...lines, ...cards];
+  return [...lines, ...cards, ...notes];
 }
 
 /** PRESET's ask from CUSTOM (HOR-9429): a preset sets every line, so the first press only asks. */
@@ -653,10 +858,19 @@ export const filtering = (filter: LootFilter | undefined) => !!filter && (LOOT_R
 
 /**
  * Whether `filter` has a line away from its default, so the save keeps it: a KEEP, or CHARMS at PICK UP, too, or an
- * ETHEREAL ONLY on (HOR-6684), kept for when its line is set, or a Uniques tab card at KEEP (HOR-5272), the same.
+ * ETHEREAL ONLY on (HOR-6684), kept for when its line is set, or a Uniques tab card at KEEP (HOR-5272), the same. An
+ * affix rule, ROLL MIN or ETHEREAL UPGRADE is kept the same way (QoL #13).
  */
 export const setAway = (filter: LootFilter | undefined) =>
-  !!filter && (LOOT_RULES.some((rule) => ruleAction(filter, rule) !== lineDefault(rule)) || ETH_RULES.some((rule) => ethOnly(filter, rule)) || !!filter.keepAll?.length || !!filter.sellAll?.length || !chasesJewels(filter));
+  !!filter &&
+  (LOOT_RULES.some((rule) => ruleAction(filter, rule) !== lineDefault(rule)) ||
+    ETH_RULES.some((rule) => ethOnly(filter, rule)) ||
+    !!filter.keepAll?.length ||
+    !!filter.sellAll?.length ||
+    !chasesJewels(filter) ||
+    !!filter.affixRules?.length ||
+    !!filter.rollMin ||
+    filter.ethUpgrade === true);
 
 /**
  * A save's or a save code's filter as read: the lines this version knows, each with an action it knows. A line it
@@ -668,7 +882,9 @@ export const setAway = (filter: LootFilter | undefined) =>
  * reads with it off, as it did, and an older version reading one with it drops it. KEEP ALL (HOR-5272) is read as its
  * keys, at most 64 letters each and 2,000 in all, each once, sorted; a save from before it has
  * none, and every twin goes by its line, as it did. SELL ALL (HOR-9330) the same, but for a key KEEP ALL holds; a save
- * from before it has none, and an older version reading one drops it, its twins going by their line.
+ * from before it has none, and an older version reading one drops it, its twins going by their line. AFFIX RULES
+ * (QoL #13) are read as whitelisted ids in AFFIX_RULES order, each once; ROLL MIN as one of ROLL_MIN_OPTIONS; ETHEREAL
+ * UPGRADE where it is true.
  */
 export function readLootFilter(raw: unknown): LootFilter | undefined {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
@@ -681,30 +897,77 @@ export function readLootFilter(raw: unknown): LootFilter | undefined {
   if (eth && typeof eth === 'object') for (const rule of ETH_RULES) if ((eth as Record<string, unknown>)[rule] === true) filter = withEthOnly(filter, rule, true);
   // CHASED JEWELS (HOR-9009): its OFF alone is kept; a save from before it has none and reads ON.
   if ((raw as Record<string, unknown>).chaseJewels === false) filter = withChaseJewels(filter, false);
+  const readKeys = (list: unknown, exclude?: ReadonlySet<string>): string[] | undefined => {
+    if (!Array.isArray(list)) return undefined;
+    const keys: string[] = [];
+    const seen = new Set<string>();
+    // Bounded scan: a hostile oversized array stops at the 2,000-key cap instead of filtering it whole.
+    for (let i = 0; i < list.length && keys.length < MOST_KEEP_ALL; i++) {
+      const key = list[i];
+      if (typeof key !== 'string' || key.length === 0 || key.length > LONGEST_KEY || seen.has(key) || exclude?.has(key)) continue;
+      seen.add(key);
+      keys.push(key);
+    }
+    keys.sort();
+    return keys;
+  };
   const keep = (raw as Record<string, unknown>).keepAll;
   if (Array.isArray(keep)) {
-    const keys = keepAllList(keep.filter((key): key is string => typeof key === 'string' && key.length > 0 && key.length <= LONGEST_KEY).slice(0, MOST_KEEP_ALL));
-    if (keys.length) filter.keepAll = keys;
+    const keys = readKeys(keep);
+    if (keys?.length) filter.keepAll = keys;
   }
   // SELL ALL (HOR-9330) as KEEP ALL is read, a key KEEP ALL holds left out of it, so each item has one choice.
   const sell = (raw as Record<string, unknown>).sellAll;
   if (Array.isArray(sell)) {
-    const keys = keepAllList(sell.filter((key): key is string => typeof key === 'string' && key.length > 0 && key.length <= LONGEST_KEY && !filter.keepAll?.includes(key)).slice(0, MOST_KEEP_ALL));
-    if (keys.length) filter.sellAll = keys;
+    const keys = readKeys(sell, new Set(filter.keepAll ?? []));
+    if (keys?.length) filter.sellAll = keys;
   }
+  // AFFIX RULES (QoL #13): whitelisted ids only, each once, in AFFIX_RULES order; none leaves out affixRules.
+  const affix = (raw as Record<string, unknown>).affixRules;
+  if (Array.isArray(affix)) {
+    const chosen = new Set<AffixRuleId>();
+    // Bounded scan: a valid list has at most 8 ids; stop once all are found or after a small guard.
+    for (let i = 0; i < affix.length && i < 64 && chosen.size < AFFIX_RULES.length; i++) {
+      const id = affix[i];
+      if (isAffixRule(id)) chosen.add(id);
+    }
+    const affixRules = AFFIX_RULES.filter((id) => chosen.has(id));
+    if (affixRules.length) filter.affixRules = affixRules;
+  }
+  // ROLL MIN and ETHEREAL UPGRADE (QoL #13): only a whitelisted threshold, and only true.
+  const rollMin = (raw as Record<string, unknown>).rollMin;
+  if (isRollMin(rollMin)) filter.rollMin = rollMin;
+  if ((raw as Record<string, unknown>).ethUpgrade === true) filter.ethUpgrade = true;
   return setAway(filter) ? filter : undefined;
 }
 
 /**
  * The values a filter as sent says that no line of any build of ours ever offers (HOR-8389): each `line value`. A
  * modified client's own loot filter sends them; `readLootFilter` drops them
- * as nothing. A line it doesn't know with a value it does (a line of another build's) is none.
+ * as nothing. A line it doesn't know with a value it does (a line of another build's) is none. The switches
+ * ethOnly, keepAll, sellAll, chaseJewels, affixRules, rollMin and ethUpgrade are none when their shape is one of ours
+ * (QoL #13); a bogus shape is named as any other odd value.
  */
 export function oddLootValues(raw: unknown): string[] {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return [];
   const known = new Set<unknown>([...LOOT_ACTIONS, 'better']);
+  const switches = new Set(['ethOnly', 'keepAll', 'sellAll', 'chaseJewels', 'affixRules', 'rollMin', 'ethUpgrade']);
+  const keyList = (value: unknown) =>
+    Array.isArray(value) && value.length <= MOST_KEEP_ALL && value.every((key) => typeof key === 'string' && key.length > 0 && key.length <= LONGEST_KEY);
+  const ethOnlyShape = (value: unknown) => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+    const entries = Object.entries(value as Record<string, unknown>);
+    return entries.every(([key, said]) => (ETH_RULES as readonly string[]).includes(key) && said === true);
+  };
+  const allowed = (line: string, said: unknown) =>
+    (line === 'ethOnly' && ethOnlyShape(said)) ||
+    ((line === 'keepAll' || line === 'sellAll') && keyList(said)) ||
+    (line === 'chaseJewels' && typeof said === 'boolean') ||
+    (line === 'affixRules' && isAffixRulesList(said)) ||
+    (line === 'rollMin' && isRollMin(said)) ||
+    (line === 'ethUpgrade' && said === true);
   return Object.entries(raw as Record<string, unknown>)
-    .filter(([line, said]) => line !== 'ethOnly' && line !== 'keepAll' && line !== 'sellAll' && !(line === 'chaseJewels' && typeof said === 'boolean') && !known.has(said))
+    .filter(([line, said]) => (switches.has(line) ? !allowed(line, said) : !known.has(said)))
     .map(([line, said]) => `${line.slice(0, 24)} ${String(said).slice(0, 24)}`);
 }
 

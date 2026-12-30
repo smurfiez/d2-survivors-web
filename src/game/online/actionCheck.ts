@@ -9,7 +9,7 @@ import { MERC_TYPES } from '../hire.ts';
 import { STASH_PAGES, STASH_TABS, type Cell, type GridName, type Origin } from '../itemGrid.ts';
 import type { EquipSlot } from '../items.ts';
 import { oddLootValues, readLootFilter } from '../lootFilter.ts';
-import { POWER_UP_IDS } from '../meta.ts';
+import { MAX_BULK_RANKS, POWER_UP_IDS } from '../meta.ts';
 import { isGearOwner } from '../paperDoll.ts';
 import type { ActionBody, ActionKind } from '../saveActions.ts';
 import { CARD_COUNT, type CraftStep } from '../craft.ts';
@@ -24,6 +24,8 @@ import { readPage, WISHES } from '../christmasLetter.ts';
 const CLASS_LIST: readonly ClassName[] = ['amazon', 'assassin', 'barbarian', 'druid', 'necromancer', 'paladin', 'sorceress', ...(warlockInstalled ? (['warlock'] as const) : [])];
 const SLOTS: readonly EquipSlot[] = ['weapon', 'head', 'amulet', 'shield', 'body', 'gloves', 'ring1', 'ring2', 'belt', 'boots'];
 const GRIDS: readonly GridName[] = ['inventory', 'charms', ...STASH_TABS];
+/** The two sort modes gridSort.ts allows (SortMode). */
+const SORT_MODES = ['sort', 'compact'] as const;
 /** An item's save id: the game's are 16 characters; older saves' a little longer. */
 const ITEM_ID = /^[A-Za-z0-9._:-]{1,40}$/;
 /** The largest grid a cell can lie on (a stash tab, 10×10) and a socket's index. */
@@ -90,6 +92,10 @@ const READERS: { [K in ActionKind]: (v: Raw) => Extract<ActionBody, { kind: K }>
   keepHeld: (v) => (oneOf(CLASS_LIST, v.cls) ? { kind: 'keepHeld', cls: v.cls } : null),
   swapTwin: (v) => (oneOf(CLASS_LIST, v.cls) && id(v.item) ? { kind: 'swapTwin', cls: v.cls, item: v.item } : null),
   collectAll: (v) => (oneOf(CLASS_LIST, v.cls) ? { kind: 'collectAll', cls: v.cls } : null),
+  sortGrid: (v) =>
+    oneOf(CLASS_LIST, v.cls) && oneOf(GRIDS, v.grid) && oneOf(SORT_MODES, v.mode)
+      ? { kind: 'sortGrid', cls: v.cls, grid: v.grid, mode: v.mode }
+      : null,
   liftToUse: (v) => (oneOf(CLASS_LIST, v.cls) && id(v.item) && bool(v.stash) ? { kind: 'liftToUse', cls: v.cls, item: v.item, stash: v.stash } : null),
   putBack: () => ({ kind: 'putBack' }),
   discardHeld: () => ({ kind: 'discardHeld' }),
@@ -97,7 +103,11 @@ const READERS: { [K in ActionKind]: (v: Raw) => Extract<ActionBody, { kind: K }>
     oneOf(CLASS_LIST, v.cls) && bool(v.stock) && bool(v.imbue) && bool(v.gamble) && bool(v.akara)
       ? { kind: 'shopShown', cls: v.cls, stock: v.stock, imbue: v.imbue, gamble: v.gamble, akara: v.akara }
       : null,
-  buyRank: (v) => (oneOf(POWER_UP_IDS, v.id) ? { kind: 'buyRank', id: v.id } : null),
+  buyRank: (v) => {
+    if (!oneOf(POWER_UP_IDS, v.id)) return null;
+    if (v.count !== undefined && !int(v.count, 1, MAX_BULK_RANKS)) return null;
+    return { kind: 'buyRank', id: v.id, ...(typeof v.count === 'number' && v.count !== 1 && { count: v.count }) };
+  },
   buyStock: (v) => (oneOf(CLASS_LIST, v.cls) && id(v.item) ? { kind: 'buyStock', cls: v.cls, item: v.item } : null),
   buyAkara: (v) => (oneOf(CLASS_LIST, v.cls) && id(v.item) ? { kind: 'buyAkara', cls: v.cls, item: v.item } : null),
   buyPotion: (v) => (oneOf(CLASS_LIST, v.cls) && oneOf(AKARA_POTIONS, v.potion) ? { kind: 'buyPotion', cls: v.cls, potion: v.potion } : null),

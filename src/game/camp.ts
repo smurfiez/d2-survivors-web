@@ -5,6 +5,12 @@
 import { floorDistance } from './actPortal.ts';
 import { SimMath } from './simMath.ts';
 
+/** The camp's Faster Run/Walk (QoL suite #1): a camp walk uses a raised multiplier and a floor so moving about town isn't a slog. */
+export const CAMP_SPEED_MULT = 1.5;
+export const CAMP_MIN_SPEED = 240;
+/** A camp step's pace: `baseSpeed` scaled by CAMP_SPEED_MULT, never under CAMP_MIN_SPEED. Pure: never mutates the hero's speed. */
+export const campMoveSpeed = (baseSpeed: number): number => Math.max(CAMP_MIN_SPEED, baseSpeed * CAMP_SPEED_MULT);
+
 /** What the camp's map says of walking: its size in cells, and its subtiles' blocked bits (town.json `blocked`). */
 export interface CampGrid {
   width: number;

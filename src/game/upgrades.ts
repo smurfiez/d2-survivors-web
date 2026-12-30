@@ -418,6 +418,15 @@ export interface ChoiceView {
    * beside Shadow Warrior and Claws of Thunder, evolves both), a line each under `evolution`.
    */
   alsoEvolves?: EvolutionLine[];
+  /**
+   * On a passive card, the display names of the held unevolved base skills this catalyst evolves (heldBases, HOR-167),
+   * for a card badge. Strictly the held bases, never catalysed()'s unheld fallback. Undefined when none is held.
+   */
+  catalystForHeld?: string[];
+  /** True when `evolution` or one of `alsoEvolves` is ready: the next chest evolves it (HOR-167). */
+  readyToEvolve?: boolean;
+  /** The skill id `evolution` leads into, when the card has one; undefined for none (wishlist matching). */
+  evolutionInto?: string;
   hint: string;
   rarity: Rarity;
   /**
@@ -1096,7 +1105,13 @@ export function openPitChest(build: Build): ChestLine[] | null {
 
 /** A card for `choice`, offered to `build`: its evolution line says what the build would have once it's picked. */
 export function describeChoice(choice: Choice, build: Build, player?: Player, terror = false): ChoiceView {
-  return { key: choiceKey(choice), ...describe(choice, build, player, terror) };
+  const view: ChoiceView = { key: choiceKey(choice), ...describe(choice, build, player, terror) };
+  if (choice.type === 'passive') {
+    const held = heldBases(build, choice.id).filter((id) => !evolutionBanished(build, id));
+    if (held.length) view.catalystForHeld = held.map((id) => SKILLS[id].name);
+  }
+  if ([view.evolution, ...(view.alsoEvolves ?? [])].some((line) => line?.ready)) view.readyToEvolve = true;
+  return view;
 }
 
 /**
@@ -1123,6 +1138,7 @@ function describe(choice: Choice, build: Build, player?: Player, terror = false)
         caveat: def.caveat,
         synergy: synergyLine(choice.id),
         evolution: state && evolutionLine(state),
+        ...(state && { evolutionInto: state.into }),
         // A base back beside its evolution (HOR-1073), a new skill in a slot of its own: its card says so (HOR-2348).
         hint: choice.level === 1 ? learnedAgainLine(build, choice.id) : '',
         rarity: 'magic',
@@ -1140,6 +1156,7 @@ function describe(choice: Choice, build: Build, player?: Player, terror = false)
         caveat: def.caveat,
         synergy: synergyLine(choice.id),
         evolution: state && evolutionLine(state),
+        ...(state && { evolutionInto: state.into }),
         // What carries over: the old skill's levels, as few words as fit one line of a portrait phone's card (HOR-167,
         // HOR-352). The subtitle already names it. No comma: D2's font16 draws one as a full stop.
         hint: choice.banked ? `Level ${choice.level} now and ${total} at level ${REQ_LEVELS[choice.id] + total - 1}` : `Keeps level ${total}`,
@@ -1159,6 +1176,7 @@ function describe(choice: Choice, build: Build, player?: Player, terror = false)
         caveat: def.caveat,
         synergy: synergyLine(choice.id),
         evolution: state && evolutionLine(state),
+        ...(state && { evolutionInto: state.into }),
         // Its base gone for good (`keeps`, HOR-2618): said, as a base coming back is (HOR-2348).
         hint: SKILLS[choice.from].evolution?.keeps ? `${SKILLS[choice.from].name} won't come back as a new skill` : '',
         rarity: 'unique',
@@ -1186,6 +1204,7 @@ function describe(choice: Choice, build: Build, player?: Player, terror = false)
         // What it gives at the level the card takes it to (HOR-1100).
         text: passiveCard(choice.id, choice.level, player) ?? PASSIVES[choice.id].at?.(choice.level, terror) ?? PASSIVES[choice.id].describe,
         evolution: state ? catalystLine(state) : undefined,
+        ...(state && { evolutionInto: state.into }),
         ...(others.length && { alsoEvolves: others.map((id) => catalystLine(evolutionState(build, id, { catalyst: true })!)) }),
         hint: '',
         rarity: 'rare',
@@ -1506,11 +1525,13 @@ export interface EvolutionLine {
   ready: boolean;
   /** Its evolution banished (HOR-4139): the head says so, with nothing after it. */
   banished?: boolean;
+  /** The skill this line evolves into (QoL suite #9): lets a catalyst card match every held base's wishlist star. */
+  into?: SkillId;
 }
 
 /** A banished evolution's line (HOR-4139), wherever it's shown. */
 function banishedLine(state: Pick<EvolutionState, 'from' | 'into'>): EvolutionLine {
-  return { head: `Banished: ${SKILLS[state.from].name} won't evolve into ${SKILLS[state.into].name}`, needs: [], ready: false, banished: true };
+  return { head: `Banished: ${SKILLS[state.from].name} won't evolve into ${SKILLS[state.into].name}`, needs: [], ready: false, banished: true, into: state.into };
 }
 
 /**
@@ -1520,12 +1541,12 @@ function banishedLine(state: Pick<EvolutionState, 'from' | 'into'>): EvolutionLi
 export function evolutionLine(state: EvolutionState): EvolutionLine {
   const into = SKILLS[state.into].name;
   if (state.banished) return banishedLine(state);
-  if (state.ready) return { head: `A chest now evolves it into ${into}`, needs: [], ready: true };
+  if (state.ready) return { head: `A chest now evolves it into ${into}`, needs: [], ready: true, into: state.into };
   const needs: EvolutionNeed[] = [];
   // An evolution has one level, maxed as it comes (Fire Ball → Meteor): only its catalyst and level are left to wait on.
   if (state.maxLevel > 1) needs.push({ text: `max ${state.level}/${state.maxLevel}`, met: state.level >= state.maxLevel });
   needs.push({ text: PASSIVES[state.passive].name, met: state.catalyst }, { text: `from level ${state.requiredLevel}`, met: state.leveled });
-  return { head: `Evolves into ${into}:`, needs, ready: false };
+  return { head: `Evolves into ${into}:`, needs, ready: false, into: state.into };
 }
 
 /**
@@ -1536,11 +1557,11 @@ export function evolutionLine(state: EvolutionState): EvolutionLine {
 export function catalystLine(state: EvolutionState): EvolutionLine {
   const [from, into] = [SKILLS[state.from].name, SKILLS[state.into].name];
   if (state.banished) return banishedLine(state);
-  if (state.ready) return { head: `A chest now evolves ${from} into ${into}`, needs: [], ready: true };
+  if (state.ready) return { head: `A chest now evolves ${from} into ${into}`, needs: [], ready: true, into: state.into };
   const needs: EvolutionNeed[] = [];
   if (state.level < state.maxLevel) needs.push({ text: `max ${state.level}/${state.maxLevel}`, met: false });
   if (!state.leveled) needs.push({ text: `from level ${state.requiredLevel}`, met: false });
-  return { head: `Evolves ${from} into ${into}, also needs:`, needs, ready: false };
+  return { head: `Evolves ${from} into ${into}, also needs:`, needs, ready: false, into: state.into };
 }
 
 /**
@@ -1552,8 +1573,8 @@ export function evolvesFromLine(into: SkillId, base: EvolutionLine | undefined):
   const from = Object.values(SKILLS).find((skill) => skill.evolution?.into === into);
   if (!from || !base) return null;
   if (base.banished) return base;
-  if (base.ready) return { head: `A chest now evolves ${from.name} into ${SKILLS[into].name}`, needs: [], ready: true };
-  return { head: `Evolves from ${from.name}:`, needs: base.needs, ready: false };
+  if (base.ready) return { head: `A chest now evolves ${from.name} into ${SKILLS[into].name}`, needs: [], ready: true, into };
+  return { head: `Evolves from ${from.name}:`, needs: base.needs, ready: false, into };
 }
 
 /** The line as plain text: the head, then the needs comma-separated. */
@@ -2000,7 +2021,15 @@ export function describeRedraft(choice: Choice, levels: number, build: Build, pl
     // What it does and its evolution line as the card leaves it, at `to` (HOR-2066): a card to Charge's max read
     // level 1's damage and "max 1/8".
     const top = describeChoice({ ...choice, level: to }, build, player);
-    return { ...view, text: top.text, evolution: top.evolution, subtitle: step, brief: `+${levels}` };
+    const next: ChoiceView = { ...view, text: top.text, evolution: top.evolution, subtitle: step, brief: `+${levels}` };
+    // The evolution's badge metadata follows the card at `to`, as its evolution line does (HOR-2066).
+    delete next.readyToEvolve;
+    delete next.evolutionInto;
+    if (top.readyToEvolve) next.readyToEvolve = true;
+    if (top.evolutionInto) next.evolutionInto = top.evolutionInto;
+    if (top.catalystForHeld) next.catalystForHeld = top.catalystForHeld;
+    else delete next.catalystForHeld;
+    return next;
   }
   if (choice.type === 'tree') return { ...view, title: `+${levels} to ${choice.name}`, subtitle: `${choice.level + levels - 1} of ${MAX_TREE_PICKS}` };
   return view;

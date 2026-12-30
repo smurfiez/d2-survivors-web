@@ -71,6 +71,7 @@ import {
 } from './items.ts';
 import { GEAR_SETS, saveGearSet, wearGearSet, type SetWorn } from './gearSets.ts';
 import { beforeRedraft, dropKept, keepBuild, restoreBuild } from './buildKept.ts';
+import { applyGridSort, type SortMode } from './gridSort.ts';
 import { setAway, type LootFilter } from './lootFilter.ts';
 import {
   absolve,
@@ -79,6 +80,7 @@ import {
   buybackRoom,
   buyPrice,
   buyRank,
+  buyRanks,
   charmRefusal,
   GOD_TIER_VERSION,
   charmsOf,
@@ -96,6 +98,7 @@ import {
   imbueOn,
   keepGear,
   legitAgain,
+  MAX_BULK_RANKS,
   nextMercLevel,
   pointsOver,
   putBackTo,
@@ -154,12 +157,13 @@ export type ActionBody =
   | { kind: 'keepHeld'; cls: ClassName }
   | { kind: 'swapTwin'; cls: ClassName; item: string }
   | { kind: 'collectAll'; cls: ClassName }
+  | { kind: 'sortGrid'; cls: ClassName; grid: GridName; mode: SortMode }
   | { kind: 'liftToUse'; cls: ClassName; item: string; stash: boolean }
   | { kind: 'putBack' }
   | { kind: 'discardHeld' }
   // ——— Charsi, Gheed and Akara's trade windows ———
   | { kind: 'shopShown'; cls: ClassName; stock: boolean; imbue: boolean; gamble: boolean; akara: boolean }
-  | { kind: 'buyRank'; id: PowerUpId }
+  | { kind: 'buyRank'; id: PowerUpId; count?: number }
   | { kind: 'buyStock'; cls: ClassName; item: string }
   | { kind: 'buyAkara'; cls: ClassName; item: string }
   | { kind: 'buyPotion'; cls: ClassName; potion: AkaraPotion }
@@ -318,6 +322,9 @@ export interface Done {
   aside?: GridName | null;
   /** How many: Collect's items, points placed, the essences a refund paid (forgeRefund, HOR-7782). */
   count?: number;
+  /** Bulk rank purchase (buyRank with count): the ranks bought and the gold they cost together. */
+  bought?: number;
+  spent?: number;
   /** The Uniques tab's swap: the old copy came up into the hand, or lies where the new one was. */
   swapped?: 'hand' | 'place';
   /** Akara's reset: free or paid. */
@@ -919,6 +926,15 @@ export const STEPS: { [K in ActionKind]: StepFn<K> } = {
     return done({ item: went[0], count: went.length });
   },
 
+  // Sort or compact one of the hero's grids (gridSort.ts): inventory, Charms window or a stash tab. Refused with the
+  // hand full, and when the grid is empty or already packed as it would be.
+  sortGrid(save, { cls, grid, mode }) {
+    if (grid !== 'inventory' && grid !== 'charms' && !(STASH_TABS as readonly string[]).includes(grid)) return no('rule');
+    if (save.cursor) return no('busy');
+    if (listOf(save, cls, grid).length === 0) return no('nothing');
+    return applyGridSort(gridItems(save, cls, grid), gridSize(grid), mode, grid === 'charms') ? done() : no('nothing');
+  },
+
   // Right-click on Larzuk's Essence (HOR-4663): one off its stack into the hand to use.
   liftToUse(save, { cls, item: id, stash }) {
     if (save.cursor) return no('busy');
@@ -981,8 +997,15 @@ export const STEPS: { [K in ActionKind]: StepFn<K> } = {
     return done(rolled ? {} : { same: true });
   },
 
-  // One of Charsi's ranks (meta.ts buyRank).
-  buyRank(save, { id }) {
+  // One of Charsi's ranks (meta.ts buyRank), or up to `count` together with its bulk price (meta.ts buyRanks).
+  buyRank(save, { id, count }) {
+    if (count !== undefined) {
+      if (!Number.isInteger(count) || count < 1 || count > MAX_BULK_RANKS) return no('rule');
+      if (count > 1) {
+        const { bought, spent } = buyRanks(save, id, count);
+        return bought > 0 ? done({ bought, spent }) : no('gold');
+      }
+    }
     return buyRank(save, id) ? done() : no('gold');
   },
 

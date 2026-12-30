@@ -271,7 +271,7 @@ describe('the panel (A, C, D)', () => {
   test('the main page: the rarities, the collection with PER ITEM, NOT FOR MY CLASS, BY KIND, charms, jewels, the Codex; the gear kinds on page 2', async () => {
     const p = await panel({});
     const lines = p.targets.filter((t) => !t.label.includes(': ')).map((t) => t.label);
-    expect(lines).toEqual(['PRESET', 'MAGIC ITEMS', 'RARE ITEMS', 'IN MY COLLECTION', 'ETHEREAL UNIQUES', 'RUNEWORDS', 'ETHEREAL RUNEWORDS', PER_ITEM_NAME, 'NOT FOR MY CLASS', BY_KIND_NAME, 'CHARMS', 'JEWELS', 'CHASED JEWELS', 'HORADRIC CODEX', 'PREVIOUS MENU']);
+    expect(lines).toEqual(['PRESET', 'MAGIC ITEMS', 'RARE ITEMS', 'IN MY COLLECTION', 'ETHEREAL UNIQUES', 'RUNEWORDS', 'ETHEREAL RUNEWORDS', PER_ITEM_NAME, 'NOT FOR MY CLASS', BY_KIND_NAME, 'CHARMS', 'JEWELS', 'CHASED JEWELS', 'HORADRIC CODEX', 'AFFIX & ROLL RULES', 'PROFILES & SHARE', 'PREVIOUS MENU']);
     p.click(BY_KIND_NAME);
     expect(p.targets.filter((t) => !t.label.includes(': ')).map((t) => t.label)).toEqual([...KIND_PAGE.map((rule) => RULE_NAMES[rule]), 'PREVIOUS MENU']);
     // Esc on page 2 goes back to page 1, BY KIND chosen; another Esc leaves.

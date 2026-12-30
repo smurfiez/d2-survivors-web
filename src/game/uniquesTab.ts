@@ -6,7 +6,7 @@
 // on each kind of base it comes on (HOR-6356): Spirit on a one-hand sword, on a two-hand sword and on a shield. Uber
 // Tristram's Standard of Heroes has a place too, among the charms beside the Hellfire Torch and Annihilus (HOR-8678).
 import { itemRanges, rangeKey, unparredPlaces } from './itemStats.ts';
-import { rangesOf, runewordBaseType, runewordBaseTypes, runewordList, setItemList, uniqueList, type Item, type RunewordBaseType, type UniqueInfo } from './items.ts';
+import { rangesOf, runesOf, runewordBaseType, runewordBaseTypes, runewordList, setItemList, uniqueList, type Item, type RunewordBaseType, type UniqueInfo } from './items.ts';
 import type { Save } from './meta.ts';
 import { RARITY_WORDS } from './stashSearch.ts';
 import { heldTempers } from '../leaderboard/forge.ts';
@@ -243,6 +243,45 @@ function rollsHigher(item: Pick<Item, 'name' | 'rarity' | 'stats' | 'defense'>, 
     if (mine?.stat === stat && theirs?.stat === stat && mine.value > theirs.value) return true;
   }
   return item.defense !== undefined && kept.defense !== undefined && item.defense > kept.defense;
+}
+
+/** A runeword's rune slot (items.ts runeSlot), from its base's type: a weapon's, a shield's, or a helm's. */
+function runewordSlot(type: Item['type']): 'weapon' | 'shield' | 'helm' {
+  return type === 'weapon' ? 'weapon' : type === 'shield' ? 'shield' : 'helm';
+}
+
+/**
+ * How near `item`'s variable rolls sit to the top of their ranges, 0..100, or null when it has none: every stat
+ * itemRanges gives a unique, set item or runeword (a runeword's runes' own on its base's slot, as the item box reads
+ * it), its rolled value summed as the box sums it and clamped to its range, averaged across those stats. Reads only
+ * the item and the static tables, so it is deterministic. Fixed lines, procs, charges, per-level lines
+ * (unparredPlaces) and an armour's defense are not ranges and are left out; a range no rolled stat matches is skipped.
+ */
+export function rollPerfection(item: Pick<Item, 'name' | 'rarity' | 'stats' | 'type'>): number | null {
+  const ranges = item.rarity === 'runeword'
+    ? itemRanges(item.name, rangesOf(item), runesOf(item) ?? [], runewordSlot(item.type))
+    : itemRanges(item.name, rangesOf(item));
+  if (ranges.size === 0) return null;
+  let sum = 0;
+  let count = 0;
+  for (const [key, [min, max]] of ranges) {
+    const stats = (item.stats ?? []).filter((s) => rangeKey(s.stat, s.param) === key);
+    if (stats.length === 0) continue;
+    const value = stats.reduce((total, s) => total + s.value, 0);
+    sum += Math.min(1, Math.max(0, (value - min) / (max - min)));
+    count++;
+  }
+  return count === 0 ? null : Math.round((sum / count) * 100);
+}
+
+/**
+ * Whether `item` is an ethereal drop worth keeping over the plain copy its collection place (keepKey) holds: the
+ * tab keeps one of each, so an ethereal twin of a plain kept one is an upgrade (HOR-8199). False when the place is
+ * empty or already holds an ethereal copy.
+ */
+export function isEthUpgrade(save: Pick<Save, 'uniques'>, item: Pick<Item, 'rarity' | 'name' | 'base' | 'ethereal'>): boolean {
+  const kept = keptCopy(save, item);
+  return !!item.ethereal && !!kept && !kept.ethereal;
 }
 
 /** The class an item's class-skills line names (item_addclassskills' param, charstats.txt's order); undefined if none. */

@@ -548,6 +548,57 @@ export function buyRank(save: Save, id: PowerUpId): boolean {
   return true;
 }
 
+/** Most ranks one bulk purchase or price quote covers. */
+export const MAX_BULK_RANKS = 999;
+
+/**
+ * What the next `count` ranks of `id` cost together, regardless of what the save's gold can afford now; stops at
+ * `nextRankCost === null` (maximum without endless ranks, `MAX_EXTRA_RANKS`, or Hardcore's Resurrect). Never changes `save`.
+ */
+export function ranksCost(save: Save, id: PowerUpId, count: number): { count: number; cost: number } {
+  if (!Number.isInteger(count) || count < 1) return { count: 0, cost: 0 };
+  // Gold at infinity prices the ranks alone; only the copies below are touched.
+  const sim: Save = { ...save, gold: Number.POSITIVE_INFINITY, ranks: { ...save.ranks }, extraRanks: { ...save.extraRanks } };
+  let bought = 0;
+  let cost = 0;
+  for (let i = 0; i < Math.min(count, MAX_BULK_RANKS); i++) {
+    const next = nextRankCost(sim, id);
+    if (next === null) break;
+    buyRank(sim, id);
+    cost += next;
+    bought++;
+  }
+  return { count: bought, cost };
+}
+
+/** How many ranks of `id` the save's gold buys right now, up to `MAX_BULK_RANKS`, and what they cost together. Never changes `save`. */
+export function maxAffordableRanks(save: Save, id: PowerUpId): { count: number; cost: number } {
+  const sim: Save = { ...save, ranks: { ...save.ranks }, extraRanks: { ...save.extraRanks } };
+  let count = 0;
+  let cost = 0;
+  for (let i = 0; i < MAX_BULK_RANKS; i++) {
+    const next = nextRankCost(sim, id);
+    if (next === null || !buyRank(sim, id)) break;
+    cost += next;
+    count++;
+  }
+  return { count, cost };
+}
+
+/** Buys up to `count` affordable ranks of `id`; returns how many were bought and their total cost. With 0 bought, `save` is untouched. */
+export function buyRanks(save: Save, id: PowerUpId, count: number): { bought: number; spent: number } {
+  if (!Number.isInteger(count) || count < 1 || count > MAX_BULK_RANKS) return { bought: 0, spent: 0 };
+  let bought = 0;
+  let spent = 0;
+  for (let i = 0; i < count; i++) {
+    const cost = nextRankCost(save, id);
+    if (cost === null || !buyRank(save, id)) break;
+    spent += cost;
+    bought++;
+  }
+  return { bought, spent };
+}
+
 /** `id`'s ranks as a run applies them: the whole ones and what those past the maximum are worth. */
 const effectiveRank = (save: Save, id: PowerUpId) => (notInHardcore(save, id) ? 0 : (save.ranks[id] ?? 0) + extraWorth(extraRanks(save, id)));
 

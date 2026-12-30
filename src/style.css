@@ -19,6 +19,8 @@
   --normal: #ffffff;
   --frame: #5a4a2a;
   --panel: #0d0b08;
+  /* A 7×7 pixel star (QoL suite #9), masked and tinted gold or stone as D2's corner marks are. */
+  --pixel-star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 7' shape-rendering='crispEdges'%3E%3Cpath fill='black' d='M3 0h1v1H3zM2 1h3v1H2zM0 2h7v1H0zM1 3h5v1H1zM2 4h3v1H2zM1 5h2v1H1zM4 5h2v1H4zM1 6h1v1H1zM5 6h1v1H5z'/%3E%3C/svg%3E");
   font-family: var(--title-font);
   color: #d8d0c0;
 }
@@ -110,6 +112,70 @@ body {
   color: #ff4d4d;
 }
 
+/* A Terror tier clock's pace bar (QoL suite #3): 16px under the clock, D2's dark trough in a bronze frame, the +3 and +2
+   clear marks as hairlines with small labels. Shown only while a tier's 10:00 limit runs. */
+#clock-pace {
+  position: absolute;
+  top: calc(50px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  width: 132px;
+  height: 16px;
+  pointer-events: none;
+}
+#clock-pace.hidden {
+  display: none;
+}
+#clock-pace .pace-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 7px;
+  border: 1px solid #6e5a3a;
+  border-radius: 0;
+  background: #0c0a08;
+  box-shadow: inset 0 0 0 1px #241c12;
+}
+#clock-pace .pace-fill {
+  height: 100%;
+  width: 0;
+  background: #9e9585;
+}
+#clock-pace .pace-tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: #9c8353;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.45);
+}
+#clock-pace .pace-tick::after {
+  content: attr(data-label);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 1px);
+  transform: translateX(-50%);
+  font-family: var(--title-font);
+  font-size: 8px;
+  line-height: 1;
+  color: #9e9585;
+  white-space: nowrap;
+  text-shadow: 0 1px 0 #000;
+}
+#clock-pace.pace-3 .pace-fill {
+  background: #c7a44a;
+}
+#clock-pace.pace-2 .pace-fill {
+  background: #6989d0;
+}
+#clock-pace.pace-1 .pace-fill {
+  background: #9e9585;
+}
+#clock-pace.pace-late .pace-fill {
+  background: #b82418;
+}
+
 /* The run at the top right, a row each as D2's automap text (HOR-1025): the area, the act and the difficulty, the
    kills, a Terror tier's affixes in a magic mod's blue (HOR-548), the gold found. */
 #run-info {
@@ -129,6 +195,16 @@ body {
   color: var(--unique);
 }
 
+/* A Hardcore run's red tag (QoL suite #2): shown in runs, hidden in Softcore and in camp where #act already says Hardcore. */
+#hc-tag {
+  color: #e03a2e;
+  letter-spacing: 0.06em;
+}
+#hc-tag:empty,
+#hc-tag.hidden {
+  display: none;
+}
+
 #tier-affixes {
   white-space: pre-line;
   color: var(--magic);
@@ -144,6 +220,46 @@ body {
 #gold {
   font-size: 15px;
   color: var(--unique);
+}
+
+/* The training ground's one-click immunity and reset bar (QoL suite #5): a sharp D2 stone box, shown only there. */
+#training-bar {
+  position: absolute;
+  bottom: calc(env(safe-area-inset-bottom) + 120px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: rgb(10 8 6 / 0.92);
+  border: 1px solid #6e5a3a;
+  border-radius: 0;
+  box-shadow: inset 0 0 0 1px #241c12;
+  pointer-events: auto;
+  z-index: 2;
+}
+#training-bar.hidden {
+  display: none;
+}
+#training-bar .training-button {
+  font-family: var(--title-font);
+  font-size: 12px;
+  line-height: 1;
+  color: var(--unique);
+  background: #0c0a08;
+  border: 1px solid #9c8353;
+  border-radius: 0;
+  padding: 5px 8px;
+  cursor: pointer;
+  text-shadow: 0 1px 0 #000;
+  white-space: nowrap;
+}
+#training-bar .training-button:hover {
+  color: #e8dcc4;
+  border-color: #c7a44a;
+}
+#training-bar .training-button:active {
+  transform: translate(1px, 1px);
 }
 
 #boss {
@@ -343,6 +459,13 @@ body {
   background: radial-gradient(circle at 40% 30%, #6aff5a, #148a0b 60%, #054a00);
 }
 
+/* A Hardcore run's life globe rim (QoL suite #2): a crisp dark crimson ring, no diffuse outer glow; the poisoned fill
+   stays green. */
+body.hardcore-run #life {
+  border-color: #b82418;
+  box-shadow: inset 0 0 12px #000, inset 0 0 0 2px #8f1414;
+}
+
 #life-text {
   position: absolute;
   inset: 0;
@@ -452,9 +575,12 @@ body {
 /* The Rogue Encampment between runs (HOR-1129): its name at the top right, and none of a run's clock, kills or build;
    in Hardcore's camp, "Hardcore" under its name (HOR-3538). */
 .in-camp #clock,
+.in-camp #clock-pace,
 .in-camp #build,
 .in-camp #boss,
+.in-camp #training-bar,
 .in-camp:not(.hardcore-camp) #run-info > #act,
+.in-camp #run-info > #hc-tag,
 .in-camp #run-info > #kills,
 .in-camp #run-info > #tier-wave,
 .in-camp #run-info > #revives,
@@ -747,6 +873,84 @@ body.pad-mode #character .hint:not(.refused) {
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+/* Level-up card corner tags (QoL suite #8/#9): sharp D2 stone tags, never inside .lines. */
+.choice,
+.d2-choice {
+  position: relative;
+}
+
+.card-badges {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  pointer-events: none;
+}
+
+/* Reserve the corner's width on D2's row cards so the badge stack never covers .lines; the plain card's badges sit
+   in their own row below its lines instead. */
+.d2-choice.has-badges {
+  padding-right: 62px;
+}
+
+.choice > .card-badges {
+  position: static;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  align-self: flex-end;
+  gap: 4px;
+  pointer-events: auto;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 3px;
+  border: 1px solid #9c8353;
+  border-radius: 0;
+  background: #14100c;
+  color: #c7b377;
+  font-family: var(--title-font);
+  font-size: 9px;
+  line-height: 1;
+  letter-spacing: 0;
+  text-shadow: 1px 1px 0 #000;
+  pointer-events: auto;
+}
+
+.badge-evolves {
+  color: #c7b377;
+}
+
+.badge-catalyst {
+  color: #6969ff;
+}
+
+.badge-wish {
+  width: 12px;
+  height: 12px;
+  padding: 0;
+  border-color: #c7b377;
+  box-shadow: inset 0 0 0 1px #9c8353;
+  color: #c7b377;
+}
+
+.badge-wish::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  background: currentColor;
+  -webkit-mask: var(--pixel-star) center / contain no-repeat;
+  mask: var(--pixel-star) center / contain no-repeat;
+  image-rendering: pixelated;
 }
 
 .overlay .choice,
@@ -1436,6 +1640,21 @@ html #tooltip .uq-choices .tap-compare {
   filter: grayscale(0.6);
 }
 
+/* His revive countdown over his face (QoL suite #4): D2's white item-stack digits, centred. */
+.d2ui #merc .merc-countdown {
+  position: absolute;
+  top: 14px;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 1;
+}
+.d2ui #merc .merc-countdown.hidden {
+  display: none;
+}
+
 .d2ui.has-merc #build {
   left: 58px;
 }
@@ -1543,6 +1762,63 @@ html.portrait .d2ui #build .strip .slot-row.wide {
   top: 6px;
 }
 
+/* The Terror clock's pace bar under the clock (QoL suite #3), its +3 and +2 labels drawn in D2's font6. */
+.d2ui #clock-pace {
+  top: 38px;
+}
+.d2ui #clock-pace .pace-tick::after {
+  content: none;
+}
+.d2ui #clock-pace .pace-tick canvas,
+.d2ui #clock-pace .pace-tick .d2-text-fallback {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 1px);
+  transform: translateX(-50%);
+  pointer-events: none;
+  font-family: var(--title-font);
+  font-size: 8px;
+  line-height: 1;
+  color: #fff;
+}
+
+/* The training ground's one-click bar (QoL suite #5): sharp bronze-framed stone box, D2 stone buttons inside. */
+.d2ui #training-bar {
+  position: absolute;
+  left: 260px;
+  bottom: 56px;
+  width: 280px;
+  height: 34px;
+  padding: 0;
+  display: block;
+  background: rgb(10 8 6 / 0.92);
+  border: 1px solid #6e5a3a;
+  border-radius: 0;
+  box-shadow: inset 0 0 0 1px #241c12;
+  pointer-events: auto;
+  z-index: 2;
+}
+.d2ui #training-bar.hidden {
+  display: none;
+}
+.d2ui #training-bar .d2-text-button {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: var(--d2-button) center / 100% 100%;
+  cursor: pointer;
+}
+.d2ui #training-bar .d2-text-button:active,
+.d2ui #training-bar .d2-text-button.pressed {
+  background-image: var(--d2-button-down);
+}
+.d2ui #training-bar .d2-text-button.pressed canvas {
+  transform: translate(-2px, 2px);
+}
+
 .d2ui #run-info {
   top: 8px;
   right: 8px;
@@ -1580,6 +1856,10 @@ html.portrait .d2ui #build .strip .slot-row.wide {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
+}
+.d2ui #run-info > #hc-tag:empty,
+.d2ui #run-info > #hc-tag.hidden {
+  display: none;
 }
 
 /* Below a Terror tier's longest rows (three affixes), the notices start lower. */
@@ -1660,6 +1940,9 @@ html.portrait .d2ui #build .strip .slot-row.wide {
 html:not(.portrait) .d2ui :is(#build, #merc, #pets, #clock, #run-info, #boss) {
   translate: 0 calc(-1 * var(--ui-tall, 0px));
 }
+html:not(.portrait) .d2ui #clock-pace {
+  translate: 0 calc(-1 * var(--ui-tall, 0px));
+}
 html:not(.portrait) .d2ui #notices {
   translate: 0 calc(-0.5 * var(--ui-tall, 0px));
 }
@@ -1719,6 +2002,19 @@ html:not(.portrait) .d2ui:has(#quest-log:not(.hidden)) #notices {
 
 html.no-life-poison #d2-life .fill.poisoned {
   filter: hue-rotate(110deg) saturate(0.8);
+}
+
+/* Hardcore's life globe rim in D2's interface (QoL suite #2): a crisp dark crimson ring over D2's globe art, with no
+   soft outer glow; the poisoned green fill stays green under it. */
+body.hardcore-run.d2ui #d2-life::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border: 2px solid #b82418;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #8f1414;
+  pointer-events: none;
 }
 
 #d2-mana {
@@ -2686,6 +2982,38 @@ html:not(.portrait) body:has(#skill-tree:not(.hidden)) #skill-popup .slot-row.ge
   clip-path: polygon(0 0, 100% 0, 100% 100%);
 }
 
+/* The skill tree's wishlist star (QoL suite #9): a crisp pixel star in the slot's corner, gold when starred. */
+.tree-slot .wish-star {
+  position: absolute;
+  left: -3px;
+  top: -3px;
+  z-index: 2;
+  width: 16px;
+  height: 16px;
+  color: #7a7264;
+  cursor: pointer;
+  filter: drop-shadow(1px 1px 0 #000);
+}
+
+.tree-slot .wish-star:hover {
+  filter: drop-shadow(1px 1px 0 #000) brightness(1.35);
+}
+
+.tree-slot .wish-star.on {
+  color: #c7b377;
+}
+
+.tree-slot .wish-star::before,
+.d2ui #waypoint .wp-pin::before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  background: currentColor;
+  -webkit-mask: var(--pixel-star) center / contain no-repeat;
+  mask: var(--pixel-star) center / contain no-repeat;
+  image-rendering: pixelated;
+}
+
 /* A leaderboard run's tree (HOR-3048): the option she ran with, its name under the icon in the small gold font. */
 .tree-slot .mod-tag {
   position: absolute;
@@ -3099,6 +3427,43 @@ html:not(.portrait) .d2ui #character.inspecting[data-tab='tree'] .charms-button.
 .d2ui .merc-pick,
 .d2ui .merc-pool-icon {
   position: absolute;
+}
+
+/* His active auras on the hireling panel (QoL suite #4): an icon and compact line each, in the strip under his rows. */
+.d2ui #merc-panel .merc-auras {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.d2ui #merc-panel .merc-aura {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  pointer-events: auto;
+  cursor: default;
+}
+.d2ui #merc-panel .merc-aura-icon {
+  width: 16px;
+  height: 16px;
+  overflow: hidden;
+  flex: none;
+}
+.d2ui #merc-panel .merc-aura-icon > .skill-icon {
+  zoom: 0.3333;
+  display: block;
+}
+.d2ui #merc-panel .merc-aura-more {
+  display: flex;
+  align-items: center;
+  padding: 0 3px;
+  border: 1px solid #6e5a3a;
+  border-radius: 0;
+  background: #14100c;
+  pointer-events: auto;
+  cursor: default;
 }
 
 .d2ui .merc-pick.choosable,
@@ -4447,6 +4812,91 @@ html:not(.portrait) .d2ui #character.stashing:not([data-tab='stash']):not([data-
   top: 21px;
 }
 
+/* The waypoint's D2 stone buttons (QoL suite #5/#6): Training, Go and the pinned tier chips. */
+.d2ui #waypoint .d2-text-button,
+.d2ui .tree .d2-text-button {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: none;
+  background: var(--d2-button) center / 100% 100%;
+  cursor: inherit;
+}
+
+.d2ui #waypoint .d2-text-button:active,
+.d2ui #waypoint .d2-text-button.pressed,
+.d2ui .tree .d2-text-button:active,
+.d2ui .tree .d2-text-button.pressed {
+  background-image: var(--d2-button-down);
+}
+
+.d2ui #waypoint .d2-text-button.pressed canvas,
+.d2ui .tree .d2-text-button.pressed canvas {
+  transform: translate(-2px, 2px);
+}
+
+.d2ui .tree .tree-clear {
+  z-index: 3;
+}
+
+.d2ui #waypoint .wp-pins {
+  position: absolute;
+  border: 1px solid #6e5a3a;
+  border-radius: 0;
+  background: rgba(10, 8, 6, 0.92);
+  box-shadow: inset 0 0 0 1px rgb(156 131 83 / 0.25);
+  pointer-events: none;
+}
+
+.d2ui #waypoint .wp-tier-input {
+  position: absolute;
+  margin: 0;
+  padding: 0 4px;
+  border: 1px solid #6e5a3a;
+  border-radius: 0;
+  background: #0c0a08;
+  color: #e8dcc4;
+  font-family: var(--title-font);
+  font-size: 14px;
+  line-height: 26px;
+  text-align: center;
+  outline: none;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.d2ui #waypoint .wp-tier-input::-webkit-outer-spin-button,
+.d2ui #waypoint .wp-tier-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.d2ui #waypoint .wp-tier-input.invalid {
+  border-color: #b82418;
+  box-shadow: inset 0 0 0 1px rgb(184 36 24 / 0.5);
+}
+
+.d2ui #waypoint .wp-pin {
+  position: absolute;
+  right: 5px;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  margin-top: -8px;
+  color: #6e5a3a;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.d2ui #waypoint .wp-pin.on {
+  color: #c7b377;
+}
+
+.d2ui #waypoint .wp-pin:hover {
+  filter: brightness(1.35);
+}
+
 /* The replay panel's tabs (HOR-1333, waypointPanel.ts tabButton): Act I's numeral patched over with the tab's own stone,
    the group's name ("41-49") over it. */
 .d2ui #waypoint .wp-tab-patch {
@@ -5160,6 +5610,27 @@ html.portrait .d2ui #clock.limited {
   zoom: 0.7;
 }
 
+/* The pace bar sits under the clock, clear of the run's rows and the elite's bar (QoL suite #3). */
+html.portrait #clock-pace {
+  top: calc(env(safe-area-inset-top) + 48px);
+}
+html.portrait .d2ui #clock-pace {
+  top: calc(env(safe-area-inset-top) + 78px);
+}
+
+/* The training bar above the control panel, clear of the clock, the boss bar and the build strip (QoL suite #5). */
+html.portrait #training-bar {
+  bottom: calc(env(safe-area-inset-bottom) + 120px);
+  max-width: calc(100vw - 16px);
+}
+html.portrait .d2ui #training-bar {
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + var(--pt-over-belt, 104px) + 78px);
+  width: 280px;
+  height: 34px;
+  transform: translateX(-50%);
+}
+
 /* The run's rows at the top right under the Character button (HOR-1025), the gold at the top left under Pause. The
    elite's bar and the notices start below the rows (d2hud.ts sets --info-bottom, a Terror tier's affixes being more). */
 html.portrait .d2ui #run-info {
@@ -5373,6 +5844,10 @@ html.portrait .d2ui #level-up-slots .slot-row {
 
 html.portrait .d2ui #level-up .d2-choice {
   padding: 6px 8px;
+}
+
+html.portrait .d2ui #level-up .d2-choice.has-badges {
+  padding-right: 62px;
 }
 
 html.portrait .d2ui #level-up .actions {
@@ -5620,6 +6095,29 @@ html.portrait .d2ui #character .d2-text-button::after {
   inset: -6px;
 }
 
+/* Tightly clustered buttons on the store, stash, inventory and Auto-Temper panel keep their hitboxes inside their
+   own stones so adjacent targets never overlap on a phone. */
+html.portrait .d2ui #character .refill-belt::after,
+html.portrait .d2ui #character .auto-refill::after,
+html.portrait .d2ui #character .forge-button::after,
+html.portrait .d2ui #character .forge-auto-toggle::after,
+html.portrait .d2ui #character .forge-repeat-last::after,
+html.portrait .d2ui #character .gear-set::after,
+html.portrait .d2ui #character .lb-merc-tab::after,
+html.portrait .d2ui #character .lb-tree-tab::after,
+html.portrait .d2ui #character .auto-budget-btn::after,
+html.portrait .d2ui #character .auto-toggle::after,
+html.portrait .d2ui #character .auto-start::after,
+html.portrait .d2ui #character .auto-repeat::after,
+html.portrait .d2ui #character .auto-close::after,
+html.portrait .d2ui #character .stash-collect::after,
+html.portrait .d2ui #character .stash-sort::after,
+html.portrait .d2ui #character .stash-close::after,
+html.portrait .d2ui #character .inventory-close::after,
+html.portrait .d2ui #character .inventory-sort::after {
+  inset: 0;
+}
+
 /* The stash's tabs, 19 px tall upright (HOR-2445): they reach 20 px up over its title bar, never down onto the grid,
    nor sideways, where the six numbered shared tabs (HOR-7065) stand 1 px apart. */
 html.portrait .d2ui #character .stash-tab::after {
@@ -5821,6 +6319,28 @@ html.sideways-phone .d2ui #character .d2-text-button::after {
   inset-inline: 0;
 }
 
+/* Tightly clustered buttons keep their hitboxes inside their own stones on a sideways phone too. */
+html.sideways-phone .d2ui #character .refill-belt::after,
+html.sideways-phone .d2ui #character .auto-refill::after,
+html.sideways-phone .d2ui #character .forge-button::after,
+html.sideways-phone .d2ui #character .forge-auto-toggle::after,
+html.sideways-phone .d2ui #character .forge-repeat-last::after,
+html.sideways-phone .d2ui #character .gear-set::after,
+html.sideways-phone .d2ui #character .lb-merc-tab::after,
+html.sideways-phone .d2ui #character .lb-tree-tab::after,
+html.sideways-phone .d2ui #character .auto-budget-btn::after,
+html.sideways-phone .d2ui #character .auto-toggle::after,
+html.sideways-phone .d2ui #character .auto-start::after,
+html.sideways-phone .d2ui #character .auto-repeat::after,
+html.sideways-phone .d2ui #character .auto-close::after,
+html.sideways-phone .d2ui #character .stash-collect::after,
+html.sideways-phone .d2ui #character .stash-sort::after,
+html.sideways-phone .d2ui #character .stash-close::after,
+html.sideways-phone .d2ui #character .inventory-close::after,
+html.sideways-phone .d2ui #character .inventory-sort::after {
+  inset: 0;
+}
+
 /* The waypoint's and Quest Log's tabs along the panel's top reach up over the stone above it. */
 html.sideways-phone .d2ui #waypoint .wp-tab::after,
 html.sideways-phone .d2ui #quest-log .ql-tab::after {
@@ -5940,4 +6460,158 @@ html.sideways-phone .d2ui #run-info {
   max-width: 280px;
   margin-bottom: 4px;
   text-align: right;
+}
+
+/* QoL suite #11: Sort / Compact / Arrange buttons. D2 stone buttons on the D2 interface; sharp bronze-framed
+   stones on the plain screen. */
+.d2ui #character .sort-button {
+  pointer-events: auto;
+}
+.d2ui #character .plain-sort {
+  display: none;
+}
+.d2ui #character .inventory-sort {
+  z-index: 1;
+  filter: saturate(0.5) brightness(0.85);
+}
+#character.inspecting .inventory-sort {
+  display: none;
+}
+.d2ui #character .stash-sort {
+  z-index: 1;
+  filter: saturate(0.5) brightness(0.8);
+}
+.d2ui #charm-panel .charm-sort {
+  z-index: 2;
+  filter: saturate(0.5) brightness(0.9);
+}
+.d2ui #character .sort-button.greyed {
+  filter: grayscale(1) brightness(0.45);
+}
+body:not(.d2ui) #character .plain-sort,
+body:not(.d2ui) #character .stash-sort {
+  padding: 2px 8px;
+  border: 1px solid #6e5a3a;
+  border-radius: 0;
+  background: #0c0a08;
+  color: #c7b377;
+  font-family: var(--title-font);
+  text-transform: uppercase;
+  cursor: pointer;
+}
+body:not(.d2ui) #character .plain-sort.greyed,
+body:not(.d2ui) #character .stash-sort.greyed {
+  opacity: 0.45;
+}
+body:not(.d2ui) #character .plain-charm-sort {
+  display: block;
+  margin: 0 auto 4px;
+}
+
+/* QoL suite #12: Auto-Temper's panel on Charsi's Forge. Sharp 0px corners, #0c0a08 dark stone, aged bronze bevel
+   matching QUEST_BOX; every label is D2 bitmap text and every button a hud.textButton stone. */
+.d2ui .auto-temper-panel {
+  position: absolute;
+  z-index: 4;
+  box-sizing: border-box;
+  background: #0c0a08;
+  border: 2px solid #6e5a3a;
+  border-radius: 0;
+  box-shadow: inset 0 0 0 1px #9c8353;
+  color: #e8dcc4;
+  pointer-events: auto;
+}
+.d2ui .auto-temper-panel .auto-title,
+.d2ui .auto-temper-panel .auto-essences,
+.d2ui .auto-temper-panel .auto-close,
+.d2ui .auto-temper-panel .auto-targets,
+.d2ui .auto-temper-panel .auto-budget-label,
+.d2ui .auto-temper-panel .auto-estimate,
+.d2ui .auto-temper-panel .auto-progress {
+  position: absolute;
+}
+.d2ui .auto-temper-panel .auto-essences {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  overflow: hidden;
+}
+.d2ui .auto-temper-panel .auto-close {
+  z-index: 2;
+}
+.d2ui .auto-temper-panel .auto-targets {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.d2ui .auto-temper-panel .auto-targets::-webkit-scrollbar {
+  display: none;
+}
+.d2ui .auto-temper-panel .auto-targets-label {
+  flex: none;
+  line-height: 1;
+  padding-bottom: 1px;
+}
+.d2ui .auto-temper-panel .auto-target-row {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 2px;
+  line-height: 1;
+  cursor: pointer;
+}
+.d2ui .auto-temper-panel .auto-target-row:hover,
+.d2ui .auto-temper-panel .auto-target-row:focus-visible {
+  background: rgba(110, 90, 58, 0.25);
+  outline: 1px solid #9c8353;
+  outline-offset: -1px;
+}
+.d2ui .auto-temper-panel .auto-target-row .d2-text {
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+.d2ui .auto-temper-panel .auto-check {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  box-sizing: border-box;
+  border: 1px solid #6e5a3a;
+  background: #050403;
+}
+.d2ui .auto-temper-panel .auto-check.on {
+  background: #c7b377;
+  box-shadow: inset 0 0 0 1px #0c0a08;
+}
+.d2ui .auto-temper-panel .auto-estimate,
+.d2ui .auto-temper-panel .auto-progress {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.d2ui .auto-temper-panel .d2-text-button.on {
+  box-shadow: inset 0 0 0 1px #c7b377;
+  filter: brightness(1.2);
+}
+.d2ui #character .forge-auto-toggle.on {
+  filter: brightness(1.2);
+  box-shadow: inset 0 0 0 1px #c7b377;
+}
+
+/* Loot Filter share-code overlay (QoL suite #13): D2's bronze focus ring and 16px input on touch screens, matching
+   saveTransfer.css so iOS Safari never zooms the page when the field takes focus. */
+#loot-filter-import textarea:focus {
+  outline: none;
+  border-color: #c7a44a;
+}
+@media (pointer: coarse) {
+  #loot-filter-import textarea {
+    font-size: 16px !important;
+  }
+  .d2ui #waypoint .wp-tier-input {
+    font-size: 16px;
+  }
 }

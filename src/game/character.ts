@@ -29,6 +29,7 @@ import { inputMode } from './padPrompts.ts';
 import { stepTab, wheelStep, WHEEL_START } from './stashWheel.ts';
 import { clickedTwinChoice, heldTwinChoice, KEEP_ALL_CLICK, KEEP_ALL_OFF, KEEP_ALL_ON, SELL_ALL_CLICK, SELL_ALL_ON, TWIN_CHOICE_TAP, TWIN_CHOICE_WORDS, TWIN_LABELS, twinChoice, twinLine, type LootFilter, type TwinChoice } from './lootFilter.ts';
 import { BASE_TYPE_LABELS, basesLine, COLLECT_BUTTON, collectLine, collectionTone, collectTapAgain, keepKey, KEPT_COPY, keptOn, matches, NOT_IN_COLLECTION, rollsBetter, runewordBases, slotKey, UNIQUES_SEARCH_HINT, UNIQUE_CATEGORIES, UNIQUE_SLOTS, uniqueSlot, type UniqueCategory, type UniqueSlot } from './uniquesTab.ts';
+import type { SortMode } from './gridSort.ts';
 
 export interface CharacterView {
   /** The class playing (or picked last, between runs): "Amazon". */
@@ -165,6 +166,8 @@ export interface CharacterActions {
   keepHeld?: () => void;
   /** The stash's Collect button (HOR-3896): every unique, set item and runeword the Uniques tab lacks into it. */
   collectAll?: () => void;
+  /** The Sort/Compact/Arrange buttons (QoL suite #11): sort or compact the inventory, Charms window or a stash tab. */
+  sortGrid?: (grid: GridName, mode: SortMode) => void;
   /** A kept card's Swap (HOR-3896): `twin`, rolling better, into the Uniques tab, the kept one into the cell it left. */
   swapTwin?: (twin: Item) => void;
   /**
@@ -514,6 +517,7 @@ export function renderCharacter(
   // A click picks an item up; Shift-click sells, and Ctrl-click (D2's way to move an item across) puts it in the stash
   // with the stash open. A right-click (a finger's hold) puts it on.
   const { toStash, fromStash } = actions;
+  sortGridNow = actions.sortGrid ?? null;
   const grids: GridOnScreen[] = [
     gridView(nodes.inventory, 'inventory', INVENTORY, view.inventory, view, tooltip, (placed) => ({
       click: (e) => {
@@ -597,10 +601,53 @@ export function renderCharacter(
   const goes = stash && actions.moveHeld ? stash.heldGoes : undefined;
   nodes.moveButton?.classList.toggle('can-move', !!goes);
   if (nodes.moveButton && goes) nodes.moveButton.textContent = MOVE_LABELS[goes];
+  // QoL suite #11: the plain screen's Sort and Arrange buttons where D2's stone buttons aren't drawn.
+  if (!document.body.classList.contains('d2ui')) plainSortButtons(nodes, view);
+  syncSortButtons(view);
   // His panel open (view.wearer), the boxes read against him, and so does compare.
   const worn = view.wearer ? (nodes.dolls?.[0]?.equipped ?? {}) : view.equipped;
   screen = { view, actions, grids, slots, uniques, tooltip, worn, collection: stash && fromStash ? stash.uniques : null };
   holdItem(view);
+}
+
+/** The plain screen's Sort and Arrange buttons, made once per panel: beside the inventory's hint and the Charms grid. */
+function plainSortButtons(nodes: { inventory: HTMLElement; charms?: HTMLElement }, view: CharacterView) {
+  const panel = nodes.inventory.parentElement;
+  if (panel && !panel.querySelector<HTMLElement>('.plain-inventory-sort')) {
+    const button = document.createElement('button');
+    button.className = 'plain-sort plain-inventory-sort';
+    button.dataset.sortGrid = 'inventory';
+    button.textContent = tr('Sort');
+    button.onclick = (e) => {
+      e.stopPropagation();
+      runSortGrid('inventory', (e as MouseEvent).shiftKey ? 'compact' : 'sort');
+    };
+    panel.append(button);
+  }
+  if (view.charms && nodes.charms) {
+    const panel = nodes.charms.parentElement;
+    if (panel && !panel.querySelector<HTMLElement>('.plain-charm-sort')) {
+      const button = document.createElement('button');
+      button.className = 'plain-sort plain-charm-sort';
+      button.dataset.sortGrid = 'charms';
+      button.textContent = tr('Arrange');
+      button.onclick = (e) => {
+        e.stopPropagation();
+        runSortGrid('charms', (e as MouseEvent).shiftKey ? 'compact' : 'sort');
+      };
+      panel.append(button);
+    }
+  }
+}
+
+/** Greys the Sort buttons while an item is in hand or the grid has nothing to pack. */
+function syncSortButtons(view: CharacterView) {
+  for (const button of document.querySelectorAll<HTMLElement>('[data-sort-grid]')) {
+    const grid = button.dataset.sortGrid as GridName;
+    const empty =
+      grid === 'inventory' ? view.inventory.length === 0 : grid === 'charms' ? (view.charms?.length ?? 0) === 0 : (view.stash?.tabs[grid as StashTab]?.length ?? 0) === 0;
+    button.classList.toggle('greyed', !!view.held || empty);
+  }
 }
 
 /**
@@ -673,7 +720,21 @@ function plainStashTabs(node: HTMLElement, stash: StashView, open: (tab: StashPa
       collect!();
     };
   }
-  node.replaceChildren(...tabs, ...(stash.open === 'uniques' ? [div('stash-page', uniquesCount(stash.uniques.size))] : []), ...collecting, ...plainGearSets(stash, sets));
+  // QoL suite #11: Sort beside Collect, hidden on the Uniques tab.
+  const sorting: HTMLElement[] = [];
+  if (stash.open !== 'uniques') {
+    const button = document.createElement('button');
+    button.className = 'stash-sort sort-button';
+    button.dataset.sortGrid = stash.open;
+    button.textContent = tr('Sort');
+    button.title = `${tr('Click: Sort')}\n${tr('Shift-click: Compact')}`;
+    button.onclick = (e) => {
+      e.stopPropagation();
+      runSortGrid(stash.open as GridName, (e as MouseEvent).shiftKey ? 'compact' : 'sort');
+    };
+    sorting.push(button);
+  }
+  node.replaceChildren(...tabs, ...(stash.open === 'uniques' ? [div('stash-page', uniquesCount(stash.uniques.size))] : []), ...collecting, ...sorting, ...plainGearSets(stash, sets));
 }
 
 /**
@@ -741,6 +802,19 @@ export function shownUnder(show: UniquesShow, slot: UniqueSlot, kept: boolean, f
  * its search, which uniques it shows, how far its list is scrolled, and the unique just put in, to show it.
  */
 const uniquesUi = { category: UNIQUE_CATEGORIES[0].id, query: '', show: 'all' as UniquesShow, scroll: 0, focus: null as string | null };
+
+/** The current screen's sort action (renderCharacter sets it each draw): d2hud's Sort and Arrange stone buttons call it. */
+let sortGridNow: ((grid: GridName, mode: SortMode) => void) | null = null;
+
+/** Sort or compact `grid` (inventory, charms or a stash tab) for the screen as last drawn. */
+export function runSortGrid(grid: GridName, mode: SortMode) {
+  sortGridNow?.(grid, mode);
+}
+
+/** The hover lines of a Sort/Compact/Arrange stone button. */
+export function sortButtonLines(title: string): { text: string; color: 'white' | 'grey' }[] {
+  return [{ text: title, color: 'white' }, { text: 'Click: Sort', color: 'grey' }, { text: 'Shift-click: Compact', color: 'grey' }];
+}
 
 /**
  * The stash's Uniques tab on the screen (HOR-846): its list, each unique's card shown by name, each category's stone by

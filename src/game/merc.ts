@@ -45,10 +45,12 @@ import { REQ_LEVELS } from './classes/reqLevels.ts';
 import { FROST_GRUMP_NAMES, HIRE_LEVEL, MERC_TYPE_NAMES, TEMPLATE, type MercSlot, type MercType } from './hire.ts';
 import { applyGear, etherealBlow, gearTotals, leftHandTotals, type Item, type StatTotals } from './items.ts';
 import { mercActiveGear } from './mercGear.ts';
+import { tr } from './lang/index.ts';
 import { PET_WARP } from './minions.ts';
 import { kindOf, MAX_MERC_LEVEL, NO_WARES, wareDefense, type MercKind, type MercStats, type MercWares } from './mercKinds.ts';
 import './mercs/index.ts';
-import type { Element, Enemy, MercBody, Player, World } from './types.ts';
+import { PASSIVES } from './upgrades.ts';
+import type { Element, Enemy, MercBody, PassiveId, Player, World } from './types.ts';
 import { mercOpacity } from './unitFade.ts';
 
 export { MAX_MERC_LEVEL, NO_WARES, type MercStats, type MercWares };
@@ -600,20 +602,31 @@ export interface MercStatus {
    * he stands, or in the camp, where one fallen waits for the next run.
    */
   back?: number | null;
+  /** While fallen in a run: whole seconds left before he gets up on his own (QoL suite HUD revive countdown). */
+  reviveLeft?: number;
+  /** His life now and his most, as the portrait's hover prints them: `"576 / 576"`. */
+  hpText?: string;
+  /** His auras as compact portrait-hover lines: `"Lv 17 Meditation (Gear)"`, `"Lv 12 Holy Freeze"`. */
+  auraLines?: string[];
 }
 
 export function mercStatus(world: World): MercStatus | null {
   const merc = mercOf(world);
   if (!merc) return null;
   const waiting = world.player.level < merc.joins;
+  const pool = bodyLife(merc.player, merc.dead);
+  const auraLines = collectAuras(merc.kind, merc.player, merc.picks, merc.stats).map(auraLine);
   return {
     type: merc.type,
     name: mercName(merc.type, merc.name),
     level: merc.player.level,
-    ...bodyLife(merc.player, merc.dead),
+    ...pool,
     joinsAt: waiting ? merc.joins : null,
     dead: merc.dead,
     back: merc.dead ? Math.min(1, merc.fallen / MERC_BACK) : null,
+    ...(merc.dead ? { reviveLeft: Math.max(1, Math.ceil(MERC_BACK - merc.fallen)) } : {}),
+    hpText: `${Math.ceil(pool.life)} / ${Math.ceil(pool.maxLife)}`,
+    auraLines,
   };
 }
 
@@ -704,6 +717,74 @@ export function standingAuras(type: MercType, level: number, picks: readonly str
   const d2 = gearAuraD2Levels(player);
   const gear = Object.entries(levels).flatMap(([id, l]) => (l ? [{ centre: player, id, level: l, d2Level: d2[id] }] : []));
   return [...(hired ? [{ centre: player, ...hired }] : []), ...gear];
+}
+
+/** One aura the mercenary bears (HOR-8232): his hire's pick (`hired`) or one an item grants (`gear`). */
+export interface MercAuraInfo {
+  id: PassiveId;
+  name: string;
+  /** Level on this game's scale. */
+  level: number;
+  /** The item's D2 level, where it has one (Infinity's 12 Conviction, Insight's 17 Meditation). */
+  d2Level?: number;
+  source: 'hired' | 'gear';
+}
+
+/** An aura's display name, from D2's passive tables (`Meditation`, `Holy Freeze`). */
+const auraName = (id: string) => (Object.hasOwn(PASSIVES, id) ? PASSIVES[id as PassiveId].name : id);
+
+/**
+ * The auras a `kind` mercenary bears standing with `picks`, `worn` and `wares`, from his body already built: his hire's
+ * aura and every gear aura (gearAuraLevels / gearAuraD2Levels). An aura both grant counts once, at its higher level.
+ */
+function collectAuras(kind: MercKind, player: Player, picks: readonly string[], stats: MercStats): MercAuraInfo[] {
+  const out: MercAuraInfo[] = [];
+  const hired = kind.aura?.({ picks, stats, player }) ?? null;
+  if (hired?.level) {
+    const curve = stats.skills.find((s) => s.id === (kind.skills[hired.id]?.curveOf ?? hired.id));
+    const d2Level = curve ? curve.d2Level + Math.max(0, player.allSkills ?? 0) : undefined;
+    out.push({
+      id: hired.id as PassiveId,
+      name: auraName(hired.id),
+      level: hired.level,
+      ...(d2Level !== undefined && { d2Level }),
+      source: 'hired',
+    });
+  }
+  const levels = gearAuraLevels(player);
+  const d2 = gearAuraD2Levels(player);
+  for (const [id, level] of Object.entries(levels)) {
+    if (!level) continue;
+    const gear: MercAuraInfo = {
+      id: id as PassiveId,
+      name: auraName(id),
+      level,
+      ...(d2[id] !== undefined && { d2Level: d2[id] }),
+      source: 'gear',
+    };
+    const at = out.findIndex((aura) => aura.id === id);
+    if (at < 0) out.push(gear);
+    else if (level > out[at].level) out[at] = gear;
+  }
+  return out;
+}
+
+/** A compact line for the portrait's hover: `"Lv 17 Meditation (Gear)"`, `"Lv 12 Holy Freeze"`. */
+function auraLine(aura: MercAuraInfo): string {
+  const parts = [tr('Lv'), String(aura.d2Level ?? aura.level), tr(aura.name)];
+  if (aura.source === 'gear') parts.push(tr('(Gear)'));
+  return parts.join(' ');
+}
+
+/**
+ * The auras a hireling of `type` bears at `level` with `picks`, `worn` and `wares`: his hire's aura (desertAura /
+ * `kind.aura`) and each his gear grants (gearAuraLevels + gearAuraD2Levels), for his panel and portrait (HOR-8232).
+ */
+export function mercActiveAuras(type: MercType, level: number, picks: readonly string[] = TEMPLATE[type], worn: Worn = {}, wares: MercWares = NO_WARES): MercAuraInfo[] {
+  const kind = kindOf(type);
+  if (!kind) return [];
+  const player = mercPlayer(type, level, picks, worn, MERC_LIFE.normal, wares);
+  return collectAuras(kind, player, picks, mercStats(type, player.level));
 }
 
 /** The art the auras on `worn` draw on him and strike with, met or not, for a hero of another class to load (classes/art.ts borrow). */

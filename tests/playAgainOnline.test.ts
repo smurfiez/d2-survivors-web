@@ -99,7 +99,7 @@ test.each([
   expect(runStart).toHaveBeenCalledTimes(1);
   // The death screen went with the start; she's taken to the camp, the popup waiting for her there.
   expect(game.frontend.hide).toHaveBeenCalled();
-  expect(enterCamp).toHaveBeenCalledWith(game.kit);
+  expect(enterCamp).toHaveBeenCalledWith(game.kit, null, true);
   expect(shown).not.toHaveBeenCalled();
   // In the camp (enterCamp's onlineCampArrived): the popup comes up, saying why.
   Object.assign(game, { state: 'camp', camp: {}, frontend: { ...game.frontend, open: false } });

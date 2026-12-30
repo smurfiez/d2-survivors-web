@@ -27,7 +27,7 @@ describe("an evolution's hover marks what its base already has (HOR-579)", () =>
   test('without it, it reads as missing; a ready base says a chest evolves it', () => {
     expect(evolvesFromLine('glacialSpike' as SkillId, base(build(10, 2, {})))!.needs[1]).toEqual({ text: 'Faster Cast Rate', met: false });
     const ready = evolvesFromLine('glacialSpike' as SkillId, base(build(99, 8, { fcr: 1 })))!;
-    expect(ready).toEqual({ head: 'A chest now evolves Ice Blast into Glacial Spike', needs: [], ready: true });
+    expect(ready).toEqual({ head: 'A chest now evolves Ice Blast into Glacial Spike', needs: [], ready: true, into: 'glacialSpike' });
   });
 
   test("none while the base isn't held, or for a skill that evolves from nothing", () => {

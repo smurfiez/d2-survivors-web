@@ -1,5 +1,24 @@
 [
   {
+    "build": "20261231.1",
+    "date": "2026-12-31",
+    "at": "2026-12-30T17:00:00.000Z",
+    "lines": [
+      { "kind": "new", "text": "You walk half again as fast around the camp, with a floor for slow heroes" },
+      { "kind": "new", "text": "A Hardcore run shows a red HARDCORE tag and a crimson rim on the life globe" },
+      { "kind": "new", "text": "Terror tiers show gold +3 and blue +2 pace markers on the clock under 3:30 and 5:00" },
+      { "kind": "new", "text": "Your mercenary's panel lists his auras with their levels, and his portrait counts down the seconds until he revives" },
+      { "kind": "new", "text": "The training ground adds three built-in presets, three saved slots and one-click Immunity and damage reset buttons" },
+      { "kind": "new", "text": "The waypoint has a one-click Training button, and the replay panel takes a typed tier and pins up to four favorite tiers" },
+      { "kind": "new", "text": "Akara remembers your potion mix and can refill the missing part of your belt, with an optional auto-refill after runs" },
+      { "kind": "new", "text": "Level-up cards mark EVOLVES, CATALYST and wishlisted picks, and the skill tree lets you star skills for Akara's re-draft auto-pick" },
+      { "kind": "new", "text": "Charsi sells ranks in bulk with Ctrl-click (5), Shift-click (10) and Ctrl+Shift-click (all you can afford)" },
+      { "kind": "new", "text": "The inventory, stash and Charms window can sort or compact with one click, and Shift-click compacts" },
+      { "kind": "new", "text": "Charsi's Forge adds Auto-Temper to land +1 on chosen lines and Repeat Last for one-click repeats" },
+      { "kind": "new", "text": "The loot filter adds eight curated affix rules, roll quality, ethereal upgrade, three profiles, four saved slots and D2SF1 share codes" }
+    ]
+  },
+  {
     "build": "20261230.2",
     "date": "2026-12-30",
     "at": "2026-12-30T12:00:00.000Z",

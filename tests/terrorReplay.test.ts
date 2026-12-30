@@ -147,7 +147,13 @@ describe('the replay panel', () => {
     const panel = readFileSync('src/game/waypointPanel.ts', 'utf8');
     expect(panel).toContain("hud.pageButton(OLDER, 'left', 'Older tiers', !shownPanel.older, page(1))");
     expect(panel).toContain("hud.closeButton(CLOSE, 'Back')");
-    expect(panel).not.toMatch(/textButton|replayHold|«/);
+    // QoL #5/#6 add exactly three textButton call sites: the 1-click Training stone, the direct tier Go stone and
+    // the pinned-tier chips; every other button stays D2's page art (no other textButton, no hold gestures, no «).
+    expect(panel.match(/\btextButton\(/g) ?? []).toHaveLength(3);
+    expect(panel).toMatch(/hud\.textButton\(\s*TRAINING,\s*'Training',/);
+    expect(panel).toMatch(/hud\.textButton\(\s*TIER_GO,\s*'Go',/);
+    expect(panel).toMatch(/hud\.textButton\(\s*\[PIN_CHIP\.x \+ i \* PIN_CHIP\.step, PIN_CHIP\.y, PIN_CHIP\.width, PIN_CHIP\.height\],\s*`T\$\{tier\}`,/);
+    expect(panel).not.toMatch(/replayHold|«/);
     expect(readFileSync('src/game/hud.ts', 'utf8')).toMatch(/if \(!state\.replay\) return shut\.close\(\);/);
   });
 

@@ -59,7 +59,7 @@ import { ownFilesInUse } from './ownFiles/choice.ts';
 import type { TerrorView } from './frontend/heroSelect.ts';
 import { updates } from './frontend/updates.ts';
 import { mountUpdateStatus } from './frontend/updateStatus.ts';
-import { fitStock } from './d2screens.ts';
+import { fitStock, type AutoTemperControls, type BulkRankQuote, type RankWareView } from './d2screens.ts';
 import { formatTime, Hud, type GameOverActions, type GameOverView, type TownActions, type TownResurrect, type TradePanel, type WareView } from './hud.ts';
 import { Input } from './input.ts';
 import { inputMode } from './padPrompts.ts';
@@ -70,8 +70,10 @@ import { artScale, DEVICE_FIELD, MonsterBank } from './monsterBank.ts';
 import { clearHostileMissiles, updateHostileMissiles } from './monsterMissiles.ts';
 import { itemIcon, runeIcon, socketIcon, type FloorPickup, type ItemIcon } from './itemArt.ts';
 import { itemWarmer, type WarmArt } from './itemWarm.ts';
-import { CHARMS, fromStash as heldFromStash, INVENTORY, lift, put, roomFor, settle, STASH, STASH_TABS, type StashPage } from './itemGrid.ts';
-import { betterTwins, collectedLine, collectionLine, isKept, keepsTwin, keptCopy, lacks, NOTHING_TO_COLLECT, SWAPPED_IN_PLACE, SWAPPED_TO_HAND, toCollect, uniqueSlot, uniquesKept } from './uniquesTab.ts';
+import { CHARMS, fromStash as heldFromStash, INVENTORY, lift, put, roomFor, settle, STASH, STASH_TABS, type GridName, type StashPage } from './itemGrid.ts';
+import type { SortMode } from './gridSort.ts';
+import { canRepeatAutoTemper, nextAutoTemperStep, repeatAutoTemperLabel, type AutoTemperConfig, type AutoTemperProgress, type LastAutoTemper } from './autoTemper.ts';
+import { betterTwins, collectedLine, collectionLine, isEthUpgrade, isKept, keepsTwin, keptCopy, lacks, NOTHING_TO_COLLECT, rollPerfection, SWAPPED_IN_PLACE, SWAPPED_TO_HAND, toCollect, uniqueSlot, uniquesKept } from './uniquesTab.ts';
 import { GEAR_SET_NO_ROOM, gearSetLines, gearSetsOf, setSize } from './gearSets.ts';
 import { RESTORED, restorable } from './buildKept.ts';
 import { areaAmbient, campLight, Lighting, useDrawnShift } from './lighting.ts';
@@ -150,6 +152,9 @@ import {
   notInHardcore,
   NOT_IN_HARDCORE,
   powerUpCost,
+  maxAffordableRanks,
+  ranksCost,
+  MAX_BULK_RANKS,
   charsiRevives,
   revivesLine,
   putBackLine,
@@ -252,6 +257,8 @@ import { lastMinute, TIER_TIME_LIMIT, TierClock, TIME_UP_LINE, TIME_UP_TITLE, TI
 import { DEPOSIT_DELAY, Deposits } from './goldDeposit.ts';
 import { BELT_COLUMNS, BELT_SHUT_LINE, beltRows, boughtHealing, healingPotion, MANA_RULE_LINE, manaPotion, newBelt, POTION_MANA, resize, take } from './belt.ts';
 import { akaraPotionsFor, akaraStockFor, BELT_SHUT_NOTE, boughtLine, boughtOf, HEALING_GRADES, NO_BELT_ROOM, POTION_PRICE, potionName, potionRefusal, takeBought, takeBoughtContinued } from './akaraWares.ts';
+import { beltAutoRefill, loadBeltMix, missingForRefill, saveBeltMix, setBeltAutoRefill } from './beltPrefs.ts';
+import { bestWishlistChoice, loadWishlist, redraftAutoPickOn, setRedraftAutoPick } from './wishlist.ts';
 import { RESIST_POTIONS } from './potionStates.ts';
 import { drink, dropItem, floorItemAt, landItems, layItem, manaPotionFor, MAX_ITEM_LEVEL, pitChest, pullActFloor, pullEndPile, refilterFloor, resettleFloor, spawnPickup, sweepFloor, takeEndGear, takeEndLoot, undrawn, unparkFloor, updatePickups } from './pickups.ts';
 import { PIT, pitTier, plainTier } from './pit.ts';
@@ -305,12 +312,12 @@ import { HeroWings, loadWings, wingsPicture } from './wings.ts';
 import { CardsRest, clearsScreen } from './keyRoute.ts';
 import { beltOf, isKey, keyNote, keyOf, learnLayout, WASD_NOTE, WASD_SWAP_NOTE, wasdNoteDue } from './keys.ts';
 import { activeSet, EMPTY_SET_NOTE, fillsSet, heldRefusal, holdsSetTwo, putAway, swapper, swapRefused, swapWeapons, weaponSet, type SetNumber, type SwapPlace } from './weaponSwap.ts';
-import { arrivalSpot, CAMP_ROLES, campChosen, campEye, DARK_WANDERER, Headway, heroSpots, inTalkReach, nearestSpot, NPC_ROOM, slide, voiceOf, WaypointWalkUp, withObstacles, type CampEye } from './camp.ts';
+import { arrivalSpot, CAMP_ROLES, campChosen, campEye, campMoveSpeed, DARK_WANDERER, Headway, heroSpots, inTalkReach, nearestSpot, NPC_ROOM, slide, voiceOf, WaypointWalkUp, withObstacles, type CampEye } from './camp.ts';
 import { debugMercGear } from './mercKit.ts';
 import { liftBeside } from './classes/paladin.ts';
 import { activeMerc, bloodRavenFell, BUILT, debugHire, debugHireAll, EVENT_HIRE, EVENT_ONLY, gearOf, HIRE_LEVEL, hireable, hirePrice, MERC_NAMES, MERC_TYPE_NAMES, MERC_TYPES, mercFell, mercRose, reachAct, resurrect, resurrectPrice, SENT_BY, type MercType } from './hire.ts';
 import { AURA_OFFSET, desertAuraArt } from './mercs/desert.ts';
-import { bringMerc, castMercGear, dressMerc, healMerc, loadMercLook, loadMercNames, mercBlowOf, mercGearAuraArt, mercGearCurseArt, mercGearProcKits, mercLevelWith, mercLife, mercName, mercOwnResistOf, mercOf as runMerc, mercSkillKits, mercSkillMissiles, mercStatus, reviveMerc, standingAuras, updateMerc, wareMerc, wearMerc, type MercStatus } from './merc.ts';
+import { bringMerc, castMercGear, dressMerc, healMerc, loadMercLook, loadMercNames, mercActiveAuras, mercBlowOf, mercGearAuraArt, mercGearCurseArt, mercGearProcKits, mercLevelWith, mercLife, mercName, mercOwnResistOf, mercOf as runMerc, mercSkillKits, mercSkillMissiles, mercStatus, reviveMerc, standingAuras, updateMerc, wareMerc, wearMerc, type MercStatus } from './merc.ts';
 import { summonsOut } from './petPortraits.ts';
 import { CampHero, heroesLeftOutNote } from './campHeroes.ts';
 import { CAMP_HINT, CAMP_HINT_MS, CAMP_TOUCH_HINT, campHintAgain, campHintDue, WANDERER_HINT, wandererHintDue, wandererNamed, waypointFound, waypointInView } from './campHint.ts';
@@ -324,6 +331,7 @@ import { opening } from './deferred.ts';
 import { craftStretch, farmStretch, nextLook, PATH_SETS, pathSetOf, sameLook, stretchAt, trainingStretch, uberStretch, type Area, type Stretch } from './terrain.ts';
 import { trMonster } from './randomUniques.ts';
 import { countName, DUMMY_COUNTS, DUMMY_KINDS, immuneLine, nextOf, newTraining, setDummies, setTrainingTier, TRAINER_SPOT, TRAINING_ACT, TRAINING_EXIT_NOTE, trainingTier, trainingTiers, UNKILLABLE_NOTE, UNKILLABLE_OFF, UNKILLABLE_ON } from './trainingGround.ts';
+import { builtinTrainingPresets, cycleDummyKind, dummyImmunityLabel, loadTrainingPresets, nearestTier, saveTrainingPreset, type TrainingPreset } from './trainingPresets.ts';
 import { ACT_LENGTH, ACTS, Director } from './stage.ts';
 import { COW_KING_AT, farmLevel, FARM_NAME } from './acts/cows.ts';
 import { sideName } from './acts/index.ts';
@@ -458,9 +466,9 @@ import { graves } from './campGraves.ts';
 import { AGAIN_MODE, hardcoreBeenTo, WANDERER_FADE, WANDERER_WALK, wandererLine } from './darkWanderer.ts';
 import { anvilView, upgradeRefusal } from './forgeView.ts';
 import { anvilItem, awayItems, essencesOf, forgePrice, giveEssences, owedItems, storedForgeItems } from './forgeAnvil.ts';
-import { forgeable, itemCapLines } from './forge.ts';
+import { forgeable, itemCapLines, itemTemperLines } from './forge.ts';
 import type { ForgeActions } from './d2screens.ts';
-import { temperCap, type ForgeAct, type ForgeRefusal, type HellforgeOutcome } from '../leaderboard/forge.ts';
+import { heldByLine, lineOwner, temperCap, TEMPER_COST, type ForgeAct, type ForgeRefusal, type HellforgeOutcome, type TemperLine } from '../leaderboard/forge.ts';
 import { checksum, partsOf, type Checksum, type SumBeside } from './checksum.ts';
 import { fineNumbers, floorCheck } from './fineCheck.ts';
 import type { BatchCheck } from '../../online/src/batchCheck.ts';
@@ -618,6 +626,8 @@ const FORGE_STALE = 'Item updated to its last Forge result';
 const FORGE_REFUND_ONE = 'Charsi returned a Burning Essence of Terror';
 /** The least time between two Forge syncs at a run's start (HOR-6719): a stale item costs at most this long's runs. */
 const FORGE_RESYNC_MS = 10 * 60_000;
+/** QoL suite #12: Auto-Temper's offline animation pace between steps (ms). */
+const AUTO_TEMPER_MS = 140;
 const FORGE_REFUND = 'Charsi returned # Burning Essences of Terror';
 /** The Christmas tree's present of Burning Essences (HOR-9090), in its banner: how many, as the Forge's count reads. */
 const GIFT_ESSENCES_LINE = 'Burning Essences of Terror: #';
@@ -1125,6 +1135,27 @@ export class Game {
   private anvilFocus = false;
   /** A try waits for its roll (online, the server's seed: HOR-7092): the Forge window's gear holds still till it's in. */
   private forgeBusy = false;
+  /** QoL suite #12: Auto-Temper's panel state, settings, progress and last completed run (Remembered for Repeat Last). */
+  private autoTemper = {
+    open: false,
+    cfg: { targets: [] as string[], budget: 25, autoUndo: true, autoClean: false, stopAtCap: true } as AutoTemperConfig,
+    progress: { running: false, tries: 0, landed: 0, misses: 0, undos: 0, cleans: 0, spent: 0 } as AutoTemperProgress,
+    last: null as LastAutoTemper | null,
+  };
+  /** The Auto-Temper run under way, and its step timer (offline's 140ms animation; online pumps from the callback). */
+  private autoTemperRun: {
+    cls: ClassName;
+    level: number;
+    refresh: () => void;
+    itemId: string;
+    cfg: AutoTemperConfig;
+    goalGood: number;
+    justLandedOffTarget: boolean;
+    targetKeys: Set<string>;
+  } | null = null;
+  private autoTemperTimer = 0;
+  /** The anvil item Auto-Temper last picked default targets for; a different item picks its own. */
+  private autoTemperTargetsItem: string | null = null;
   /** When the Forge last settled, by class (performance.now): a run's start settles only past FORGE_RESYNC_MS after it. */
   private forgeSynced: Partial<Record<ClassName, number>> = {};
   /**
@@ -2260,7 +2291,7 @@ export class Game {
     this.pools?.clear();
     // Charsi's window from the menu shows the bank as it is: the run's gold went in at its end.
     this.deposits.arrive();
-    if (this.campOn && (this.frontend || this.bareOnline())) return void this.enterCamp(this.kit);
+    if (this.campOn && (this.frontend || this.bareOnline())) return void this.enterCamp(this.kit, null, true);
     // No camp to say the run's result in (a campfire page): it's not kept for a later one (HOR-8735).
     this.arrivalNote = null;
     this.toMainMenu();
@@ -2283,7 +2314,7 @@ export class Game {
    * else the one picked last; her art loads under D2's loading screen when it isn't in, the camp's with it. Without the
    * camp's art (an extraction from before HOR-1128) the campfire opens instead, and stays this page's way.
    */
-  private async enterCamp(kit: Kit | null = null, waypoint: 'terror' | null = null) {
+  private async enterCamp(kit: Kit | null = null, waypoint: 'terror' | null = null, fromRun = false) {
     const hero = kit ?? this.kit ?? kitFor(rememberedClass() ?? 'sorceress') ?? kitFor('sorceress')!;
     // Nothing comes into the camp in the hand: it goes back where it came from.
     this.putBack();
@@ -2318,7 +2349,7 @@ export class Game {
     }
     this.frontend?.hide();
     this.classSelect?.hide();
-    this.layCamp(art);
+    this.layCamp(art, null, false, fromRun);
     void this.syncForge(hero.id);
     // Back from a tier (HOR-558, HOR-1131): the waypoint's panel up on its offers, as the campfire's TERROR panel was.
     if (waypoint) this.takeWaypoint(waypoint);
@@ -2330,7 +2361,7 @@ export class Game {
    * last run left, D2's town by day, its fires and the hero's glow lit (HOR-3672), and its music. `swapped`: a hero swapped in at `at` (HOR-1223),
    * under the swap's fade, which stays down; she faces the fire as the ring does. Resolves as the ring's heroes stand.
    */
-  private layCamp(art: CampArt, at: { x: number; y: number } | null = null, swapped = false) {
+  private layCamp(art: CampArt, at: { x: number; y: number } | null = null, swapped = false, fromRun = false) {
     this.leaveCamp();
     this.warmHero(true);
     this.walkTarget = null;
@@ -2452,6 +2483,10 @@ export class Game {
     // The run the blue portal ended, said once as the camp stands her (HOR-8735): its tier's clear, or The Siege's place.
     if (this.arrivalNote && !swapped) this.hud.banner(this.arrivalNote, 'unique', { key: 'arrival', ms: ARRIVAL_NOTE_MS });
     this.arrivalNote = null;
+    // Akara refills the missing part of the remembered belt mix on coming back to camp (QoL suite #7): only on return
+    // from a run, not on a swapped hero or a Hero Swap mid-camp, never while an online roll waits, and silent when the
+    // belt is already full.
+    if (fromRun && !swapped && beltAutoRefill() && !onlineHere()?.sync.rolling) this.autoRefillBelt(this.kit.id);
     const standing = this.standHeroes(this.camp);
     // Its people and its chickens and cows cast D2's shadows (monstats2.txt Shadow).
     this.shadows.casters = [...view.npcs.map((npc) => npc.sprite), ...view.animals.map((animal) => animal.sprite)];
@@ -2592,20 +2627,21 @@ export class Game {
     }
     const fromX = player.x;
     const fromY = player.y;
+    // The camp's indoor stride (QoL suite #1): campMoveSpeed scales her pace without touching her own speed.
     // In steps of a few units, so a slow frame doesn't take her through a wall a subtile thick.
-    const reach = SimMath.hypot(steered.x, steered.y) * player.speed * dt;
+    const reach = SimMath.hypot(steered.x, steered.y) * campMoveSpeed(player.speed) * dt;
     const steps = Math.max(1, Math.ceil(reach / 4));
     for (let i = 0; i < steps; i++) {
-      const next = slide(view.grid, player.x, player.y, (steered.x * player.speed * dt) / steps, (steered.y * player.speed * dt) / steps, view.obstacles);
+      const next = slide(view.grid, player.x, player.y, (steered.x * campMoveSpeed(player.speed) * dt) / steps, (steered.y * campMoveSpeed(player.speed) * dt) / steps, view.obstacles);
       player.x = next.x;
       player.y = next.y;
     }
     const mx = player.x - fromX;
     const my = player.y - fromY;
-    const walled = SimMath.hypot(mx - steered.x * player.speed * dt, my - steered.y * player.speed * dt) > 0.01;
+    const walled = SimMath.hypot(mx - steered.x * campMoveSpeed(player.speed) * dt, my - steered.y * campMoveSpeed(player.speed) * dt) > 0.01;
     // Held while the heroes swap or a panel is over the camp: steered nowhere, none of the watch's business.
     const held = steered.x === 0 && steered.y === 0;
-    this.watchSteering({ source: held ? null : this.steeredBy, want: steered, x: player.x, y: player.y, speed: player.speed, dt, held, walled });
+    this.watchSteering({ source: held ? null : this.steeredBy, want: steered, x: player.x, y: player.y, speed: campMoveSpeed(player.speed), dt, held, walled });
     const moved = SimMath.hypot(mx, my) > 0.01;
     if (moved) {
       const length = SimMath.hypot(mx, my);
@@ -3296,7 +3332,13 @@ export class Game {
     const { life, maxLife } = mercLife(null, merc.type, level, { ...merc.record, wares: mercWares(this.save) }, { difficulty: this.difficulty });
     const dead = !!merc.record.dead;
     const joinsAt = nextHeroLevel(this.save, this.kit.id) < HIRE_LEVEL[merc.type] ? HIRE_LEVEL[merc.type] : null;
-    return { type: merc.type, name: mercName(merc.type, merc.record.name), level, life, maxLife, joinsAt, dead };
+    const auras = mercActiveAuras(merc.type, level, merc.record.picks, merc.record.worn, mercWares(this.save));
+    const auraLines = auras.map((aura) => {
+      const parts = [tr('Lv'), String(aura.d2Level ?? aura.level), tr(aura.name)];
+      if (aura.source === 'gear') parts.push(tr('(Gear)'));
+      return parts.join(' ');
+    });
+    return { type: merc.type, name: mercName(merc.type, merc.record.name), level, life, maxLife, joinsAt, dead, hpText: `${Math.ceil(life)} / ${Math.ceil(maxLife)}`, auraLines };
   }
 
   /**
@@ -3566,6 +3608,7 @@ export class Game {
         // Evolutions alone: nothing left to place, or nothing she hasn't banished. Done keeps the bases ready for a chest.
         const last = choices.every(({ choice }) => choice.type === 'evolve');
         const views = choices.map(({ choice, levels }) => describeRedraft(choice, levels, build, world.player));
+        const best = bestWishlistChoice(views, loadWishlist(cls));
         this.showLevelUp(
           views,
           build,
@@ -3599,6 +3642,12 @@ export class Game {
             },
             ...(last && { done }),
             redraft: true,
+            auto: {
+              on: redraftAutoPickOn(),
+              best,
+              toggle: (on) => setRedraftAutoPick(on),
+              delayMs: 350,
+            },
           },
           offerStatus(build, choices.map(({ choice }) => choice)),
         );
@@ -3662,6 +3711,8 @@ export class Game {
     const last = hand.every(({ choice }) => choice.type === 'evolve');
     const views = hand.map(({ choice, levels }) => describeRedraft(choice, levels, build, draft.world.player));
     const cls = open.cls;
+    const rolling = !!onlineHere()?.sync.rolling;
+    const best = bestWishlistChoice(views, loadWishlist(cls));
     // Sent; a hand drawn waits for the server's seed ('pending'), then the same step runs again and commits. Refused (the
     // honest game sends none), the hand stays up.
     const step = (body: ActionBody, picked?: number) => {
@@ -3681,9 +3732,29 @@ export class Game {
         banish: (index) => step({ kind: 'redraftBanish', cls, index }),
         ...(last && { done: () => step({ kind: 'redraftDone', cls }) }),
         redraft: true,
+        auto: {
+          on: redraftAutoPickOn(),
+          best: rolling ? -1 : best,
+          toggle: (on) => setRedraftAutoPick(on),
+          delayMs: 350,
+        },
       },
       offerStatus(build, hand.map(({ choice }) => choice)),
     );
+    // A roll already waiting (a reload while the server is answering): re-arm cleanly once it clears, as the next hand
+    // arrives, never firing while `sync.rolling` is true.
+    if (rolling) {
+      const arm = () => {
+        if (this.redraftShowing !== showing) return;
+        const page = onlineHere();
+        if (!page) return;
+        if (page.sync.rolling) return void setTimeout(arm, REDRAFT_LOOK_MS);
+        const held = page.sync.redrafts[cls];
+        if (held) this.redraftHand(held, draft);
+        else this.redraftEnded(cls, 0, draft);
+      };
+      setTimeout(arm, REDRAFT_LOOK_MS);
+    }
   }
 
   /**
@@ -3998,7 +4069,7 @@ export class Game {
       if (tier === undefined) return DIFFICULTY_NAMES[saved.difficulty];
       return record?.replay?.tier === tier ? replayName(tier) : tierName(tier);
     };
-    return waypointStarts({
+    const view = waypointStarts({
       focus,
       name: kit.name,
       // Ending a tier run costs a tier death (HOR-2243), her level kept (HOR-2607); a Normal to Hell run's end sends her
@@ -4059,6 +4130,8 @@ export class Game {
       // tier toward The Infernal Siege's 300.
       siege: record && hero ? { level: hero.run.level, best: ((best) => (best ? (best.infernal ? `Best: ${siegePlace(best)} · Infernal` : `Best: ${siegePlace(best)}`) : null))(siegeOf(save, cls)?.best), infernal: infernalOpen(save, cls), tierBest: record.best } : null,
     });
+    // The class for her pinned replay tiers and the 1-click Training stone (QoL suite #5/#6).
+    return { ...view, cls, hasTraining: !!(record && hero) };
   }
 
   /** D2's Esc menu over the camp: its Options, back to the camp, or out to the main menu. */
@@ -7448,6 +7521,9 @@ export class Game {
       cls: player.cls,
       life: player.life,
       maxLife: player.maxLife,
+      // The camp's own HUD hides the run's rows; a Hardcore run gets its red tag outside the camp (QoL suite #2).
+      camp: !!this.camp,
+      hardcore: hardcore(),
       poisoned: playerPoisoned(this.world),
       // What monsters have left on her, the debuff row (HOR-1722).
       debuffs: this.camp ? [] : heroDebuffs(this.world.afflictions, this.world.player.damageTaken * resisted(this.world.player, 'poison', resistPenaltyOf(this.world, 'poison'), terrorCaps(this.world)), !!this.world.player.cannotBeFrozen),
@@ -7517,6 +7593,19 @@ export class Game {
       treePassives: treePassives(this.world).map((given) => ({ kind: 'passive' as const, ...given, cooldown: 0, terror: !this.camp && terrorCaps(this.world) })),
       monster: this.camp ? null : this.monsterBar(),
       damage: this.dpsView(),
+      // The training ground's one-click bar (QoL suite #5), shown only while in the training ground.
+      training: this.world.training
+        ? {
+            immunity: dummyImmunityLabel(this.world.training.kind),
+            cycle: () => {
+              const training = this.world.training;
+              if (!training) return;
+              setDummies(training, training.count, cycleDummyKind(training.kind), training.undying);
+              this.resetMeter();
+            },
+            reset: () => this.resetMeter(),
+          }
+        : null,
       // Her mercenary's portrait (HOR-1681): the run's as he stands; in the camp, the one fighting for her class.
       merc: this.camp ? this.campMerc() : mercStatus(this.world),
       // Her summons' portraits after his (HOR-3187).
@@ -9860,7 +9949,7 @@ export class Game {
    * dummies and what they are, their Terror tier and whether they can be killed (HOR-8670) (each a click to the next),
    * the meter's reset, and the way back to the camp. Each change stands new dummies and starts the meter over.
    */
-  private showTrainerMenu() {
+  private showTrainerMenu(page: 'main' | 'presets' = 'main') {
     const world = this.world;
     const training = world.training;
     const trainer = this.trainer;
@@ -9869,73 +9958,125 @@ export class Game {
       this.hud.hideNpcMenu();
       this.showTrainerMenu();
     };
+    const reopenPresets = () => {
+      this.hud.hideNpcMenu();
+      this.showTrainerMenu('presets');
+    };
     const type = monsterType(training.kind);
     const nextCount = nextOf(DUMMY_COUNTS, training.count);
     const nextKind = nextOf(DUMMY_KINDS, training.kind);
     const tier = trainingTier(world, training);
     const nextTier = nextOf(trainingTiers(training.open), tier);
-    const rows: NpcMenuRow[] = [
-      {
-        label: 'Trade',
-        run: () => {
-          this.hud.hideNpcMenu();
-          this.openSmith('larzuk');
-        },
-      },
-      {
-        label: `Dummies: ${countName(training.count)}`,
-        note: { text: `Next: ${countName(nextCount)}`, color: 'grey' },
-        run: () => {
-          setDummies(training, nextCount, training.kind);
-          this.resetMeter();
-          reopen();
-        },
-      },
-      {
-        label: `Target: ${trMonster(type.name)}`,
-        note: { text: immuneLine(type.immune), color: 'grey' },
-        run: () => {
-          setDummies(training, training.count, nextKind);
-          this.resetMeter();
-          reopen();
-        },
-      },
-      // HOR-8670: the dummies as a Terror tier's monsters (her open tier first), and unkillable to read damage over time.
-      {
-        label: `Terror tier: ${tier}`,
-        note: { text: `Next: ${nextTier}`, color: 'grey' },
-        run: () => {
-          setTrainingTier(world, training, nextTier);
-          this.resetMeter();
-          reopen();
-        },
-      },
-      {
-        label: training.undying ? UNKILLABLE_ON : UNKILLABLE_OFF,
-        note: { text: UNKILLABLE_NOTE[training.undying ? 'on' : 'off'], color: 'grey' },
-        run: () => {
-          setDummies(training, training.count, training.kind, !training.undying);
-          this.resetMeter();
-          reopen();
-        },
-      },
-      {
-        label: 'Reset the meter',
-        run: () => {
-          this.resetMeter();
-          this.hud.hideNpcMenu();
-          this.state = 'playing';
-        },
-      },
-      this.keepRow(reopen),
-      {
-        label: 'Back to the camp',
-        run: () => {
-          this.hud.hideNpcMenu();
-          this.leaveTraining();
-        },
-      },
-    ];
+    const summary = (preset: Pick<TrainingPreset, 'count' | 'kind' | 'tier'>) => `${countName(preset.count)} · ${preset.tier} · ${dummyImmunityLabel(preset.kind)}`;
+    const applyPreset = (preset: TrainingPreset) => {
+      setTrainingTier(world, training, nearestTier(training.open, preset.tier));
+      setDummies(training, preset.count, preset.kind, preset.undying);
+      this.resetMeter();
+      reopenPresets();
+    };
+    const saveSlot = (slot: number) => {
+      saveTrainingPreset(slot, { name: `Slot ${slot + 1}`, count: training.count, kind: training.kind, tier, undying: training.undying });
+      reopenPresets();
+    };
+    const rows: NpcMenuRow[] =
+      page === 'presets'
+        ? [
+            ...builtinTrainingPresets(training.open).map((preset) => ({
+              label: preset.name,
+              note: { text: summary(preset), color: 'grey' as const },
+              run: () => applyPreset(preset),
+            })),
+            ...loadTrainingPresets().map((saved, slot) => ({
+              label: saved?.name ?? `Slot ${slot + 1}`,
+              note: { text: saved ? summary(saved) : 'Empty', color: 'grey' as const },
+              disabled: !saved,
+              run: () => {
+                if (saved) applyPreset(saved);
+              },
+            })),
+            ...[0, 1, 2].map((slot) => ({
+              label: `Save to Slot ${slot + 1}`,
+              note: { text: summary({ count: training.count, kind: training.kind, tier }), color: 'grey' as const },
+              run: () => saveSlot(slot),
+            })),
+            {
+              label: 'Back',
+              run: () => {
+                this.hud.hideNpcMenu();
+                this.showTrainerMenu();
+              },
+            },
+          ]
+        : [
+            {
+              label: 'Trade',
+              run: () => {
+                this.hud.hideNpcMenu();
+                this.openSmith('larzuk');
+              },
+            },
+            {
+              label: `Dummies: ${countName(training.count)}`,
+              note: { text: `Next: ${countName(nextCount)}`, color: 'grey' },
+              run: () => {
+                setDummies(training, nextCount, training.kind);
+                this.resetMeter();
+                reopen();
+              },
+            },
+            {
+              label: `Target: ${trMonster(type.name)}`,
+              note: { text: immuneLine(type.immune), color: 'grey' },
+              run: () => {
+                setDummies(training, training.count, nextKind);
+                this.resetMeter();
+                reopen();
+              },
+            },
+            // HOR-8670: the dummies as a Terror tier's monsters (her open tier first), and unkillable to read damage over time.
+            {
+              label: `Terror tier: ${tier}`,
+              note: { text: `Next: ${nextTier}`, color: 'grey' },
+              run: () => {
+                setTrainingTier(world, training, nextTier);
+                this.resetMeter();
+                reopen();
+              },
+            },
+            {
+              label: training.undying ? UNKILLABLE_ON : UNKILLABLE_OFF,
+              note: { text: UNKILLABLE_NOTE[training.undying ? 'on' : 'off'], color: 'grey' },
+              run: () => {
+                setDummies(training, training.count, training.kind, !training.undying);
+                this.resetMeter();
+                reopen();
+              },
+            },
+            // QoL suite #5: three ready setups, three saved slots, and saving the setup in front of her.
+            {
+              label: 'Presets',
+              run: () => {
+                this.hud.hideNpcMenu();
+                this.showTrainerMenu('presets');
+              },
+            },
+            {
+              label: 'Reset the meter',
+              run: () => {
+                this.resetMeter();
+                this.hud.hideNpcMenu();
+                this.state = 'playing';
+              },
+            },
+            this.keepRow(reopen),
+            {
+              label: 'Back to the camp',
+              run: () => {
+                this.hud.hideNpcMenu();
+                this.leaveTraining();
+              },
+            },
+          ];
     const { x, y } = this.layer.position;
     const rect = this.app.canvas.getBoundingClientRect();
     const k = rect.width / this.app.screen.width;
@@ -10214,7 +10355,7 @@ export class Game {
     }
     this.deposits.arrive();
     // Through the camp (HOR-1131): back by its waypoint, its panel up on the tiers' offers.
-    if (this.campOn) return void this.enterCamp(kit, 'terror');
+    if (this.campOn) return void this.enterCamp(kit, 'terror', true);
     this.state = 'select';
     this.frontend.terror(kit.id);
   }
@@ -10582,19 +10723,284 @@ export class Game {
       view: () => {
         const found = this.anvil ? anvilItem(this.save, cls, this.anvil) : null;
         if (!found) {
+          if (this.anvil !== null || this.autoTemper.progress.running) this.autoTemperStop(true);
           this.anvil = null;
+          this.autoTemperTargetsItem = null;
           return null;
+        }
+        // A new item on the anvil stops any run and picks fresh target lines for it.
+        if (this.autoTemperTargetsItem !== found.item.id) {
+          if (this.autoTemperTargetsItem !== null) this.autoTemperStop(true);
+          if (this.autoTemper) this.autoTemper.open = false;
+          this.autoTemperTargetsItem = found.item.id;
+          const lines = itemTemperLines(found.item);
+          const keys = lines.map((line) => line.key);
+          const valid = this.autoTemper.cfg.targets.filter((key) => keys.includes(key));
+          this.autoTemper.cfg = { ...this.autoTemper.cfg, targets: valid.length ? valid : keys.length ? [keys[0]] : [] };
         }
         return { anvil: anvilView(found.item, essencesOf(this.save, cls), cls, level), icon: itemIcon(this.art.items, found.item), cls, level };
       },
       showing: (on) => {
         this.forgeUp = on;
+        if (!on) {
+          this.autoTemperStop(true);
+          if (this.autoTemper) this.autoTemper.open = false;
+        }
       },
       clear: () => {
+        this.autoTemperStop(true);
+        if (this.autoTemper) this.autoTemper.open = false;
+        this.autoTemperTargetsItem = null;
         this.anvil = null;
       },
       essences: () => essencesOf(this.save, cls),
-      act: (act, tell) => this.forgeTry(cls, level, act, refresh, tell),
+      act: (act, tell) => {
+        // Manual Forge services do nothing while Auto-Temper runs.
+        if (this.autoTemper.progress.running) return Promise.resolve({ text: '', color: 'grey' as const });
+        return this.forgeTry(cls, level, act, refresh, tell);
+      },
+      auto: this.autoTemperControls(cls, level, refresh),
+    };
+  }
+
+  /** QoL suite #12: an item's temper lines with their current held tempers attached (for the cap check in canRepeat). */
+  private autoTemperHeldLines(item: Item): (TemperLine & { held: number })[] {
+    const lines = itemTemperLines(item);
+    const { h: _h, ...forge } = item.forge ?? {};
+    const by = heldByLine(lines, forge);
+    return lines.map((line) => ({ ...line, held: by[line.key] ?? 0 }));
+  }
+
+  /** Stops Auto-Temper's timer and run; `resetProgress` clears the counts and banner (item changed or window closed). */
+  private autoTemperStop(resetProgress = true) {
+    if (this.autoTemperTimer) {
+      clearTimeout(this.autoTemperTimer);
+      this.autoTemperTimer = 0;
+    }
+    this.autoTemperRun = null;
+    // A bare Game made in tests (Object.create) never ran the field initializers; there is no Auto-Temper state to clear.
+    if (!this.autoTemper) return;
+    if (resetProgress) this.autoTemper.progress = { running: false, tries: 0, landed: 0, misses: 0, undos: 0, cleans: 0, spent: 0 };
+    else if (this.autoTemper.progress.running) this.autoTemper.progress = { ...this.autoTemper.progress, running: false };
+  }
+
+  /** Schedules the next Auto-Temper step on a timer (offline's 140ms animation pace, or a short retry while a roll waits). */
+  private autoTemperSchedule(run: NonNullable<Game['autoTemperRun']>, delay: number) {
+    if (this.autoTemperTimer) clearTimeout(this.autoTemperTimer);
+    this.autoTemperTimer = window.setTimeout(() => {
+      this.autoTemperTimer = 0;
+      if (this.autoTemperRun === run) this.autoTemperPump();
+    }, delay);
+  }
+
+  /** Starts one Auto-Temper run: lands +1 on the chosen targets, then stops on its own (never loops for more). */
+  private autoTemperStart(cfg: AutoTemperConfig, cls: ClassName, level: number, refresh: () => void) {
+    if (this.autoTemper.progress.running || this.forgeBusy || this.forgeWaiting || onlineHere()?.sync.rolling || !this.anvil) return;
+    const found = anvilItem(this.save, cls, this.anvil);
+    if (!found) return;
+    const baseLines = itemTemperLines(found.item);
+    const keys = new Set(baseLines.map((line) => line.key));
+    const targets = cfg.targets.filter((key) => keys.has(key));
+    if (!targets.length) return;
+    const essences = essencesOf(this.save, cls);
+    if (essences < TEMPER_COST) return;
+    const { h: _h, ...forge } = found.item.forge ?? {};
+    const by = heldByLine(baseLines, forge);
+    const held = baseLines.reduce((sum, line) => sum + Math.max(0, by[line.key] ?? 0), 0);
+    const cap = temperCap(itemCapLines(found.item));
+    if (!(held < cap || (cfg.autoClean && !cfg.stopAtCap))) return;
+    const startGood = targets.reduce((sum, key) => sum + Math.max(0, by[key] ?? 0), 0);
+    const runCfg: AutoTemperConfig = { ...cfg, targets };
+    this.autoTemper.cfg = runCfg;
+    this.autoTemper.progress = { running: true, tries: 0, landed: 0, misses: 0, undos: 0, cleans: 0, spent: 0 };
+    this.autoTemperRun = { cls, level, refresh, itemId: found.item.id, cfg: runCfg, goalGood: startGood + 1, justLandedOffTarget: false, targetKeys: new Set(targets) };
+    refresh();
+    this.autoTemperPump();
+  }
+
+  /** One Auto-Temper decision: asks nextAutoTemperStep, runs its act through the normal Forge path, or finishes the run. */
+  private autoTemperPump() {
+    const run = this.autoTemperRun;
+    if (!run || !this.autoTemper.progress.running) return;
+    if (!this.forgeUp || this.anvil !== run.itemId) {
+      this.autoTemperStop(true);
+      run.refresh();
+      return;
+    }
+    // A try still out (online's seed, or a stock roll): never double-fire while waiting.
+    if (this.forgeWaiting || this.forgeBusy) {
+      this.autoTemperSchedule(run, onlineHere() ? 50 : 140);
+      return;
+    }
+    const found = anvilItem(this.save, run.cls, run.itemId);
+    if (!found) {
+      this.autoTemperStop(true);
+      run.refresh();
+      return;
+    }
+    const item = found.item;
+    const baseLines = itemTemperLines(item);
+    const { h: _h, ...forge } = item.forge ?? {};
+    const budgetLeft = Math.max(0, run.cfg.budget - this.autoTemper.progress.spent);
+    const next = nextAutoTemperStep(
+      {
+        lines: baseLines,
+        cap: temperCap(itemCapLines(item)),
+        forge,
+        forgeLast: item.forgeLast,
+        essences: essencesOf(this.save, run.cls),
+        budgetLeft,
+        goalGood: run.goalGood,
+        justLandedOffTarget: run.justLandedOffTarget,
+      },
+      run.cfg,
+    );
+    if ('stop' in next) {
+      this.autoTemperFinish(next.stop, run, item);
+      return;
+    }
+    void this.autoTemperAct(next.act, run);
+  }
+
+  /** Runs one Auto-Temper forge act and continues in its completion callback (offline after 140ms; online at once). */
+  private autoTemperAct(act: 'temper' | 'undo' | 'clean', run: NonNullable<Game['autoTemperRun']>) {
+    const before = essencesOf(this.save, run.cls);
+    void this.forgeByAction(run.cls, run.level, act, run.refresh).then((told) => {
+      if (this.autoTemperRun !== run) return;
+      // Nothing attempted (another roll waiting, or a manual try): retry shortly without counting a try.
+      if (!told.text && told.color === 'grey') {
+        this.autoTemperSchedule(run, onlineHere() ? 50 : 140);
+        return;
+      }
+      const after = essencesOf(this.save, run.cls);
+      const cost = Math.max(0, before - after);
+      const p = this.autoTemper.progress;
+      const next: AutoTemperProgress = { ...p, spent: p.spent + cost };
+      if (act === 'temper') next.tries = p.tries + 1;
+      if (act === 'undo' && cost > 0) next.undos = p.undos + 1;
+      if (act === 'clean' && cost > 0) next.cleans = p.cleans + 1;
+      const foundNow = anvilItem(this.save, run.cls, run.itemId);
+      const item = foundNow?.item ?? null;
+      if (told.color === 'red' || !item) {
+        this.autoTemper.progress = next;
+        this.autoTemperFinish('error', run, item);
+        return;
+      }
+      const baseLines = itemTemperLines(item);
+      if (act === 'temper') {
+        if (item.forgeLast) {
+          next.landed = p.landed + 1;
+          run.justLandedOffTarget = !run.targetKeys.has(lineOwner(baseLines, item.forgeLast));
+        } else {
+          next.misses = p.misses + 1;
+          run.justLandedOffTarget = false;
+        }
+      } else run.justLandedOffTarget = false;
+      this.autoTemper.progress = next;
+      run.refresh();
+      // Online: forgeWaiting is already cleared in forgeSettle before this callback, so pump directly; offline's next
+      // step waits AUTO_TEMPER_MS for the smooth animated pace.
+      if (onlineHere()) this.autoTemperPump();
+      else this.autoTemperSchedule(run, AUTO_TEMPER_MS);
+    }).catch(() => {
+      if (this.autoTemperRun === run) this.autoTemperFinish('error', run, anvilItem(this.save, run.cls, run.itemId)?.item ?? null);
+    });
+  }
+
+  /** Ends an Auto-Temper run, remembering its config as lastAutoTemper for one-click Repeat Last. */
+  private autoTemperFinish(reason: NonNullable<AutoTemperProgress['doneReason']>, run: NonNullable<Game['autoTemperRun']>, item: Item | null) {
+    if (this.autoTemperTimer) {
+      clearTimeout(this.autoTemperTimer);
+      this.autoTemperTimer = 0;
+    }
+    this.autoTemperRun = null;
+    this.autoTemper.progress = { ...this.autoTemper.progress, running: false, doneReason: reason };
+    if (reason !== 'error' && reason !== 'unreachable' && item && (this.autoTemper.progress.tries > 0 || this.autoTemper.progress.cleans > 0)) {
+      const view = anvilView(item, 0, run.cls, run.level);
+      const summaryParts = run.cfg.targets.map((key) => view.lines.find((line) => line.key === key)?.text ?? key);
+      const summary = summaryParts.join(', ');
+      this.autoTemper.last = { itemId: run.itemId, cfg: { ...run.cfg, targets: [...run.cfg.targets] }, summaryParts, summary };
+    }
+    run.refresh();
+  }
+
+  /** ForgeActions.auto: Auto-Temper's UI state and controls, bound to this Forge visit's hero and level. */
+  private autoTemperControls(cls: ClassName, level: number, refresh: () => void): AutoTemperControls {
+    const running = () => this.autoTemper.progress.running;
+    const findItem = () => (this.anvil ? anvilItem(this.save, cls, this.anvil) : null);
+    const setCfg = (patch: Partial<AutoTemperConfig>) => {
+      if (running()) return;
+      this.autoTemper.cfg = { ...this.autoTemper.cfg, ...patch };
+      refresh();
+    };
+    return {
+      state: () => {
+        const found = findItem();
+        const lines = found ? this.autoTemperHeldLines(found.item) : [];
+        const essences = found ? essencesOf(this.save, cls) : 0;
+        const cap = found ? temperCap(itemCapLines(found.item)) : 0;
+        const last = this.autoTemper.last;
+        const busy = running();
+        return {
+          open: this.autoTemper.open,
+          running: busy,
+          cfg: this.autoTemper.cfg,
+          progress: this.autoTemper.progress,
+          last,
+          lastLabel: last ? repeatAutoTemperLabel(last, lines) : null,
+          canRepeat: !!found && !busy && canRepeatAutoTemper(last, this.anvil, lines, essences, cap),
+          essences,
+        };
+      },
+      toggle: () => {
+        if (running()) return;
+        this.autoTemper.open = !this.autoTemper.open;
+        refresh();
+      },
+      toggleTarget: (key) => {
+        if (running()) return;
+        const cfg = this.autoTemper.cfg;
+        const on = cfg.targets.includes(key);
+        setCfg({ targets: on ? cfg.targets.filter((k) => k !== key) : [...cfg.targets, key] });
+      },
+      setBudget: (n) => {
+        if (running()) return;
+        setCfg({ budget: Number.isFinite(n) ? Math.max(1, Math.min(999, Math.floor(n))) : 25 });
+      },
+      bumpBudget: (delta) => {
+        if (running()) return;
+        setCfg({ budget: Math.max(1, Math.min(999, this.autoTemper.cfg.budget + delta)) });
+      },
+      maxBudget: () => {
+        if (running()) return;
+        const found = findItem();
+        const essences = found ? essencesOf(this.save, cls) : 1;
+        setCfg({ budget: Math.max(1, Math.min(999, essences)) });
+      },
+      toggleAutoUndo: () => {
+        if (running()) return;
+        setCfg({ autoUndo: !this.autoTemper.cfg.autoUndo });
+      },
+      toggleAutoClean: () => {
+        if (running()) return;
+        setCfg({ autoClean: !this.autoTemper.cfg.autoClean });
+      },
+      toggleStopAtCap: () => {
+        if (running()) return;
+        setCfg({ stopAtCap: !this.autoTemper.cfg.stopAtCap });
+      },
+      start: () => {
+        if (running()) return;
+        this.autoTemperStart(this.autoTemper.cfg, cls, level, refresh);
+      },
+      repeat: () => {
+        if (running()) return;
+        const last = this.autoTemper.last;
+        const found = findItem();
+        if (!last || !found) return;
+        if (!canRepeatAutoTemper(last, this.anvil, this.autoTemperHeldLines(found.item), essencesOf(this.save, cls), temperCap(itemCapLines(found.item)))) return;
+        this.autoTemperStart(last.cfg, cls, level, refresh);
+      },
     };
   }
 
@@ -10699,6 +11105,10 @@ export class Game {
   /** `item` on Charsi's anvil where it lies (HOR-6256), or her refusal for gear the Forge doesn't take. */
   private onAnvil(item: Item, refresh: () => void) {
     if (!forgeable(item)) return this.hud.refuse(ANVIL_REFUSAL);
+    if (this.anvil !== item.id) {
+      this.autoTemperStop(true);
+      this.autoTemperTargetsItem = null;
+    }
     this.anvil = item.id;
     this.anvilFocus = true;
     itemSound(item.base);
@@ -10847,12 +11257,14 @@ export class Game {
     if (cls) this.strayBack(cls);
     // The hero she trades with speaks for itself at a full inventory or gear it can't wear, whoever ran last.
     if (cls) loadVoice(cls);
-    const upgrades: WareView[] = (scope.upgrades ? POWER_UP_IDS : []).map((id) => {
+    const upgrades: RankWareView[] = (scope.upgrades ? POWER_UP_IDS : []).map((id) => {
       // Past the maximum, a ware that has them sells ranks without end (HOR-380).
       const cost = nextRankCost(save, id);
       const def = POWER_UPS[id];
       // Resurrect isn't sold in Hardcore (HOR-3537): its row stays, its price in red, and says so.
       const shut = notInHardcore(save, id);
+      // QoL suite #11: exact bulk prices for +5, +10 and everything the gold buys now.
+      const bulk: BulkRankQuote = { five: ranksCost(save, id, 5), ten: ranksCost(save, id, 10), max: maxAffordableRanks(save, id) };
       return {
         name: def.name,
         // Energy's rate is her class's (HOR-5407): the hero she trades with's, else the classes' range.
@@ -10866,6 +11278,7 @@ export class Game {
         ...(shut && { refusal: NOT_IN_HARDCORE }),
         base: def.ware,
         icon: this.wareIcon(def.ware),
+        bulk,
       };
     });
     const level = this.wareLevel(scope, cls);
@@ -10908,7 +11321,7 @@ export class Game {
     const again = scope.again;
     const bye = scope.keeper ? scope.keeper.farewell : farewell(scope.smith ?? 'charsi');
     // Online, a roll is answered 'pending' and its handler runs again once the server's seed is in (HOR-7088).
-    const buy = (i: number) => {
+    const buy = (i: number, _all = false, count = 1) => {
           const ware = wares[i];
           // A tile the window no longer shows (HOR-8520: her Imbue pressed again while the next base waits for the server's
           // seed, the window empty) did nothing on the page, though its press was logged; nothing in the replay either.
@@ -10929,8 +11342,10 @@ export class Game {
             enterRun(this.world, ware.item);
           } else {
             const id = POWER_UP_IDS[i];
+            const want = Number.isInteger(count) && count > 1 ? Math.min(count, MAX_BULK_RANKS) : 1;
+            if (want < 1) return;
             const before = rankState(save, id);
-            if (!this.act({ kind: 'buyRank', id }).ok) return;
+            if (!this.act(want > 1 ? { kind: 'buyRank', id, count: want } : { kind: 'buyRank', id }).ok) return;
             // Baal's wares (HOR-1011): the run goes on past him, so what she buys counts for it too, not the next one alone.
             if (this.baalSlain) applyBoughtRank(save, id, before, this.world.player, this.build);
             // A ware for her mercenary (HOR-2544) goes on the run's merc at once too.
@@ -11138,6 +11553,12 @@ export class Game {
     const stock = rolling ? [] : akaraStockFor(save, cls);
     wares.push(...stock.map((item) => this.gearWare(item, vendorPrice(save, cls, buyPrice(item)), cls, level)));
     const refresh = () => this.showTown();
+    // Refill Belt (QoL suite #7): buys the missing part of the remembered mix, gold short or belt full, with one sound.
+    const refill = () => {
+      const result = this.refillBelt(cls, refill);
+      if (result.bought) play('drop.potion');
+      refresh();
+    };
     // Online, a roll is answered 'pending' and runs again once the server's seed is in (HOR-7088).
     const buy = (i: number) => {
       const ware = wares[i];
@@ -11151,6 +11572,7 @@ export class Game {
       }
       const kind = sells[i];
       if (!kind || !this.act({ kind: 'buyPotion', cls, potion: kind }, () => buy(i)).ok) return;
+      saveBeltMix(cls, boughtOf(this.save, cls));
       play('drop.potion');
       refresh();
     };
@@ -11180,8 +11602,51 @@ export class Game {
         startOn: scope.startOn,
         only: 'akara',
         gamble: { wares: [], buy: () => {}, revealed: null },
+        refill: {
+          on: beltAutoRefill(),
+          run: refill,
+          toggle: () => {
+            setBeltAutoRefill(!beltAutoRefill());
+            refresh();
+          },
+          ...(() => {
+            const rows = beltRows(this.equippedOf(cls).belt?.base);
+            const missing = missingForRefill(boughtOf(save, cls), loadBeltMix(cls), rows, cls);
+            if (!missing.length) return { reason: 'Your belt already holds your mix' };
+            if (save.gold < POTION_PRICE) return { reason: 'Not enough gold' };
+            return {};
+          })(),
+        },
       },
     );
+  }
+
+  /**
+   * Akara's Refill Belt (QoL suite #7): buys the potions `missingForRefill` says the remembered mix lacks, in order,
+   * stopping when gold runs short, at most 16 (under online's 64-action batch). `again` reruns the purchase when an
+   * online roll answers 'pending'.
+   */
+  private refillBelt(cls: ClassName, again?: () => void): { bought: number; spent: number } {
+    const rows = beltRows(this.equippedOf(cls).belt?.base);
+    const missing = missingForRefill(boughtOf(this.save, cls), loadBeltMix(cls), rows, cls);
+    const before = this.save.gold;
+    let bought = 0;
+    for (const potion of missing.slice(0, 16)) {
+      if (this.save.gold < POTION_PRICE) break;
+      if (!this.act({ kind: 'buyPotion', cls, potion }, again).ok) break;
+      bought++;
+    }
+    return { bought, spent: before - this.save.gold };
+  }
+
+  /** Akara's automatic refill on coming back to camp (QoL suite #7), with a brief notice of what it cost. */
+  private autoRefillBelt(cls: ClassName) {
+    const run = () => {
+      const result = this.refillBelt(cls, run);
+      if (result.bought) play('drop.potion');
+      if (result.spent > 0) this.hud.banner(`Akara refilled your belt (${wholeNumber(result.spent)} gold)`, 'normal', { key: 'belt-refill', ms: 4000 });
+    };
+    run();
   }
 
   /** A ware's D2 inventory art: its base's from items.json, a floor pickup's, or the UI's gold pile, rejuvenation and charm. */
@@ -11278,7 +11743,10 @@ export class Game {
     const filter = (import.meta.env.DEV ? fromAutoSell(DEBUG.autoSell) : undefined) ?? this.save.lootFilter;
     if (!filtering(filter)) return 'pick';
     const kept = keptCopy(this.save, item);
-    const action = lootAction(filter!, item, suitsClass(item, this.world.player.cls), !!kept, keepsTwin(this.save, item), isEthereal(item));
+    // ROLL QUALITY and ETHEREAL UPGRADE (QoL #13) are read only where a filter sets them, so an ordinary filter pays nothing.
+    const rollPct = filter!.rollMin !== undefined && (item.rarity === 'unique' || item.rarity === 'set' || item.rarity === 'runeword') ? rollPerfection(item) : null;
+    const ethUpgradeMatch = filter!.ethUpgrade === true ? isEthUpgrade(this.save, item) : false;
+    const action = lootAction(filter!, item, suitsClass(item, this.world.player.cls), !!kept, keepsTwin(this.save, item), isEthereal(item), rollPct, ethUpgradeMatch);
     // A replay's stand-in run has no such note (tools/replay/play.ts standInRun): nothing plays by it.
     if (uniqueSlot(item)) this.onlineRun?.judged?.(item, kept?.id ?? null, action);
     return action;
@@ -11632,6 +12100,12 @@ export class Game {
     return {
       // Larzuk's Essence off its count beside the keys (HOR-8315): one into the hand to use.
       liftEssence: (stack) => this.liftToUse(cls, stack, stash, refresh),
+      // QoL suite #11: sort or compact a grid (inventory, Charms window or a stash tab), through its save action.
+      sortGrid: (grid: GridName, mode: SortMode) => {
+        const r = this.act({ kind: 'sortGrid', cls, grid, mode });
+        if (!r.ok) return;
+        refresh();
+      },
       // Right-click (a finger's hold): on from the inventory or a tab of the stash, and what comes off goes where it lay.
       equip: (item, at) => {
         // A quest item is used, not worn (HOR-1636).

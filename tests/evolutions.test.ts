@@ -83,7 +83,7 @@ describe("a skill's line", () => {
 
   test('the pick that completes it says a chest evolves it', () => {
     const line = card(build(assassin, 24, { chargedBoltSentry: 7 }, { fcr: 1 }), 'chargedBoltSentry')?.evolution;
-    expect(line).toEqual({ head: 'A chest now evolves it into Lightning Sentry', needs: [], ready: true });
+    expect(line).toEqual({ head: 'A chest now evolves it into Lightning Sentry', needs: [], ready: true, into: 'lightningSentry' });
   });
 
   test("an evolution's own has no max to wait on: it has one level", () => {
@@ -110,7 +110,7 @@ describe("a catalyst's line", () => {
 
   test('the catalyst that completes it says a chest evolves the skill', () => {
     const line = card(build(assassin, 24, { chargedBoltSentry: 8 }), 'fcr')?.evolution;
-    expect(line).toEqual({ head: 'A chest now evolves Charged Bolt Sentry into Lightning Sentry', needs: [], ready: true });
+    expect(line).toEqual({ head: 'A chest now evolves Charged Bolt Sentry into Lightning Sentry', needs: [], ready: true, into: 'lightningSentry' });
     expect(catalystLine(evolutionState(build(assassin, 24, { chargedBoltSentry: 8 }), 'chargedBoltSentry', { catalyst: true })!)).toEqual(line);
   });
 

@@ -16,8 +16,9 @@ import type { ClassName } from './classes/kit.ts';
 import { keyLabel, MAX_PASSIVES, MAX_SKILLS, TOUCH } from './config.ts';
 import { CardGrace, clearsScreen, KeyRoute } from './keyRoute.ts';
 import { cardKey, isKey, keyOf, pickOf } from './keys.ts';
-import { D2Hud, type MiniPanelActions, type ModHandlers } from './d2hud.ts';
-import type { ForgeActions } from './d2screens.ts';
+import { D2Hud, paceClass, type MiniPanelActions, type ModHandlers } from './d2hud.ts';
+import { TIER_TIME_LIMIT } from '../leaderboard/rules.ts';
+import type { ForgeActions, StoreActions } from './d2screens.ts';
 import type { CraftPrinter } from './craftView.ts';
 import type { TextPart } from './ending.ts';
 import { isPortrait } from './portrait.ts';
@@ -46,6 +47,7 @@ import { pressedHere } from './tapGuard.ts';
 import type { QuestLogView } from './questLog.ts';
 import { drawQuestLog, loadQuestLogArt, type QuestLogActions, type QuestLogArt } from './questLogPanel.ts';
 import type { WaypointStart, WaypointView } from './waypointStarts.ts';
+import { isChoiceWishlisted, loadWishlist } from './wishlist.ts';
 
 export interface Line {
   text: string;
@@ -73,11 +75,27 @@ export type LoadoutSlot = {
   | { kind: 'passive'; id: PassiveId; terror?: boolean }
 );
 
+/** The training ground's one-click immunity and reset bar (QoL suite #5). */
+export interface TrainingBarState {
+  /** What the dummies are immune to now: None, Lightning, Cold, Fire, Poison, Physical. */
+  immunity: string;
+  /** Cycle the dummies' immunity in one click (setDummies + resetMeter). */
+  cycle: () => void;
+  /** Reset the damage meter. */
+  reset: () => void;
+}
+
 export interface HudState {
   /** The class playing, for icons that differ by class. */
   cls: ClassName;
   life: number;
   maxLife: number;
+  /** In the Rogue Encampment: the run's rows stand aside for the camp's (style.css .in-camp). */
+  camp?: boolean;
+  /** A Hardcore run (QoL suite #2): the red tag and the life globe's crimson rim. */
+  hardcore?: boolean;
+  /** The training ground's one-click bar (QoL suite #5), shown only while in the training ground. */
+  training?: TrainingBarState | null;
   /** Poisoned by a monster (playerAfflictions.ts): the life globe fills in D2's poisoned green (HOR-3832). */
   poisoned?: boolean;
   /** What monsters have left on her, the longest first (HOR-1722, debuffs.ts): the debuff row by the life globe. */
@@ -192,9 +210,10 @@ export interface LevelUpActions {
   banishHint?: string;
   /**
    * The Siege's Auto-pick (HOR-8856): `best` the card it takes, `on` whether it takes it (after AUTO_PICK_MS, as though
-   * pressed: the pick is logged as any), and `toggle` its button's press, absent where the button doesn't show.
+   * pressed: the pick is logged as any), and `toggle` its button's press, absent where the button doesn't show. `best`
+   * below 0 pauses it (Akara's re-draft with no starred card in the hand), and `delayMs` overrides AUTO_PICK_MS.
    */
-  auto?: { on: boolean; best: number; toggle?: (on: boolean) => void };
+  auto?: { on: boolean; best: number; toggle?: (on: boolean) => void; delayMs?: number };
   /**
    * The Siege's boon hand (HOR-8726): the boons the run holds, shown in the skill tree's place, since a boon is no skill
    * of the hero's own (siege/boonsView.ts heldBoons). Absent on the hero's own level-ups, which show the tree.
@@ -316,6 +335,8 @@ export interface TradeGear {
   only?: TradePanel;
   /** The tab to show now, open or not: Charsi's anvil once an item went on it (HOR-6256), on a phone a tab away. */
   focus?: 'store';
+  /** Akara's belt refill (QoL suite #7): her Potions page's Refill Belt and Auto-Refill toggle. */
+  refill?: StoreActions['refill'];
 }
 
 /**
@@ -423,8 +444,14 @@ function showKeys(d2: D2Hud | null | undefined, view: CharacterView, actions?: C
 
 export class Hud {
   private clock = el('clock');
+  private clockPace = el('clock-pace');
+  private paceFill = this.clockPace.querySelector<HTMLElement>('.pace-fill');
+  private paceShown = '';
   private area = el('area');
   private act = el('act');
+  private hcTag = el('hc-tag');
+  private trainingBar = el('training-bar');
+  private trainingKey = '';
   private affixes = el('tier-affixes');
   private wave = el('tier-wave');
   private revives = el('revives');
@@ -639,10 +666,15 @@ export class Hud {
     // With its limit it's twice as wide: a phone held upright draws it smaller (style.css #clock.limited, HOR-8682).
     this.clock.classList.toggle('limited', !!s.limit);
     this.clock.classList.toggle('late', !!s.late);
+    this.updateClockPace(s);
+    document.body.classList.toggle('hardcore-run', !!s.hardcore && !s.camp);
     // D2's HUD prints the top right's rows in its own font (d2hud.ts).
     if (!this.d2) {
       setText(this.area, s.area);
       setText(this.act, s.act);
+      const hardcore = !!s.hardcore && !s.camp;
+      this.hcTag.classList.toggle('hidden', !hardcore);
+      setText(this.hcTag, hardcore ? tr('HARDCORE') : '');
       setText(this.affixes, [...(s.tierRows ?? []).map((r) => r.text), ...s.affixes].join('\n'));
       setText(this.kills, `${wholeNumber(s.kills)} kills`);
       setText(this.wave, s.wave ?? '');
@@ -666,7 +698,47 @@ export class Hud {
       if (!this.d2) setText(this.bossMods, [s.monster.traits, s.monster.immunities.map((line) => line.text).join(' ')].filter(Boolean).join('\n'));
       this.bossFill.style.width = `${100 * s.monster.fraction}%`;
     }
+    if (!this.d2) this.updatePlainTrainingBar(s);
     this.d2?.update(s);
+  }
+
+  /** The Terror clock's pace bar (QoL suite #3), under the clock while a tier's 10:00 limit runs. */
+  private updateClockPace(s: HudState) {
+    const show = s.limit === TIER_TIME_LIMIT;
+    this.clockPace.classList.toggle('hidden', !show);
+    if (s.limit !== TIER_TIME_LIMIT) return;
+    if (this.paceFill) this.paceFill.style.width = `${Math.min(100, (s.time / s.limit) * 100)}%`;
+    const pace = paceClass(s.time);
+    if (this.paceShown !== pace) {
+      this.paceShown = pace;
+      for (const name of ['pace-3', 'pace-2', 'pace-1', 'pace-late']) this.clockPace.classList.toggle(name, name === pace);
+    }
+  }
+
+  /** The plain HUD's training bar: the same two D2-styled stone buttons, without the extracted art. */
+  private updatePlainTrainingBar(s: HudState) {
+    const training = s.training ?? null;
+    this.trainingBar.classList.toggle('hidden', !training);
+    if (!training) {
+      if (this.trainingKey) {
+        this.trainingKey = '';
+        this.trainingBar.replaceChildren();
+      }
+      return;
+    }
+    if (this.trainingKey === training.immunity) return;
+    this.trainingKey = training.immunity;
+    const button = (label: string, action: () => void) => {
+      const node = document.createElement('button');
+      node.type = 'button';
+      node.className = 'training-button';
+      node.textContent = tr(label);
+      node.onclick = action;
+      return node;
+    };
+    const immunity = button(`${tr('Immunity')}: ${tr(training.immunity)}`, () => training.cycle());
+    const reset = button('Reset DPS', () => training.reset());
+    this.trainingBar.replaceChildren(immunity, reset);
   }
 
   /** The run's gold arriving in the bank's gold box on the inventory panel, `total` with it (HOR-411, goldDeposit.ts). */
@@ -794,6 +866,7 @@ export class Hud {
     this.guardClicks();
     const click = <A extends unknown[]>(action: (...args: A) => void) => this.onFreshClick(action);
 
+    const wish = loadWishlist(counts.kit.id);
     this.choices.replaceChildren(
       ...views.map((view, i) => {
         const button = document.createElement('button');
@@ -808,6 +881,11 @@ export class Hud {
         if (view.synergy?.length) button.append(tag('span', 'synergy', view.synergy[0]));
         for (const line of [view.evolution, ...(view.alsoEvolves ?? [])]) if (line) button.append(evolutionTag(line));
         if (view.hint) button.append(tag('span', 'evolves', view.hint));
+        const badges = plainChoiceBadges(view, wish);
+        if (badges) {
+          button.append(badges);
+          button.classList.add('has-badges');
+        }
         // One that readies an evolution wears gold, as the evolutions do (HOR-352).
         button.classList.toggle('evolves', [view.evolution, ...(view.alsoEvolves ?? [])].some((line) => line?.ready));
         button.onclick = click(() => choose(i));
@@ -834,13 +912,23 @@ export class Hud {
     const shown = ++this.levelUpShown;
     const auto = actions.auto;
     let autoOn = !!auto?.on;
+    let autoTimer = 0;
+    const clearAuto = () => {
+      if (autoTimer) {
+        window.clearTimeout(autoTimer);
+        autoTimer = 0;
+      }
+    };
     const arm = () => {
-      if (!auto) return;
-      window.setTimeout(() => {
+      clearAuto();
+      if (!auto || !autoOn || auto.best < 0) return;
+      autoTimer = window.setTimeout(() => {
+        autoTimer = 0;
         if (!autoOn || shown !== this.levelUpShown || this.levelUp.classList.contains('hidden')) return;
+        if (auto.best < 0) return;
         this.close(this.levelUp);
         actions.pick(auto.best);
-      }, AUTO_PICK_MS);
+      }, auto.delayMs ?? AUTO_PICK_MS);
     };
     const autoLabel = () => (autoOn ? AUTO_PICK_ON : AUTO_PICK_OFF);
     this.autoPickButton.classList.toggle('hidden', !auto?.toggle);
@@ -850,6 +938,7 @@ export class Hud {
       auto.toggle(autoOn);
       this.autoPickButton.textContent = autoLabel();
       if (autoOn) arm();
+      else clearAuto();
     }));
     if (autoOn) arm();
 
@@ -1231,7 +1320,7 @@ export class Hud {
     // What was sold to her (HOR-261) is a page of her store, its tab on the store's strip.
     if (only === 'gamble') this.d2?.gamble?.render(this.storePanel, gear!.gamble.wares, { buy: gear!.gamble.buy, again, reroll: gear!.gamble.reroll }, null, gear!.gamble.revealed);
     // Akara's (HOR-3298): her potions and her caster weapons on the store's panel, a page each, and Charsi's buy back.
-    else if (only === 'akara' && this.d2?.akara) this.d2.akara.render(this.storePanel, wares, { buy: actions.buy, sold: actions.sold, note: actions.note }, null);
+    else if (only === 'akara' && this.d2?.akara) this.d2.akara.render(this.storePanel, wares, { buy: actions.buy, sold: actions.sold, note: actions.note, refill: gear?.refill }, null);
     else store.render(this.storePanel, wares, { buy: actions.buy, again, sold: actions.sold, resurrect: actions.resurrect, note: actions.note, forge: actions.forge }, gear ? null : gold);
     if (gear && !only) this.d2?.gamble?.render(this.gamblePanel, gear.gamble.wares, { buy: gear.gamble.buy, again, reroll: gear.gamble.reroll }, null, gear.gamble.revealed);
     this.charClose.onclick = leave;
@@ -1278,6 +1367,12 @@ export class Hud {
       `Damage ${wholeNumber(s.damage[0])}-${wholeNumber(s.damage[1])} · Defense ${wholeNumber(s.defense)}`,
       `Life ${wholeNumber(s.life)} / ${wholeNumber(s.lifeMax)}`,
       `Fire Resist ${s.resist.fire}% · Cold Resist ${s.resist.cold}% · Lightning Resist ${s.resist.lightning}% · Poison Resist ${s.resist.poison}%`,
+      ...(merc.auras ?? []).map((aura) => {
+        const level = aura.d2Level ?? aura.level;
+        const parts = [tr('Lv'), String(level), tr(aura.name)];
+        if (aura.source === 'gear') parts.push(tr('(Gear)'));
+        return parts.join(' ');
+      }),
     ];
     this.mercPanel.replaceChildren(...lines.map((line) => tag('div', 'row', line)), this.mercDoll);
   }
@@ -1308,7 +1403,7 @@ export class Hud {
    * The camp's waypoint (HOR-1131): D2's waypoint panel with every start the campfire offers (waypointStarts.ts), the
    * camp to its right. False without D2's interface or the Town part's waypoint art, for the caller's other way out.
    */
-  showWaypoint(view: WaypointView, art: WaypointArt | null, actions: WaypointActions): boolean {
+  showWaypoint(view: WaypointView & { cls?: string; hasTraining?: boolean }, art: WaypointArt | null, actions: WaypointActions): boolean {
     const d2 = this.d2;
     if (!d2 || !art) return false;
     const panel = el('waypoint-panel');
@@ -1650,6 +1745,33 @@ function slotPips(kind: 'skill' | 'passive', held: number, max: number) {
   return node;
 }
 
+/**
+ * The level-up cards' sharp D2 badges (QoL suite #8/#9): EVOLVES in gold, CATALYST in blue with its held bases, and
+ * the wishlist's pixel star. On the plain card they are spans; D2Hud draws its own in the card's font6.
+ */
+function plainChoiceBadges(view: ChoiceView, wish: ReadonlySet<string>): HTMLElement | null {
+  const badges: HTMLElement[] = [];
+  const badge = (kind: string, text?: string) => {
+    const node = document.createElement('span');
+    node.className = kind;
+    node.classList.add('badge');
+    if (text !== undefined) node.textContent = text;
+    return node;
+  };
+  if (view.readyToEvolve) badges.push(badge('badge-evolves', tr('EVOLVES')));
+  if (view.catalystForHeld?.length) {
+    const node = badge('badge-catalyst', tr('CATALYST'));
+    node.title = [tr('Catalyst'), ...view.catalystForHeld].join('\n');
+    badges.push(node);
+  }
+  if (isChoiceWishlisted(view, wish)) badges.push(badge('badge-wish'));
+  if (!badges.length) return null;
+  const wrap = document.createElement('div');
+  wrap.className = 'card-badges';
+  wrap.append(...badges);
+  return wrap;
+}
+
 /** A card's evolution line (HOR-167): its head, then each need, met or still missing. */
 function evolutionTag(line: EvolutionLine) {
   const node = tag('span', 'evolves', line.head);
@@ -1665,6 +1787,7 @@ export function formatTime(seconds: number) {
 function setText(node: HTMLElement, text: string) {
   if (node.textContent !== text) node.textContent = text;
 }
+
 
 /** How long The Siege's Auto-pick shows a hand before it takes its card (HOR-8856): long enough to see what it took. */
 export const AUTO_PICK_MS = 1200;

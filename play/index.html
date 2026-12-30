@@ -31,12 +31,15 @@
     <div id="hud">
       <div id="build"><div id="skills"></div><div id="passives"></div></div>
       <div id="clock">0:00</div>
+      <!-- The Terror tier clock's pace markers (QoL suite #3): its 10:00 limit, the +3 and +2 tier-clear marks. -->
+      <div id="clock-pace" class="hidden"><div class="pace-track"><div class="pace-fill"></div><span class="pace-tick" style="left:35%" data-label="+3"></span><span class="pace-tick" style="left:50%" data-label="+2"></span></div></div>
       <!-- The run at the top right, a row each as D2's automap text (HOR-1025): the area, the act and the difficulty or
            Terror tier, the kills, a Terror tier's wave (HOR-3067), Charsi's Resurrects left (HOR-2164), a tier's affixes
            (HOR-548), and the gold found. -->
       <div id="run-info">
         <div id="area"></div>
         <div id="act"></div>
+        <div id="hc-tag"></div>
         <div id="kills">0 kills</div>
         <div id="tier-wave"></div>
         <div id="revives"></div>
@@ -49,6 +52,8 @@
         <div id="boss-bar"><div id="boss-fill"></div></div>
         <div id="boss-mods"></div>
       </div>
+      <!-- The training ground's one-click immunity and reset bar (QoL suite #5): shown only there. -->
+      <div id="training-bar" class="hidden"></div>
       <!-- Banners, a chest's haul and overhead messages: one column, so they never overlap (src/game/notices.ts). -->
       <div id="notices" aria-live="polite"></div>
       <!-- What was sold and a full inventory: small, in the corner over the mana globe (src/game/hud.ts note, HOR-7131). -->

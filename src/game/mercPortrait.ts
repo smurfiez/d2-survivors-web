@@ -29,19 +29,27 @@ export function portraitState(view: MercStatus | null) {
   const joins = view.joinsAt !== null && !view.dead ? `Joins at level ${view.joinsAt}` : null;
   // Fallen in a run (HOR-8762): the dark share still over his face, in whole pixels of its 41, as he comes back.
   const veil = view.dead && view.back != null ? Math.round((1 - Math.max(0, Math.min(1, view.back))) * 41) : null;
-  return { waiting: view.joinsAt !== null, dead: view.dead, pixels: Math.round(life * 44), colour, joins, veil };
+  // HUD revive countdown (QoL suite): whole seconds left while he lies fallen and is on his way back.
+  const countdown = view.dead && view.back != null && view.reviveLeft != null ? view.reviveLeft : null;
+  return { waiting: view.joinsAt !== null, dead: view.dead, pixels: Math.round(life * 44), colour, joins, veil, countdown };
 }
 
-/** His hover box: his name, his type, then his level and life, or when he joins, or that he's fallen. */
+/** His hover box: his name, his type, then his level and life, or when he joins, or that he's fallen; his auras last. */
 export function portraitLines(view: MercStatus | null): HoverLine[] {
   if (!view) return [];
   // Without D2's names (no Hirelings part) his name is his type's, said once.
   const lines: HoverLine[] = [{ text: view.name, color: 'white' }];
   if (view.name !== MERC_TYPE_NAMES[view.type]) lines.push({ text: MERC_TYPE_NAMES[view.type], color: 'grey' });
   // Fallen in a run he gets up on his own (HOR-8762); one a run ended before that is up at the next run's start.
-  if (view.dead) lines.push({ text: view.back != null ? 'Fallen: back on his feet soon' : 'Fallen: back in your next run', color: 'red' });
-  else if (view.joinsAt !== null) lines.push({ text: `Joins at level ${view.joinsAt}`, color: 'grey' });
-  else lines.push({ text: `Level ${view.level}`, color: 'white' }, { text: `Life: ${lifeText(view.life, view.maxLife)}`, color: 'white' });
+  if (view.dead) {
+    lines.push({ text: view.back != null ? 'Fallen: back on his feet soon' : 'Fallen: back in your next run', color: 'red' });
+    if (view.reviveLeft != null) lines.push({ text: `Revives in ${view.reviveLeft}s`, color: 'white' });
+  } else if (view.joinsAt !== null) lines.push({ text: `Joins at level ${view.joinsAt}`, color: 'grey' });
+  else {
+    lines.push({ text: `Level ${view.level}`, color: 'white' });
+    lines.push({ text: `Life: ${view.hpText ?? lifeText(view.life, view.maxLife)}`, color: 'white' });
+  }
+  for (const aura of view.auraLines ?? []) lines.push({ text: aura, color: 'blue' });
   return lines;
 }
 
@@ -57,6 +65,8 @@ export class MercPortrait {
   private veil = document.createElement('div');
   /** "Joins at level 15" under the bar while he waits (HOR-2406). */
   private joins = document.createElement('div');
+  /** "12s" over his face while he lies fallen and comes back (HUD revive countdown). */
+  private countdown = document.createElement('div');
   private readonly hud: Hover;
   private view: MercStatus | null = null;
   private art: HirelingsManifest | null = null;
@@ -71,9 +81,11 @@ export class MercPortrait {
     this.fill.className = 'merc-fill';
     this.joins.className = 'merc-joins';
     this.veil.className = 'merc-veil';
+    this.countdown.className = 'merc-countdown';
+    this.countdown.classList.add('hidden');
     this.face.append(this.veil);
     this.bar.append(this.fill);
-    this.node.append(this.face, this.bar, this.joins);
+    this.node.append(this.face, this.bar, this.joins, this.countdown);
     parent.append(this.node);
     this.hud = hud;
     hud.hover(this.node, () => portraitLines(this.view));
@@ -88,7 +100,7 @@ export class MercPortrait {
   update(view: MercStatus | null) {
     this.view = view;
     const state = portraitState(view);
-    const key = view && state ? `${view.type}|${state.dead}|${state.waiting}|${state.pixels}|${state.joins}|${state.veil}|${!!this.art}` : '';
+    const key = view && state ? `${view.type}|${state.dead}|${state.waiting}|${state.pixels}|${state.joins}|${state.veil}|${state.countdown ?? ''}|${!!this.art}` : '';
     if (key === this.shown) return;
     this.shown = key;
     document.body.classList.toggle('has-merc', !!view);
@@ -98,6 +110,16 @@ export class MercPortrait {
     this.node.classList.toggle('dead', state.dead);
     this.node.classList.toggle('coming', state.veil !== null);
     this.veil.style.height = `${state.veil ?? 0}px`;
+    this.countdown.classList.toggle('hidden', state.countdown == null);
+    this.countdown.style.display = state.countdown == null ? 'none' : '';
+    const countdownText = state.countdown == null ? '' : `${state.countdown}s`;
+    this.countdown.dataset.countdownText = countdownText;
+    // The HUD draws the countdown as a D2 bitmap canvas; only write plain-text fallback when no canvas stands.
+    if (!this.countdown.querySelector('canvas')) {
+      this.countdown.textContent = countdownText;
+      // Invalidate the HUD's draw cache so it redraws the canvas for the text just written.
+      this.countdown.dataset.countdown = '';
+    }
     this.joins.replaceChildren(...(state.joins ? [this.hud.canvas(state.joins, 'font6', 'white', { maxWidth: JOINS_WIDTH, balance: true })] : []));
     const art = this.art;
     const portrait = art?.types[view.type]?.portrait;

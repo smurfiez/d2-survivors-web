@@ -23,6 +23,7 @@ import { asksCompare, holdForAll, offerCompare, onCompareBox, TAP_TO_COMPARE } f
 import { tr, trItem } from './lang/index.ts';
 import { storeMissing } from './menuFiles.ts';
 import { BOUGHT_LABEL } from './akaraWares.ts';
+import { estimateAutoTemper, type AutoTemperConfig, type AutoTemperProgress, type LastAutoTemper } from './autoTemper.ts';
 
 type Rect = [x: number, y: number, width: number, height: number];
 
@@ -45,6 +46,9 @@ const SOCKET_Y = 385;
 // is dead, Resurrect (HOR-1687) on the same button; on the gamble's panel, its Reroll (HOR-2351).
 const STORE_GOLD: Rect = [16, 386, 96, 28];
 const STORE_AGAIN: Rect = [16, 385, 96, 32];
+/** Akara's Refill Belt and Auto-Refill stones (QoL suite #7), stacked in her Potions footer's left stone. */
+const REFILL_BELT: Rect = [16, 378, 96, 20];
+const AUTO_REFILL: Rect = [16, 398, 96, 20];
 // buysellbtn.dc6 in normal/pressed pairs: blank, buy, sell, repair, identify, cancel (10, the last the store needs:
 // menuFiles.ts STORE_BUTTONS)...
 const BUY = 2;
@@ -79,6 +83,18 @@ const FORGE_BUTTONS: Record<ForgeAct, Rect> = {
   clean: [216, 298, 96, 32],
   hellforge: [60, 336, 96, 32],
   upgrade: [164, 336, 96, 32],
+};
+/** QoL suite #12: Auto-Temper's toggle and Repeat Last stones beside the service buttons, and its opened panel. */
+const FORGE_AUTO_TOGGLE: Rect = [8, 372, 148, 28];
+const FORGE_REPEAT_LAST: Rect = [164, 372, 148, 28];
+const AUTO_PANEL: Rect = [4, 68, 312, 224];
+const AUTO_DONE_REASON: Record<NonNullable<AutoTemperProgress['doneReason']>, string> = {
+  reached: 'Target hit!',
+  budget: 'Budget reached',
+  essences: 'Out of essences',
+  cap: 'Temper cap reached',
+  unreachable: 'Target not on this item',
+  error: 'Forge refused',
 };
 const FORGE_ARM_MS = 4000;
 /**
@@ -163,9 +179,17 @@ const TEMPER_HELD = 'This item holds its # tempers: Hellforge or Undo';
 const TEMPER_CAP = 'Up to # tempers on this item';
 const TEMPER_CAP_RULE = '2 tempers a line, up to 10 an item';
 
+/** QoL suite #11/#12: exact cost quotes for a rank ware's bulk purchases (+5, +10, and how many the gold buys). */
+export interface BulkRankQuote {
+  five: { count: number; cost: number };
+  ten: { count: number; cost: number };
+  max: { count: number; cost: number };
+}
+export type RankWareView = WareView & { bulk?: BulkRankQuote };
+
 export interface StoreActions {
   /** A ware bought; on the gamble's page `all` (a Shift- or Ctrl-click, a finger's hold) gambles it till the bag is full (HOR-8452). */
-  buy: (index: number, all?: boolean) => void;
+  buy: (index: number, all?: boolean, count?: number) => void;
   /** Opened from a run's death or victory screen (HOR-198): another run with the hero, and what it is. */
   again?: { start: () => void; text: string };
   /** Her store's second page (HOR-261): what was sold to her, to buy back. Between runs only. */
@@ -178,6 +202,34 @@ export interface StoreActions {
   note?: string;
   /** Charsi's Forge (HOR-6256): a page of her store, in her windows alone. */
   forge?: ForgeActions;
+  /** Akara's belt refill (QoL suite #7): her remembered mix and the Auto-Refill toggle on her Potions page. */
+  refill?: { on: boolean; run: () => void; toggle: () => void; reason?: string };
+}
+
+/** QoL suite #12: Auto-Temper's UI state and controls, shared by Game.ts's runner. */
+export interface AutoTemperUi {
+  open: boolean;
+  running: boolean;
+  cfg: AutoTemperConfig;
+  progress: AutoTemperProgress;
+  last: LastAutoTemper | null;
+  lastLabel: string | null;
+  canRepeat: boolean;
+  essences: number;
+}
+
+export interface AutoTemperControls {
+  state(): AutoTemperUi;
+  toggle(): void;
+  toggleTarget(key: string): void;
+  setBudget(n: number): void;
+  bumpBudget(delta: number): void;
+  maxBudget(): void;
+  toggleAutoUndo(): void;
+  toggleAutoClean(): void;
+  toggleStopAtCap(): void;
+  start(): void;
+  repeat(): void;
 }
 
 /** Charsi's Forge's page (HOR-6256, Game.ts forgeActions): the item on her anvil and her services. */
@@ -195,6 +247,8 @@ export interface ForgeActions {
    * waits meanwhile (online, the server out of reach, full or shut: HOR-8683).
    */
   act(act: ForgeAct, tell?: (said: { text: string; color: TextColor }) => void): Promise<{ text: string; color: TextColor; line?: string }>;
+  /** QoL suite #12: Auto-Temper's panel and animated runner controls. */
+  auto?: AutoTemperControls;
 }
 
 /** What a store panel trades in: Charsi's wares, her gamble's unidentified bases (HOR-173), or Akara's potions (HOR-3298). */
@@ -422,7 +476,7 @@ export class D2Store {
     // The page's wares, each with its place in `wares` (or the sold list), which a purchase names.
     const listed = sold ? sold.wares.map((ware, i) => ({ ware, i })) : pageWares(wares, this.page, pages);
     const page = listed.map(({ ware }) => ware);
-    const buy = sold ? sold.buy : actions.buy;
+    const buy: StoreActions['buy'] = sold ? sold.buy : actions.buy;
     const tabs = pages.length > 1 ? this.pageTabs(panel, pages) : [this.tab()];
     actions.forge?.showing(this.page === 'forge');
     this.forgeShows = actions.forge ?? null;
@@ -437,7 +491,7 @@ export class D2Store {
     const spots = storeSpots(page);
     // What doesn't fit the grid isn't shown (it never should: Game.ts lists only the stock that fits beside her imbue,
     // fitStock, her ranks have a page of their own, and meta.ts keeps no more sold items than her page holds).
-    const tiles = page.map((ware, k) => (spots[k] ? this.ware(ware, k, [spots[k].x, spots[k].y], (all) => buy(listed[k].i, all)) : null));
+    const tiles = page.map((ware, k) => (spots[k] ? this.ware(ware, k, [spots[k].x, spots[k].y], (all, count) => buy(listed[k].i, all, count)) : null));
     grid.append(...tiles.filter((tile) => tile !== null));
 
     const buttons = [
@@ -459,9 +513,37 @@ export class D2Store {
     ];
     const next = actions.again;
     const reroll = this.kind === 'gamble' ? actions.reroll : undefined;
+    // Akara's Potions footer (QoL suite #7): Refill Belt and the Auto-Refill toggle in the stone left of her sockets.
+    const refill = this.kind === 'akara' && this.page === 'akara' ? actions.refill : undefined;
     // The gamble's stone is its Reroll (HOR-2351), New Run there or not: Enter and her store's stone still start it.
-    const corner =
-      gold !== null
+    const corner = refill
+      ? [
+          (() => {
+            const button = this.hud.textButton(
+              REFILL_BELT,
+              'Refill Belt',
+              () => [
+                { text: 'Refill Belt', color: refill.reason ? 'grey' : 'white' },
+                { text: refill.reason ?? 'Buy the missing potions of your mix', color: refill.reason ? 'red' : 'grey' },
+              ],
+              () => {
+                if (!refill.reason) refill.run();
+              },
+            );
+            button.classList.toggle('greyed', !!refill.reason);
+            button.classList.add('refill-belt');
+            return button;
+          })(),
+          (() => {
+            const button = this.hud.textButton(AUTO_REFILL, refill.on ? 'Auto-Refill: ON' : 'Auto-Refill: OFF', () => [
+              { text: refill.on ? 'Auto-Refill: ON' : 'Auto-Refill: OFF', color: 'white' },
+              { text: 'Refill your belt mix after each run', color: 'grey' },
+            ], refill.toggle);
+            button.classList.add('auto-refill');
+            return button;
+          })(),
+        ]
+      : gold !== null
         ? [this.gold(gold)]
         : reroll
           ? [this.hud.textButton(STORE_AGAIN, 'Reroll', () => [
@@ -604,10 +686,11 @@ export class D2Store {
   }
 
   /** A ware's tile at `[col, row]`, the page's `index`th; `buy` buys it. */
-  private ware(ware: WareView, index: number, [col, row]: [number, number], buy: (all: boolean) => void) {
+  private ware(ware: WareView, index: number, [col, row]: [number, number], buy: (all: boolean, count?: number) => void) {
     const [w, h] = cells(ware);
     // A gamble's offer (HOR-8452): a Shift- or Ctrl-click, or a finger's hold, gambles it till the bag is full.
     const gambles = this.page === 'gamble' && !!ware.item;
+    const rankWare = !ware.item && !ware.potion && this.page !== 'sold';
     const tile = div(`item ${ware.item?.rarity ?? 'magic'} ware-item`);
     const maxed = rankMaxed(ware);
     tile.classList.toggle('maxed', maxed);
@@ -662,17 +745,39 @@ export class D2Store {
       if (this.hovered === index) this.hovered = -1;
       this.hud.hideHover();
     };
+    let ctrlMenu = false;
     tile.onpointerdown = (e) => {
       touch = e.pointerType === 'touch';
+      ctrlMenu = false;
     };
-    tile.oncontextmenu = (e) => e.preventDefault();
+    // macOS turns a Ctrl-click into a context menu with Ctrl held and no click (as character.ts statPlus does): the rank
+    // bulk press for 5 (or Max with Shift too) goes here, once.
+    tile.oncontextmenu = (e) => {
+      e.preventDefault();
+      if (!rankWare || !e.ctrlKey || !ware.canBuy || maxed) return;
+      ctrlMenu = true;
+      const bulk = (ware as RankWareView).bulk;
+      const count = e.shiftKey ? (bulk?.max.count ?? 0) : 5;
+      if (count > 0) buy(false, count);
+    };
     const mine = pressedHere(tile);
     tile.onclick = (e) => {
       // The tap that opened her window lands here too on a phone (HOR-2625): it never pressed this ware.
       if (!mine(e)) return;
+      if (ctrlMenu) return void (ctrlMenu = false);
       if (touch && this.armed !== index) return this.arm(index, tile, ware);
       if (maxed) return;
       if (!ware.canBuy) return this.say(ware.refusal ?? 'You do not have enough gold');
+      if (rankWare) {
+        const bulk = (ware as RankWareView).bulk;
+        let count = 1;
+        if (e.ctrlKey && e.shiftKey) count = bulk?.max.count ?? 0;
+        else if (e.shiftKey) count = 10;
+        else if (e.ctrlKey || e.metaKey) count = 5;
+        if (count <= 0) return;
+        buy(false, count);
+        return;
+      }
       buy(gambles && (e.shiftKey || e.ctrlKey || e.metaKey));
     };
     // A finger's hold on a gamble's offer gambles it till the bag is full (HOR-8452), as a stat's "+" spends every point.
@@ -756,6 +861,10 @@ export class D2Store {
     anvil.append(slot);
     const essences = view?.essences ?? forge.essences();
     const pct = view ? Math.round(view.chance * 100) : 0;
+    const auto = forge.auto ?? null;
+    const autoState = auto?.state() ?? null;
+    const autoRunning = !!autoState?.running;
+    const temperable = !!view && !view.temper.magic && view.cap > 0 && view.lines.some((line) => line.lit && line.key);
     // Each service on the item: whether it takes it, its price (Upgrade's by the base it goes to), why it's shut.
     const services = (act: ForgeAct) => {
       const service = view ? view[act] : null;
@@ -816,6 +925,7 @@ export class D2Store {
       return [head, ...(view && !open ? [spent ? { text: why, color: 'red' as const } : grey(why)] : []), ...more[act].map(grey), costLine];
     };
     const press = (act: ForgeAct) => () => {
+      if (auto?.state().running) return;
       const { open, cost, shut } = services(act);
       return view ? void this.forgeTry(forge, act, open, cost, essences, view.held, shut) : this.forgeSay(FORGE_EMPTY, 'grey');
     };
@@ -824,7 +934,7 @@ export class D2Store {
     check.dataset.act = 'temper';
     // Greyed while a try is out too (HOR-8683): the click was taken, the server's answer awaited. And the service just
     // tried or asked for the half second after, when its press does nothing (HOR-9061, HOR-9098).
-    check.classList.toggle('greyed', this.forgeHeld('temper') || !temper.open || essences < temper.cost);
+    check.classList.toggle('greyed', autoRunning || this.forgeHeld('temper') || !temper.open || essences < temper.cost);
     const cancel = this.hud.closeButton(FORGE_CANCEL, 'Leave');
     anvil.append(check, cancel);
     // Under the anvil, D2's stone button for each service, greyed where it doesn't take the item or the essences don't
@@ -836,7 +946,7 @@ export class D2Store {
       const button = this.hud.textButton(FORGE_BUTTONS[act], act === 'undo' && confirming ? UNDO_CONFIRM : FORGE_LABEL[act], () => hover(act), press(act));
       button.classList.add('forge-button');
       button.dataset.act = act;
-      button.classList.toggle('greyed', this.forgeHeld(act) || !open || essences < cost);
+      button.classList.toggle('greyed', autoRunning || this.forgeHeld(act) || !open || essences < cost);
       return button;
     });
     this.forgeControls = [check, ...buttons];
@@ -894,8 +1004,179 @@ export class D2Store {
       };
       slot.append(tile);
     }
+    // QoL suite #12: Auto-Temper's toggle and Repeat Last stones beside the services, and the panel when it is open.
+    const autoControls: HTMLElement[] = [];
+    const autoPanelNodes: HTMLElement[] = [];
+    if (auto && autoState) {
+      const toggle = this.hud.textButton(FORGE_AUTO_TOGGLE, 'Auto-Temper', () => [
+        { text: 'Auto-Temper', color: 'white' },
+        { text: 'Run temper, undo and clean until the chosen line gains +1', color: 'grey' },
+      ], () => {
+        if (temperable) auto.toggle();
+      });
+      toggle.classList.add('forge-auto-toggle');
+      toggle.classList.toggle('greyed', !temperable || autoState.running);
+      toggle.classList.toggle('on', autoState.open);
+      autoControls.push(toggle);
+      if (autoState.last) {
+        const repeat = this.hud.textButton(FORGE_REPEAT_LAST, 'Repeat Last', () => {
+          const lines: HoverLine[] = [{ text: 'Repeat Last', color: 'white' }];
+          if (autoState.lastLabel) lines.push({ text: autoState.lastLabel, color: 'grey' });
+          return lines;
+        }, () => {
+          if (autoState.canRepeat) auto.repeat();
+        });
+        repeat.classList.add('forge-repeat-last');
+        repeat.classList.toggle('greyed', !autoState.canRepeat);
+        autoControls.push(repeat);
+      }
+      if (autoState.open && view && temperable) {
+        const autoPanel = div('auto-temper-panel');
+        place(autoPanel, AUTO_PANEL);
+        autoPanel.onclick = (e) => e.stopPropagation();
+        const title = div('auto-title');
+        place(title, [8, 4, 136, 18]);
+        title.append(this.hud.canvas('Auto-Temper', 'font16', 'gold', { shadow: true, align: 'left', maxWidth: 136 }));
+        const essences = div('auto-essences');
+        place(essences, [146, 6, 124, 14]);
+        essences.append(this.hud.canvas(`Essences: ${autoState.essences}`, 'font8', 'white', { align: 'right', maxWidth: 124 }));
+        const close = this.hud.closeButton([274, 2, 30, 28], 'Close');
+        close.classList.add('auto-close');
+        close.classList.toggle('greyed', autoState.running);
+        close.onclick = () => {
+          this.hud.hideHover();
+          auto.toggle();
+        };
+        autoPanel.append(title, essences, close);
+
+        // Target temper lines: lit lines with checkboxes, clicking a row toggles it as the chosen target.
+        const targetsBox = div('auto-targets');
+        place(targetsBox, [8, 32, 292, 58]);
+        const targetsLabel = div('auto-targets-label');
+        targetsLabel.append(this.hud.canvas('Target lines', 'font8', 'grey', { align: 'left' }));
+        targetsBox.append(targetsLabel);
+        for (const line of view.lines) {
+          if (!line.lit || !line.key) continue;
+          const key = line.key;
+          const on = autoState.cfg.targets.includes(key);
+          const row = div(`auto-target-row${on ? ' on' : ''}`);
+          row.dataset.target = key;
+          row.dataset.pad = '';
+          row.tabIndex = 0;
+          row.setAttribute('role', 'checkbox');
+          row.setAttribute('aria-checked', String(on));
+          row.setAttribute('aria-disabled', String(autoState.running));
+          const check = document.createElement('span');
+          check.className = `auto-check${on ? ' on' : ''}`;
+          row.append(check, this.hud.canvas(line.text, 'font8', on ? 'white' : 'grey', { align: 'left', maxWidth: 252 }));
+          if (!autoState.running) {
+            const toggle = () => {
+              auto.toggleTarget(key);
+            };
+            row.addEventListener('click', (e) => {
+              e.stopPropagation();
+              toggle();
+            });
+            row.addEventListener('keydown', (e) => {
+              if (e.key !== 'Enter' && e.key !== ' ') return;
+              e.preventDefault();
+              e.stopPropagation();
+              toggle();
+            });
+          }
+          targetsBox.append(row);
+        }
+        autoPanel.append(targetsBox);
+
+        const budgetHover = (): HoverLine[] => [{ text: `Max budget: ${autoState.cfg.budget}`, color: 'white' }];
+        const budgetLabel = div('auto-budget-label');
+        place(budgetLabel, [8, 96, 132, 16]);
+        budgetLabel.append(this.hud.canvas(`Max budget: ${autoState.cfg.budget}`, 'font8', 'white', { align: 'left', maxWidth: 132 }));
+        autoPanel.append(budgetLabel);
+        const budgetButtons: [Rect, string, () => void][] = [
+          [[144, 94, 28, 22], '-', () => auto.bumpBudget(-5)],
+          [[176, 94, 28, 22], '+', () => auto.bumpBudget(5)],
+          [[208, 94, 34, 22], '50', () => auto.setBudget(50)],
+          [[246, 94, 54, 22], 'Max', () => auto.maxBudget()],
+        ];
+        for (const [rect, label, act] of budgetButtons) {
+          const button = this.hud.textButton(rect, label, budgetHover, () => {
+            if (!autoState.running) act();
+          });
+          button.classList.add('auto-budget-btn');
+          button.classList.toggle('greyed', autoState.running);
+          autoPanel.append(button);
+        }
+
+        const toggles: [Rect, string, boolean, () => void][] = [
+          [[6, 122, 94, 22], 'Auto-Undo (3)', autoState.cfg.autoUndo, () => auto.toggleAutoUndo()],
+          [[106, 122, 94, 22], 'Auto-Clean (1)', autoState.cfg.autoClean, () => auto.toggleAutoClean()],
+          [[206, 122, 94, 22], 'Stop at cap', autoState.cfg.stopAtCap, () => auto.toggleStopAtCap()],
+        ];
+        for (const [rect, label, on, act] of toggles) {
+          const button = this.hud.textButton(rect, label, () => [{ text: label, color: 'white' }], () => {
+            if (!autoState.running) act();
+          });
+          button.classList.add('auto-toggle');
+          button.classList.toggle('on', on);
+          button.classList.toggle('greyed', autoState.running);
+          autoPanel.append(button);
+        }
+
+        const litKeys = view.lines.filter((line) => line.lit && line.key).map((line) => line.key!);
+        const chosen = autoState.cfg.targets.filter((key) => litKeys.includes(key));
+        const est = estimateAutoTemper(litKeys.length, view.cap, view.held, chosen.length, {
+          budget: autoState.cfg.budget,
+          autoUndo: autoState.cfg.autoUndo,
+          autoClean: autoState.cfg.autoClean,
+          stopAtCap: autoState.cfg.stopAtCap,
+        });
+        const expected = est.expectedEssences === null ? '?' : String(Math.round(est.expectedEssences * 10) / 10);
+        const chance = Math.round(est.chanceWithinBudget * 100);
+        const estNode = div('auto-estimate');
+        place(estNode, [8, 150, 292, 14]);
+        estNode.append(this.hud.canvas(`Est. ~${expected} essences for +1 (${chance}% within budget)`, 'font8', 'grey', { maxWidth: 292 }));
+        autoPanel.append(estNode);
+
+        const progress = autoState.progress;
+        if (progress.tries || progress.doneReason) {
+          const stats = `${progress.tries} tries · ${progress.undos} undos · ${progress.spent} essences spent`;
+          const reason = progress.doneReason ? AUTO_DONE_REASON[progress.doneReason] : null;
+          const line = reason ? `${tr(stats)} — ${tr(reason)}` : tr(stats);
+          const prog = div('auto-progress');
+          place(prog, [8, 168, 292, 14]);
+          prog.append(this.hud.canvas(line, 'font8', progress.doneReason === 'reached' ? 'gold' : progress.running ? 'white' : 'grey', { maxWidth: 292 }));
+          autoPanel.append(prog);
+        }
+
+        const capOpen = view.held < view.cap || (autoState.cfg.autoClean && !autoState.cfg.stopAtCap);
+        const canStart = !autoState.running && temperable && capOpen && chosen.length > 0 && autoState.essences >= 1;
+        const start = this.hud.textButton([8, 188, 142, 28], 'Auto-Temper', () => [
+          { text: 'Auto-Temper', color: 'white' },
+          { text: 'Temper, undo and clean until the chosen line gains +1', color: 'grey' },
+        ], () => {
+          if (canStart) auto.start();
+        });
+        start.classList.add('auto-start');
+        start.classList.toggle('greyed', !canStart);
+        autoPanel.append(start);
+        if (autoState.last) {
+          const repeat = this.hud.textButton([158, 188, 142, 28], 'Repeat Last', () => {
+            const lines: HoverLine[] = [{ text: 'Repeat Last', color: 'white' }];
+            if (autoState.lastLabel) lines.push({ text: autoState.lastLabel, color: 'grey' });
+            return lines;
+          }, () => {
+            if (autoState.canRepeat) auto.repeat();
+          });
+          repeat.classList.add('auto-repeat');
+          repeat.classList.toggle('greyed', !autoState.canRepeat);
+          autoPanel.append(repeat);
+        }
+        autoPanelNodes.push(autoPanel);
+      }
+    }
     // The word after the anvil (HOR-9224): where it comes down onto the anvil's frame it's drawn over it, not under.
-    panel.replaceChildren(text, anvil, this.infoBox, ...buttons);
+    panel.replaceChildren(text, anvil, this.infoBox, ...buttons, ...autoControls, ...autoPanelNodes);
     this.markAnvil(view?.item.id ?? null);
     this.empty = '';
     this.note = '';
@@ -1127,6 +1408,14 @@ export class D2Store {
     if (maxed) lines.push({ text: 'Maxed', color: 'grey' });
     else {
       lines.push({ text: `Cost: ${wholeNumber(ware.cost)}`, color: ware.canBuy ? 'white' : 'red' });
+      // QoL suite #11: exact bulk costs for +5, +10 and Max (N) on a rank ware.
+      const bulk = (ware as RankWareView).bulk;
+      if (bulk) {
+        if (bulk.five.count > 0) lines.push({ text: `+${bulk.five.count}: ${wholeNumber(bulk.five.cost)} gold`, color: 'grey' });
+        if (bulk.ten.count > 0) lines.push({ text: `+${bulk.ten.count}: ${wholeNumber(bulk.ten.cost)} gold`, color: 'grey' });
+        if (bulk.max.count > 0) lines.push({ text: `Max (${bulk.max.count}): ${wholeNumber(bulk.max.cost)} gold`, color: 'grey' });
+        if (!TOUCH) lines.push({ text: 'Ctrl-click: 5 · Shift-click: 10 · Ctrl+Shift-click: Max', color: 'grey' });
+      }
       // Why it can't be had, gold aside.
       if (ware.refusal) lines.push({ text: ware.refusal, color: 'red' });
       else if (armed && ware.canBuy) lines.push({ text: this.text.tapAgain, color: 'grey' });

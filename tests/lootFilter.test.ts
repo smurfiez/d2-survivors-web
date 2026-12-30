@@ -794,7 +794,7 @@ describe('GAME OPTIONS, the Esc menu and the panel', () => {
     };
     const lines = () => targets.filter((t) => !t.label.includes(': ')).map((t) => t.label);
     // ETHEREAL ONLY under IN MY COLLECTION and RUNEWORDS (HOR-6684), PER ITEM and BY KIND (HOR-9429), CHASED JEWELS under JEWELS (HOR-9009).
-    expect(lines()).toEqual(['PRESET', 'MAGIC ITEMS', 'RARE ITEMS', 'IN MY COLLECTION', ETH_ONLY_NAMES.collected, 'RUNEWORDS', ETH_ONLY_NAMES.runeword, 'PER ITEM', 'NOT FOR MY CLASS', 'BY KIND', 'CHARMS', 'JEWELS', 'CHASED JEWELS', 'HORADRIC CODEX', 'PREVIOUS MENU']);
+    expect(lines()).toEqual(['PRESET', 'MAGIC ITEMS', 'RARE ITEMS', 'IN MY COLLECTION', ETH_ONLY_NAMES.collected, 'RUNEWORDS', ETH_ONLY_NAMES.runeword, 'PER ITEM', 'NOT FOR MY CLASS', 'BY KIND', 'CHARMS', 'JEWELS', 'CHASED JEWELS', 'HORADRIC CODEX', 'AFFIX & ROLL RULES', 'PROFILES & SHARE', 'PREVIOUS MENU']);
     tap('NOT FOR MY CLASS');
     expect(filter).toEqual({ other: 'keep' });
     // CHARMS steps on from KEEP.

@@ -14,6 +14,7 @@ import type { HirelingRow, HirelingType, HirelingTypeInfo } from './hirelingArt.
 import { baseInfo } from './itemStats.ts';
 import { resistCap } from './combat.ts';
 import { gearTotals, itemKind, levelledTotals, weaponDamage, withUpgrade, type EquipSlot, type Item, type Wearer } from './items.ts';
+import { mercActiveAuras, type MercAuraInfo } from './merc.ts';
 import { mercActiveGear, mercWearer, type MercSlot } from './mercGear.ts';
 import { kindOf, NO_WARES, wareDefense, type MercWares } from './mercKinds.ts';
 import { SKILLS } from './skills.ts';
@@ -205,6 +206,8 @@ export interface MercView {
   base: Wearer;
   picks: MercPick[];
   worn: Partial<Record<MercSlot, Item>>;
+  /** His hired aura and every aura his gear grants (HOR-8232). Always set by mercRows; optional for old record views. */
+  auras?: MercAuraInfo[];
   dead: boolean;
 }
 
@@ -288,6 +291,7 @@ export function mercRows(
       (r ? r.resist + Math.floor((r.resistQuartersPerLevel * d) / 4) : 0) + wares.resist + (t[RESIST_STAT[element]] ?? 0) + (cast[element] ?? 0) + resistPenalty,
     ));
   const [life, lifeMax] = lifeShown(pool.life, pool.maxLife);
+  const picks = readPicks(type, record.picks);
   return {
     type,
     typeName: info.name,
@@ -304,8 +308,9 @@ export function mercRows(
       lifeMax,
       resist: { fire: resist('fire'), cold: resist('cold'), lightning: resist('lightning'), poison: resist('poison') },
     },
-    picks: readPicks(type, record.picks).map((id) => mercPick(info, type, id, l, offsets[id], t.allSkills ?? 0)),
+    picks: picks.map((id) => mercPick(info, type, id, l, offsets[id], t.allSkills ?? 0)),
     worn,
+    auras: mercActiveAuras(type, l, picks, worn, wares),
     dead: !!record.dead,
   };
 }

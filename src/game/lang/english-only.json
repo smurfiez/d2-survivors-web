@@ -966,5 +966,16 @@
  "Runeword180",
  "Runeword181",
  "Runeword182",
- "Ars Al'Diablolos"
+ "Ars Al'Diablolos",
+ "d2s:trainingPresets",
+ "d2s:beltMix",
+ "d2s:beltAutoRefill",
+ "d2s:pinnedTiers",
+ "d2s:redraftAutoPick",
+ "plain-sort plain-inventory-sort",
+ "plain-sort plain-charm-sort",
+ "stash-sort sort-button",
+ "d2s:lootProfiles",
+ "D2SF1:",
+ "inset 0 0 0 1px #9c8353"
 ]

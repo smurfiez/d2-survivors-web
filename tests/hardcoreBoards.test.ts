@@ -104,7 +104,10 @@ describe("the Hardcore ladder: D2's by experience, the dead in red, the unranked
     const [fallen, living, amazon, , copied] = rows;
     expect(fallen.run!.ladder).toEqual({ xp: '2,400,000,000', deep: '12' });
     expect(fallen.run!.date).not.toBe('');
-    expect(fallen.hover.map((l) => l.text)).toEqual(['Dead', 'Fell in Terror 12, Act II', 'Slain by Venom Lord', '26 Oct 2026', 'Deepest: Terror 12']);
+    const fallenAt = new Date(day('2026-10-26T21:00:00Z') * 1000);
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const fallenDay = `${fallenAt.getDate()} ${months[fallenAt.getMonth()]} ${fallenAt.getFullYear()}`;
+    expect(fallen.hover.map((l) => l.text)).toEqual(['Dead', 'Fell in Terror 12, Act II', 'Slain by Venom Lord', fallenDay, 'Deepest: Terror 12']);
     expect(fallen.hover[0].color).toBe('red');
     expect(living.run!.date).toBe('');
     // A row opens her latest clear on the character screen; one with none opens nothing.

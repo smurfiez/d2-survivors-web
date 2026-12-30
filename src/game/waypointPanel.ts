@@ -9,8 +9,14 @@
 // page arrows at its foot past fifty tiers. Its close button and Esc go back to the first panel.
 import { TOUCH } from './config.ts';
 import type { D2Hud, HoverLine } from './d2hud.ts';
+import { tr } from './lang/index.ts';
 import { asset } from './ui.ts';
-import { replayOpens, replayPanel, tabOpen, type ReplayAt, type ReplayPicker, type WaypointRow, type WaypointStart, type WaypointView } from './waypointStarts.ts';
+import { replayAt, replayOpens, replayPanel, tabOpen, type ReplayAt, type ReplayPicker, type WaypointRow, type WaypointStart, type WaypointView } from './waypointStarts.ts';
+import { loadPinnedTiers, parseDirectTier, togglePinTier, visiblePinnedTiers } from './waypointPrefs.ts';
+
+/** The waypoint view with the hero it belongs to and whether her training ground is open (QoL suite #5/#6). */
+export type WaypointPanelView = WaypointView & { cls: string; hasTraining: boolean };
+type WaypointPanelInput = WaypointView & { cls?: string; hasTraining?: boolean };
 
 /** The Town part's waypoint art (town.json waypoint). */
 export interface WaypointArt {
@@ -40,6 +46,14 @@ const CLOSE: Rect = [273, 386, 32, 32];
 /** The replay panel's page arrows at the foot, left (HOR-1333): older groups, then newer. */
 const OLDER: Rect = [16, 386, 32, 32];
 const NEWER: Rect = [52, 386, 32, 32];
+/** The main panel's 1-click Training Ground button (QoL suite #5), in its foot left of CLOSE. */
+const TRAINING: Rect = [120, 386, 112, 32];
+/** The replay panel's direct tier number and Go button (QoL suite #6), between the arrows and CLOSE. */
+const TIER_INPUT: Rect = [92, 388, 96, 28];
+const TIER_GO: Rect = [190, 388, 56, 28];
+/** The pinned tiers bar over the replay rows (QoL suite #6): up to four chips, 52 px each. */
+const PINS_BAR: Rect = [10, 32, 300, 24];
+const PIN_CHIP = { x: 16, y: 33, width: 52, height: 22, step: 56 };
 /** waygateicons.dc6: lit, lit and pressed (hovered), stood at, crossed out (twice). */
 const ICON = { open: 0, hover: 1, shut: 3 };
 
@@ -89,6 +103,8 @@ export interface WaypointState {
   /** The armed row's Hardcore warning (HOR-3540), or none. */
   warning?: string | null;
   replay?: ReplayAt | null;
+  /** The direct tier field's text (QoL suite #6), kept while the replay panel redraws. */
+  tierInput?: string;
 }
 
 /** The replay row's tiers in `view` (HOR-1333), or null before she has cleared a tier. */
@@ -103,7 +119,7 @@ export function drawWaypoint(
   hud: D2Hud,
   panel: HTMLElement,
   art: WaypointArt,
-  view: WaypointView,
+  view: WaypointPanelInput,
   state: WaypointState,
   actions: WaypointActions,
   redraw: () => void,
@@ -177,7 +193,22 @@ export function drawWaypoint(
     node.style.top = `${ROWS.y + tops[i]}px`;
     node.style.height = `${heights[i]}px`;
   });
-  panel.replaceChildren(...tabs, ...nodes, hud.closeButton(CLOSE));
+  // 1-click Training Ground (QoL suite #5): a stone button in the panel's foot, no saved-run confirmation needed.
+  const training =
+    view.hasTraining === true
+      ? [
+          hud.textButton(
+            TRAINING,
+            'Training',
+            () => [
+              { text: 'Training Ground', color: 'white' },
+              { text: 'Target dummies that never attack, to measure your damage', color: 'grey' },
+            ],
+            () => actions.start({ kind: 'training' }),
+          ),
+        ]
+      : [];
+  panel.replaceChildren(...tabs, ...nodes, ...training, hud.closeButton(CLOSE));
 }
 
 /** fitRows' tops, each row's button a slot tall at most. */
@@ -248,7 +279,7 @@ function drawReplay(
   hud: D2Hud,
   panel: HTMLElement,
   art: WaypointArt,
-  view: WaypointView,
+  view: WaypointPanelInput,
   picker: ReplayPicker,
   state: WaypointState,
   at: ReplayAt,
@@ -270,22 +301,143 @@ function drawReplay(
     return button;
   });
   const rows = shownPanel.tabs[at.tab]?.rows ?? [];
+  const cls = view.cls ?? '';
+  const pinned = cls ? loadPinnedTiers(cls) : [];
   // D2's nine slots 36 apart; ten tiers 32 apart, down to the close button's row.
   const step = rows.length > ROWS.slots ? Math.floor((CLOSE[1] - ROWS.y) / rows.length) : ROWS.step;
-  const nodes = rows.map((row, i) => rowButton(hud, art, view, state, row, ROWS.y + i * step, Math.min(ROWS.height, step), actions, redraw));
+  const rowPins: HTMLElement[] = [];
+  const nodes = rows.map((row, i) => {
+    const top = ROWS.y + i * step;
+    const height = Math.min(ROWS.height, step);
+    const node = rowButton(hud, art, view, state, row, top, height, actions, redraw);
+    if (row.start.kind === 'replay' && cls) {
+      const tier = row.start.tier;
+      // The pin is a sibling of the row, not nested in its button: an interactive span inside a button is invalid.
+      const pin = document.createElement('span');
+      pin.className = 'wp-pin';
+      if (pinned.includes(tier)) pin.classList.add('on');
+      pin.setAttribute('role', 'button');
+      pin.setAttribute('aria-label', tr('Pin tier'));
+      pin.tabIndex = 0;
+      // Over the row's right edge, matching what the CSS right: 5px drew inside the 288 px row.
+      pin.style.left = `${ROWS.x + ROWS.width - 21}px`;
+      pin.style.right = 'auto';
+      pin.style.top = `${top + height / 2}px`;
+      const togglePin = () => {
+        hud.hideHover();
+        togglePinTier(cls, tier);
+        state.armed = null;
+        state.warning = null;
+        redraw();
+      };
+      pin.onclick = (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        togglePin();
+      };
+      pin.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.stopPropagation();
+        e.preventDefault();
+        togglePin();
+      });
+      rowPins.push(pin);
+    }
+    return node;
+  });
+  // Pinned tiers (QoL suite #6): up to four chips in a compact bar at the top, each a 1-click replay.
+  const chips = cls ? visiblePinnedTiers(cls, picker.max) : [];
+  const pinsBar = document.createElement('div');
+  pinsBar.className = 'wp-pins';
+  place(pinsBar, PINS_BAR);
+  // A tier from the input or a pinned chip asks the same second click as its row (Hardcore's warning, a saved run).
+  const startOrConfirmTier = (tier: number) => {
+    hud.hideHover();
+    const row: WaypointRow = { start: { kind: 'replay', tier }, label: `Terror ${tier}`, line: null, hover: picker.hover(tier), open: true };
+    const already = state.armed?.start.kind === 'replay' && state.armed.start.tier === tier;
+    const warning = view.unranked?.() ?? null;
+    const click = rowClick({ armed: already, warned: already && !!state.warning, warning, replaces: !!view.replaces });
+    if (click === 'warn') {
+      // Move to the page and tab that hold the tier so the armed row's red warning line is on screen.
+      state.replay = replayAt(picker.max, tier);
+      state.armed = row;
+      state.warning = warning;
+      actions.warned?.(warning!);
+      return redraw();
+    }
+    if (click === 'replace') {
+      state.replay = replayAt(picker.max, tier);
+      state.armed = row;
+      state.warning = null;
+      return redraw();
+    }
+    actions.start(row.start);
+  };
+  const pins = chips.length
+    ? [
+        pinsBar,
+        ...chips.map((tier, i) =>
+          hud.textButton(
+            [PIN_CHIP.x + i * PIN_CHIP.step, PIN_CHIP.y, PIN_CHIP.width, PIN_CHIP.height],
+            `T${tier}`,
+            () => [{ text: `Terror ${tier}`, color: 'white' }],
+            () => startOrConfirmTier(tier),
+          ),
+        ),
+      ]
+    : [];
+  // Direct tier input (QoL suite #6): a numeric field and Go between the arrows and CLOSE.
+  const input = document.createElement('input');
+  input.className = 'wp-tier-input';
+  input.type = 'number';
+  input.min = '1';
+  input.max = String(picker.max);
+  input.step = '1';
+  input.inputMode = 'numeric';
+  input.autocomplete = 'off';
+  input.value = state.tierInput ?? '';
+  input.setAttribute('aria-label', tr('Tier'));
+  place(input, TIER_INPUT);
+  input.addEventListener('input', () => {
+    state.tierInput = input.value;
+    input.classList.remove('invalid');
+  });
+  input.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      input.blur();
+      return;
+    }
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      go();
+    }
+  });
+  const go = () => {
+    const tier = parseDirectTier(input.value, picker.max);
+    if (tier === null) {
+      input.classList.add('invalid');
+      return;
+    }
+    input.classList.remove('invalid');
+    startOrConfirmTier(tier);
+  };
+  const goButton = hud.textButton(TIER_GO, 'Go', () => [{ text: 'Go', color: 'white' }], go);
   // The page arrows, only where there's more than one page: the left goes to older groups, the right back.
   const page = (by: number) => () => {
     const groups = replayPanel(picker, { page: at.page + by, tab: 0 }).tabs.filter((tab) => tab.rows.length).length;
     // Older: its newest tab, beside the one left; newer: its oldest.
     state.replay = { page: at.page + by, tab: by > 0 ? groups - 1 : 0 };
     state.armed = null;
+    state.warning = null;
     redraw();
   };
   const arrows =
     shownPanel.older || shownPanel.newer
       ? [hud.pageButton(OLDER, 'left', 'Older tiers', !shownPanel.older, page(1)), hud.pageButton(NEWER, 'right', 'Newer tiers', !shownPanel.newer, page(-1))].filter((b): b is HTMLButtonElement => !!b)
       : [];
-  panel.replaceChildren(...tabs, ...nodes, ...arrows, hud.closeButton(CLOSE, 'Back'));
+  panel.replaceChildren(...tabs, ...pins, ...nodes, ...rowPins, ...arrows, input, goButton, hud.closeButton(CLOSE, 'Back'));
 }
 
 /** A tab along the top: the act tab's art lit or dark; with `name`, a replay tab's, its numeral patched over (TAB_PATCH), and its group's name unless it's `blank` (a tab past the groups). */
@@ -320,7 +472,7 @@ function tabButton(art: WaypointArt, index: number, shown: boolean, usable: bool
  * is lit, its icon as hovered and its name gold. The replay row opens the replay panel; any other start where the hero
  * has a run saved asks for a second click first.
  */
-function rowButton(hud: D2Hud, art: WaypointArt, view: WaypointView, state: WaypointState, row: WaypointRow, top: number, height: number, actions: WaypointActions, redraw: () => void) {
+function rowButton(hud: D2Hud, art: WaypointArt, view: WaypointPanelInput, state: WaypointState, row: WaypointRow, top: number, height: number, actions: WaypointActions, redraw: () => void) {
   const button = document.createElement('button');
   button.className = `wp-row${row.open ? '' : ' shut'}${row.current ? ' current' : ''}`;
   place(button, [ROWS.x, top, ROWS.width, height]);
@@ -337,8 +489,10 @@ function rowButton(hud: D2Hud, art: WaypointArt, view: WaypointView, state: Wayp
   if (armed && state.warning) line!.text = UNRANKED_AGAIN;
   button.append(icon, label);
   if (line) {
-    // Wrapped about even (HOR-8682: "Your level-1 Sorceress · from Terror" left "100" alone on its row).
-    const under = hud.canvas(line.text, 'font8', line.color, { maxWidth: ROWS.width - TEXT_X - 4, balance: true });
+    // Wrapped about even (HOR-8682: "Your level-1 Sorceress · from Terror" left "100" alone on its row), leaving room for
+    // the replay tier's pin at the row's right edge.
+    const pinRoom = row.start.kind === 'replay' && !!view.cls ? 20 : 0;
+    const under = hud.canvas(line.text, 'font8', line.color, { maxWidth: ROWS.width - TEXT_X - 4 - pinRoom, balance: true });
     under.classList.add('wp-line');
     under.style.left = `${TEXT_X}px`;
     button.append(under);
