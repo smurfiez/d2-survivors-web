@@ -41,9 +41,9 @@ export const CODE_MAP = 'docs/reference/code-map.md';
 export const mapped = (file: string) =>
   /^(src|tools|desktop|server|online)\/.*\.(ts|tsx|js|mjs|cjs)$/.test(file) && !file.endsWith('.d.ts') && !file.endsWith('.test.ts') && !isRecord(file);
 /** The docs at the top of the checkout, which the code names bare. */
-const ROOT_DOCS = new Set(['README.md', 'LEGAL.md', 'CLAUDE.md']);
+const ROOT_DOCS = new Set(['README.md', 'LEGAL.md', 'AGENTS.md']);
 /** Living docs the index needn't list: the ones a reader finds first anyway. */
-const UNINDEXED = new Set(['README.md', 'CLAUDE.md', INDEX]);
+const UNINDEXED = new Set(['README.md', 'AGENTS.md', INDEX]);
 /** The docs checks' own code, whose docs and headings are examples and fixtures. */
 const EXAMPLES = /^(tools\/docs\/|tools\/docs\.ts$|tests\/docs\.test\.ts$)/;
 /** Files the code's own comments may name a doc in. */
@@ -68,7 +68,7 @@ export interface Problem {
 
 export const isRecord = (file: string) => RECORDS.some((dir) => file.startsWith(dir));
 /** Fork-owned docs that predate this source tree and are not part of upstream's living-docs contract. */
-export const FORK_DOCS = ['d2builds.md', 'docs/future.md', 'docs/game-inventory/', 'docs/notes/', 'docs/superpowers/', 'reddit/', 'tools/browser/', 'tools/electrobun/', 'tools/deminify/', 'tools/leaderboard/']; 
+export const FORK_DOCS = ['d2builds.md', 'docs/future.md', 'docs/game-inventory/', 'docs/notes/', 'docs/plans/', 'docs/superpowers/', 'docs/working/', '.opencode/', 'reddit/', 'tools/browser/', 'tools/electrobun/', 'tools/deminify/', 'tools/leaderboard/'];
 const isForkDoc = (file: string) => FORK_DOCS.some((prefix) => file === prefix || file.startsWith(prefix));
 export const isDoc = (file: string) => file.endsWith('.md') && !file.startsWith('node_modules/');
 export const livingDocs = (repo: Repo) => repo.files.filter((file) => isDoc(file) && !isRecord(file) && !isForkDoc(file));

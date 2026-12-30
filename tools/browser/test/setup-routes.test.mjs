@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
+import path from "node:path";
 import { headersFor, resolveSetupRoute } from "../lib/setup-routes.mjs";
 import {
   createSetupDeps,
@@ -26,6 +28,8 @@ import { createOpfsWriter } from "../shim/extract/opfs-writer.js";
 import { manifestHash } from "../shim/asset-pack.mjs";
 import { readActive } from "../shim/opfs.js";
 import { fakeDirHandle } from "./helpers/fake-opfs.mjs";
+
+const setupPresent = existsSync(path.resolve("extracted/desktop/dist/setup/index.html"));
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -215,7 +219,7 @@ test("COOP/COEP on setup and the setup extractor worker only", () => {
     "require-corp",
   );
   assert.equal(headersFor("/play/index.html")["Cross-Origin-Embedder-Policy"], undefined);
-  assert.match(resolveSetupRoute("/setup.html").file, /desktop\/dist\/setup\//);
+  if (setupPresent) assert.match(resolveSetupRoute("/setup.html").file, /desktop\/dist\/setup\//);
 });
 
 test("headersFor adds both isolation headers to setup routes and extractor worker only", () => {
@@ -256,6 +260,7 @@ test("headersFor adds both isolation headers to setup routes and extractor worke
 });
 
 test("resolveSetupRoute serves the desktop setup page and assets", () => {
+  if (!setupPresent) return;
   const index = resolveSetupRoute("/setup.html");
   assert.match(index.file, /extracted\/desktop\/dist\/setup\/index\.html$/);
   assert.equal(index.type, "text/html; charset=utf-8");

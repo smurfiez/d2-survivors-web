@@ -20,7 +20,10 @@ describe("the game page's colour scheme (HOR-3404)", () => {
 
   test('declares one colour scheme, in the head, before any stylesheet or script draws', () => {
     expect(schemes).toHaveLength(1);
-    expect(head.indexOf('name="color-scheme"')).toBeLessThan(head.indexOf('<script'));
+    const meta = head.indexOf('name="color-scheme"');
+    const draw = head.search(/<(?:script|style)\b|<link\b[^>]*rel="stylesheet"/i);
+    expect(draw).toBeGreaterThan(-1);
+    expect(meta).toBeLessThan(draw);
   });
 
   test("is 'only light', which turns a forced dark mode off without restyling anything", () => {
@@ -34,6 +37,9 @@ describe('Dark Reader leaves the game page alone (HOR-5825)', () => {
 
   test('the head carries darkreader-lock, beside the colour scheme that would let it in', () => {
     expect(head).toMatch(/<meta\s+name="darkreader-lock"\s*\/?>/);
-    expect(head.indexOf('name="darkreader-lock"')).toBeLessThan(head.indexOf('<script'));
+    const meta = head.indexOf('name="darkreader-lock"');
+    const draw = head.search(/<(?:script|style)\b|<link\b[^>]*rel="stylesheet"/i);
+    expect(draw).toBeGreaterThan(-1);
+    expect(meta).toBeLessThan(draw);
   });
 });

@@ -44,4 +44,4 @@ Your change goes out under the project's own licence, the [D2 Survivors Communit
 
 ## Using an AI assistant
 
-Most of this code was written with one, and [CLAUDE.md](CLAUDE.md) holds the short rules it reads. You answer for what it writes: read the change, and run the checks yourself. Never give it a live server's keys.
+Most of this code was written with one, and [AGENTS.md](AGENTS.md) holds the short rules it reads. You answer for what it writes: read the change, and run the checks yourself. Never give it a live server's keys.

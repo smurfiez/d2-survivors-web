@@ -13427,5 +13427,6 @@
   "Questions, feedback and updates are on Reddit at r/diablo2survivors.": "问题、反馈和消息都在红迪 r/diablo2survivors。",
   "Passkey": "通行密钥",
   "SIGN IN WITH PASSKEY": "使用通行密钥登录",
-  "PLAY ON MOBILE": "在手机上游玩"
+  "PLAY ON MOBILE": "在手机上游玩",
+  "Equipping gear on your mercenary mid-run no longer fails online replay verification": "在游戏途中给佣兵穿戴装备不再导致在线回放验证失败"
 }

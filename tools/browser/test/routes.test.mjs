@@ -1,11 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { resolveRoute } from "../lib/routes.mjs";
 
-const webDir = path.resolve("extracted/desktop/dist/web");
-const kitDir = path.resolve("extracted/desktop/dist/replay-kit");
-const dataDir = path.resolve("extracted/desktop/dist/replay-kit"); // any existing dir for /d2/*
+const tmp = mkdtempSync(path.join(os.tmpdir(), "d2s-routes-"));
+process.on("exit", () => rmSync(tmp, { recursive: true, force: true }));
+const webDir = path.join(tmp, "web");
+const kitDir = path.join(tmp, "replay-kit");
+const dataDir = kitDir; // any existing dir for /d2/*
+mkdirSync(path.join(webDir, "play"), { recursive: true });
+mkdirSync(path.join(webDir, "assets"), { recursive: true });
+mkdirSync(kitDir, { recursive: true });
+writeFileSync(path.join(webDir, "play/index.html"), "");
+writeFileSync(path.join(webDir, "assets/game-BY9nUTq1.js"), "");
+writeFileSync(path.join(kitDir, "kit.json"), "{}");
 const shimDir = path.resolve("tools/browser/shim");
 const libDir = path.resolve("tools/browser/lib");
 

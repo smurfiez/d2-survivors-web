@@ -112,7 +112,7 @@ Two kinds of doc live in this repo, and they're kept differently. **Living docs*
 | [Taking the site down](takedown.md) | The takedown, ready beforehand |
 | [LEGAL.md](../LEGAL.md) | The notices: what the project is and isn't, and whose files it never holds |
 
-[README.md](../README.md) is the front door and [CLAUDE.md](../CLAUDE.md) the short rules an AI assistant reads first.
+[README.md](../README.md) is the front door and [AGENTS.md](../AGENTS.md) the short rules an AI assistant reads first.
 
 ## The records
 

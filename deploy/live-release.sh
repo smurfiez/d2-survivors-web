@@ -59,7 +59,7 @@
 # deploy/downloads.sh --reuse-smoke, said in the output and in the server's deploys.log (HOR-9080).
 # Run from the main checkout, main or batch/next, it makes the release worktree (or takes the one there) and runs in it.
 # Full output on screen and in <worktrees>/lead/tmp/live-release-<build>.log. Never released, deployed or uploaded by a
-# session on its own: only the owner starts it (CLAUDE.md).
+# session on its own: only the owner starts it (AGENTS.md).
 set -euo pipefail
 export GIT_PAGER=cat PAGER=cat
 
