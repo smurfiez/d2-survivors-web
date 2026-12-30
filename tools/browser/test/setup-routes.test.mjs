@@ -26,7 +26,7 @@ import {
 import { openFromInput } from "../shim/extract/dir-source.js";
 import { createOpfsWriter } from "../shim/extract/opfs-writer.js";
 import { manifestHash } from "../shim/asset-pack.mjs";
-import { readActive } from "../shim/opfs.js";
+import { activate, readActive, writeOpfsFile } from "../shim/opfs.js";
 import { fakeDirHandle } from "./helpers/fake-opfs.mjs";
 
 const setupPresent = existsSync(path.resolve("extracted/desktop/dist/setup/index.html"));
@@ -675,6 +675,108 @@ test("extract allocates a generation when deps.gen is absent", async () => {
   assert.equal(active.gen, result.gen);
   assert.equal(active.build, "b2");
   assert.equal(active.manifestHash, result.manifestHash);
+});
+
+test("extract updates only outdated parts in the active generation and stamps extractor identity", async () => {
+  const { root } = makeOpfsRoot();
+  await writeOpfsFile(root, "d2/g-old/items.json", '{"old":true}');
+  await writeOpfsFile(root, "d2/g-old/monsters.json", '{"keep":true}');
+  const oldHash = (await hashGeneration(root, "g-old")).manifestHash;
+  await activate(root, {
+    gen: "g-old",
+    build: "old-build",
+    manifestHash: oldHash,
+    extractor: "ext-old",
+    parts: { Items: "fp-old", Monsters: "fp-ok" },
+  });
+  const harness = createFakeWorkerHarness(({ message, emit }) => {
+    if (message.type !== "start") return;
+    void (async () => {
+      const writer = createOpfsWriter(root, message.gen);
+      await writer.writeFile("items.json", enc.encode('{"new":true}'));
+      emit({ type: "done", count: 1, gen: message.gen, audio: "m4a", includeMusic: true });
+    })().catch((err) => emit({ type: "error", message: String(err) }));
+  });
+  const deps = createSetupDeps({
+    build: "new-build",
+    root,
+    source: fakeSource(),
+    extractor: "ext-new",
+    extractParts: {
+      parts: {
+        Items: { fingerprint: "fp-new", manifests: ["items.json"] },
+        Monsters: { fingerprint: "fp-ok", manifests: ["monsters.json"] },
+      },
+      frontEnd: ["Interface"],
+    },
+    createWorker: harness.createWorker,
+    brokerIntervalMs: 5,
+  });
+  const result = await deps.extract("Diablo II");
+  assert.equal(harness.instances.length, 1);
+  const start = harness.instances[0].posted[0];
+  assert.equal(start.gen, "g-old", "reuses the active generation in place");
+  assert.deepEqual(start.names, ["Items"], "only the outdated part is extracted");
+  assert.equal(result.gen, "g-old");
+  assert.equal(result.unchanged, undefined);
+  const active = await readActive(root);
+  assert.equal(active.gen, "g-old");
+  assert.equal(active.build, "new-build");
+  assert.equal(active.extractor, "ext-new");
+  assert.deepEqual(active.parts, { Items: "fp-new", Monsters: "fp-ok" });
+  assert.equal(dec.decode(root.files.get("d2/g-old/monsters.json")), '{"keep":true}');
+  assert.equal(dec.decode(root.files.get("d2/g-old/items.json")), '{"new":true}');
+  assert.equal(active.manifestHash, (await hashGeneration(root, "g-old")).manifestHash);
+});
+
+test("extract with current parts and a new extractor refreshes the pointer without extracting", async () => {
+  const { root } = makeOpfsRoot();
+  await writeOpfsFile(root, "d2/g-old/items.json", '{"keep":true}');
+  const oldHash = (await hashGeneration(root, "g-old")).manifestHash;
+  await activate(root, {
+    gen: "g-old",
+    build: "old-build",
+    manifestHash: oldHash,
+    extractor: "ext-old",
+    parts: { Items: "fp-same" },
+  });
+  const harness = createFakeWorkerHarness(() => {
+    throw new Error("worker must not start when all parts are current");
+  });
+  const deps = createSetupDeps({
+    build: "new-build",
+    root,
+    source: fakeSource(),
+    extractor: "ext-new",
+    extractParts: { parts: { Items: { fingerprint: "fp-same", manifests: [] } }, frontEnd: [] },
+    createWorker: harness.createWorker,
+    brokerIntervalMs: 5,
+  });
+  const progress = [];
+  const result = await deps.extract("Diablo II", (event) => progress.push(event));
+  assert.equal(harness.instances.length, 0);
+  assert.equal(result.unchanged, true);
+  assert.equal(result.gen, "g-old");
+  assert.equal(result.manifestHash, oldHash);
+  assert.equal(progress.at(-1).type, "done");
+  const active = await readActive(root);
+  assert.equal(active.extractor, "ext-new");
+  assert.equal(active.manifestHash, oldHash);
+  assert.deepEqual(active.parts, { Items: "fp-same" });
+  assert.equal(dec.decode(root.files.get("d2/g-old/items.json")), '{"keep":true}');
+});
+
+test("setup-deps state reports the ?reason= query for outdated extraction warnings", () => {
+  const previous = globalThis.location;
+  try {
+    globalThis.location = { search: "?reason=outdated" };
+    assert.equal(createSetupDeps({ build: "b" }).state().reason, "outdated");
+    globalThis.location = { search: "?reason=bogus" };
+    assert.equal(createSetupDeps({ build: "b" }).state().reason, null);
+  } finally {
+    if (previous === undefined) delete globalThis.location;
+    else globalThis.location = previous;
+  }
 });
 
 test("extract rejects worker errors without activating a generation", async () => {

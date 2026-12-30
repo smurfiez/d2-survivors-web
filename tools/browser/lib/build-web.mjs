@@ -103,6 +103,109 @@ function signalUrlFor(apiBase) {
   return `${proto}//${url.host}/ws-signal`;
 }
 
+/**
+ * Files outside extract-worker.cjs that shape the bytes it writes (browser
+ * audio encoders, seams, worker bridge and node shims). Changes here move
+ * every part fingerprint; game/build code changes none of them.
+ */
+function extractorWrapperFiles(shimDir) {
+  const fixed = [
+    "extract/extractor.worker.js",
+    "extract/lane-seam.js",
+    "extract/thread-bridge.js",
+    "extract/opfs-writer.js",
+    "extract/protocol.js",
+    "extract/dir-source.js",
+    "audio-aac.js",
+    "vendor/mp4-muxer.js",
+  ];
+  const nodeDir = path.join(shimDir, "node");
+  if (fs.existsSync(nodeDir) && fs.statSync(nodeDir).isDirectory()) {
+    for (const file of walkFiles(nodeDir)) {
+      const rel = path.relative(shimDir, file).split(path.sep).join("/");
+      if (rel.endsWith(".js")) fixed.push(rel);
+    }
+  }
+  const seen = new Set();
+  return fixed
+    .filter((rel) => {
+      if (seen.has(rel)) return false;
+      seen.add(rel);
+      const full = path.join(shimDir, rel);
+      return fs.existsSync(full) && fs.statSync(full).isFile();
+    })
+    .sort();
+}
+
+/**
+ * Extractor identity for a generation: the extract-worker bundle plus the
+ * browser wrapper files that shape its output. Independent of the web build
+ * id, webRev, game assets or UI code.
+ */
+export function computeExtractorTag(shimDir, extractWorker) {
+  const wrapperFiles = extractorWrapperFiles(shimDir);
+  const wrapper = createHash("sha256");
+  for (const rel of wrapperFiles) {
+    wrapper.update(rel);
+    wrapper.update("\0");
+    wrapper.update(fs.readFileSync(path.join(shimDir, rel)));
+    wrapper.update("\0");
+  }
+  const wrapperTag = wrapper.digest("hex");
+  const engine = createHash("sha256").update(fs.readFileSync(extractWorker)).digest("hex");
+  const tag = createHash("sha256")
+    .update("d2s-extractor-v1\0")
+    .update(engine)
+    .update("\0")
+    .update(wrapperTag)
+    .digest("hex")
+    .slice(0, 16);
+  return { tag, wrapperTag };
+}
+
+/** Current per-part fingerprints, salted by the browser wrapper code. */
+export function readExtractorParts(extractorPartsPath, wrapperTag) {
+  if (!extractorPartsPath || !fs.existsSync(extractorPartsPath)) return null;
+  let raw;
+  try {
+    raw = JSON.parse(fs.readFileSync(extractorPartsPath, "utf8"));
+  } catch {
+    return null;
+  }
+  if (!raw || typeof raw !== "object" || !raw.parts || typeof raw.parts !== "object") return null;
+  const parts = {};
+  for (const [name, info] of Object.entries(raw.parts)) {
+    const fingerprint = info && typeof info.fingerprint === "string" ? info.fingerprint : "";
+    if (!name || !fingerprint) continue;
+    parts[name] = {
+      fingerprint: createHash("sha256")
+        .update(String(wrapperTag))
+        .update("\0")
+        .update(fingerprint)
+        .digest("hex")
+        .slice(0, 16),
+      manifests: Array.isArray(info.manifests) ? info.manifests.map(String) : [],
+    };
+  }
+  return {
+    parts,
+    frontEnd: Array.isArray(raw.frontEnd) ? raw.frontEnd.map(String) : [],
+  };
+}
+
+function injectExtractionMeta(html, extractor, parts = null) {
+  const partsPart = parts
+    ? ` window.__d2ExtractParts = ${JSON.stringify(parts).replace(/</g, "\\u003c")};`
+    : "";
+  const tag = `<script>window.__d2Extractor = ${jsString(extractor)};${partsPart}</script>\n    `;
+  const anchor = "<script>window.__d2ApiBase = ";
+  const idx = html.indexOf(anchor);
+  if (idx !== -1) return html.slice(0, idx) + tag + html.slice(idx);
+  const head = html.indexOf("</head>");
+  if (head === -1) throw new Error("build-web: extraction meta anchor not found in HTML");
+  return html.slice(0, head) + tag + html.slice(head);
+}
+
 function runtimeConfigTag(apiBase, signalUrl, build = null, lockId = null) {
   const buildPart = build ? ` window.__d2Build = ${jsString(build)};` : "";
   const lockPart = lockId ? ` window.__d2LockId = ${jsString(lockId)};` : "";
@@ -737,6 +840,10 @@ export function buildWeb(options = {}) {
   const shimDir = resolveOption(options.shimDir, DEFAULTS.shimDir);
   const setupDir = resolveOption(options.setupDir, DEFAULTS.setupDir);
   const extractWorker = resolveOption(options.extractWorker, DEFAULTS.extractWorker);
+  const extractPartsPath =
+    options.extractParts !== undefined && options.extractParts !== null && options.extractParts !== ""
+      ? path.resolve(String(options.extractParts))
+      : path.join(path.dirname(extractWorker), "extract-parts.json");
   const replayLockPath = resolveOption(options.replayLockPath, DEFAULTS.replayLockPath);
   const replayWorker = resolveOption(options.replayWorker, DEFAULTS.replayWorker);
   const shouldVerifyReplay = options.verifyLock !== false;
@@ -766,6 +873,8 @@ export function buildWeb(options = {}) {
   if (!build) throw new Error("build-web: --build <id> is required");
   const apiBase = normalizeApiBase(options.apiBase);
   const signalUrl = signalUrlFor(apiBase);
+  const { tag: extractorTag, wrapperTag } = computeExtractorTag(shimDir, extractWorker);
+  const extractorParts = readExtractorParts(extractPartsPath, wrapperTag);
 
   const playIndexSrc = path.join(input, "play/index.html");
   requireFile(playIndexSrc, "play/index.html");
@@ -963,6 +1072,7 @@ export function buildWeb(options = {}) {
   let playHtml = transformPlayHtml(fs.readFileSync(playIndexSrc, "utf8"));
   playHtml = injectBuild(playHtml, build);
   playHtml = injectRuntimeConfig(playHtml, apiBase, signalUrl, null, lockId);
+  playHtml = injectExtractionMeta(playHtml, extractorTag, null);
   // Cache-bust the boot module URL with the build id and a deterministic shim
   // content hash so edits to /shim/*.js bust 1-hour CDN/CEF caches immediately.
   const shimTag = computeShimTag(shimDir);
@@ -985,13 +1095,14 @@ export function buildWeb(options = {}) {
 
   // 5. Setup UI under /setup/* and its transformed /setup.html entry page.
   copyTreeRequired(setupDir, path.join(output, "setup"), "setup directory");
-  const setupHtml = transformSetupHtml(
+  let setupHtml = transformSetupHtml(
     fs.readFileSync(path.join(setupDir, "index.html"), "utf8"),
     apiBase,
     signalUrl,
     build,
     lockId,
   );
+  setupHtml = injectExtractionMeta(setupHtml, extractorTag, extractorParts);
   fs.writeFileSync(path.join(output, "setup.html"), setupHtml);
   // Pages clean URLs serve /setup from setup.html and /setup/ from setup/index.html;
   // keep both transformed so direct /setup/ visits are not the untransformed stock HTML.

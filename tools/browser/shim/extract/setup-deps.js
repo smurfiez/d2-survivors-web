@@ -20,7 +20,7 @@ import {
   STATE_REQUEST,
 } from "./protocol.js?v=3";
 import { createDirectorySource, openFromInput } from "./dir-source.js";
-import { activate, genPath, newGeneration } from "../opfs.js";
+import { activate, genPath, newGeneration, readActive } from "../opfs.js";
 import { manifestHash } from "../asset-pack.mjs";
 import { postAttest } from "../attest.js";
 
@@ -384,9 +384,15 @@ export async function hashGeneration(root, gen, options = {}) {
  * activate(root, { gen, build, manifestHash }) LAST. Any failure while hashing
  * rejects before activation, leaving the previous pointer untouched.
  */
-export async function finalizeGeneration(root, { gen, build, sha256 } = {}) {
+export async function finalizeGeneration(root, { gen, build, sha256, extractor, parts } = {}) {
   const { files, manifestHash: hash } = await hashGeneration(root, gen, { sha256 });
-  const active = await activate(root, { gen, build, manifestHash: hash });
+  const active = await activate(root, {
+    gen,
+    build,
+    manifestHash: hash,
+    ...(extractor ? { extractor } : {}),
+    ...(parts ? { parts } : {}),
+  });
   return { files, manifestHash: hash, active };
 }
 
@@ -440,6 +446,41 @@ export function createSetupDeps(deps = {}) {
     return typeof value === "string" && value.length > 0 ? value : String(value);
   }
 
+  function resolveExtractor() {
+    const value = deps.extractor ?? globalThis.__d2Extractor ?? null;
+    return typeof value === "string" && value.length > 0 ? value : null;
+  }
+
+  function resolveExtractParts() {
+    let value = deps.extractParts ?? globalThis.__d2ExtractParts ?? null;
+    if (typeof value === "string" && value.length > 0) {
+      try {
+        value = JSON.parse(value);
+      } catch {
+        return null;
+      }
+    }
+    if (!value || typeof value !== "object" || !value.parts || typeof value.parts !== "object") {
+      return null;
+    }
+    return value;
+  }
+
+  function resolveReason() {
+    if (typeof deps.reason === "string" && deps.reason.length > 0) return deps.reason;
+    let search = "";
+    try {
+      search = String(globalThis.location?.search ?? "");
+    } catch {
+      search = "";
+    }
+    if (!search) return null;
+    const reason = new URLSearchParams(search).get("reason");
+    return ["first", "missing", "outdated", "reextract", "update"].includes(reason ?? "")
+      ? reason
+      : null;
+  }
+
   function resolveApiBase() {
     const value = deps.apiBase ?? globalThis.__d2ApiBase ?? "";
     return typeof value === "string" ? value : String(value ?? "");
@@ -469,7 +510,7 @@ export function createSetupDeps(deps = {}) {
 
   function state() {
     return {
-      reason: null,
+      reason: resolveReason(),
       install: null,
       art: true,
       canReturn: false,
@@ -679,12 +720,55 @@ export function createSetupDeps(deps = {}) {
     const source = await resolveSource(dir);
     const root = await resolveRoot();
     const build = resolveBuild();
+    const extractor = resolveExtractor();
+    const extractParts = resolveExtractParts();
+    const partTable = extractParts?.parts ?? null;
 
     const suppliedGen = deps.gen ?? deps.options?.gen;
+    const explicitNames = Array.isArray(deps.names) ? deps.names.map((name) => String(name)) : [];
     let gen;
+    let names = explicitNames;
+    let previousParts = null;
     if (suppliedGen !== undefined && suppliedGen !== null) {
       if (typeof suppliedGen !== "string") throw new TypeError("setup-deps: gen must be a string");
       gen = suppliedGen;
+    } else if (partTable && Object.keys(partTable).length > 0 && explicitNames.length === 0) {
+      const active = await readActive(root).catch(() => null);
+      const stamped = active?.parts && typeof active.parts === "object" ? active.parts : null;
+      const partNames = Object.keys(partTable);
+      if (active && stamped && active.extractor) {
+        const outdated = partNames.filter((name) => stamped[name] !== partTable[name]?.fingerprint);
+        if (outdated.length === 0) {
+          // The extractor changed only outside the part hashes: keep the
+          // generation and refresh its pointer without re-extracting.
+          const activeResult = await activate(root, {
+            gen: active.gen,
+            build,
+            manifestHash: active.manifestHash,
+            extractor: extractor ?? active.extractor,
+            parts: stamped,
+          });
+          emit({ type: "done", seconds: 0 });
+          return {
+            type: "done",
+            gen: active.gen,
+            manifestHash: active.manifestHash,
+            active: activeResult,
+            unchanged: true,
+          };
+        }
+        if (outdated.length < partNames.length) {
+          // Update only the parts whose extraction code changed, in place
+          // over the active generation; every other part stays untouched.
+          gen = active.gen;
+          names = outdated;
+          previousParts = stamped;
+        } else {
+          gen = await newGeneration(root, { build });
+        }
+      } else {
+        gen = await newGeneration(root, { build });
+      }
     } else {
       gen = await newGeneration(root, { build });
     }
@@ -692,7 +776,6 @@ export function createSetupDeps(deps = {}) {
     const includeMusic = deps.includeMusic ?? deps.options?.includeMusic ?? true;
     const compression = deps.compression ?? deps.options?.compression ?? "fast";
     const laneOptions = resolveExtractionParallelism(deps);
-    const names = Array.isArray(deps.names) ? deps.names.map((name) => String(name)) : [];
     const sabSize = deps.sabSize ?? DEFAULT_SAB_SIZE;
     let sab;
     if (deps.sab) sab = deps.sab;
@@ -789,7 +872,26 @@ export function createSetupDeps(deps = {}) {
         try {
           const { manifestHash: hash } = await hashGeneration(root, finalGen, { sha256: deps.sha256 });
           if (cancelled || settled) return;
-          const active = await activate(root, { gen: finalGen, build, manifestHash: hash });
+          let partStamp = null;
+          if (partTable) {
+            const base = previousParts ?? {};
+            partStamp = {};
+            for (const name of Object.keys(partTable)) {
+              if (names.length === 0 || names.includes(name)) {
+                const fingerprint = partTable[name]?.fingerprint;
+                if (typeof fingerprint === "string") partStamp[name] = fingerprint;
+              } else if (typeof base[name] === "string") {
+                partStamp[name] = base[name];
+              }
+            }
+          }
+          const active = await activate(root, {
+            gen: finalGen,
+            build,
+            manifestHash: hash,
+            ...(extractor ? { extractor } : {}),
+            ...(partStamp ? { parts: partStamp } : {}),
+          });
           result = { ...raw, gen: finalGen, manifestHash: hash, active };
         } catch (err) {
           rejectOnce(err);

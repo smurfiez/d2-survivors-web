@@ -153,6 +153,38 @@ test("activate writes active.json and deletes other generations", async () => {
   assert.equal(await readText(root, `${genPath(gen3)}/items.json`), "partial");
 });
 
+test("activate and readActive round-trip extractor identity and part fingerprints", async () => {
+  const root = fakeRoot();
+  const gen = await newGeneration(root);
+  const parts = { Items: "aaaaaaaaaaaaaaaa", Monsters: "bbbbbbbbbbbbbbbb" };
+  const pointer = await activate(root, {
+    gen,
+    build: "b1",
+    manifestHash: "h1",
+    extractor: "ext-1234567890ab",
+    parts,
+  });
+  assert.equal(pointer.extractor, "ext-1234567890ab");
+  assert.deepEqual(pointer.parts, parts);
+  assert.deepEqual(await readActive(root), pointer);
+
+  await assert.rejects(
+    () => activate(root, { gen, build: "b", manifestHash: "h", extractor: "" }),
+    /extractor/,
+  );
+  await assert.rejects(
+    () => activate(root, { gen, build: "b", manifestHash: "h", parts: { Items: 1 } }),
+    /parts/,
+  );
+  assert.deepEqual(await readActive(root), pointer);
+
+  // A manually written pointer with a non-string extractor is invalid.
+  await writeOpfsFile(root, MANIFEST_PATH, JSON.stringify({ ...pointer, extractor: 5 }));
+  assert.equal(await readActive(root), null);
+  await writeOpfsFile(root, MANIFEST_PATH, JSON.stringify({ ...pointer, parts: { Items: 5 } }));
+  assert.equal(await readActive(root), null);
+});
+
 test("activate rejects unsafe generations and missing pointer fields", async () => {
   const root = fakeRoot();
   await assert.rejects(() => activate(root, { gen: "../x", build: "b", manifestHash: "h" }));

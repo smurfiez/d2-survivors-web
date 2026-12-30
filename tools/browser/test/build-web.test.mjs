@@ -167,6 +167,7 @@ function makeFixture(t) {
     setup: path.join(tmp, "setup"),
     shim: path.join(tmp, "shim"),
     extractWorker: path.join(tmp, "extract-worker.cjs"),
+    extractParts: path.join(tmp, "extract-parts.json"),
     replayWorker: path.join(tmp, "replay-worker.js"),
     replayLockPath: path.join(tmp, "replay.lock.json"),
     pages: path.join(tmp, "pages"),
@@ -242,6 +243,16 @@ function makeFixture(t) {
   );
 
   write(fx.extractWorker, "module.exports = {};\n");
+  write(
+    fx.extractParts,
+    JSON.stringify({
+      parts: {
+        Items: { fingerprint: "1111111111111111", manifests: ["items.json"] },
+        Monsters: { fingerprint: "2222222222222222", manifests: ["monsters.json"] },
+      },
+      frontEnd: ["Interface"],
+    }),
+  );
   write(fx.replayWorker, REPLAY_WORKER_SOURCE);
   fx.lock = writeReplayLock(fx);
 
@@ -901,6 +912,47 @@ test("changed assets get content-fingerprint names and all references are rewrit
   assert.ok(read(fx.output, "leaderboards/index.html").includes(`src="../assets/${board[0]}"`));
   assert.ok(read(fx.output, `assets/${screens[0]}`).includes("PLAY ON MOBILE"));
   assert.ok(read(fx.output, `assets/${gameUi[0]}`).includes("from=play"));
+});
+
+test("injects extractor identity and part fingerprints independent of game builds", (t) => {
+  const fx = makeFixture(t);
+  const extractorOf = (out) => read(out, "play/index.html").match(/window\.__d2Extractor = "([0-9a-f]{16})"/)?.[1];
+  const partsOf = (out) => {
+    const src = read(out, "setup.html");
+    const match = src.match(/window\.__d2ExtractParts = (\{[^<]*\});/);
+    assert.ok(match, "setup HTML carries __d2ExtractParts");
+    return JSON.parse(match[1]);
+  };
+
+  buildWeb(optionsFor(fx));
+  const first = extractorOf(fx.output);
+  assert.match(first, /^[0-9a-f]{16}$/);
+  const firstParts = partsOf(fx.output);
+  assert.deepEqual(Object.keys(firstParts.parts), ["Items", "Monsters"]);
+  assert.match(firstParts.parts.Items.fingerprint, /^[0-9a-f]{16}$/);
+  assert.notEqual(firstParts.parts.Items.fingerprint, "1111111111111111", "wrapper salt applied");
+
+  // Changing game/web build assets leaves the extractor identity and parts alone.
+  write(path.join(fx.web, "assets/game-AbC123.js"), `${GAME_ASSET}// game update\n`);
+  buildWeb(optionsFor(fx));
+  assert.equal(extractorOf(fx.output), first);
+  assert.deepEqual(partsOf(fx.output), firstParts);
+
+  // Changing a browser extraction wrapper moves every part and the extractor tag.
+  write(path.join(fx.shim, "extract/extractor.worker.js"), "export const seam = 1;\n");
+  buildWeb(optionsFor(fx));
+  const afterWrapper = extractorOf(fx.output);
+  assert.notEqual(afterWrapper, first);
+  const wrapperParts = partsOf(fx.output);
+  assert.notEqual(wrapperParts.parts.Items.fingerprint, firstParts.parts.Items.fingerprint);
+  assert.equal(wrapperParts.parts.Monsters.manifests[0], "monsters.json");
+
+  // Changing the extract-worker bundle moves the extractor tag; part fingerprints stay
+  // (per-part source changes move only the affected parts through extract-parts.json).
+  write(fx.extractWorker, "module.exports = { update: 1 };\n");
+  buildWeb(optionsFor(fx));
+  assert.notEqual(extractorOf(fx.output), afterWrapper);
+  assert.deepEqual(partsOf(fx.output), wrapperParts);
 });
 
 test("fails loudly when api-base differs from stock and no asset holds the constant", (t) => {

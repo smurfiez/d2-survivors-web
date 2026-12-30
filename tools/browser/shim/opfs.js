@@ -153,14 +153,35 @@ export async function writeOpfsFile(root, relPath, data) {
   await writable.close();
 }
 
+function validateParts(value) {
+  if (value === undefined) return undefined;
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const out = {};
+  for (const [name, fingerprint] of Object.entries(value)) {
+    if (typeof name !== "string" || !name || typeof fingerprint !== "string" || !fingerprint) return null;
+    out[name] = fingerprint;
+  }
+  return out;
+}
+
 function validateActive(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-  const { build, manifestHash, gen, at } = value;
+  const { build, manifestHash, gen, at, extractor, parts } = value;
   if (typeof gen !== "string" || !GEN_RE.test(gen)) return null;
   if (typeof build !== "string") return null;
   if (typeof manifestHash !== "string") return null;
   if (typeof at !== "number" || !Number.isFinite(at)) return null;
-  return { build, manifestHash, gen, at };
+  if (extractor !== undefined && (typeof extractor !== "string" || !extractor)) return null;
+  const cleanParts = validateParts(parts);
+  if (cleanParts === null) return null;
+  return {
+    build,
+    manifestHash,
+    gen,
+    at,
+    ...(extractor !== undefined ? { extractor } : {}),
+    ...(cleanParts !== undefined ? { parts: cleanParts } : {}),
+  };
 }
 
 /**
@@ -302,11 +323,23 @@ export async function activate(root, pointer) {
   if (!pointer || typeof pointer !== "object") {
     throw new TypeError("activate: pointer object required");
   }
-  const { gen, build, manifestHash } = pointer;
+  const { gen, build, manifestHash, extractor, parts } = pointer;
   genPath(gen); // validates gen name
   if (typeof build !== "string") throw new TypeError("activate: build must be a string");
   if (typeof manifestHash !== "string") throw new TypeError("activate: manifestHash must be a string");
-  const active = { build, manifestHash, gen, at: Date.now() };
+  if (extractor !== undefined && (typeof extractor !== "string" || !extractor)) {
+    throw new TypeError("activate: extractor must be a non-empty string");
+  }
+  const cleanParts = validateParts(parts);
+  if (cleanParts === null) throw new TypeError("activate: parts must map part names to fingerprints");
+  const active = {
+    build,
+    manifestHash,
+    gen,
+    at: Date.now(),
+    ...(extractor !== undefined ? { extractor } : {}),
+    ...(cleanParts !== undefined ? { parts: cleanParts } : {}),
+  };
   await writeOpfsFile(root, MANIFEST_PATH, JSON.stringify(active));
   await cleanupGenerations(root, gen);
   return active;

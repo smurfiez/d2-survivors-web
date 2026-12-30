@@ -45,8 +45,16 @@ function targetKitId(target) {
   return null;
 }
 
-/** Gate the game until an active OPFS generation with a manifest hash exists. */
-export const shouldGate = (active) => !active || !active.manifestHash;
+/**
+ * Gate the game until an active OPFS generation with a manifest hash exists.
+ * Game/build updates never invalidate files by themselves: only a different
+ * extraction fingerprint (the code that produced the files) gates. Generations
+ * written before extractor fingerprints existed are accepted as they are.
+ */
+export const shouldGate = (active, expectedExtractor = null) =>
+  !active ||
+  !active.manifestHash ||
+  Boolean(expectedExtractor && active.extractor && active.extractor !== expectedExtractor);
 
 const SERVICE_WORKER_PATH = "/sw.js";
 const SERVICE_WORKER_SCOPE = "/";
@@ -704,7 +712,8 @@ export async function initShim(options = {}) {
   const target = options.target ?? (typeof window !== "undefined" ? window : {});
   const root = options.root ?? (await navigator.storage.getDirectory());
   const active = await readActive(root);
-  if (shouldGate(active)) return false;
+  const expectedExtractor = options.extractor ?? target?.__d2Extractor ?? null;
+  if (shouldGate(active, typeof expectedExtractor === "string" ? expectedExtractor : null)) return false;
 
   // The stock boot gate on /play/ registers sw.js only when localStorage
   // d2s:files === "own" (and on phones v292 is false, so it never registers).
