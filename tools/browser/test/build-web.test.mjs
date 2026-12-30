@@ -1409,6 +1409,9 @@ test("deploy assets: Pages headers, deploy script and Linux notes", () => {
   assert.match(help.stdout, /--api-base/);
   const sh = fs.readFileSync(deploySh, "utf8");
   assert.match(sh, /set -euo pipefail/);
+  assert.match(sh, /FROM_SOURCE="\$\{FROM_SOURCE:-1\}"/);
+  assert.match(sh, /npx vite build --outDir work\/dist\/web/);
+  assert.match(sh, /node tools\/browser\/lib\/build-web\.mjs --from-source --input work\/dist\/web --api-base "\$API_BASE" --build "\$BUILD_ID" --verify-lock/);
   assert.match(sh, /node tools\/browser\/lib\/build-web\.mjs --api-base "\$API_BASE" --build "\$BUILD_ID" --verify-lock/);
   assert.match(sh, /npx wrangler pages deploy work\/build\/web --project-name "\$PROJECT_NAME" --branch "\$\{PAGES_BRANCH:-main\}"/);
 
@@ -1533,10 +1536,20 @@ test("deploy.sh resolves the repo root and invokes build-web and wrangler from i
     const stub = path.join(bin, name);
     write(
       stub,
-      `#!/usr/bin/env bash\nset -euo pipefail\n{\n  printf '%s\\n' "$PWD"\n  printf '%s\\n' "$@"\n} > "$CAPTURE_DIR/${name}.log"\n`,
+      `#!/usr/bin/env bash\nset -euo pipefail\n{\n  printf '%s\\n' "---"\n  printf '%s\\n' "$PWD"\n  printf '%s\\n' "$@"\n} >> "$CAPTURE_DIR/${name}.log"\n`,
     );
     fs.chmodSync(stub, 0o755);
   }
+  const readLog = (file) =>
+    fs
+      .readFileSync(file, "utf8")
+      .split("---\n")
+      .filter((chunk) => chunk.trim() !== "")
+      .map((chunk) => {
+        const [cwd, ...args] = chunk.trimEnd().split("\n");
+        return { cwd, args };
+      });
+
   const res = spawnSync(
     "bash",
     [deploySh, "--api-base", API, "--build", BUILD, "--project-name", "d2s-test-pages"],
@@ -1550,19 +1563,26 @@ test("deploy.sh resolves the repo root and invokes build-web and wrangler from i
     },
   );
   assert.equal(res.status, 0, res.stderr);
-  const nodeLog = fs.readFileSync(path.join(capture, "node.log"), "utf8").trimEnd().split("\n");
-  assert.equal(nodeLog[0], REPO_ROOT);
-  assert.deepEqual(nodeLog.slice(1), [
+  const nodeLog = readLog(path.join(capture, "node.log"));
+  assert.equal(nodeLog.length, 1);
+  assert.equal(nodeLog[0].cwd, REPO_ROOT);
+  assert.deepEqual(nodeLog[0].args, [
     "tools/browser/lib/build-web.mjs",
+    "--from-source",
+    "--input",
+    "work/dist/web",
     "--api-base",
     API,
     "--build",
     BUILD,
     "--verify-lock",
   ]);
-  const npxLog = fs.readFileSync(path.join(capture, "npx.log"), "utf8").trimEnd().split("\n");
-  assert.equal(npxLog[0], REPO_ROOT);
-  assert.deepEqual(npxLog.slice(1), [
+  const npxLog = readLog(path.join(capture, "npx.log"));
+  assert.equal(npxLog.length, 2);
+  assert.equal(npxLog[0].cwd, REPO_ROOT);
+  assert.deepEqual(npxLog[0].args, ["vite", "build", "--outDir", "work/dist/web"]);
+  assert.equal(npxLog[1].cwd, REPO_ROOT);
+  assert.deepEqual(npxLog[1].args, [
     "wrangler",
     "pages",
     "deploy",
@@ -1590,6 +1610,56 @@ test("deploy.sh resolves the repo root and invokes build-web and wrangler from i
     },
   );
   assert.equal(preview.status, 0, preview.stderr);
-  const previewLog = fs.readFileSync(path.join(previewCapture, "npx.log"), "utf8").trimEnd().split("\n");
-  assert.equal(previewLog.at(-1), "feat/preview");
+  const previewLog = readLog(path.join(previewCapture, "npx.log"));
+  assert.equal(previewLog.length, 2);
+  assert.equal(previewLog.at(-1).args.at(-1), "feat/preview");
+
+  // --deminified opts into the legacy work/deminified/web tree (no Vite build).
+  const deminifiedCapture = path.join(tmp, "capture-deminified");
+  fs.mkdirSync(deminifiedCapture, { recursive: true });
+  const deminified = spawnSync(
+    "bash",
+    [
+      deploySh,
+      "--api-base",
+      API,
+      "--build",
+      BUILD,
+      "--project-name",
+      "d2s-test-pages",
+      "--deminified",
+    ],
+    {
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        PATH: `${bin}:${process.env.PATH ?? ""}`,
+        CAPTURE_DIR: deminifiedCapture,
+      },
+    },
+  );
+  assert.equal(deminified.status, 0, deminified.stderr);
+  const deminifiedNodeLog = readLog(path.join(deminifiedCapture, "node.log"));
+  assert.equal(deminifiedNodeLog.length, 1);
+  assert.equal(deminifiedNodeLog[0].cwd, REPO_ROOT);
+  assert.deepEqual(deminifiedNodeLog[0].args, [
+    "tools/browser/lib/build-web.mjs",
+    "--api-base",
+    API,
+    "--build",
+    BUILD,
+    "--verify-lock",
+  ]);
+  const deminifiedNpxLog = readLog(path.join(deminifiedCapture, "npx.log"));
+  assert.equal(deminifiedNpxLog.length, 1);
+  assert.deepEqual(deminifiedNpxLog[0].args, [
+    "wrangler",
+    "pages",
+    "deploy",
+    "work/build/web",
+    "--project-name",
+    "d2s-test-pages",
+    "--branch",
+    "main",
+  ]);
 });

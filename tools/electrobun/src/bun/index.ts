@@ -18,7 +18,7 @@ const WINDOW_TITLE = "D2 Survivors";
 const GAME_URL = resolveGameUrl();
 
 async function main(): Promise<void> {
-const { default: Electrobun, ApplicationMenu, BrowserWindow, Screen, Updater, Utils } = await import("electrobun/main");
+const { default: Electrobun, ApplicationMenu, BrowserWindow, BuildConfig, Screen, Updater, Utils } = await import("electrobun/main");
 
 // The desktop build's 4:3 content window: 90% of the primary display height,
 // clamped to 800x600 .. 1280x960.
@@ -62,12 +62,13 @@ const authBridge = createAuthBridge({
   reply: replyToPage,
   openExternal: (url) => Utils.openExternal(url),
 });
+const packaged = Boolean(BuildConfig?.getSync?.()?.isPackaged) || isProductionBuild();
 const shellUpdater = createShellUpdater({
   updater: Updater,
   reply: replyToPage,
   showMessageBox: Utils.showMessageBox,
   windowTitle: WINDOW_TITLE,
-  isPackaged: isProductionBuild(),
+  isPackaged: packaged,
 });
 shellUpdater.start();
 Electrobun.events.on("host-message", (event: unknown) => {

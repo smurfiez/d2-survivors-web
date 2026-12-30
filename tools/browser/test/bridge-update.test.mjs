@@ -500,6 +500,104 @@ test("shell ready takes precedence over a web build mismatch", async () => {
   bridge.dispose();
 });
 
+test("shell current/idle/checking status does not overwrite a pending web reload prompt", async () => {
+  let shellStatus = null;
+  const shell = {
+    onStatus(listener) {
+      shellStatus = listener;
+      return () => {};
+    },
+    async apply() {},
+  };
+  const target = makeTarget();
+  const bridge = installUpdateBridge(target, {
+    shellUpdate: shell,
+    fetch: async () => jsonResponse({ build: "build-new", lockId: "lock-new" }),
+    pollMs: 1e9,
+    checkOnStart: false,
+  });
+  const statuses = [];
+  target.d2update.onStatus((status) => statuses.push(status));
+  await bridge.checkWebUpdate({ force: true });
+  assert.equal(statuses.length, 1);
+  assert.equal(statuses[0].kind, "reload");
+
+  shellStatus({ kind: "checking", at: 1 });
+  shellStatus({ kind: "current", at: 2 });
+  shellStatus({ kind: "idle", at: 3 });
+
+  const state = await target.d2update.state();
+  assert.equal(state.status.kind, "reload");
+  assert.equal(statuses.length, 1, "non-actionable shell statuses do not emit");
+  bridge.dispose();
+});
+
+test("shell download failure restores a pending web reload prompt", async () => {
+  let shellStatus = null;
+  const shell = {
+    onStatus(listener) {
+      shellStatus = listener;
+      return () => {};
+    },
+    async apply() {},
+  };
+  const target = makeTarget();
+  const bridge = installUpdateBridge(target, {
+    shellUpdate: shell,
+    fetch: async () => jsonResponse({ build: "build-new", lockId: "lock-new" }),
+    pollMs: 1e9,
+    checkOnStart: false,
+  });
+  const statuses = [];
+  target.d2update.onStatus((status) => statuses.push(status));
+  await bridge.checkWebUpdate({ force: true });
+
+  shellStatus({ kind: "downloading", percent: 20, at: 1 });
+  assert.equal((await target.d2update.state()).status.kind, "downloading");
+  shellStatus({ kind: "error", at: 2 });
+
+  const state = await target.d2update.state();
+  assert.equal(state.status.kind, "reload");
+  assert.equal(state.status.build, "build-new");
+  assert.equal(state.ready, null);
+  assert.equal(statuses.at(-1).kind, "reload");
+  bridge.dispose();
+});
+
+test("shell ready emitted after web reload supersedes reload and restart applies shell update", async () => {
+  let shellStatus = null;
+  let applied = 0;
+  const shell = {
+    onStatus(listener) {
+      shellStatus = listener;
+      return () => {};
+    },
+    async apply() {
+      applied += 1;
+    },
+  };
+  const target = makeTarget();
+  const bridge = installUpdateBridge(target, {
+    shellUpdate: shell,
+    fetch: async () => jsonResponse({ build: "build-new", lockId: "lock-new" }),
+    pollMs: 1e9,
+    checkOnStart: false,
+  });
+  await bridge.checkWebUpdate({ force: true });
+  shellStatus({ kind: "ready", build: "0.2.2", at: 1 });
+
+  let state = await target.d2update.state();
+  assert.equal(state.status.kind, "ready");
+  assert.equal(state.ready, "0.2.2");
+
+  await target.d2update.restart();
+  assert.equal(applied, 1);
+  assert.equal(target.location.reloads, 0);
+  state = await target.d2update.state();
+  assert.equal(state.status.kind, "installing");
+  bridge.dispose();
+});
+
 test("setCheck(false) pauses background polling and persists the preference", async () => {
   let calls = 0;
   const target = makeTarget({ __d2Build: "build-x", __d2LockId: null });

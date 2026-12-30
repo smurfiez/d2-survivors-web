@@ -9,6 +9,7 @@ const DEFAULT_POLL_MS = 5 * 60_000;
 const DEFAULT_MIN_GAP_MS = 15_000;
 const SKIP_WAITING_TIMEOUT_MS = 1000;
 const SW_UPDATE_TIMEOUT_MS = 10_000;
+const SHELL_PRIORITY_KINDS = new Set(["downloading", "ready", "installing"]);
 
 export function installUpdateBridge(target, options = {}) {
   const currentBuild = String(options.build ?? target?.__d2Build ?? "dev");
@@ -48,6 +49,7 @@ export function installUpdateBridge(target, options = {}) {
 
   let check = readAutoUpdate();
   let ready = null;
+  let pendingWebReloadBuild = null;
   let status = { kind: "current", at: Date.now() };
   let statusListener = null;
   let lastCheckAt = null;
@@ -78,7 +80,12 @@ export function installUpdateBridge(target, options = {}) {
   function emitStatus(next) {
     status = next;
     if (next.kind === "ready") ready = next.build ?? null;
-    else if (next.kind === "idle" || next.kind === "current" || next.kind === "error") {
+    else if (
+      next.kind === "idle" ||
+      next.kind === "current" ||
+      next.kind === "error" ||
+      next.kind === "reload"
+    ) {
       ready = null;
     }
     if (typeof statusListener === "function") {
@@ -91,7 +98,8 @@ export function installUpdateBridge(target, options = {}) {
   }
 
   function emitReload(build) {
-    if (ready !== null || status.kind === "ready") return;
+    pendingWebReloadBuild = build;
+    if (ready !== null || SHELL_PRIORITY_KINDS.has(status.kind)) return;
     emitStatus({ kind: "reload", build, at: Date.now() });
   }
 
@@ -391,7 +399,15 @@ export function installUpdateBridge(target, options = {}) {
     try {
       const off = shell.onStatus((next) => {
         if (!next || typeof next !== "object") return;
-        emitStatus(next);
+        if (SHELL_PRIORITY_KINDS.has(next.kind)) {
+          emitStatus(next);
+        } else if (pendingWebReloadBuild !== null) {
+          if (status.kind !== "reload") {
+            emitStatus({ kind: "reload", build: pendingWebReloadBuild, at: Date.now() });
+          }
+        } else {
+          emitStatus(next);
+        }
       });
       if (typeof off === "function") shellUnsubscribe = off;
     } catch {

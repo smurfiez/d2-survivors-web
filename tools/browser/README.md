@@ -9,13 +9,20 @@ browser. Node is only the development harness (`serve.mjs`), the private server
 never a runtime for game logic. Signaling is the only new server duty and relays
 only small JSON.
 
-## De-minified source rule
+## Client source rule
 
-- The client JS source is the de-minified web tree `work/deminified/web`,
-  produced locally by `tools/deminify` (Babel scope-aware rename + webcrack
-  unminify; same file names/exports so `play/index.html` loads unchanged).
-- `serve.mjs` defaults to `work/deminified/web`; `build-web.mjs` requires it and
-  fails with `run tools/deminify first` when missing.
+- The default client source for Cloudflare Pages deploys is `src/`, built with
+  `npx vite build --outDir work/dist/web` and passed to `build-web.mjs` with
+  `--from-source --input work/dist/web`. `deploy/pages/deploy.sh` defaults to
+  `FROM_SOURCE=1` (`--from-source`).
+- The legacy de-minified web tree `work/deminified/web` (produced locally by
+  `tools/deminify`: Babel scope-aware rename + webcrack unminify; same file
+  names/exports so `play/index.html` loads unchanged) is an explicit opt-in:
+  pass `--deminified` (or `FROM_SOURCE=0`) to `deploy.sh`, or `--input
+  work/deminified/web` to `build-web.mjs`.
+- `serve.mjs` defaults to `work/deminified/web`; `build-web.mjs` requires its
+  input tree and fails with `run tools/deminify first` when a deminified input
+  is missing.
 - Never serve or deploy the shipped minified bundle; never commit game files.
   `work/`, `extracted/`, `data/`, `local/` are gitignored (never stage
   `work/` or `extracted/`).
@@ -114,10 +121,14 @@ browser bridge normalizes `d2app.replays` with `on: true`, so a stale
 
 ```bash
 node tools/browser/lib/build-web.mjs --api-base <url> --build <id> \
-  [--input <dir>] [--output <dir>]
+  [--input <dir>] [--output <dir>] [--from-source]
 ```
 
-- Input default `work/deminified/web` (required; missing input errors with
+- `--from-source` builds from the Vite-compiled `src/` tree
+  (`npx vite build --outDir work/dist/web`): fork UI features are already in
+  source and the assets read `window.__d2ApiBase` directly, so the deminified
+  regex patching is skipped. Without it, input default `work/deminified/web`
+  (required legacy deminified tree; missing input errors with
   `run tools/deminify first`). Output default `work/build/web` (gitignored build
   artifact, cleaned and recreated on every build).
 - Deterministic: sorted walk, bytes copied unchanged except transforms, no
@@ -177,7 +188,7 @@ Three independent version tracks:
 - **Desktop shell (Electrobun SemVer):** `tools/electrobun/package.json`
   `.version`, `electrobun.config.ts` `app.version` and the git tag
   `electrobun/v<version>` must match (`node
-  tools/electrobun/scripts/check-release-tag.mjs electrobun/v0.2.1`).
+  tools/electrobun/scripts/check-release-tag.mjs electrobun/v0.2.2`).
 
 Patch notes live in `public/changelog.json` (single source of truth, newest
 first). Build IDs must be `YYYYMMDD.N` — the in-game NEWS screen silently drops
@@ -195,8 +206,12 @@ Two deployables, no game files on either server:
 1. **Cloudflare Pages (static client origin).** `deploy/pages/deploy.sh`
    requires `--api-base` and `--project-name` (or env `API_BASE`,
    `PROJECT_NAME`); `--build` (or env `BUILD`) defaults to `.build` in
-   `replay.lock.json`. It runs `build-web.mjs`, then
+   `replay.lock.json`. It defaults to `--from-source` (`FROM_SOURCE=1`): runs
+   `npx vite build --outDir work/dist/web`, then
+   `build-web.mjs --from-source --input work/dist/web`, then
    `npx wrangler pages deploy work/build/web --project-name <name>`.
+   `--deminified` (or `FROM_SOURCE=0`) is the legacy opt-in that builds from
+   `work/deminified/web` instead of `src/`.
    `tools/browser/deploy/pages/_headers` sets COOP/COEP on `/setup.html`,
    `/setup/*` and the exact setup extractor worker script
    `/shim/extract/extractor.worker.js` (Chrome blocks a module worker under
@@ -222,9 +237,11 @@ Deploy steps:
 
 1. Server: update/restart `d2s` per its `AGENTS.md`, ensure env origins, remove
    any leftover `/srv/d2/d2s/data/files`, run health smoke.
-2. Client: produce `work/deminified/web`, then
-   `tools/browser/deploy/pages/deploy.sh --api-base https://d2s-api.smurfiez.com
-   --build <id> --project-name <name>`.
+2. Client: `tools/browser/deploy/pages/deploy.sh --api-base
+   https://d2s-api.smurfiez.com --build <id> --project-name <name>` (default
+   `--from-source` builds `src/` via Vite; pass `--deminified` only for a
+   legacy `work/deminified/web` deploy, which requires producing that tree
+   first).
 3. Verify Pages headers: `/setup` (and `/setup.html`) plus
    `/shim/extract/extractor.worker.js` are cross-origin isolated, `/play/` is
    not, `/assets/*` is immutable; smoke `/play/`, `/setup`, `/shim/sync.html`.

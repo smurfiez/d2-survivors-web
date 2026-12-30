@@ -8,9 +8,11 @@
 #   --project-name <name>  Cloudflare Pages project name (required)
 #
 # Environment equivalents: API_BASE, BUILD, PROJECT_NAME, PAGES_BRANCH (default
-# main, the Pages production branch).
-# Requires: Node 26, the de-minified web tree at work/deminified/web
-# (produced by tools/deminify), extracted/desktop/dist/{setup,extract-worker.cjs},
+# main, the Pages production branch), FROM_SOURCE (default 1; 0 opts into the
+# legacy deminified tree at work/deminified/web).
+# Requires: Node 26, either src/ built via Vite (default) or the legacy
+# de-minified web tree at work/deminified/web (produced by tools/deminify),
+# extracted/desktop/dist/{setup,extract-worker.cjs},
 # the pre-bundled ../d2-replay/dist/browser-worker.js verified by replay.lock.json,
 # and Wrangler authenticated (`npx wrangler login` or CLOUDFLARE_API_TOKEN).
 set -euo pipefail
@@ -24,7 +26,8 @@ Flags (or env API_BASE / BUILD / PROJECT_NAME / PAGES_BRANCH):
   --build <id>           fork build id, e.g. 20261224.2 (numeric YYYYMMDD.N)
                          (defaults to .build in replay.lock.json)
   --project-name <name>  Cloudflare Pages project name (required)
-  --from-source          build game assets from src/ via Vite (work/dist/web) instead of work/deminified/web
+  --from-source          build game assets from src/ via Vite into work/dist/web (default)
+  --deminified           legacy opt-in: use work/deminified/web instead of src/ (FROM_SOURCE=0)
   PAGES_BRANCH           target branch (default main = production; set another for a preview)
   -h, --help             show this help
 EOF
@@ -33,7 +36,7 @@ EOF
 API_BASE="${API_BASE:-}"
 BUILD_ID="${BUILD:-}"
 PROJECT_NAME="${PROJECT_NAME:-}"
-FROM_SOURCE="${FROM_SOURCE:-0}"
+FROM_SOURCE="${FROM_SOURCE:-1}"
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -66,6 +69,10 @@ while [ "$#" -gt 0 ]; do
       ;;
     --from-source)
       FROM_SOURCE="1"
+      shift
+      ;;
+    --deminified)
+      FROM_SOURCE="0"
       shift
       ;;
     -h|--help)

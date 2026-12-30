@@ -9,6 +9,7 @@ test("production Electrobun config preserves sandbox and strips DevTools/remote 
   assert.match(index, /sandbox:\s*true/); assert.match(index, /--remote-debugging-port/);
   assert.match(index, /hardenProcessArgs\(process\.argv\)/); assert.match(index, /D2S_DEVTOOLS/);
   assert.match(index, /createReplayBridge/); assert.match(index, /frameGate/);
+  assert.match(index, /\bBuildConfig\b/); assert.match(index, /getSync[\s\S]*isPackaged/);
   assert.match(bridge, /@d2s\/replay\/bun-pool/); assert.match(bridge, /FrameGate|frameGate/);
   assert.match(config, /satisfies ElectrobunConfig/);
   assert.deepEqual(hardenProcessArgs(["bun", "--remote-debugging-port=9222", "--keep"], { D2S_PACKAGED: "1" }, true), ["bun", "--keep"]);
