@@ -1141,6 +1141,8 @@ export class Game {
     cfg: { targets: [] as string[], budget: 25, autoUndo: true, autoClean: false, stopAtCap: true } as AutoTemperConfig,
     progress: { running: false, tries: 0, landed: 0, misses: 0, undos: 0, cleans: 0, spent: 0 } as AutoTemperProgress,
     last: null as LastAutoTemper | null,
+    step: null as 'temper' | 'undo' | 'clean' | null,
+    result: null as { before: string; after: string } | null,
   };
   /** The Auto-Temper run under way, and its step timer (offline's 140ms animation; online pumps from the callback). */
   private autoTemperRun: {
@@ -1152,6 +1154,7 @@ export class Game {
     goalGood: number;
     justLandedOffTarget: boolean;
     targetKeys: Set<string>;
+    beforeText: string;
   } | null = null;
   private autoTemperTimer = 0;
   /** The anvil item Auto-Temper last picked default targets for; a different item picks its own. */
@@ -10780,8 +10783,11 @@ export class Game {
     this.autoTemperRun = null;
     // A bare Game made in tests (Object.create) never ran the field initializers; there is no Auto-Temper state to clear.
     if (!this.autoTemper) return;
-    if (resetProgress) this.autoTemper.progress = { running: false, tries: 0, landed: 0, misses: 0, undos: 0, cleans: 0, spent: 0 };
-    else if (this.autoTemper.progress.running) this.autoTemper.progress = { ...this.autoTemper.progress, running: false };
+    this.autoTemper.step = null;
+    if (resetProgress) {
+      this.autoTemper.progress = { running: false, tries: 0, landed: 0, misses: 0, undos: 0, cleans: 0, spent: 0 };
+      this.autoTemper.result = null;
+    } else if (this.autoTemper.progress.running) this.autoTemper.progress = { ...this.autoTemper.progress, running: false };
   }
 
   /** Schedules the next Auto-Temper step on a timer (offline's 140ms animation pace, or a short retry while a roll waits). */
@@ -10810,10 +10816,14 @@ export class Game {
     const cap = temperCap(itemCapLines(found.item));
     if (!(held < cap || (cfg.autoClean && !cfg.stopAtCap))) return;
     const startGood = targets.reduce((sum, key) => sum + Math.max(0, by[key] ?? 0), 0);
+    const beforeView = anvilView(found.item, 0, cls, level);
+    const beforeText = targets.map((key) => beforeView.lines.find((line) => line.key === key)?.text ?? key).join(', ');
     const runCfg: AutoTemperConfig = { ...cfg, targets };
     this.autoTemper.cfg = runCfg;
     this.autoTemper.progress = { running: true, tries: 0, landed: 0, misses: 0, undos: 0, cleans: 0, spent: 0 };
-    this.autoTemperRun = { cls, level, refresh, itemId: found.item.id, cfg: runCfg, goalGood: startGood + 1, justLandedOffTarget: false, targetKeys: new Set(targets) };
+    this.autoTemper.step = null;
+    this.autoTemper.result = null;
+    this.autoTemperRun = { cls, level, refresh, itemId: found.item.id, cfg: runCfg, goalGood: startGood + 1, justLandedOffTarget: false, targetKeys: new Set(targets), beforeText };
     refresh();
     this.autoTemperPump();
   }
@@ -10859,6 +10869,7 @@ export class Game {
       this.autoTemperFinish(next.stop, run, item);
       return;
     }
+    this.autoTemper.step = next.act;
     void this.autoTemperAct(next.act, run);
   }
 
@@ -10914,12 +10925,15 @@ export class Game {
       this.autoTemperTimer = 0;
     }
     this.autoTemperRun = null;
+    this.autoTemper.step = null;
     this.autoTemper.progress = { ...this.autoTemper.progress, running: false, doneReason: reason };
+    this.autoTemper.result = null;
     if (reason !== 'error' && reason !== 'unreachable' && item && (this.autoTemper.progress.tries > 0 || this.autoTemper.progress.cleans > 0)) {
       const view = anvilView(item, 0, run.cls, run.level);
       const summaryParts = run.cfg.targets.map((key) => view.lines.find((line) => line.key === key)?.text ?? key);
       const summary = summaryParts.join(', ');
       this.autoTemper.last = { itemId: run.itemId, cfg: { ...run.cfg, targets: [...run.cfg.targets] }, summaryParts, summary };
+      if (reason === 'reached') this.autoTemper.result = { before: run.beforeText, after: summary };
     }
     run.refresh();
   }
@@ -10931,6 +10945,9 @@ export class Game {
     const setCfg = (patch: Partial<AutoTemperConfig>) => {
       if (running()) return;
       this.autoTemper.cfg = { ...this.autoTemper.cfg, ...patch };
+      // Changing the run's setup clears the previous run's result strip and counters.
+      this.autoTemper.result = null;
+      this.autoTemper.progress = { running: false, tries: 0, landed: 0, misses: 0, undos: 0, cleans: 0, spent: 0 };
       refresh();
     };
     return {
@@ -10941,6 +10958,20 @@ export class Game {
         const cap = found ? temperCap(itemCapLines(found.item)) : 0;
         const last = this.autoTemper.last;
         const busy = running();
+        const canRepeat = !!found && !busy && canRepeatAutoTemper(last, this.anvil, lines, essences, cap);
+        const heldTotal = lines.reduce((sum, line) => sum + Math.max(0, (line as typeof line & { held?: number }).held ?? 0), 0);
+        const repeatReason =
+          last && !busy && !canRepeat
+            ? essences < 1
+              ? 'Not enough essences'
+              : !found || this.anvil !== last.itemId
+                ? 'Repeat Last works on the same item'
+                : !last.cfg.targets.every((key) => lines.some((line) => line.key === key))
+                  ? 'Repeat Last target line is missing'
+                  : !(heldTotal < cap || (last.cfg.autoClean && !last.cfg.stopAtCap))
+                    ? 'Temper cap reached'
+                    : null
+            : null;
         return {
           open: this.autoTemper.open,
           running: busy,
@@ -10948,8 +10979,11 @@ export class Game {
           progress: this.autoTemper.progress,
           last,
           lastLabel: last ? repeatAutoTemperLabel(last, lines) : null,
-          canRepeat: !!found && !busy && canRepeatAutoTemper(last, this.anvil, lines, essences, cap),
+          canRepeat,
+          repeatReason,
           essences,
+          step: this.autoTemper.step,
+          result: this.autoTemper.result,
         };
       },
       toggle: () => {
@@ -10982,7 +11016,7 @@ export class Game {
         setCfg({ autoUndo: !this.autoTemper.cfg.autoUndo });
       },
       toggleAutoClean: () => {
-        if (running()) return;
+        if (running() || this.autoTemper.cfg.stopAtCap) return;
         setCfg({ autoClean: !this.autoTemper.cfg.autoClean });
       },
       toggleStopAtCap: () => {

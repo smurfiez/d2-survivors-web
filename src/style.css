@@ -21,6 +21,8 @@
   --panel: #0d0b08;
   /* A 7×7 pixel star (QoL suite #9), masked and tinted gold or stone as D2's corner marks are. */
   --pixel-star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 7' shape-rendering='crispEdges'%3E%3Cpath fill='black' d='M3 0h1v1H3zM2 1h3v1H2zM0 2h7v1H0zM1 3h5v1H1zM2 4h3v1H2zM1 5h2v1H1zM4 5h2v1H4zM1 6h1v1H1zM5 6h1v1H5z'/%3E%3C/svg%3E");
+  /* A 7×7 pixel check (Auto-Temper target rows and active safeguards), masked like the star. */
+  --pixel-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 7' shape-rendering='crispEdges'%3E%3Cpath fill='black' d='M5 0h2v1H5zM4 1h3v1H4zM3 2h3v1H3zM0 3h2v1H0zM3 3h2v1H3zM0 4h4v1H0zM1 5h2v1H1zM2 6h1v1H2z'/%3E%3C/svg%3E");
   font-family: var(--title-font);
   color: #d8d0c0;
 }
@@ -6521,47 +6523,88 @@ body:not(.d2ui) #character .plain-charm-sort {
   color: #e8dcc4;
   pointer-events: auto;
 }
+/* The engraved header band behind the title, item, essences and close stone. */
+.d2ui .auto-temper-panel::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  top: 2px;
+  height: 39px;
+  background: #14100c;
+  border-bottom: 1px solid #6e5a3a;
+  pointer-events: none;
+}
 .d2ui .auto-temper-panel .auto-title,
 .d2ui .auto-temper-panel .auto-essences,
 .d2ui .auto-temper-panel .auto-close,
+.d2ui .auto-temper-panel .auto-item,
+.d2ui .auto-temper-panel .auto-meta,
+.d2ui .auto-temper-panel .auto-targets-label,
+.d2ui .auto-temper-panel .auto-targets-count,
+.d2ui .auto-temper-panel .auto-hint,
 .d2ui .auto-temper-panel .auto-targets,
 .d2ui .auto-temper-panel .auto-budget-label,
 .d2ui .auto-temper-panel .auto-estimate,
-.d2ui .auto-temper-panel .auto-progress {
+.d2ui .auto-temper-panel .auto-note,
+.d2ui .auto-temper-panel .auto-progress,
+.d2ui .auto-temper-panel .auto-divider {
   position: absolute;
 }
-.d2ui .auto-temper-panel .auto-essences {
+.d2ui .auto-temper-panel .auto-title,
+.d2ui .auto-temper-panel .auto-essences,
+.d2ui .auto-temper-panel .auto-item,
+.d2ui .auto-temper-panel .auto-meta,
+.d2ui .auto-temper-panel .auto-targets-label,
+.d2ui .auto-temper-panel .auto-targets-count,
+.d2ui .auto-temper-panel .auto-hint,
+.d2ui .auto-temper-panel .auto-budget-label {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
   overflow: hidden;
+}
+.d2ui .auto-temper-panel .auto-essences,
+.d2ui .auto-temper-panel .auto-meta,
+.d2ui .auto-temper-panel .auto-targets-count {
+  justify-content: flex-end;
 }
 .d2ui .auto-temper-panel .auto-close {
   z-index: 2;
+}
+.d2ui .auto-temper-panel .auto-divider {
+  background: #6e5a3a;
+  box-shadow: 0 1px 0 #000;
 }
 .d2ui .auto-temper-panel .auto-targets {
   display: flex;
   flex-direction: column;
   gap: 1px;
   overflow-y: auto;
-  scrollbar-width: none;
+  padding-right: 3px;
+  scrollbar-width: thin;
+  scrollbar-color: #6e5a3a #050403;
 }
 .d2ui .auto-temper-panel .auto-targets::-webkit-scrollbar {
-  display: none;
+  width: 4px;
 }
-.d2ui .auto-temper-panel .auto-targets-label {
-  flex: none;
-  line-height: 1;
-  padding-bottom: 1px;
+.d2ui .auto-temper-panel .auto-targets::-webkit-scrollbar-track {
+  background: #050403;
+}
+.d2ui .auto-temper-panel .auto-targets::-webkit-scrollbar-thumb {
+  background: #6e5a3a;
 }
 .d2ui .auto-temper-panel .auto-target-row {
   flex: none;
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 1px 2px;
+  gap: 5px;
+  padding: 1px 3px;
   line-height: 1;
   cursor: pointer;
+}
+.d2ui .auto-temper-panel .auto-target-row.on {
+  background: rgb(199 179 119 / 0.1);
+  box-shadow: inset 2px 0 0 #c7b377;
 }
 .d2ui .auto-temper-panel .auto-target-row:hover,
 .d2ui .auto-temper-panel .auto-target-row:focus-visible {
@@ -6569,36 +6612,106 @@ body:not(.d2ui) #character .plain-charm-sort {
   outline: 1px solid #9c8353;
   outline-offset: -1px;
 }
+.d2ui .auto-temper-panel .auto-target-row.disabled {
+  cursor: default;
+  opacity: 0.62;
+}
 .d2ui .auto-temper-panel .auto-target-row .d2-text {
   image-rendering: pixelated;
   pointer-events: none;
 }
+.d2ui .auto-temper-panel .auto-line-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+}
+.d2ui .auto-temper-panel .auto-line-held {
+  flex: none;
+  min-width: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
 .d2ui .auto-temper-panel .auto-check {
   flex: none;
-  width: 9px;
-  height: 9px;
+  position: relative;
+  width: 11px;
+  height: 11px;
   box-sizing: border-box;
   border: 1px solid #6e5a3a;
   background: #050403;
 }
 .d2ui .auto-temper-panel .auto-check.on {
+  border-color: #c7b377;
+  background: #0c0a08;
+}
+.d2ui .auto-temper-panel .auto-check.on::before {
+  content: '';
+  position: absolute;
+  inset: 1px;
   background: #c7b377;
-  box-shadow: inset 0 0 0 1px #0c0a08;
+  -webkit-mask: var(--pixel-check) center / contain no-repeat;
+  mask: var(--pixel-check) center / contain no-repeat;
+  image-rendering: pixelated;
 }
 .d2ui .auto-temper-panel .auto-estimate,
 .d2ui .auto-temper-panel .auto-progress {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   justify-content: center;
+  align-items: flex-start;
+  gap: 1px;
   overflow: hidden;
 }
+.d2ui .auto-temper-panel .auto-note {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow: hidden;
+}
+.d2ui .auto-temper-panel .auto-before,
+.d2ui .auto-temper-panel .auto-after {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+}
+.d2ui .auto-temper-panel .auto-arrow {
+  flex: none;
+  display: flex;
+  align-items: center;
+}
 .d2ui .auto-temper-panel .d2-text-button.on {
-  box-shadow: inset 0 0 0 1px #c7b377;
-  filter: brightness(1.2);
+  box-shadow: inset 0 0 0 1px #c7b377, inset 0 0 0 2px #14100c;
+  filter: brightness(1.3);
+}
+.d2ui .auto-temper-panel .auto-toggle.on::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 8px;
+  height: 8px;
+  background: #c7b377;
+  -webkit-mask: var(--pixel-check) center / contain no-repeat;
+  mask: var(--pixel-check) center / contain no-repeat;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+.d2ui .auto-temper-panel .auto-toggle.greyed::before {
+  display: none;
+}
+.d2ui .auto-temper-panel .auto-close.greyed {
+  cursor: default;
+  filter: grayscale(1) brightness(0.55);
+  opacity: 0.6;
 }
 .d2ui #character .forge-auto-toggle.on {
-  filter: brightness(1.2);
-  box-shadow: inset 0 0 0 1px #c7b377;
+  filter: brightness(1.3);
+  box-shadow: inset 0 0 0 1px #c7b377, inset 0 0 0 2px #14100c;
 }
 
 /* Loot Filter share-code overlay (QoL suite #13): D2's bronze focus ring and 16px input on touch screens, matching
