@@ -31,7 +31,9 @@ Two layers enforce it:
    screen, an unthrottled 60 Hz `setTimeout` pump while Chromium reports the page
    hidden (Chromium stops rAF for hidden pages even with timer throttling off).
    Cancellation and frame ordering are preserved; callbacks scheduled during a
-   frame run on the next frame.
+   frame run on the next frame. It also cancels the browser's own `contextmenu`
+   event in the capture phase, so the deployed site's older pages cannot open a
+   right-click menu in the shell either.
 
 The system sleep state still suspends the whole process, as it does in any app;
 this covers window focus, occlusion, minimize and hide.
@@ -170,7 +172,7 @@ Requires [Hutch](https://electrobun.dev/electrobun/guides/hutch/) on `PATH`
 | `electrobun.config.ts` | App identity, CEF bundling and Chromium flags, signing switch, `release.baseUrl`. |
 | `src/bun/index.ts` | Window, link handling, application menu, GitHub Releases update check. |
 | `src/bun/auth.ts` | Main-process external-browser sign-in bridge: loopback listener + one-time code. |
-| `src/bun/preload.js` | Main-frame preload: visibility spoof + rAF pump, picker and sign-in host bridges. |
+| `src/bun/preload.js` | Main-frame preload: right-click menu suppression, visibility spoof + rAF pump, picker and sign-in host bridges. |
 | `src/bun/picker.ts` | Main-process side of the picker bridge: native dialog, root-confined list/stat/read. |
 | `src/shared/auth.ts` | Pure sign-in request validation, desktop start URL, loopback callback parsing. |
 | `src/shared/game.ts` | Default game URL, sign-in origin allowlist, navigation rules, popup URL parsing. |

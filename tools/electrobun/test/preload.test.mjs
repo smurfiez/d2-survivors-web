@@ -27,11 +27,13 @@ function createPage({ picker = false, host = false } = {}) {
     constructor() {
       this.listeners = [];
     }
-    addEventListener(type, listener) {
-      if (type === "visibilitychange") this.listeners.push(listener);
+    addEventListener(type, listener, capture = false) {
+      this.listeners.push({ type, listener, capture });
     }
     dispatchVisibilityChange() {
-      for (const listener of this.listeners) listener();
+      for (const { type, listener } of this.listeners) {
+        if (type === "visibilitychange") listener();
+      }
     }
     get hidden() {
       return state.hidden;
@@ -133,6 +135,26 @@ function createPage({ picker = false, host = false } = {}) {
     reply,
   };
 }
+
+test("keeps the browser context menu shut without stopping the page's own handlers", () => {
+  const page = createPage();
+  const entries = page.document.listeners.filter((entry) => entry.type === "contextmenu");
+  assert.equal(entries.length, 1);
+  assert.equal(entries[0].capture, true);
+  let stopped = false;
+  const event = {
+    defaultPrevented: false,
+    preventDefault() {
+      this.defaultPrevented = true;
+    },
+    stopPropagation() {
+      stopped = true;
+    },
+  };
+  entries[0].listener(event);
+  assert.equal(event.defaultPrevented, true);
+  assert.equal(stopped, false);
+});
 
 test("reports the page as visible even when the native view is hidden", () => {
   const page = createPage();

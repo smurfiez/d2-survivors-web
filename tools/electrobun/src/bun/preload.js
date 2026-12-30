@@ -11,6 +11,15 @@
 (() => {
   "use strict";
 
+  // --- no browser context menu ---------------------------------------------
+  // The shell loads the deployed site, whose game pages may be older than the
+  // shell; keep the browser's own right-click menu shut here too. Capturing
+  // and only preventing the default, so the page's own right-click handlers
+  // still run.
+  if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+    document.addEventListener("contextmenu", (event) => event.preventDefault(), true);
+  }
+
   // --- keep-alive -----------------------------------------------------------
   // CEF is bundled with background timer/renderer throttling disabled (see
   // electrobun.config.ts), but Chromium still reports a hidden page and stops
