@@ -784,7 +784,8 @@ async function wsRunCall(method: Method, path: string, body: unknown, build: str
       const ticket: RunTicket = {
         run: wsRunState.runId, cls: String(ask.cls ?? ''), kind: (ask.kind ?? 'run') as RunAsk['kind'], mode,
         difficulty: String(ask.difficulty ?? 'normal'), tier: ask.tier ?? null,
-        seed: Number(ack.seed0), act: { n: 1, seed: Number(ack.seed0) }, now: Date.now(), build,
+        seed: Number(ack.seed0), act: { n: 1, seed: Number(ack.seed0) },
+        now: typeof ack.now === 'number' && Number.isFinite(ack.now) ? ack.now : Date.now(), build,
         data: String(ask.data ?? ''), every: 10_000, silence: 60_000,
         pause: Number(ack.pauseBudgetMs ?? 600_000), chain: '',
       };

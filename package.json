@@ -17,6 +17,7 @@
     "perf:long": "node tools/perf/longrun.ts",
     "typecheck": "tsc",
     "test": "vitest run",
+    "test:playtest": "node tools/browser/playtest/run-recording.mjs",
     "balance:quick": "node tools/harness/matrix.ts --quick",
     "balance:pacing": "node tools/harness/pacing-check.ts",
     "balance:parity": "node tools/harness/headless/parity.ts",

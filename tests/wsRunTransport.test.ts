@@ -94,6 +94,30 @@ afterEach(async () => {
 });
 
 describe('wsRun transport epoch alignment and claimed summary', () => {
+  test('run start ticket clock uses the server run timestamp for deterministic item ids', async () => {
+    const issued = 1798588934600;
+    const ws = {
+      async startRun() {
+        return {
+          type: 'run_start_ack',
+          runId: 'r-clock',
+          save: initialSave(),
+          saveVersion: 1,
+          saveRev: 0,
+          seed0: 7,
+          epochTicks: 300,
+          pauseBudgetMs: 600_000,
+          now: issued,
+        };
+      },
+    };
+    (globalThis as any).d2app = { wsRun: ws };
+    const transport = webTransport('http://127.0.0.1:8787', 'dev', 'localhost');
+    const start = await transport.call('POST', '/v1/run/softcore/start', { cls: 'amazon', kind: 'run', difficulty: 'normal', tier: 0, data: 'd' });
+    expect(start.status).toBe(200);
+    expect(start.body.now).toBe(issued);
+  });
+
   test('flushes partial epochs per batch so offers land at committed ticks, splits 300-turn chunks and carries nextActSeed', async () => {
     const ws = fakeWs();
     (globalThis as any).d2app = { wsRun: ws };
