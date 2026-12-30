@@ -122,10 +122,10 @@ export function createWsRunClient(wsTransport, { target = globalThis, now = () =
     },
     async pauseStart(reason = "menu", id = runId) { if (!id) return null; return request({ v: WS_PROTO_VERSION, type: "pause_start", runId: id, reason }); },
     async pauseEnd(id = runId) { if (!id) return null; return request({ v: WS_PROTO_VERSION, type: "pause_end", runId: id }); },
-    async finishRun(endReason, claimedSummary = {}, { runId: id = runId, tamperSignals, patch } = {}) {
+    async finishRun(endReason, claimedSummary = {}, { runId: id = runId, tamperSignals, patch, record } = {}) {
       if (!id) throw new Error("finishRun: no run");
       const signals = tamperSignals ?? collectTamperSignals(target);
-      return request({ v: WS_PROTO_VERSION, type: "run_finish", runId: id, endReason, claimedSummary: { gold: 0, essences: {}, xp: 0, level: 1, tier: 0, items: [], ...claimedSummary }, ...(signals ? { tamperSignals: signals } : {}), ...(patch && typeof patch === "object" ? { patch } : {}) });
+      return request({ v: WS_PROTO_VERSION, type: "run_finish", runId: id, endReason, claimedSummary: { gold: 0, essences: {}, xp: 0, level: 1, tier: 0, items: [], ...claimedSummary }, ...(signals ? { tamperSignals: signals } : {}), ...(patch && typeof patch === "object" ? { patch } : {}), ...(record && typeof record === "object" ? { record } : {}) });
     },
     async sendTownAction(mode, clientRev, action, payload = {}) { return request({ v: WS_PROTO_VERSION, type: "town_action", mode, clientRev, action, payload }); },
     async workerReady(maxConcurrent = 1, engineFamily = "browser") { const msg = { v: WS_PROTO_VERSION, type: "worker_ready", maxConcurrent, engineFamily }; return typeof wsTransport.send === "function" ? wsTransport.send(msg) : request(msg); },

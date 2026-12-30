@@ -863,10 +863,12 @@ async function wsRunCall(method: Method, path: string, body: unknown, build: str
     if (batch.end) {
       const patchOps = zeroSourcePatches(state);
       const summary = claimedSummary(nextSave, state.initialSave, state.cls);
+      const record = batch.end === 'won' && batch.record !== undefined ? batch.record : undefined;
       if (fire) {
         ws.sendNow('run_finish', {
           runId: state.runId, endReason: String(batch.end), claimedSummary: summary,
           ...(patchOps ? { patch: patchOps } : {}),
+          ...(record !== undefined ? { record } : {}),
         });
         const version = state.version;
         wsRunState = null;
@@ -879,6 +881,7 @@ async function wsRunCall(method: Method, path: string, body: unknown, build: str
       const ack = await ws.finishRun(String(batch.end), summary, {
         runId: state.runId,
         ...(patchOps ? { patch: patchOps } : {}),
+        ...(record !== undefined ? { record } : {}),
       });
       const version = serverVersion(ack) ?? state.version;
       state.version = version;

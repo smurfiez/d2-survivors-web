@@ -58,8 +58,11 @@ test("ws run client sends pause start/end and attaches silent tamper signals", a
     assert.equal(sent.filter((m) => m.type === "pause_start")[0].reason, "hidden");
     await client.requestOfferSeed({ runId: "r1", seq: 0, tick: 30, turnsHash: "h" });
     assert.equal(sent.find((m) => m.type === "offer_commit").seq, 0);
-    await client.finishRun("won", { gold: 12, xp: 3, level: 2, tier: 0, items: [] }, { runId: "r1" });
-    assert.equal(sent.find((m) => m.type === "run_finish").tamperSignals.foreignScript, "https://evil.example/x.js");
+    const record = { v: 6, runId: "r1" };
+    await client.finishRun("won", { gold: 12, xp: 3, level: 2, tier: 0, items: [] }, { runId: "r1", record });
+    const finished = sent.find((m) => m.type === "run_finish");
+    assert.equal(finished.tamperSignals.foreignScript, "https://evil.example/x.js");
+    assert.deepEqual(finished.record, record);
   } finally { delete globalThis.__d2DiagTamper; }
 });
 
@@ -275,12 +278,13 @@ test("Continue-run sequence commits all epochs contiguously with zero pauseStart
     assert.equal(b2.status, 200);
     assert.equal(b2.body.ticks, 569);
 
+    const record = { v: 6, runId: "r-cont" };
     const b3 = await bridge.call({
       wsRun,
       method: "POST",
       path: "/v1/run/softcore/batch",
       build: "b",
-      body: JSON.stringify({ run: "r-cont", n: 3, prev: "h2", ticks: 869, count: 300, act: 2, end: "won", turns: encodeTurns(300), patch: { base: "h2", ops: [] }, hash: "h3", builtOn: 26, sum: 1, log: null, events: [] }),
+      body: JSON.stringify({ run: "r-cont", n: 3, prev: "h2", ticks: 869, count: 300, act: 2, end: "won", record, turns: encodeTurns(300), patch: { base: "h2", ops: [] }, hash: "h3", builtOn: 26, sum: 1, log: null, events: [] }),
     });
     assert.equal(b3.status, 200);
     assert.equal(b3.body.ticks, 869);
@@ -300,6 +304,8 @@ test("Continue-run sequence commits all epochs contiguously with zero pauseStart
     );
     assert.equal(epochs[0].actCompleted, true);
     assert.equal(calls.some((c) => c[0] === "finish" && c[1] === "won"), true);
+    const finished = calls.find((c) => c[0] === "finish" && c[1] === "won");
+    assert.deepEqual(finished[3].record, record);
   } finally {
     if (prevDoc === undefined) delete globalThis.document;
     else globalThis.document = prevDoc;

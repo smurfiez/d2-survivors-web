@@ -426,8 +426,9 @@ export function createRunBridge(deps = {}) {
       await commitBatchTurns(wsRun, s, batch);
       if (warEnd) {
         const patch = zeroSourcePatches(s);
+        const record = batch.end === "won" && isRecord(batch.record) ? batch.record : undefined;
         const ack = await wsRun.finishRun(String(batch.end), claimedSummary(nextSave, s.initialSave, s.cls), {
-          runId: s.runId, ...(patch ? { patch } : {}),
+          runId: s.runId, ...(patch ? { patch } : {}), ...(record ? { record } : {}),
         });
         const v = Number(ack?.saveVersion);
         const version = Number.isFinite(v) ? v : s.version;
