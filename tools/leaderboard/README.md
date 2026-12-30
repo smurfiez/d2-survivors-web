@@ -16,7 +16,7 @@ Node 22+ ESM, built-ins only (`node:sqlite`, `node:crypto`, global `fetch`). No 
 
 ```sh
 node tools/leaderboard/snapshot.mjs sweep [--full] [--db <path>] [--concurrency <n>]
-node tools/leaderboard/snapshot.mjs details [--db <path>] [--concurrency <n>] [--limit <n>] [--order newest|oldest]
+node tools/leaderboard/snapshot.mjs details [--db <path>] [--concurrency <n>] [--limit <n>] [--order newest|oldest] [--shard <index>/<count>]
 node tools/leaderboard/snapshot.mjs status [--db <path>]
 ```
 
@@ -35,7 +35,8 @@ Exit codes: `0` sweep complete, `1` failed or incomplete (failed tasks stay pend
 
 - `run_details` (`WITHOUT ROWID`): `run_id` PK → `runs.id`, `state` (`fetched` | `gone`), `fetched_at`, `payload` BLOB (brotli quality 11 of the full JSON response; NULL for `gone`). A 404 from `/runs/<id>` is stored as `state = 'gone'` and never retried; a second commit for the same run never overwrites the first.
 - Storage measured on a 40-run sample: raw JSON ~13.7 KB/run, brotli-11 ~3.7 KB/run → ~2.5 GB for 670k runs. Compression CPU ~8.5 ms/run (about 1.6 h single-threaded for all runs); network time dominates the backfill.
-- Progress is logged every 1000 runs (`details progress: n/total`). Default concurrency 4; `--concurrency 8` halves the wall time.
+- Progress is logged every 1000 runs (`details progress: n/total`). Default concurrency 4.
+- `--shard <index>/<count>` limits selection to runs where `runs.rowid % count == index`, so separate processes can split the pending work (for example one direct process and one through a proxy) without overlap. SQLite uses WAL with a 10 s busy timeout, so sharded processes can share one database.
 - Exit codes match the CLI: `0` complete or nothing pending, `1` failed/incomplete, `2` usage error.
 
 ## Schema

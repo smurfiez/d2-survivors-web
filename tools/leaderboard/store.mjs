@@ -164,6 +164,7 @@ export function openStore(dbPath) {
   const dir = path.dirname(dbPath);
   if (dir && dir !== ".") fs.mkdirSync(dir, { recursive: true });
   const db = new DatabaseSync(dbPath);
+  db.exec("PRAGMA busy_timeout = 10000");
   db.exec("PRAGMA journal_mode = WAL");
   db.exec("PRAGMA foreign_keys = ON");
   db.exec(SCHEMA_SQL);
@@ -497,21 +498,37 @@ export function openStore(dbPath) {
     });
   }
 
-  function selectPendingDetailIds({ limit = null, order = "newest" } = {}) {
+  function selectPendingDetailIds({ limit = null, order = "newest", shard = null } = {}) {
     if (order !== "newest" && order !== "oldest") {
       throw new TypeError("invalid detail order: " + order);
     }
     if (limit !== null && (!Number.isInteger(limit) || limit < 0)) {
       throw new TypeError("invalid detail limit: " + limit);
     }
+    let shardSql = "";
+    const params = [];
+    if (shard !== null) {
+      if (
+        typeof shard !== "object" ||
+        !Number.isInteger(shard.index) ||
+        !Number.isInteger(shard.count) ||
+        shard.count < 1 ||
+        shard.index < 0 ||
+        shard.index >= shard.count
+      ) {
+        throw new TypeError("invalid shard");
+      }
+      shardSql = " AND (r.rowid % ?) = ?";
+      params.push(shard.count, shard.index);
+    }
     if (limit === 0) return [];
     const direction = order === "newest" ? "DESC" : "ASC";
     const limitSql = limit === null ? "" : " LIMIT ?";
-    const params = limit === null ? [] : [limit];
+    if (limit !== null) params.push(limit);
     return db
       .prepare(
         "SELECT r.id FROM runs r LEFT JOIN run_details d ON d.run_id = r.id " +
-          "WHERE d.run_id IS NULL " +
+          "WHERE d.run_id IS NULL" + shardSql + " " +
           "ORDER BY (r.ended_at IS NULL), r.ended_at " + direction + ", r.id ASC" +
           limitSql,
       )

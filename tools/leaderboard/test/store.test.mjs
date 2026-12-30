@@ -707,6 +707,15 @@ test("pending detail ids follow order and limit, and exclude committed details",
   assert.deepEqual(store.selectPendingDetailIds({ order: "newest", limit: 2 }), ["b", "c"]);
   assert.deepEqual(store.selectPendingDetailIds({ order: "newest", limit: 0 }), []);
 
+  const shard0 = store.selectPendingDetailIds({ order: "newest", shard: { index: 0, count: 2 } });
+  const shard1 = store.selectPendingDetailIds({ order: "newest", shard: { index: 1, count: 2 } });
+  assert.equal(shard0.length + shard1.length, 3);
+  assert.equal(new Set([...shard0, ...shard1]).size, 3);
+  assert.deepEqual(new Set(shard0), new Set(["b"]));
+  assert.deepEqual(new Set(shard1), new Set(["a", "c"]));
+  assert.throws(() => store.selectPendingDetailIds({ shard: { index: 2, count: 2 } }));
+  assert.throws(() => store.selectPendingDetailIds({ shard: { index: 0, count: 0 } }));
+
   assert.deepEqual(
     store.commitRunDetail("b", {
       state: "fetched",

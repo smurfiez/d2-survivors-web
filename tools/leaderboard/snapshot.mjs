@@ -9,7 +9,7 @@ import { encodeDetail } from "./details.mjs";
 const DEFAULT_DB_PATH = path.join("work", "leaderboard", "leaderboards.sqlite");
 const USAGE = [
   "usage: node tools/leaderboard/snapshot.mjs sweep [--full] [--db <path>] [--concurrency <n>]",
-  "       node tools/leaderboard/snapshot.mjs details [--db <path>] [--concurrency <n>] [--limit <n>] [--order newest|oldest]",
+  "       node tools/leaderboard/snapshot.mjs details [--db <path>] [--concurrency <n>] [--limit <n>] [--order newest|oldest] [--shard <k>/<n>]",
   "       node tools/leaderboard/snapshot.mjs status [--db <path>]",
 ].join("\n");
 
@@ -46,7 +46,7 @@ function parseArgs(args) {
     return { command, opts };
   }
   if (command === "details") {
-    const opts = { db: null, concurrency: 4, limit: null, order: "newest" };
+    const opts = { db: null, concurrency: 4, limit: null, order: "newest", shard: null };
     for (let i = 1; i < args.length; i += 1) {
       const arg = args[i];
       if (arg === "--db") {
@@ -82,6 +82,17 @@ function parseArgs(args) {
           return { error: "--order must be newest or oldest" };
         }
         opts.order = value;
+        i += 1;
+      } else if (arg === "--shard") {
+        const value = args[i + 1];
+        const match = typeof value === "string" ? /^([0-9]+)\/([1-9][0-9]*)$/.exec(value) : null;
+        if (!match) return { error: "--shard must be <index>/<count>" };
+        const index = Number(match[1]);
+        const count = Number(match[2]);
+        if (!Number.isSafeInteger(index) || !Number.isSafeInteger(count) || index >= count) {
+          return { error: "--shard must be <index>/<count> with 0 <= index < count" };
+        }
+        opts.shard = { index, count };
         i += 1;
       } else {
         return { error: "unknown argument: " + arg };
@@ -242,17 +253,21 @@ export async function runDetails({
   concurrency = 4,
   limit = null,
   order = "newest",
+  shard = null,
   log = () => {},
 }) {
   if (!Number.isInteger(concurrency) || concurrency < 1) {
     throw new RangeError("concurrency must be a positive integer");
   }
-  const queue = store.selectPendingDetailIds({ limit, order });
+  const queue = store.selectPendingDetailIds({ limit, order, shard });
   if (queue.length === 0) {
     log("no runs need details");
     return { exitCode: 0, processed: 0, fetched: 0, gone: 0 };
   }
-  log("backfilling run details: " + queue.length + " pending");
+  log(
+    "backfilling run details: " + queue.length + " pending" +
+      (shard ? " (shard " + shard.index + "/" + shard.count + ")" : ""),
+  );
   let nextIndex = 0;
   let failed = false;
   let failureId = null;
@@ -382,6 +397,7 @@ export async function main(argv, deps = {}) {
         concurrency: parsed.opts.concurrency,
         limit: parsed.opts.limit,
         order: parsed.opts.order,
+        shard: parsed.opts.shard,
         log: (line) => writeOut(stdout, line + "\n"),
       });
       return result.exitCode;

@@ -179,6 +179,42 @@ test("details respects --concurrency", async (t) => {
   assert.ok(mock.maxInFlight >= 2, `maxInFlight ${mock.maxInFlight}`);
 });
 
+test("details --shard splits pending runs into disjoint shards covering everything", async (t) => {
+  const { world, mock, dbPath } = await baseline(t);
+  const before = mock.requests.length;
+
+  const a = await runCli(["details", "--db", dbPath, "--shard", "0/2"], mock.url);
+  assert.equal(a.code, 0, a.stderr + a.stdout);
+  const aIds = mock.requests
+    .slice(before)
+    .map((r) => r.path)
+    .filter((p) => p.startsWith("/runs/"))
+    .map((p) => p.slice("/runs/".length))
+    .sort();
+  assert.ok(aIds.length > 0 && aIds.length < ALL_RUN_IDS.length);
+
+  const b = await runCli(["details", "--db", dbPath, "--shard", "1/2"], mock.url);
+  assert.equal(b.code, 0, b.stderr + b.stdout);
+  const bIds = mock.requests
+    .slice(before + aIds.length)
+    .map((r) => r.path)
+    .filter((p) => p.startsWith("/runs/"))
+    .map((p) => p.slice("/runs/".length))
+    .sort();
+  assert.equal(aIds.length + bIds.length, ALL_RUN_IDS.length);
+  assert.deepEqual([...new Set([...aIds, ...bIds])].sort(), [...ALL_RUN_IDS].sort());
+  assert.equal(queryAll(dbPath, "SELECT COUNT(*) AS n FROM run_details")[0].n, ALL_RUN_IDS.length);
+});
+
+test("details --shard validates its value", async (t) => {
+  const dbPath = tmpDbPath(t);
+  for (const bad of ["2/2", "0/0", "x/y", "0", "-1/2", "1/2/3"]) {
+    const res = await runCli(["details", "--db", dbPath, "--shard", bad], "http://127.0.0.1:1");
+    assert.equal(res.code, 2, `${bad} => ${res.code} ${res.stderr}`);
+    assert.match(res.stderr, /usage:/);
+  }
+});
+
 test("details works on an empty database and reports no pending runs", async (t) => {
   const world = smallWorld();
   const mock = await startMockApi({ fixtures: world });
