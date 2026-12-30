@@ -1,7 +1,13 @@
 // Anti-cheat honest-run guard: every web action kind, loot-filter value/field and guard screen is covered so a new
 // feature cannot make an honest run get refused (readAction null) or marked modified (oddValues non-empty).
+import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { ACTION_KINDS, oddValues, readAction } from '../src/game/online/actionCheck.ts';
+import {
+  AFFIX_RULES, ETH_RULES, LOOT_ACTIONS, LOOT_RULES, ROLL_MIN_OPTIONS, lineActions, oddLootValues, readLootFilter,
+} from '../src/game/lootFilter.ts';
+import { decodeFilter, encodeFilter } from '../src/game/lootProfiles.ts';
+import { clampMoveVector, createScreenGuard, isIllegalMoveVector, stripDebugHandles } from '../src/game/anticheatGuards.ts';
 import { STEPS, type ActionKind } from '../src/game/saveActions.ts';
 import { AKARA_POTIONS } from '../src/game/akaraWares.ts';
 import { SKILL_PAGES } from '../src/game/classes/trees.ts';
@@ -90,6 +96,7 @@ describe('honest actions pass the anti-cheat reader and oddValues', () => {
 
   test('every honest fixture is read and raises no oddValues', () => {
     for (const [kind, raw] of Object.entries(HONEST_ACTIONS)) {
+      expect(raw.kind, kind).toBe(kind);
       const read = readAction(raw);
       expect(read, `${kind} readAction`).not.toBeNull();
       expect(oddValues(raw), `${kind} oddValues`).toEqual([]);
@@ -128,6 +135,93 @@ describe('honest actions pass the anti-cheat reader and oddValues', () => {
       const read = readAction(raw);
       expect(read, JSON.stringify(raw)).not.toBeNull();
       expect(oddValues(raw), JSON.stringify(raw)).toEqual([]);
+      expect(oddValues(read), JSON.stringify(raw)).toEqual([]);
     }
+  });
+});
+
+const maximalFilter = () => ({
+  ...Object.fromEntries(LOOT_RULES.map((rule) => [rule, 'sell'])),
+  ethOnly: Object.fromEntries(ETH_RULES.map((rule) => [rule, true])),
+  keepAll: ['Harlequin Crest'],
+  sellAll: ['Gheed\'s Fortune'],
+  chaseJewels: false,
+  affixRules: [...AFFIX_RULES],
+  rollMin: ROLL_MIN_OPTIONS[0],
+  ethUpgrade: true,
+});
+
+describe('honest loot filters never raise oddValues', () => {
+  test('every rule and action the game offers is accepted', () => {
+    for (const rule of LOOT_RULES) {
+      for (const action of lineActions(rule)) {
+        const raw = { [rule]: action };
+        expect(oddLootValues(raw), `${rule}=${action}`).toEqual([]);
+        expect(oddValues({ kind: 'lootFilter', filter: raw }), `${rule}=${action}`).toEqual([]);
+        const read = readLootFilter(raw);
+        if (read !== undefined) expect(read[rule], `${rule}=${action}`).toBe(action);
+      }
+    }
+  });
+
+  test('every affix rule, roll threshold, eth switch and action is accepted', () => {
+    for (const id of AFFIX_RULES) expect(oddLootValues({ affixRules: [id] }), id).toEqual([]);
+    for (const roll of ROLL_MIN_OPTIONS) expect(oddLootValues({ rollMin: roll }), String(roll)).toEqual([]);
+    for (const rule of ETH_RULES) expect(oddLootValues({ ethOnly: { [rule]: true } }), rule).toEqual([]);
+    for (const action of LOOT_ACTIONS) expect(oddLootValues({ magic: action }), action).toEqual([]);
+    expect(oddLootValues({ chaseJewels: false })).toEqual([]);
+    expect(oddLootValues({ ethUpgrade: true })).toEqual([]);
+  });
+
+  test('a maximal honest filter reads, stays quiet and survives a D2SF1 round-trip', () => {
+    const raw = maximalFilter();
+    expect(oddValues({ kind: 'lootFilter', filter: raw })).toEqual([]);
+    expect(readLootFilter(raw)).toEqual(raw);
+    const code = encodeFilter(raw);
+    const decoded = decodeFilter(code);
+    expect(decoded.ok, JSON.stringify(decoded)).toBe(true);
+    if (decoded.ok) expect(oddValues({ kind: 'lootFilter', filter: decoded.filter })).toEqual([]);
+  });
+
+  test('every field declared on the LootFilter type is exercised by the maximal fixture', () => {
+    const source = readFileSync(new URL('../src/game/lootFilter.ts', import.meta.url), 'utf8');
+    const block = /export type LootFilter =[^{]*\{([\s\S]*?)\};/.exec(source)?.[1] ?? '';
+    const keys = [...block.matchAll(/^\s{2}(\w+)\?:/gm)].map((m) => m[1]);
+    expect(keys.length).toBeGreaterThan(0);
+    const raw = maximalFilter();
+    for (const key of keys) expect(Object.hasOwn(raw, key), key).toBe(true);
+  });
+});
+
+describe('anticheat guards cover every screen and boundary', () => {
+  test('every ScreenName opens and consumes through createScreenGuard', () => {
+    const source = readFileSync(new URL('../src/game/anticheatGuards.ts', import.meta.url), 'utf8');
+    const union = /export type ScreenName = ([^;]+);/.exec(source)?.[1] ?? '';
+    const names = [...union.matchAll(/'([^']+)'/g)].map((m) => m[1]);
+    expect(names.length).toBeGreaterThan(0);
+    for (const name of names) {
+      const guard = createScreenGuard();
+      guard.open(name as never, 1);
+      expect(guard.consume(name as never, () => 'ok')).toEqual({ ok: true, value: 'ok' });
+      expect(guard.consume(name as never)).toEqual({ ok: false, fault: 'stale_screen_cmd' });
+      guard.close();
+      expect(guard.activeModal).toBeNull();
+    }
+  });
+
+  test('move vector guards clamp and flag at the boundary', () => {
+    expect(clampMoveVector({ x: 3, y: 4 })).toEqual({ x: 0.6, y: 0.8 });
+    expect(isIllegalMoveVector({ x: 1.005, y: 0 })).toBe(false);
+    expect(isIllegalMoveVector({ x: 1.02, y: 0 })).toBe(true);
+    expect(isIllegalMoveVector({ x: NaN, y: 0 })).toBe(true);
+  });
+
+  test('stripDebugHandles removes __d2game only in production', () => {
+    const dev = { __d2game: {} };
+    stripDebugHandles(dev, false);
+    expect('__d2game' in dev).toBe(true);
+    const prod = { __d2game: {} };
+    stripDebugHandles(prod, true);
+    expect('__d2game' in prod).toBe(false);
   });
 });
