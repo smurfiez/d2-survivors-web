@@ -15487,6 +15487,7 @@
   "Raise budget": "예산 높이기",
   "Max #": "최대 {0}",
   "Chance within budget: #%": "예산 내 확률: {0}%",
+  "Chance within budget: #% · ~# essences": "예산 내 확률: {0}% · ~{1} 정수",
   "Expected cost: ~# essences": "예상 비용: ~{0} 정수",
   "Not reachable without Auto-Clean": "자동 초기화 없이는 도달할 수 없습니다",
   "Stop at cap disables Auto-Clean": "한도에서 중지가 켜져 있으면 자동 초기화가 비활성화됩니다",
