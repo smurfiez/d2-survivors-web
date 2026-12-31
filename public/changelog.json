@@ -1,5 +1,13 @@
 [
   {
+    "build": "20261231.3",
+    "date": "2026-12-31",
+    "at": "2026-12-31T10:30:00.000Z",
+    "lines": [
+      { "kind": "fix", "text": "Equipping mercenary gear mid-run keeps the online save hash in sync and no longer triggers false replay failures" }
+    ]
+  },
+  {
     "build": "20261231.2",
     "date": "2026-12-31",
     "at": "2026-12-30T17:00:00.000Z",

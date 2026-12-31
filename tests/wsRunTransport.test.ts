@@ -3,10 +3,13 @@ import { createHash } from 'node:crypto';
 import { OnlineClient, desktopTransport, requestWsOfferSeed, webTransport } from '../src/game/online/api.ts';
 import { OnlineRun, encodeTurns } from '../src/game/online/run.ts';
 import { OnlineSync } from '../src/game/online/sync.ts';
-import { freshSave, type Save } from '../src/game/meta.ts';
+import { freshSave, heroGear, type Save } from '../src/game/meta.ts';
 import { HERO } from '../src/game/paperDoll.ts';
 import { INVENTORY, stow } from '../src/game/itemGrid.ts';
 import type { Item } from '../src/game/items.ts';
+import { apply, type ActionEnv } from '../src/game/saveActions.ts';
+import { hirelingDoll } from '../src/game/mercDollOn.ts';
+import type { HirelingRow, HirelingTypeInfo, HirelingsManifest } from '../src/game/hirelingArt.ts';
 import { stableJson, textHash } from '../online/src/saveHash.ts';
 import { applyPatch } from '../src/game/online/runPatch.ts';
 import { readTurns, type LoggedTurn } from '../src/game/inputLog.ts';
@@ -15,6 +18,21 @@ const turns = (n: number, offset = 0): LoggedTurn[] =>
   Array.from({ length: n }, (_, i) => ({ intent: { move: { x: 0.5, y: ((i + offset) % 7) / 8 } } }));
 
 const sha = (text: string) => createHash('sha256').update(text).digest('hex');
+
+const reply = (status: number, body: unknown): Response =>
+  ({ status, ok: status >= 200 && status < 300, text: async () => JSON.stringify(body) }) as Response;
+
+function hirelingEnv(): ActionEnv {
+  const row: HirelingRow = {
+    hireling: 'Rogue Scout', subType: 'Normal', id: 0, look: 'roguehire', act: 1, difficulty: 1, level: 3, gold: 100, expPerLevel: 100,
+    hp: 45, hpPerLevel: 9, defense: 15, defensePerLevel: 8, str: 35, strEighthsPerLevel: 10, dex: 45, dexEighthsPerLevel: 16, ar: 10, arPerLevel: 12,
+    dmgMin: 1, dmgMax: 3, dmgEighthsPerLevel: 2, resist: 0, resistQuartersPerLevel: 8, weaponTypes: ['bow'], defaultChance: 75, skills: [],
+    head: 2, torso: 1, weapon: 2, shield: 0, nameFirst: 'merc01', nameLast: 'merc41',
+  };
+  const info: HirelingTypeInfo = { name: 'Rogue Scout', hireling: 'Rogue Scout', act: 1, looks: ['roguehire'], portrait: '', sounds: {}, hitDelay: 0, deathDelay: 0, names: ['Paige'], rows: [row] };
+  const manifest = { types: { rogue: info } } as unknown as Pick<HirelingsManifest, 'types'>;
+  return { gear: (save) => (cls, owner) => (owner === HERO ? heroGear(save)(cls, owner) : hirelingDoll(save, cls, owner, manifest)) };
+}
 
 function initialSave() {
   return {
@@ -598,8 +616,20 @@ describe('wsRun transport epoch alignment and claimed summary', () => {
       expect(parsed.base).toBe(serverVersion);
       expect(parsed.run).toBe('r-mid-equip');
       // Verify the server already received the zero-span patch with looted gloves before /actions runs!
-      expect(serverInRunSave.inventoryByClass.amazon!.some((i) => i.id === lootGloves.id)).toBe(true);
-      const applied = parsed.actions.map((_: unknown, idx: number) => ({ seed: 0, stamp: 1000 + idx }));
+      if (actionRequests.length === 1) {
+        expect(serverInRunSave.inventoryByClass.amazon!.some((i) => i.id === lootGloves.id)).toBe(true);
+      } else {
+        expect(serverInRunSave.equippedByClass.amazon!.gloves?.id).toBe(lootGloves.id);
+      }
+      const applied: { seed: number; stamp: number }[] = [];
+      for (const action of parsed.actions) {
+        const seed = 0;
+        const stamp = 1000 + applied.length;
+        const result = apply(serverInRunSave, { ...action, seed, stamp });
+        if (!result.ok) throw new Error(`server refused ${String(action.kind)}: ${result.error}`);
+        serverInRunSave = result.save;
+        applied.push({ seed, stamp });
+      }
       serverVersion += 1;
       const hash = await textHash(stableJson(serverInRunSave));
       return {
@@ -680,6 +710,249 @@ describe('wsRun transport epoch alignment and claimed summary', () => {
       expect(finishes).toHaveLength(1);
       expect(finishes[0].summary.items.some((it: any) => it.id === lootGloves.id)).toBe(true);
       expect(finishes[0].summary.gold).toBeGreaterThan(0);
+    } finally {
+      globalThis.fetch = prevFetch;
+    }
+  });
+
+  test('mid-run rogue pickUp + wear with hirelingDoll ActionEnv keeps the next epoch patch base on the server hash and a later action succeeds', async () => {
+    const head: Item = { id: 'roguehead0000001', base: 'Cap', type: 'head', rarity: 'normal', name: 'Cap', level: 1, mods: [] };
+    const axe: Item = { id: 'handaxe000000002', base: 'Hand Axe', type: 'weapon', rarity: 'normal', name: 'Hand Axe', level: 1, mods: [] };
+    const startSave = freshSave(false, 0);
+    startSave.inventoryByClass.barbarian = [];
+    stow(startSave.inventoryByClass.barbarian, [structuredClone(head), structuredClone(axe)], INVENTORY);
+    const placedHead = startSave.inventoryByClass.barbarian.find((it) => it.id === head.id)!;
+    startSave.mercs = { barbarian: { active: 'rogue', hired: { rogue: { name: 0, picks: [], worn: {} } } } } as unknown as Save['mercs'];
+
+    const ENV = hirelingEnv();
+    let serverVersion = 10;
+    let serverSave: Save = structuredClone(startSave);
+    let serverHash = await textHash(stableJson(serverSave));
+    const actionRequests: any[] = [];
+    const loadRequests: string[] = [];
+    const epochs: any[] = [];
+    let seed = 200;
+    const prevFetch = globalThis.fetch;
+    globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
+      const path = String(url);
+      if ((init?.method ?? 'GET') === 'GET' && path.includes('/v1/save/softcore')) {
+        loadRequests.push(path);
+        return reply(200, { version: serverVersion, save: serverSave, hash: serverHash, redrafts: {} });
+      }
+      const parsed = JSON.parse(String(init?.body ?? '{}'));
+      actionRequests.push(parsed);
+      expect(parsed.base).toBe(serverVersion);
+      expect(parsed.run).toBe('r-merc-wear');
+      const applied: { seed: number; stamp: number }[] = [];
+      for (const action of parsed.actions) {
+        const stamp = 3000 + applied.length;
+        const result = apply(serverSave, { ...action, seed, stamp }, ENV);
+        if (!result.ok) throw new Error(`server refused ${String(action.kind)}: ${result.error}`);
+        serverSave = result.save;
+        applied.push({ seed, stamp });
+        seed += 1;
+      }
+      serverVersion += 1;
+      serverHash = await textHash(stableJson(serverSave));
+      return reply(200, { version: serverVersion, applied, hash: serverHash });
+    }) as typeof fetch;
+
+    try {
+      const ws = {
+        async startRun() {
+          return {
+            type: 'run_start_ack', runId: 'r-merc-wear', save: structuredClone(startSave), saveVersion: serverVersion,
+            saveRev: 0, seed0: 7, epochTicks: 300, pauseBudgetMs: 600_000,
+          };
+        },
+        async requestOfferSeed(msg: any) {
+          return { type: 'offer_seed', runId: msg.runId, seq: msg.seq, seed: 100 + msg.seq };
+        },
+        async commitEpoch(msg: any) {
+          epochs.push(msg);
+          for (const cp of msg.checkpoints ?? []) {
+            for (const seg of cp.segments ?? []) {
+              if (Array.isArray(seg.patch?.ops) && seg.patch.ops.length > 0) {
+                const patched = applyPatch(serverSave, seg.patch.ops);
+                if (patched.ok) serverSave = patched.save as Save;
+              }
+            }
+          }
+          return { type: 'epoch_seed', runId: msg.runId, epochIdx: msg.epochIdx, nextSeed: 50 + msg.epochIdx, saveVersion: serverVersion };
+        },
+      };
+      (globalThis as any).d2app = { wsRun: ws };
+      const transport = webTransport('https://d2s.smurfiez.com', 'dev', 'd2s.smurfiez.com');
+      const client = new OnlineClient(transport);
+      const saveCopy: Save = structuredClone(startSave);
+      const sync = new OnlineSync(client, 'softcore', saveCopy, serverVersion, {
+        reset: () => {},
+        changed: () => {},
+        trouble: () => {},
+      });
+      const ticket = await OnlineRun.ticket(client, sync, { cls: 'barbarian', kind: 'run', difficulty: 'normal', tier: 0, data: 'd' });
+      expect('run' in ticket).toBe(true);
+      if (!('run' in ticket)) return;
+      const run = new OnlineRun(ticket, client, sync, { ended: () => {}, trouble: () => {} });
+
+      const picked = sync.act({ kind: 'pickUp', cls: 'barbarian', item: head.id, from: { grid: 'inventory', x: placedHead.at!.x, y: placedHead.at!.y } }, ENV);
+      expect(picked.ok).toBe(true);
+      const worn = sync.act({ kind: 'wear', cls: 'barbarian', owner: 'rogue', slot: 'head' }, ENV);
+      expect(worn.ok).toBe(true);
+      await sync.flush();
+      expect(serverSave.mercs?.barbarian?.hired.rogue?.worn?.head?.id).toBe(head.id);
+      const wearHash = await textHash(stableJson(serverSave));
+      expect(wearHash).toBe(serverHash);
+      expect(loadRequests).toHaveLength(0);
+
+      run.turn({ move: { x: 0.5, y: 0.5 } } as any);
+      await run.send();
+      expect(epochs).toHaveLength(1);
+      expect(epochs[0].checkpoints[0].segments.at(-1).patch.base).toBe(wearHash);
+      expect(loadRequests).toHaveLength(0);
+
+      const equipped = sync.act({ kind: 'equip', cls: 'barbarian', owner: HERO, item: axe.id, stash: false }, ENV);
+      expect(equipped.ok).toBe(true);
+      await sync.flush();
+      expect(actionRequests).toHaveLength(2);
+      expect(serverSave.equippedByClass.barbarian?.weapon?.id).toBe(axe.id);
+      expect(loadRequests).toHaveLength(0);
+    } finally {
+      globalThis.fetch = prevFetch;
+    }
+  });
+
+  test('OnlineRun self-heals confirmed via GET ?run= on a server hash mismatch and leaves sync.save untouched', async () => {
+    const sword: Item = { id: 'swordup00000001', base: 'Short Sword', type: 'weapon', rarity: 'normal', name: 'Short Sword', level: 1, mods: [] };
+    const startSave = freshSave(false, 0);
+    startSave.inventoryByClass.amazon = [];
+    stow(startSave.inventoryByClass.amazon, [structuredClone(sword)], INVENTORY);
+    const placed = startSave.inventoryByClass.amazon.find((it) => it.id === sword.id)!;
+    const goldAtStart = startSave.gold;
+
+    let serverVersion = 20;
+    let serverSave: Save = structuredClone(startSave);
+    let serverHash = await textHash(stableJson(serverSave));
+    const loads: string[] = [];
+    const epochs: any[] = [];
+    const prevFetch = globalThis.fetch;
+    globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
+      const path = String(url);
+      if ((init?.method ?? 'GET') === 'GET') {
+        loads.push(path);
+        expect(path).toContain('/v1/save/softcore?run=r-drift');
+        return reply(200, { version: serverVersion, save: serverSave, hash: serverHash, redrafts: {} });
+      }
+      const parsed = JSON.parse(String(init?.body ?? '{}'));
+      const applied: { seed: number; stamp: number }[] = [];
+      let seed = 400;
+      for (const action of parsed.actions) {
+        const stamp = 5000 + applied.length;
+        const result = apply(serverSave, { ...action, seed, stamp });
+        if (!result.ok) throw new Error(`server refused ${String(action.kind)}: ${result.error}`);
+        serverSave = result.save;
+        applied.push({ seed, stamp });
+        seed += 1;
+      }
+      // Server-side change not on the device copy: the next local check must self-heal `confirmed`.
+      serverSave.gold += 7;
+      serverVersion += 1;
+      serverHash = await textHash(stableJson(serverSave));
+      return reply(200, { version: serverVersion, applied, hash: serverHash });
+    }) as typeof fetch;
+
+    try {
+      const ws = {
+        async startRun() {
+          return {
+            type: 'run_start_ack', runId: 'r-drift', save: structuredClone(startSave), saveVersion: serverVersion,
+            saveRev: 0, seed0: 7, epochTicks: 300, pauseBudgetMs: 600_000,
+          };
+        },
+        async requestOfferSeed(msg: any) {
+          return { type: 'offer_seed', runId: msg.runId, seq: msg.seq, seed: 100 + msg.seq };
+        },
+        async commitEpoch(msg: any) {
+          epochs.push(msg);
+          for (const cp of msg.checkpoints ?? []) {
+            for (const seg of cp.segments ?? []) {
+              if (Array.isArray(seg.patch?.ops) && seg.patch.ops.length > 0) {
+                const patched = applyPatch(serverSave, seg.patch.ops);
+                if (patched.ok) serverSave = patched.save as Save;
+              }
+            }
+          }
+          return { type: 'epoch_seed', runId: msg.runId, epochIdx: msg.epochIdx, nextSeed: 50 + msg.epochIdx, saveVersion: serverVersion };
+        },
+      };
+      (globalThis as any).d2app = { wsRun: ws };
+      const transport = webTransport('https://d2s.smurfiez.com', 'dev', 'd2s.smurfiez.com');
+      const client = new OnlineClient(transport);
+      const saveCopy: Save = structuredClone(startSave);
+      const sync = new OnlineSync(client, 'softcore', saveCopy, serverVersion, {
+        reset: () => {},
+        changed: () => {},
+        trouble: () => {},
+      });
+      const ticket = await OnlineRun.ticket(client, sync, { cls: 'amazon', kind: 'run', difficulty: 'normal', tier: 0, data: 'd' });
+      expect('run' in ticket).toBe(true);
+      if (!('run' in ticket)) return;
+      const run = new OnlineRun(ticket, client, sync, { ended: () => {}, trouble: () => {} });
+
+      const equipped = sync.act({ kind: 'equip', cls: 'amazon', owner: HERO, item: placed.id, stash: false });
+      expect(equipped.ok).toBe(true);
+      await sync.flush();
+      const localBeforeHeal = stableJson(sync.save);
+      expect(sync.save.gold).toBe(goldAtStart);
+      expect(serverSave.gold).toBe(goldAtStart + 7);
+
+      run.turn({ move: { x: 0.5, y: 0.5 } } as any);
+      await run.send();
+      expect(loads).toHaveLength(1);
+      expect(loads[0]).toContain('/v1/save/softcore?run=r-drift');
+      expect(epochs).toHaveLength(1);
+      expect(epochs[0].checkpoints[0].segments.at(-1).patch.base).toBe(serverHash);
+      expect(stableJson(sync.save)).toBe(localBeforeHeal);
+      expect(sync.save.gold).toBe(goldAtStart);
+    } finally {
+      globalThis.fetch = prevFetch;
+    }
+  });
+
+  test("reload during an open run sends ?run= and keeps sync.save on 409 run_state_mismatch", async () => {
+    const save = freshSave(false, 0);
+    save.gold = 123;
+    const snapshot = stableJson(save);
+    const loads: string[] = [];
+    let resets = 0;
+    const trouble: string[] = [];
+    const prevFetch = globalThis.fetch;
+    globalThis.fetch = (async (url: unknown) => {
+      loads.push(String(url));
+      return reply(409, { error: 'run_state_mismatch' });
+    }) as typeof fetch;
+    try {
+      const transport = webTransport('https://d2s.smurfiez.com', 'dev', 'd2s.smurfiez.com');
+      const client = new OnlineClient(transport);
+      const sync = new OnlineSync(client, 'softcore', save, 5, {
+        reset: () => { resets += 1; },
+        changed: () => {},
+        trouble: (why) => { trouble.push(why); },
+      });
+      const ticket = {
+        run: 'r-open-reload', cls: 'amazon', kind: 'run', mode: 'softcore', difficulty: 'normal', tier: 0,
+        seed: 7, act: { n: 1, seed: 7 }, now: 1000, build: 'dev', data: 'd', every: 10_000, silence: 60_000,
+        pause: 600_000, chain: '',
+      } as const;
+      new OnlineRun(ticket as never, client, sync, { ended: () => {}, trouble: () => {} });
+
+      await sync.reload('refused', true);
+      expect(loads).toHaveLength(1);
+      expect(loads[0]).toContain('/v1/save/softcore?run=r-open-reload');
+      expect(stableJson(sync.save)).toBe(snapshot);
+      expect(sync.save.gold).toBe(123);
+      expect(resets).toBe(0);
+      expect(trouble).toEqual([]);
     } finally {
       globalThis.fetch = prevFetch;
     }

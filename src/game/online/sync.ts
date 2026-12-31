@@ -124,6 +124,8 @@ export class OnlineSync {
   held: number;
   /** Moves committed to the copy, not sent yet. */
   private queue: ActionBody[] = [];
+  /** The env each queued move was committed with, in step with `queue`. */
+  private queueEnvs: ActionEnv[] = [];
   /** A roll sent, waiting for its seed. */
   private waiting: Waiting | null = null;
   /** The handlers of actions asked while the roll waited (HOR-8018), each run again once it's settled, in order. */
@@ -148,7 +150,7 @@ export class OnlineSync {
    * the version it was sent on. It goes again as it was before anything else, and nothing moves the save's version on
    * meanwhile (a run's batch is held back: `unsettled`), so the server can tell it's the same call and say what it did.
    */
-  private unsure: { moves: ActionBody[]; bases: OnlineSync['bases']; withWaiting: boolean; base: number } | null = null;
+  private unsure: { moves: ActionBody[]; envs: ActionEnv[]; bases: OnlineSync['bases']; withWaiting: boolean; base: number } | null = null;
   /** The moves of the call on its way now (flush), till its answer. */
   private inFlight: ActionBody[] = [];
   /** A run's batch in flight (run.ts): no action goes till it's answered, as it moves the save's version on. */
@@ -161,7 +163,7 @@ export class OnlineSync {
   run: {
     /** The run's id (its ticket's): each call made during it names it, and the server takes no other while it's open (HOR-7601). */
     id?: string;
-    applied(actions: ActionBody[], applied: { seed: number; stamp: number }[]): void;
+    applied(actions: ActionBody[], applied: { seed: number; stamp: number }[], envs?: ActionEnv[], serverHash?: string): void;
     replaced(save: Save, version: number): void;
     /** The run's batch sent now and answered (HOR-7090): the server's save brought to pendingBase before what waits goes. */
     batchNow?(): Promise<void>;
@@ -299,6 +301,7 @@ export class OnlineSync {
         const last = this.bases[this.bases.length - 1] ?? this.unsure?.bases[this.unsure.bases.length - 1];
         this.bases.push(base && { save: base, after: stableJson(this.save), split: !!last && last.after !== before, version: this.held });
         this.queue.push(read);
+        this.queueEnvs.push(env);
         this.schedule(this.queue.length >= SEND_AT ? 0 : SEND_AFTER_MS);
       }
       return result;
@@ -381,7 +384,7 @@ export class OnlineSync {
     // A call whose answer was lost goes again first, as it was (HOR-7487): the server holds its base or what it made of it.
     const unsure = this.unsure;
     if (unsure) {
-      this.sending = this.send(unsure.moves, unsure.bases, unsure.withWaiting, keepalive, unsure.base).finally(() => {
+      this.sending = this.send(unsure.moves, unsure.envs, unsure.bases, unsure.withWaiting, keepalive, unsure.base).finally(() => {
         this.sending = null;
         if (this.queue.length || (this.waiting && !this.failures)) this.schedule(0);
       });
@@ -425,12 +428,13 @@ export class OnlineSync {
     let count = Math.min(ACTIONS_MOST, this.queue.length);
     if (run) for (let i = 1; i < count; i++) if (this.bases[i]?.split) count = i;
     const moves = this.queue.splice(0, count);
+    const sentEnvs = this.queueEnvs.splice(0, count);
     const sentBases = this.bases.splice(0, count);
     // During a run a roll goes on its own, once the moves before it have, its base checked as theirs is.
     const withWaiting = !!this.waiting && moves.length < ACTIONS_MOST && this.queue.length === 0 && !(run && moves.length);
     if (!moves.length && !withWaiting) return Promise.resolve();
     this.inFlight = moves;
-    this.sending = this.send(moves, sentBases, withWaiting, keepalive).finally(() => {
+    this.sending = this.send(moves, sentEnvs, sentBases, withWaiting, keepalive).finally(() => {
       this.sending = null;
       this.inFlight = [];
       if (this.queue.length || (this.waiting && !this.failures)) this.schedule(0);
@@ -454,13 +458,13 @@ export class OnlineSync {
     }, ms);
   }
 
-  private async send(moves: ActionBody[], bases: OnlineSync['bases'], withWaiting: boolean, keepalive: boolean, base = this.version) {
+  private async send(moves: ActionBody[], envs: ActionEnv[], bases: OnlineSync['bases'], withWaiting: boolean, keepalive: boolean, base = this.version) {
     const waiting = withWaiting ? this.waiting : null;
     const answer = await this.client.act(this.mode, base, waiting ? [...moves, waiting.body] : moves, keepalive, this.run?.id);
     if (answer.status === null || (answer.status >= 500 && answer.status !== 503)) {
       // No answer: the server may have applied it or never heard it. The same call goes first next time, as it was, on
       // the same base (unsure), the roll still waiting; tried again, later each time.
-      this.unsure = { moves, bases, withWaiting: !!waiting, base };
+      this.unsure = { moves, envs, bases, withWaiting: !!waiting, base };
       this.failures++;
       if (this.failures === TRIES_TOLD) this.hooks.trouble('offline');
       this.timer = setTimeout(() => {
@@ -478,6 +482,7 @@ export class OnlineSync {
     const away = answer.status === 426 ? 'build' : answer.status === 401 || answer.status === 403 ? (answer.body.error === 'banned' ? 'banned' : 'signedOut') : answer.status === 503 ? (answer.body.error === 'full' ? 'full' : 'closed') : null;
     if (away) {
       this.queue.unshift(...moves);
+      this.queueEnvs.unshift(...envs);
       this.bases.unshift(...bases);
       if (++this.turnedAway === 1) {
         if (away === 'closed') this.hooks.trouble(away, answer.body.line, readNotice(answer.body, Date.now(), true));
@@ -509,7 +514,7 @@ export class OnlineSync {
     }
     this.version = this.held = body.version;
     this.hooks.taken?.();
-    this.run?.applied(waiting ? [...moves, waiting.body] : moves, body.applied);
+    this.run?.applied(waiting ? [...moves, waiting.body] : moves, body.applied, waiting ? [...envs, waiting.env] : envs, body.hash);
     // The server has applied the moves on the save the WS run mirror's next patch and finish summary start from.
     if (!waiting) syncWsRunSave(this.save);
     if (!waiting) return this.check(body.hash);
@@ -577,7 +582,9 @@ export class OnlineSync {
     const ahead = inCall ? null : this.sending;
     const load = async () => {
       if (ahead) await ahead.catch(() => undefined);
-      const answer = await this.client.load(this.mode);
+      const answer = await this.client.load(this.mode, false, this.run?.id);
+      // Mid-run the server refuses to hand back the pre-run save: keep the copy as it stands, no trouble told.
+      if (answer.status === 409 && answer.body.error === 'run_state_mismatch') return;
       if (answer.status !== 200) {
         const error = answer.body.error;
         if (answer.status === 503 && error !== 'full') return this.hooks.trouble('closed', answer.body.line, readNotice(answer.body, Date.now(), true));
@@ -606,7 +613,7 @@ export class OnlineSync {
   replace(save: Save, version: number, why: string, keep = false) {
     // A newer build's save (HOR-7766): never taken as the copy, and online play stops here.
     if (newerSave(save)) return this.stopNewer();
-    const moves = keep ? this.queue.slice() : [];
+    const moves = keep ? this.queue.map((body, i) => ({ body, env: this.queueEnvs[i] ?? {} })) : [];
     const copy = this.save as unknown as Record<string, unknown>;
     // What this page has seen stays seen (HOR-7969, seenAfter): the server's save never holds it.
     const theirs = save as unknown as Record<string, unknown>;
@@ -619,6 +626,7 @@ export class OnlineSync {
     }
     this.version = this.held = version;
     this.queue = [];
+    this.queueEnvs = [];
     this.bases = [];
     this.unsure = null;
     this.waitingBase = this.batchedFor = null;
@@ -629,7 +637,7 @@ export class OnlineSync {
     const waiting = this.waiting;
     this.waiting = null;
     try {
-      for (const body of moves) this.act(body);
+      for (const { body, env } of moves) this.act(body, env);
     } finally {
       this.waiting ??= waiting;
     }
@@ -645,6 +653,7 @@ export class OnlineSync {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     this.queue = [];
+    this.queueEnvs = [];
     this.bases = [];
     this.unsure = null;
     this.waiting = this.waitingBase = null;

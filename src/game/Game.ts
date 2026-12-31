@@ -436,7 +436,7 @@ import {
   type Popup,
 } from './online/lines.ts';
 import { onlineBook } from './online/book.ts';
-import { ONLINE_RECORD_PLAYER, type Answer, type OnlineAccount, type OnlineClient, type OnlineNotice, type RunAsk, type RunEnded, type SignInProvider, type UpdateNotice } from './online/api.ts';
+import { ONLINE_RECORD_PLAYER, setWsRunActionEnv, type Answer, type OnlineAccount, type OnlineClient, type OnlineNotice, type RunAsk, type RunEnded, type SignInProvider, type UpdateNotice } from './online/api.ts';
 import { clockText, minutesTo, NOTICE_EVERY_MS, NoticeBoard, readNotice } from './online/notice.ts';
 import { UpdateCountdown } from './online/updateCountdown.ts';
 import { BUILD_ID } from './build.ts';
@@ -1660,6 +1660,7 @@ export class Game {
   private onlineHooks() {
     const page = onlineHere();
     if (!page) return;
+    setWsRunActionEnv(() => this.actionEnv());
     page.hooks.reset = (why) => this.through(() => {
       diagnostics.note('warn', `online: the save loaded again from the server (${why})`);
       this.forgeReset(page.sync.rolling);
@@ -4569,6 +4570,9 @@ export class Game {
     // tier of the Pit, not an Uber level, the training ground or The Siege), or null: what the unranked line names.
     let ladderTier: number | null = null;
     const run = new OnlineRun(ticket, page.client, page.sync, {
+      // A server-applied save action (a smith's window) is replayed on the run's confirmed copy with the same dolls the
+      // game's own actions use; heroGear alone refuses a hireling's wear ('gone'), and the copy parts from the server's.
+      actionEnv: () => this.actionEnv(),
       // The server stopped ranking it (HOR-9459): said the moment it does, with the rule and what to do about it.
       unranked: (cause) => {
         if (ladderTier === null) return;
@@ -13134,8 +13138,8 @@ export class Game {
    * fights at next. A step reads what his type wears and where, never his level, so the two saves come out the same.
    */
   private mercDollOn(save: Save, cls: ClassName, owner: GearOwner) {
-    const merc = this.mercOf(cls);
-    if (!merc) return null;
+    const merc = activeMerc(save, cls);
+    if (!merc || !BUILT.includes(merc.type)) return null;
     const inRun = !this.camp && this.world ? runMerc(this.world) : null;
     const level = inRun?.type === merc.type ? inRun.player.level : this.campMercLevel(merc.type);
     return hirelingDoll(save, cls, owner, this.hirelings, level);

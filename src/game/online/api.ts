@@ -5,7 +5,7 @@
 // app://, so its calls go through the main process (desktop/online.ts), which keeps the bearer token encrypted on disk
 // like the app's other secrets and never hands it to the page.
 import type { Save } from '../meta.ts';
-import { apply, type SaveAction } from '../saveActions.ts';
+import { apply, type ActionEnv, type SaveAction } from '../saveActions.ts';
 import { onlineBuild, onlinePage } from './config.ts';
 import { ONLINE_BASE } from '../../leaderboard/api.ts';
 import type { UnrankedCause } from './unranked.ts';
@@ -688,6 +688,11 @@ function wsFailure(err: unknown, fallback = 'refused'): Answer<any> {
   return emptyAnswer(WS_TRANSPORT_ERRORS.has(code) ? null : 400, { error: code });
 }
 
+let wsRunActionEnv: (() => ActionEnv) | null = null;
+export function setWsRunActionEnv(fn: (() => ActionEnv) | null): void {
+  wsRunActionEnv = fn;
+}
+
 function noteWsRunActions(path: string, sentBody: unknown, answer: Answer): void {
   const match = /^\/v1\/save\/(softcore|hardcore)\/actions$/.exec(path);
   if (!match) return;
@@ -719,7 +724,7 @@ function noteWsRunActions(path: string, sentBody: unknown, answer: Answer): void
           seed: at.seed,
           ...(typeof at.stamp === 'number' && { stamp: at.stamp }),
         } as SaveAction;
-        const res = apply(current, step);
+        const res = apply(current, step, wsRunActionEnv?.() ?? {});
         if (res.ok) current = res.save;
       }
       wsRunState.save = current;
@@ -1135,8 +1140,9 @@ export class OnlineClient {
   }
   /** The save, and Hardcore's heroes the tail rule locks (none in Softcore). */
   /** `copy`: COPY TO OFFLINE's read (HOR-8637), read-only, which the server answers while online play is shut too. */
-  load(mode: 'softcore' | 'hardcore', copy = false) {
-    return this.transport.call('GET', `/v1/save/${mode}${copy ? '?copy=1' : ''}`) as Promise<Answer<{ version: number; save: Record<string, unknown>; hash: string; locked?: LockedHero[]; redrafts?: unknown }>>;
+  load(mode: 'softcore' | 'hardcore', copy = false, run?: string) {
+    const query = copy ? '?copy=1' : run ? `?run=${encodeURIComponent(run)}` : '';
+    return this.transport.call('GET', `/v1/save/${mode}${query}`) as Promise<Answer<{ version: number; save: Record<string, unknown>; hash: string; locked?: LockedHero[]; redrafts?: unknown }>>;
   }
   /**
    * The beta's one sign-in (HOR-8709): the beta server checks live's session with live and signs in to the beta account

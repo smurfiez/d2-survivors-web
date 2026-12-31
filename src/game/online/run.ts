@@ -30,8 +30,9 @@ import type { Command } from '../commands.ts';
 import { readTurns, TurnWriter, type LoggedTurn } from '../inputLog.ts';
 import type { Intent } from '../intent.ts';
 import type { Save } from '../meta.ts';
-import { apply, type ActionBody } from '../saveActions.ts';
-import { integrityNote } from '../diagnostics.ts';
+import { apply, type ActionBody, type ActionEnv } from '../saveActions.ts';
+import { diagnostics, integrityNote } from '../diagnostics.ts';
+import { redraftsAfter, type OpenRedrafts } from '../redraftSteps.ts';
 import { isTransientWsError, requestWsOfferSeed, turnsHash as turnsHashOf, type BatchAnswer, type OnlineClient, type OnlineNotice, type RunAsk, type RunEnded, type RunState, type RunTicket, type RunTrouble, type UpdateNotice } from './api.ts';
 import type { UnrankedCause } from './unranked.ts';
 import { noteRunBegan, type ActDiag } from './pageSession.ts';
@@ -95,6 +96,11 @@ export interface RunHooks {
   notice?(notice: OnlineNotice | null): void;
   /** The server stopped ranking the run, by this rule (HOR-9459): once, at the first answer that says so. */
   unranked?(cause: UnrankedCause): void;
+  /**
+   * The save actions' gear env (Game.actionEnv): the hero's and her hirelings' dolls, needed when the run replays a
+   * server-applied action on its confirmed copy (a `wear` on a hireling needs his doll; heroGear alone refuses 'gone').
+   */
+  actionEnv?(): ActionEnv;
 }
 
 /**
@@ -345,6 +351,12 @@ export class OnlineRun {
 
   /** The save the server last confirmed: the base each batch's changes are made from. */
   private confirmed: Save;
+  /** The re-drafts open as the server holds them (redraftSteps.ts): each applied with the confirmed save. */
+  private confirmedRedrafts: OpenRedrafts;
+  /** Bumped whenever `confirmed` or `confirmedRedrafts` is replaced, so a stale heal never overwrites a newer one. */
+  private confirmedSeq = 0;
+  /** A confirmed save reload under way (self-heal after a mid-run action), awaited before the next batch. */
+  private confirmedSync: Promise<void> | null = null;
   /** The last batch confirmed, the chain's link after it, and the run's ticks then. */
   private n = 0;
   private chain: string;
@@ -450,6 +462,7 @@ export class OnlineRun {
     this.hooks = hooks;
     this.clock = clock;
     this.confirmed = copyOf(sync.save);
+    this.confirmedRedrafts = structuredClone(sync.redrafts);
     this.pauseLeft = ticket.pause ?? PAUSE_MOST_MS;
     this.chain = ticket.chain;
     this.act = ticket.act.n;
@@ -461,13 +474,25 @@ export class OnlineRun {
     // The camp's actions mid-run (a smith's window) keep the confirmed save in step with the server's.
     this.hook = {
       id: this.ticket.run,
-      applied: (actions, applied) => {
+      applied: (actions, applied, envs, serverHash) => {
+        const seq = ++this.confirmedSeq;
+        let needsSync = false;
         for (const [i, body] of actions.entries()) {
           const at = applied[i];
           if (!at) break;
           const step = { ...body, seed: at.seed, stamp: at.stamp } as ActionBody & { seed: number; stamp: number };
-          const result = apply(this.confirmed, step);
-          if (result.ok) this.confirmed = result.save;
+          const prevRedrafts = this.confirmedRedrafts;
+          const stepEnv: ActionEnv = { ...this.hooks.actionEnv?.(), ...envs?.[i], redrafts: prevRedrafts };
+          const result = apply(this.confirmed, step, stepEnv);
+          if (result.ok) {
+            this.confirmed = result.save;
+            if (result.done.redraft !== undefined && 'cls' in body) {
+              this.confirmedRedrafts = redraftsAfter(prevRedrafts, body.cls, result.done.redraft);
+            }
+          } else {
+            diagnostics.note('warn', `online run ${this.ticket.run}: confirmed save action ${body.kind} refused (${result.error})`);
+            needsSync = true;
+          }
           // The copy as the run ended, taken while this was on its way (HOR-7725: Charsi's wares on Baal's screen, a
           // smith's gamble, then SAVE AND EXIT or a death before the roll's answer): the server applied it in the run,
           // so the end goes on from it too. Left out, the end's changes put back what the roll wrote (her stock, her
@@ -477,15 +502,41 @@ export class OnlineRun {
           // end's copy, past its maximum into extraRanks, which no run may write, and the run's end was refused.
           const end = this.ending?.copy;
           if (end && !this.ending!.inCopy?.has(body)) {
-            const after = apply(end, step);
+            const after = apply(end, step, stepEnv);
             if (after.ok) this.ending!.copy = after.save;
           }
           // The end's copy holds it now, either way: the version it stands at (HOR-8125, Batch.builtOn).
           if (end) this.ending!.copyVersion = this.sync.held;
         }
+        if (needsSync || serverHash) {
+          const snapshot = copyOf(this.confirmed);
+          let task!: Promise<void>;
+          task = (async () => {
+            try {
+              const mine = await textHash(stableJson(snapshot));
+              if (!needsSync && serverHash && mine === serverHash) return;
+              diagnostics.note('warn', `online run ${this.ticket.run}: confirmed save drifted (${mine} vs ${serverHash ?? 'none'}); reloading`);
+              if (typeof this.client.load !== 'function') return;
+              const res = await this.client.load(this.mode, false, this.ticket.run);
+              if (res.status === 200 && res.body.save && this.confirmedSeq === seq && !this.over) {
+                if (!serverHash || (await textHash(stableJson(res.body.save))) === serverHash) {
+                  this.confirmed = copyOf(res.body.save);
+                  this.confirmedRedrafts = structuredClone((res.body.redrafts as OpenRedrafts | undefined) ?? {});
+                }
+              }
+            } catch (error) {
+              diagnostics.note('warn', `online run ${this.ticket.run}: confirmed save reload failed (${String(error)})`);
+            } finally {
+              if (this.confirmedSync === task) this.confirmedSync = null;
+            }
+          })();
+          this.confirmedSync = task;
+        }
       },
       replaced: (save) => {
         this.confirmed = copyOf(save);
+        this.confirmedRedrafts = structuredClone(this.sync.redrafts);
+        this.confirmedSeq++;
         // The copy as the run ended is no longer what the server's save goes on from: the end carries the copy as it is.
         if (this.ending) delete this.ending.copy;
       },
@@ -949,6 +1000,7 @@ export class OnlineRun {
     // asks for its batch from inside a tick: the frame's ticks end first. Taken after the copy's hash instead, the
     // checksum was some frames later than the turns, and an honest run's replay parted from it.
     await Promise.resolve();
+    if (this.confirmedSync) await this.confirmedSync;
     if (this.pauseResume) await this.pauseResume;
     // An end goes with the turns up to the world its checksum was taken from (takeEnd), however late it's sent.
     const count = this.ending?.tick !== undefined ? Math.max(0, Math.min(this.turns.length, this.ending.tick - this.ticks)) : this.turns.length;
@@ -1075,6 +1127,7 @@ export class OnlineRun {
       this.ranked = a.ranked;
       if (typeof a.pauseLeft === 'number') this.pauseLeft = a.pauseLeft;
       this.confirmed = copy;
+      this.confirmedSeq++;
       this.confirmedAt = this.clock();
       if (this.endHeld === 'held') this.endHeld = 'ready';
       this.turns.splice(0, count);
@@ -1130,13 +1183,17 @@ export class OnlineRun {
         this.nextSeed = a.act;
         this.act = a.act.n;
       }
-      if (a.save) this.confirmed = copyOf(a.save);
+      if (a.save) {
+        this.confirmed = copyOf(a.save);
+        this.confirmedSeq++;
+      }
       if (a.version !== undefined) this.sync.version = a.version;
       return this.post(extra);
     }
     if (answer.status === 409 && a.error === 'differs' && a.save && ++this.differs < DIFFERS_MOST) {
       // The changes are made again from the server's save as it stands.
       this.confirmed = copyOf(a.save);
+      this.confirmedSeq++;
       if (a.version !== undefined) this.sync.version = a.version;
       return this.post(extra);
     }
@@ -1214,6 +1271,8 @@ export class OnlineRun {
   /** The server's save, as the copy and the confirmed base. */
   private adopt(save: Record<string, unknown>, version: number) {
     this.confirmed = copyOf(save);
+    this.confirmedRedrafts = structuredClone(this.sync.redrafts);
+    this.confirmedSeq++;
     this.sync.replace(save as unknown as Save, version, 'run');
   }
 
