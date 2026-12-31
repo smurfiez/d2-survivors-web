@@ -54,6 +54,7 @@ export function saveBrowser(): SaveBrowser {
   let standalone = nav?.standalone === true;
   try {
     standalone ||= globalThis.matchMedia?.('(display-mode: standalone)').matches === true;
+    standalone ||= globalThis.matchMedia?.('(display-mode: fullscreen)').matches === true;
   } catch {
     // No matchMedia: not a Home Screen app.
   }

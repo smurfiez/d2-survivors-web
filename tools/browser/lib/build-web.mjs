@@ -383,6 +383,15 @@ const STAMPABLE_SHIM_IMPORT_RE =
 const STAMPABLE_SCRIPT_SRC_RE =
   /(<script\b[^>]*?\s+src\s*=\s*)(["'])((?:\.\.?\/|\/shim\/)[^"'?#\s]+?\.(?:js|mjs))(?:\?[^"'#\s]*)?(#[^"'#\s]*)?\2/gi;
 const APP_SHELL_MANIFEST_MARKER = "const APP_SHELL_MANIFEST = null;";
+const APP_SHELL_EXTRA_URLS = [
+  "/shim/touch.css",
+  "/setup.html",
+  "/shim/sync.html",
+  "/manifest.json",
+  "/icon-192.png",
+  "/icon-512.png",
+  "/apple-touch-icon.png",
+];
 
 /** Verify replay.lock.json against the pre-bundled worker and the build id. */
 export function verifyReplayLock(lockPath, replayWorker, build) {
@@ -778,6 +787,7 @@ function stampAppShellManifest(outputDir, { build, lockId, shimTag, webRev }) {
     if (rel === "replay-worker.js") urls.add("/shim/replay-worker.js");
     else urls.add(`/shim/${rel}?v=${shimTag}`);
   }
+  for (const url of APP_SHELL_EXTRA_URLS) urls.add(url);
   urls.add(`/import/worker.js?b=${encodeURIComponent(build)}`);
   const assetsDir = path.join(outputDir, "assets");
   if (fs.existsSync(assetsDir)) {

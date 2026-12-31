@@ -43,6 +43,9 @@ export function onPhone() {
 
 export async function ownFilesGate(site: Promise<Site>): Promise<Entry> {
   if (IN_APP) return PLAY;
+  // The browser shim already has a whole active generation served at d2/ (own files in OPFS, or the Android shell's
+  // app-private store): it plays, whatever the hosted-files switch or the device says.
+  if ((globalThis as { __d2ShimActive?: boolean }).__d2ShimActive === true) return PLAY;
   const query = new URLSearchParams(location.search);
   const importable = canImport() && !onPhone();
   const choice = filesChoice();

@@ -137,28 +137,126 @@ const notFound = () =>
     headers: { "content-type": "text/plain; charset=utf-8" },
   });
 
-async function handleD2Asset(pathname) {
+// Active generation record plus directory handles, reused across /d2/* requests.
+// Cleared on activate, on the d2s-opfs-changed message, and on any read miss.
+let d2Cache = null;
+
+function invalidateD2Cache() {
+  d2Cache = null;
+}
+
+async function getD2Generation() {
+  if (d2Cache) return d2Cache;
+  const root = await navigator.storage.getDirectory();
+  const active = await readActive(root);
+  if (!active) return null;
+  const state = { root, active, dirs: new Map([["", root]]) };
+  d2Cache = state;
+  return state;
+}
+
+async function readCachedD2File(state, rel) {
+  const parts = validateRelPath(`${genPath(state.active.gen)}/${rel}`);
+  let dir = state.dirs.get("");
+  let dirKey = "";
+  for (const part of parts.slice(0, -1)) {
+    dirKey = dirKey ? `${dirKey}/${part}` : part;
+    let next = state.dirs.get(dirKey);
+    if (!next) {
+      next = await dir.getDirectoryHandle(part, { create: false });
+      state.dirs.set(dirKey, next);
+    }
+    dir = next;
+  }
+  const handle = await dir.getFileHandle(parts.at(-1));
+  return handle.getFile();
+}
+
+async function loadD2File(rel) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const wasCached = d2Cache !== null;
+    try {
+      const state = await getD2Generation();
+      if (!state) {
+        d2Cache = null;
+        return null;
+      }
+      return await readCachedD2File(state, rel);
+    } catch {
+      d2Cache = null;
+      if (!wasCached) return null;
+    }
+  }
+  return null;
+}
+
+function parseRangeHeader(header, size) {
+  if (header === null || header === undefined) return { kind: "none" };
+  const match = /^bytes=(\d*)-(\d*)$/.exec(String(header).trim());
+  if (!match) return { kind: "none" };
+  const [, rawStart, rawEnd] = match;
+  if (rawStart === "" && rawEnd === "") return { kind: "none" };
+  if (rawStart === "") {
+    const suffix = Number(rawEnd);
+    if (!Number.isFinite(suffix) || suffix <= 0 || size <= 0) {
+      return { kind: "unsatisfiable" };
+    }
+    return { kind: "range", start: Math.max(0, size - suffix), end: size - 1 };
+  }
+  const start = Number(rawStart);
+  if (!Number.isFinite(start)) return { kind: "none" };
+  if (start >= size) return { kind: "unsatisfiable" };
+  let end = rawEnd === "" ? size - 1 : Number(rawEnd);
+  if (!Number.isFinite(end)) return { kind: "none" };
+  if (end < start) return { kind: "unsatisfiable" };
+  end = Math.min(end, size - 1);
+  return { kind: "range", start, end };
+}
+
+async function handleD2Asset(pathname, request) {
   let rel;
   try {
     rel = d2OpfsPath(pathname);
   } catch {
     return notFound();
   }
-  try {
-    const root = await navigator.storage.getDirectory();
-    const active = await readActive(root);
-    if (!active) return notFound();
-    const file = await readOpfsFile(root, `${genPath(active.gen)}/${rel}`);
-    return new Response(file, {
-      status: 200,
+  const file = await loadD2File(rel);
+  if (!file) return notFound();
+  const size = Number(file.size) || 0;
+  const rangeHeader = request?.headers?.get?.("range");
+  const range = parseRangeHeader(rangeHeader, size);
+  const baseHeaders = {
+    "content-type": contentTypeFor(pathname),
+    "accept-ranges": "bytes",
+  };
+  if (range.kind === "unsatisfiable") {
+    return new Response("range not satisfiable", {
+      status: 416,
       headers: {
-        "content-type": contentTypeFor(pathname),
-        "content-length": String(file.size),
+        ...baseHeaders,
+        "content-range": `bytes */${size}`,
+        "content-length": "0",
       },
     });
-  } catch {
-    return notFound();
   }
+  if (range.kind === "range") {
+    const chunk = file.slice(range.start, range.end + 1);
+    return new Response(chunk, {
+      status: 206,
+      headers: {
+        ...baseHeaders,
+        "content-range": `bytes ${range.start}-${range.end}/${size}`,
+        "content-length": String(range.end - range.start + 1),
+      },
+    });
+  }
+  return new Response(file, {
+    status: 200,
+    headers: {
+      ...baseHeaders,
+      "content-length": String(size),
+    },
+  });
 }
 
 function isShellNavigation(pathname) {
@@ -293,8 +391,13 @@ async function poisonedShellCache(keepName) {
   return false;
 }
 
+function canonicalShellPath(pathname) {
+  if (pathname === "/play" || pathname === "/play/index.html") return "/play/";
+  return pathname;
+}
+
 async function handleShellNavigation(request, url) {
-  const canonical = url.pathname === "/play" ? "/play/" : url.pathname;
+  const canonical = canonicalShellPath(url.pathname);
   const init =
     url.pathname === "/play" || url.pathname === "/play/" || url.pathname === "/play/index.html"
       ? { cache: "no-store" }
@@ -390,6 +493,7 @@ if (typeof self !== "undefined" && typeof self.addEventListener === "function") 
 
   self.addEventListener("activate", (event) => {
     event.waitUntil((async () => {
+      invalidateD2Cache();
       const keep = APP_SHELL_MANIFEST && APP_SHELL_MANIFEST.cacheName;
       const poisoned = keep ? await poisonedShellCache(keep).catch(() => false) : false;
       const keys = await caches.keys();
@@ -413,7 +517,12 @@ if (typeof self !== "undefined" && typeof self.addEventListener === "function") 
   });
 
   self.addEventListener("message", (event) => {
-    if (event && event.data && event.data.type === "d2s:sw:skipWaiting") {
+    const data = event?.data;
+    if (data === "d2s-opfs-changed" || data?.type === "d2s-opfs-changed") {
+      invalidateD2Cache();
+      return;
+    }
+    if (data && data.type === "d2s:sw:skipWaiting") {
       self.skipWaiting();
     }
   });
@@ -429,7 +538,7 @@ if (typeof self !== "undefined" && typeof self.addEventListener === "function") 
     }
     if (url.origin !== self.location.origin) return;
     if (url.pathname.startsWith("/d2/")) {
-      event.respondWith(handleD2Asset(url.pathname));
+      event.respondWith(handleD2Asset(url.pathname, request));
       return;
     }
     if (!APP_SHELL_MANIFEST) return;

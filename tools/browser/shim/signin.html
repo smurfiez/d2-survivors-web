@@ -2,10 +2,23 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#000000">
   <title>D2 Survivors Web - sign in</title>
   <style>
-    body { font-family: system-ui, sans-serif; margin: 2rem; max-width: 40rem; }
+    :root { color-scheme: dark; }
+    html, body { margin: 0; min-height: 100%; background: #000; color: #e8dfcd; }
+    body {
+      font-family: system-ui, sans-serif;
+      max-width: 40rem;
+      margin: 0 auto;
+      padding: calc(2rem + env(safe-area-inset-top)) calc(2rem + env(safe-area-inset-right))
+        calc(2rem + env(safe-area-inset-bottom)) calc(2rem + env(safe-area-inset-left));
+      box-sizing: border-box;
+      -webkit-text-size-adjust: 100%;
+    }
+    a { color: #e0b866; }
     #status { margin-top: 1rem; white-space: pre-wrap; }
   </style>
 </head>

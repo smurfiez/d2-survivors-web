@@ -15521,5 +15521,9 @@
   "Uniques-tab cards set to SELL sell that item's kept twins, except Annihilus, Hellfire Torch and Gheed's Fortune": "판매로 설정한 고유 탭 카드는 보관한 쌍둥이를 판매합니다. 어나이얼러스, 지옥불 횃불, 기드의 행운은 제외입니다",
   "4 UNIQUES & RUNEWORDS": "4 고유 및 룬어",
   "IN MY COLLECTION decides uniques and sets alone; RUNEWORDS decides runewords alone": "내 수집품에 있음이 고유 및 세트 아이템을, 룬어가 룬어 아이템을 단독으로 결정합니다",
-  "5 EVERYTHING ELSE": "5 그 외 모든 경우"
+  "5 EVERYTHING ELSE": "5 그 외 모든 경우",
+  "Replays now auto-open end-of-act chests, grow the end pile, and keep unit-circle movement in sync": "다시 하기가 이제 막이 끝날 때 상자를 자동으로 열고, 마지막에 쌓이는 아이템을 늘리며, 원형 이동을 정확히 동기화합니다",
+  "Overlapping pause and replay-verified stop time no longer double-counts against the pause budget": "겹치는 일시정지 시간과 다시 하기 검증으로 멈춘 시간이 더 이상 일시정지 예산에 두 번 계산되지 않습니다",
+  "Online run summaries accept mid-run level peaks and default missing level deltas to 0": "온라인 게임 요약이 게임 도중의 최고 레벨을 받아들이고, 누락된 레벨 변화량은 기본값 0으로 처리합니다",
+  "Equipping mercenary gear mid-run keeps the online save hash in sync and no longer triggers false replay failures": "게임 도중 용병 장비를 착용해도 온라인 저장 해시가 동기화되고 더 이상 잘못된 다시 하기 검증 실패가 발생하지 않습니다"
 }

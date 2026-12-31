@@ -13602,5 +13602,9 @@
   "Uniques-tab cards set to SELL sell that item's kept twins, except Annihilus, Hellfire Torch and Gheed's Fortune": "暗金标签页中设为出售的卡片会出售该物品已保留的副本，毁灭、地狱火炬和基德的好运除外",
   "4 UNIQUES & RUNEWORDS": "4 暗金与符文之语",
   "IN MY COLLECTION decides uniques and sets alone; RUNEWORDS decides runewords alone": "已在我的收藏中单独决定暗金和套装物品；符文之语单独决定符文之语",
-  "5 EVERYTHING ELSE": "5 其余情况"
+  "5 EVERYTHING ELSE": "5 其余情况",
+  "Replays now auto-open end-of-act chests, grow the end pile, and keep unit-circle movement in sync": "重玩现在会自动打开每幕结束时的箱子、增加结算物品堆，并让圆形移动保持同步",
+  "Overlapping pause and replay-verified stop time no longer double-counts against the pause budget": "重叠的暂停时间和经重玩验证的停止时间不再重复计入暂停额度",
+  "Online run summaries accept mid-run level peaks and default missing level deltas to 0": "在线对局摘要接受对局中途的等级峰值，并将缺失的等级变化默认设为 0",
+  "Equipping mercenary gear mid-run keeps the online save hash in sync and no longer triggers false replay failures": "对局中途给佣兵装备物品会保持在线存档哈希同步，不再触发误报的重玩验证失败"
 }

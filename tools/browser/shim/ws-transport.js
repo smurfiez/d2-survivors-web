@@ -41,12 +41,50 @@ export async function decodeFrameBytes(data, cap = WS_MAX_DECOMPRESSED_BYTES) {
   for (const c of chunks) { all.set(c, at); at += c.byteLength; }
   return JSON.parse(new TextDecoder().decode(all));
 }
-export function createWsTransport({ wsUrl, getAuth, onPush = () => {}, WebSocket: WebSocketImpl, schedule = (fn, ms) => setTimeout(fn, ms), clearSchedule = (id) => clearTimeout(id), maxBackoffMs = 30_000 } = {}) {
+export function createWsTransport({ wsUrl, getAuth, onPush = () => {}, WebSocket: WebSocketImpl, schedule = (fn, ms) => setTimeout(fn, ms), clearSchedule = (id) => clearTimeout(id), maxBackoffMs = 30_000, window: win = globalThis.window, document: doc = globalThis.document } = {}) {
   const Ctor = WebSocketImpl ?? globalThis.WebSocket;
   if (typeof Ctor !== "function") throw new Error("ws_transport: WebSocket is not available");
   const pending = new Map();
   const retry = new Map();
   let ws = null, closed = false, authed = false, backoff = 500, reconnectTimer = null, authWaiters = [], connectPromise = null;
+  function hiddenWithoutKeepAlive() {
+    let hidden = false;
+    try { hidden = Boolean(doc?.hidden); } catch { hidden = false; }
+    if (!hidden) return false;
+    let keepAlive = false;
+    try { keepAlive = Boolean(globalThis.__d2sKeepAlive); } catch { keepAlive = false; }
+    return !keepAlive;
+  }
+  function resetBackoffAndReconnect() {
+    backoff = 500;
+    if (closed) return;
+    if (ws && ws.readyState === 1 && authed) return;
+    if (reconnectTimer !== null) {
+      clearSchedule(reconnectTimer);
+      reconnectTimer = null;
+    }
+    connect().catch(() => {});
+  }
+  const onOnline = () => { resetBackoffAndReconnect(); };
+  const onVisibilityChange = () => {
+    let hidden = false;
+    try { hidden = Boolean(doc?.hidden); } catch { hidden = false; }
+    if (!hidden) resetBackoffAndReconnect();
+  };
+  try {
+    if (win && typeof win.addEventListener === "function") win.addEventListener("online", onOnline);
+  } catch {}
+  try {
+    if (doc && typeof doc.addEventListener === "function") doc.addEventListener("visibilitychange", onVisibilityChange);
+  } catch {}
+  function detachConnectivityListeners() {
+    try {
+      if (win && typeof win.removeEventListener === "function") win.removeEventListener("online", onOnline);
+    } catch {}
+    try {
+      if (doc && typeof doc.removeEventListener === "function") doc.removeEventListener("visibilitychange", onVisibilityChange);
+    } catch {}
+  }
   function sendRaw(message) {
     if (!ws || ws.readyState !== 1) throw new Error("ws_not_open");
     const wsRef = ws;
@@ -147,7 +185,11 @@ export function createWsTransport({ wsUrl, getAuth, onPush = () => {}, WebSocket
         authWaiters = authWaiters.filter((w) => { w.reject(new Error("ws_closed")); return false; });
         if (!closed) {
           backoff = Math.min(maxBackoffMs, backoff * 2);
-          reconnectTimer = schedule(() => { connect().catch(() => {}); }, backoff);
+          if (!hiddenWithoutKeepAlive()) {
+            reconnectTimer = schedule(() => { reconnectTimer = null; connect().catch(() => {}); }, backoff);
+          } else {
+            reconnectTimer = null;
+          }
         }
       };
       authWaiters.push({
@@ -176,6 +218,7 @@ export function createWsTransport({ wsUrl, getAuth, onPush = () => {}, WebSocket
   function close(code = 1000, reason = "client_close") {
     closed = true;
     if (reconnectTimer !== null) { clearSchedule(reconnectTimer); reconnectTimer = null; }
+    detachConnectivityListeners();
     for (const p of pending.values()) p.reject(new Error("ws_closed"));
     pending.clear();
     try { ws?.close(code, reason); } catch {}

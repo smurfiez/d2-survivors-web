@@ -680,6 +680,32 @@ html.portrait body.holding #character:has(.hint.refused) #sell-held {
   html:not(.portrait) body.holding #character:has(.hint.refused) #sell-held {
     display: none !important;
   }
+
+  /* Landscape phones and tablets: Drop and Stash/Inventory join Sell over the inventory hint box, laid out by
+     character.ts placeSideButtons. The hint gives way while one shows, as it does for Sell. */
+  html:not(.portrait) body.holding #character.can-drop #drop-held,
+  html.sideways-phone body.holding #character.can-drop #drop-held {
+    display: block;
+    position: fixed;
+    z-index: 1;
+  }
+
+  html.sideways-phone body.holding #character.stashing:not([data-tab='store'], [data-tab='gamble'], .can-drop) #move-held.can-move,
+  html:not(.portrait) body.holding #character.stashing:not([data-tab='store'], [data-tab='gamble'], .can-drop) #move-held.can-move {
+    display: block;
+    position: fixed;
+    z-index: 1;
+  }
+
+  html:not(.portrait) body.holding #character.can-drop #inventory-panel .hint:not(.refused),
+  html:not(.portrait) body.holding #character.stashing:not(.can-drop):has(#move-held.can-move) #inventory-panel .hint:not(.refused) {
+    visibility: hidden;
+  }
+
+  html:not(.portrait) body.holding #character:has(.hint.refused) #drop-held,
+  html:not(.portrait) body.holding #character:has(.hint.refused) #move-held {
+    display: none !important;
+  }
 }
 
 html.portrait body.holding #character.can-drop #drop-held {
@@ -6292,6 +6318,15 @@ html.sideways-phone .d2ui #character.stashing #character-panels {
   transform: translateX(-50%) scale(var(--sp-panel-stash, var(--ui-scale))) translateY(calc(var(--stash-more) - 60px));
 }
 
+/* The leaderboard's window is 680×462 inside its 800×600 holder at y 56: fit it to the screen by its own height and
+   centre it, so its page arrows and Close socket stay on screen (d2hud.ts sets --sp-lb and --sp-lb-t). */
+html.sideways-phone .d2ui #leaderboard-panels {
+  top: env(safe-area-inset-top);
+  bottom: auto;
+  transform: translateX(-50%) scale(var(--sp-lb, var(--sp-panel, var(--ui-scale)))) translateY(var(--sp-lb-t, -56px));
+  transform-origin: 50% 0;
+}
+
 html.sideways-phone body:has(#character:not(.hidden), #waypoint:not(.hidden), #leaderboard:not(.hidden), #quest-log:not(.hidden)) #ctrlpnl {
   display: none;
 }
@@ -6744,5 +6779,41 @@ body:not(.d2ui) #character .plain-charm-sort {
   }
   .d2ui #waypoint .wp-tier-input {
     font-size: 16px;
+  }
+  /* iOS and Android zoom a focused field under 16px. */
+  .d2ui #leaderboard .lb-name,
+  .d2ui #leaderboard .lb-naming .lb-name,
+  .d2ui #leaderboard .lb-naming.inline .lb-name {
+    font-size: 16px;
+  }
+  /* Touch shows an item's sockets while a jewel is in hand, and for the item a tap inspected. */
+  body.holding .item .sockets,
+  .item.touch-inspected .sockets {
+    display: grid;
+  }
+  /* Wider ::after hit boxes for small touch targets, leaving the bitmap art and boxes at their D2 pixels. */
+  .d2ui #waypoint .wp-pin::after {
+    content: '';
+    position: absolute;
+    inset: -14px;
+  }
+  .d2ui #leaderboard .lb-tab::after,
+  .d2ui #leaderboard .lb-tier::after {
+    content: '';
+    position: absolute;
+    inset: -5px 0;
+  }
+  .d2ui .auto-temper-panel button::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+  }
+  .d2ui .auto-temper-panel .auto-safeguard {
+    overflow: visible;
+  }
+  .d2ui .auto-temper-panel .auto-safeguard::after {
+    content: '';
+    position: absolute;
+    inset: -4px 0;
   }
 }

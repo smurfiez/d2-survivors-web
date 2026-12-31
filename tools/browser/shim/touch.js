@@ -4,6 +4,7 @@
 
 const TOUCH_CLASS = "d2s-touch";
 const PORTRAIT_CLASS = "d2s-portrait";
+const PLAY_PAGE_CLASS = "d2s-play-page";
 const STYLE_HREF = "/shim/touch.css";
 
 /** True on coarse pointers or with an explicit ?touch=1 override. */
@@ -123,10 +124,23 @@ function suppressGestures(doc) {
   }
 }
 
+function isPlayPage(doc, options) {
+  if (options && typeof options.playPage === "boolean") return options.playPage;
+  let pathname = "";
+  try {
+    pathname = String(doc.location?.pathname ?? doc.defaultView?.location?.pathname ?? "");
+  } catch {
+    pathname = "";
+  }
+  return pathname === "/play" || pathname.startsWith("/play/");
+}
+
 /** Adds the d2s-touch root class, the stylesheet link, viewport-fit and portrait state. */
-export function installTouch(doc) {
+export function installTouch(doc, options = {}) {
   if (!doc) return;
   addClass(doc.documentElement, TOUCH_CLASS);
+  if (isPlayPage(doc, options)) addClass(doc.documentElement, PLAY_PAGE_CLASS);
+  else removeClass(doc.documentElement, PLAY_PAGE_CLASS);
   ensureStylesheet(doc);
   ensureViewport(doc);
   syncPortrait(doc);

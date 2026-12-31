@@ -622,6 +622,7 @@ function plainSortButtons(nodes: { inventory: HTMLElement; charms?: HTMLElement 
       e.stopPropagation();
       runSortGrid('inventory', (e as MouseEvent).shiftKey ? 'compact' : 'sort');
     };
+    holdForAll(button, () => runSortGrid('inventory', 'compact'));
     panel.append(button);
   }
   if (view.charms && nodes.charms) {
@@ -635,6 +636,7 @@ function plainSortButtons(nodes: { inventory: HTMLElement; charms?: HTMLElement 
         e.stopPropagation();
         runSortGrid('charms', (e as MouseEvent).shiftKey ? 'compact' : 'sort');
       };
+      holdForAll(button, () => runSortGrid('charms', 'compact'));
       panel.append(button);
     }
   }
@@ -732,6 +734,7 @@ function plainStashTabs(node: HTMLElement, stash: StashView, open: (tab: StashPa
       e.stopPropagation();
       runSortGrid(stash.open as GridName, (e as MouseEvent).shiftKey ? 'compact' : 'sort');
     };
+    holdForAll(button, () => runSortGrid(stash.open as GridName, 'compact'));
     sorting.push(button);
   }
   node.replaceChildren(...tabs, ...(stash.open === 'uniques' ? [div('stash-page', uniquesCount(stash.uniques.size))] : []), ...collecting, ...sorting, ...plainGearSets(stash, sets));
@@ -1497,7 +1500,10 @@ function dollView(
     const item = equipped[slot];
     let tile: HTMLElement | undefined;
     box.onclick = (e) => {
-      if (hand.item) acts.wear(slot, tile && item ? socketUnder(tile, item, hand.item, e) : undefined);
+      if (!hand.item) return;
+      // Larzuk's Essence tapped on an empty slot goes back to its count, as a right-click lets go of it.
+      if (isEssence(hand.item) && !item) return void screen?.actions.release();
+      acts.wear(slot, tile && item ? socketUnder(tile, item, hand.item, e) : undefined);
     };
     if (item) {
       tile = itemTile(item, view.icon(item), tooltip, {
@@ -1566,7 +1572,10 @@ function gridView(
   node.onclick = (e) => {
     if (!hand.item) return;
     const cell = cellAt(onScreen, hand.item, e.clientX, e.clientY);
-    if (!cell) return;
+    if (!cell) {
+      if (isEssence(hand.item)) screen?.actions.release();
+      return;
+    }
     // A jewel put down on a socketed item names the socket under the pointer (HOR-6137).
     const socket = placements.reduce<number | undefined>((found, { item }) => found ?? (item.sockets ? socketUnder(onScreen.tiles.get(item)!, item, hand.item!, e) : undefined), undefined);
     screen?.actions.putDown(name, cell, socket);
@@ -1723,14 +1732,37 @@ export function sideSellBox(hint: { left: number; top: number; width: number; he
   return { left: Math.round(hint.left + (hint.width - SELL_BUTTON.width) / 2), top: Math.round(hint.top + (hint.height - SELL_BUTTON.height) / 2) };
 }
 
-/** Lays the Sell button over the hint box sideways (sideSellBox); portrait's place is style.css's alone. */
+/**
+ * Lays Drop, Stash/Inventory and Sell over the hint box sideways (sideSellBox), side by side when more than one shows;
+ * portrait's places are style.css's alone.
+ */
 function placeSellButton() {
-  if (!sellButton) return;
   const hint = document.getElementById('inventory-panel')?.querySelector<HTMLElement>('.hint');
   const box = sideSellBox(hint ? screenRect(hint) : null, isPortrait());
-  const style = sellButton.style;
-  style.left = box ? `${box.left}px` : '';
-  style.top = box ? `${box.top}px` : '';
+  const character = document.getElementById('character');
+  const showMove =
+    !!character?.classList.contains('stashing') &&
+    !character.classList.contains('can-drop') &&
+    character.dataset.tab !== 'store' &&
+    character.dataset.tab !== 'gamble' &&
+    !!moveButton?.classList.contains('can-move');
+  const shown: HTMLElement[] = [
+    ...(character?.classList.contains('can-drop') && dropButton ? [dropButton] : []),
+    ...(showMove && moveButton ? [moveButton] : []),
+    ...(sellButton?.classList.contains('can-sell') ? [sellButton] : []),
+  ];
+  for (const button of [dropButton, moveButton, sellButton]) {
+    if (!button) continue;
+    const at = shown.indexOf(button);
+    if (!box || at < 0) {
+      button.style.left = '';
+      button.style.top = '';
+      continue;
+    }
+    const offset = (at - (shown.length - 1) / 2) * (SELL_BUTTON.width + 4);
+    button.style.left = `${box.left + Math.round(offset)}px`;
+    button.style.top = `${box.top}px`;
+  }
 }
 
 /**
@@ -1833,6 +1865,15 @@ function followPointer() {
   following = true;
   const drag = heldDrag();
   const track = (e: PointerEvent) => {
+    // A finger tapping the floating Larzuk's Essence lets go of it back to its count, as a right-click does.
+    if (e.type === 'pointerdown' && e.pointerType === 'touch' && hand.item && isEssence(hand.item) && hand.node && screen) {
+      const box = screenRect(hand.node);
+      if (e.clientX >= box.left && e.clientX < box.right && e.clientY >= box.top && e.clientY < box.bottom) {
+        e.preventDefault();
+        screen.actions.release();
+        return;
+      }
+    }
     // A finger on the Drop or Sell button, or on a box it taps to compare, leaves the item in hand where it was, over
     // the inventory, not over the button.
     if (onDropButton(e.target) || onCompareBox(e.target)) return;
@@ -1875,6 +1916,22 @@ function followPointer() {
       if (!hand.item || !isEssence(hand.item) || !screen) return;
       e.preventDefault();
       screen.actions.release();
+    },
+    true,
+  );
+  // Without a right-click: tapping the close button, or the essence indicator while one is in hand, lets it go too.
+  addEventListener(
+    'click',
+    (e) => {
+      if (!hand.item || !isEssence(hand.item) || !screen) return;
+      const target = e.target as Element | null;
+      if (target?.closest?.('.inv-essence')) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        screen.actions.release();
+        return;
+      }
+      if (target?.closest?.('#char-close')) screen.actions.release();
     },
     true,
   );
@@ -2068,6 +2125,13 @@ class ItemTooltip {
   private shown: HTMLElement | null = null;
   /** The item a tap showed, whose box stays until a tap anywhere else puts it away. */
   private armed: HTMLElement | null = null;
+  /** The item tile a finger inspected, marked so touch shows its sockets (style.css). */
+  private inspected: HTMLElement | null = null;
+  private markInspected(anchor: HTMLElement | null) {
+    if (this.inspected && this.inspected !== anchor) this.inspected.classList.remove('touch-inspected');
+    this.inspected = anchor && anchor.classList.contains('item') ? anchor : null;
+    if (this.inspected) this.inspected.classList.add('touch-inspected');
+  }
   private dismiss = (e: PointerEvent) => {
     if (!this.armed?.contains(e.target as Node) && !onCompareBox(e.target)) this.hide();
   };
@@ -2090,6 +2154,7 @@ class ItemTooltip {
    */
   show(item: Item, anchor: HTMLElement, compare = false, tapped = false) {
     this.last = { item, anchor, compare, tapped };
+    this.markInspected(tapped ? anchor : null);
     const price = sellPrice(item);
     const hint = compare && tapped && asksCompare(item, this.node) ? div('hint', TAP_TO_COMPARE) : null;
     this.node.replaceChildren(
@@ -2138,6 +2203,7 @@ class ItemTooltip {
   /** A box of `lines` alone by `anchor`: a missing unique's name and base on the Uniques tab (HOR-846). */
   lines(lines: HTMLElement[], anchor: HTMLElement) {
     this.last = null;
+    this.markInspected(null);
     endCompare(this.node);
     this.node.replaceChildren(...lines);
     this.place(anchor);
@@ -2190,6 +2256,7 @@ class ItemTooltip {
    */
   ask(item: Item, anchor: HTMLElement, verb: 'drop' | 'sell' = 'drop') {
     this.last = null;
+    this.markInspected(null);
     endCompare(this.node);
     const name = trItem(item.name, item.rarity, item.base);
     // Selling a worn item asks too (HOR-8023), by the same box: a tap on a finger, a click on a mouse.
@@ -2202,6 +2269,7 @@ class ItemTooltip {
 
   hide() {
     endCompare(this.node);
+    this.markInspected(null);
     this.node.classList.add('hidden');
     this.shown = null;
     this.armed = null;

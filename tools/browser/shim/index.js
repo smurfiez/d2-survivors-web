@@ -5,7 +5,11 @@
 import { readActive, sweepOrphanGenerations } from "./opfs.js";
 import { createMirror } from "./storage.js";
 import { createIdbBackend } from "./idb.js";
-import { installAppBridge } from "./bridge-app.js";
+import {
+  installAppBridge,
+  isCoarseOnlyPointer,
+  shouldDisableBackgroundReplays,
+} from "./bridge-app.js";
 import { installUpdateBridge } from "./bridge-update.js";
 import { installDesktopBridge } from "./bridge-desktop.js";
 import { createOnline } from "./online.js?v=3";
@@ -62,18 +66,6 @@ const SERVICE_WORKER_READY_TIMEOUT_MS = 5000;
 const SERVICE_WORKER_CONTROLLER_TIMEOUT_MS = 1500;
 const OWN_FILES_KEY = "d2s:files";
 const OWN_FILES_VALUE = "own";
-
-function isCoarseOnlyPointer(target) {
-  try {
-    const mm = target?.matchMedia;
-    if (typeof mm !== "function") return false;
-    const coarse = Boolean(mm.call(target, "(pointer: coarse)")?.matches);
-    const fine = Boolean(mm.call(target, "(pointer: fine)")?.matches);
-    return coarse && !fine;
-  } catch {
-    return false;
-  }
-}
 
 /** Mark the device's OPFS files as "own" so the stock d2url choice_n() is true. */
 function markOwnFiles(target) {
@@ -616,7 +608,7 @@ function createReplaySpawn(target, WorkerImpl) {
   return spawnWorker;
 }
 
-function installTouchIfNeeded(target, options, touchInstaller) {
+function installTouchIfNeeded(target, options, touchInstaller, playPage) {
   const touchOpt = options.touch;
   let shouldTouch = shouldEnableTouch;
   let touchInstall = touchInstaller ?? installTouch;
@@ -629,7 +621,7 @@ function installTouchIfNeeded(target, options, touchInstaller) {
   const matchMedia =
     typeof target.matchMedia === "function" ? target.matchMedia.bind(target) : target.matchMedia;
   if (shouldTouch(matchMedia, target.location?.search)) {
-    touchInstall(target.document);
+    touchInstall(target.document, { playPage });
   }
 }
 
@@ -681,7 +673,7 @@ export async function initSetup(options = {}) {
       target.d2app.wsTransport = wsTransport;
     }
   } catch { /* WS transport optional during boot */ }
-  installTouchIfNeeded(target, options, installers.installTouch);
+  installTouchIfNeeded(target, options, installers.installTouch, false);
   await loading;
   return setupDeps;
 }
@@ -710,10 +702,40 @@ export async function initSetup(options = {}) {
  */
 export async function initShim(options = {}) {
   const target = options.target ?? (typeof window !== "undefined" ? window : {});
-  const root = options.root ?? (await navigator.storage.getDirectory());
-  const active = await readActive(root);
   const expectedExtractor = options.extractor ?? target?.__d2Extractor ?? null;
-  if (shouldGate(active, typeof expectedExtractor === "string" ? expectedExtractor : null)) return false;
+  const expected = typeof expectedExtractor === "string" ? expectedExtractor : null;
+
+  let root = options.root ?? null;
+  let active = null;
+  let usedNative = false;
+  const androidAssets = target?.__d2sAndroidAssets;
+  if (androidAssets && typeof androidAssets.readActive === "function") {
+    let nativeActive = null;
+    let checked = false;
+    try {
+      nativeActive = await androidAssets.readActive();
+      checked = true;
+    } catch {
+      nativeActive = null;
+      checked = false;
+    }
+    if (checked && nativeActive) {
+      active = nativeActive;
+      usedNative = true;
+    }
+  }
+  if (usedNative) {
+    if (shouldGate(active, expected)) return false;
+  } else {
+    if (!root) root = options.root ?? (await navigator.storage.getDirectory());
+    active = await readActive(root);
+    if (shouldGate(active, expected)) return false;
+  }
+  try {
+    target.__d2ShimActive = true;
+  } catch {
+    // A frozen target cannot carry the flag.
+  }
 
   // The stock boot gate on /play/ registers sw.js only when localStorage
   // d2s:files === "own" (and on phones v292 is false, so it never registers).
@@ -721,10 +743,12 @@ export async function initShim(options = {}) {
   // own marker so choice_n() is true and d2url emits plain /d2/<path> URLs
   // served by the service worker from the active OPFS generation.
   const swReady = ensureGameServiceWorker(target, options);
-  try {
-    await sweepOrphanGenerations(root, active.gen);
-  } catch {
-    // Sweeping leaked staging generations is best-effort.
+  if (!usedNative && root) {
+    try {
+      await sweepOrphanGenerations(root, active.gen);
+    } catch {
+      // Sweeping leaked staging generations is best-effort.
+    }
   }
 
   const installers = {
@@ -774,6 +798,7 @@ export async function initShim(options = {}) {
   let manager;
   let wsRuntime = null;
   const announceWorkerReady = () => {
+    if (shouldDisableBackgroundReplays(target)) return;
     if (!wsRuntime?.wsRun || typeof wsRuntime.wsRun.workerReady !== "function") return;
     try {
       const family = target?.__d2sElectrobunReplay ? "electrobun" : "browser";
@@ -960,7 +985,7 @@ export async function initShim(options = {}) {
   }
   installers.installDesktopBridge(target, setupDeps);
 
-  installTouchIfNeeded(target, options, installers.installTouch);
+  installTouchIfNeeded(target, options, installers.installTouch, true);
 
   await swReady;
   markOwnFiles(target);

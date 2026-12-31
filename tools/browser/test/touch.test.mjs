@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { shouldEnableTouch, installTouch } from "../shim/touch.js";
+
+const TOUCH_CSS = fs.readFileSync(new URL("../shim/touch.css", import.meta.url), "utf8");
 
 const mm = (coarse) => () => ({ matches: coarse });
 
@@ -23,7 +26,7 @@ function fakeClassList() {
   };
 }
 
-function fakeDoc({ portrait = false } = {}) {
+function fakeDoc({ portrait = false, pathname = undefined } = {}) {
   const children = [];
   const links = () => children.filter((el) => el.tagName === "link");
   const meta = {
@@ -33,6 +36,7 @@ function fakeDoc({ portrait = false } = {}) {
     setAttribute(k, v) { this.attrs[k] = v; },
   };
   const doc = {
+    location: pathname === undefined ? undefined : { pathname },
     documentElement: { classList: fakeClassList() },
     body: { classList: fakeClassList() },
     head: {
@@ -84,4 +88,42 @@ test("installTouch marks portrait screens and tolerates a minimal doc", () => {
   assert.equal(doc.body.classList.contains("d2s-portrait"), true);
   assert.doesNotThrow(() => installTouch({}));
   assert.doesNotThrow(() => installTouch(null));
+});
+
+test("installTouch marks play pages with d2s-play-page", () => {
+  for (const pathname of ["/play/", "/play", "/play/index.html"]) {
+    const doc = fakeDoc({ pathname });
+    installTouch(doc);
+    assert.equal(doc.documentElement.classList.contains("d2s-play-page"), true, pathname);
+  }
+  for (const pathname of ["/setup.html", "/shim/sync.html", "/"]) {
+    const doc = fakeDoc({ pathname });
+    installTouch(doc);
+    assert.equal(doc.documentElement.classList.contains("d2s-play-page"), false, pathname);
+  }
+
+  // Explicit playPage wins over the pathname and clears a stale class.
+  const forcedOn = fakeDoc({ pathname: "/setup.html" });
+  installTouch(forcedOn, { playPage: true });
+  assert.equal(forcedOn.documentElement.classList.contains("d2s-play-page"), true);
+  const forcedOff = fakeDoc({ pathname: "/play/" });
+  installTouch(forcedOff, { playPage: false });
+  assert.equal(forcedOff.documentElement.classList.contains("d2s-play-page"), false);
+  forcedOff.documentElement.classList.add("d2s-play-page");
+  installTouch(forcedOff, { playPage: false });
+  assert.equal(forcedOff.documentElement.classList.contains("d2s-play-page"), false);
+});
+
+test("touch.css scopes the portrait blocker to play pages and drops destructive overrides", () => {
+  assert.ok(TOUCH_CSS.includes("html.d2s-touch.d2s-play-page body.d2s-portrait::before"));
+  assert.equal(/html\.d2s-touch\s+body\.d2s-portrait::before/.test(TOUCH_CSS), false);
+  assert.equal(/min-height:\s*(?:44|48)px/.test(TOUCH_CSS), false);
+  assert.equal(/\.overlay\s+(?:button|input|select)/.test(TOUCH_CSS), false);
+  assert.equal(/#touch button[^{]*\{[^}]*min-height/.test(TOUCH_CSS), false);
+  for (const id of ["#build", "#clock", "#run-info", "#boss"]) {
+    assert.equal(TOUCH_CSS.includes(id), false, `${id} safe-area override removed`);
+  }
+  assert.ok(TOUCH_CSS.includes("html.d2s-touch body:not(.d2ui) .overlay"));
+  assert.ok(TOUCH_CSS.includes("touch-action: none"));
+  assert.ok(TOUCH_CSS.includes("html.d2s-touch #touch"));
 });

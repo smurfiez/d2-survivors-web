@@ -24,6 +24,8 @@ import {
   receiveAssets,
   sendAssets,
 } from "./asset-sync.js";
+import { createAndroidPackWorker } from "./android-pack-worker.js";
+import { inflateSync } from "./vendor/fflate.js";
 
 export const SYNC_CODE_LENGTH = 6;
 export const SYNC_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -234,11 +236,70 @@ export function isStandalone(win = globalThis) {
   try {
     if (win && typeof win.matchMedia === "function") {
       if (win.matchMedia("(display-mode: standalone)").matches) return true;
+      if (win.matchMedia("(display-mode: fullscreen)").matches) return true;
     }
   } catch {
     // ignore
   }
   return Boolean(win && win.navigator && win.navigator.standalone === true);
+}
+
+/** Best-effort persistent storage request; browsers may refuse or lack it. */
+export async function requestPersistentStorage(storage = globalThis.navigator?.storage) {
+  try {
+    if (storage && typeof storage.persist === "function") {
+      return Boolean(await storage.persist());
+    }
+  } catch {
+    // Persistence is an optimisation; quota fallbacks still apply.
+  }
+  return false;
+}
+
+/**
+ * Acquire the screen Wake Lock when supported. Returns an idempotent release
+ * function that also works if the request resolves after release() is called.
+ */
+export function acquireScreenWakeLock(nav = globalThis.navigator) {
+  let released = false;
+  let sentinel = null;
+  const releaseLock = (lock) => {
+    try {
+      if (!lock || typeof lock.release !== "function") return;
+      const result = lock.release();
+      if (result && typeof result.catch === "function") result.catch(() => {});
+    } catch {
+      // ignore
+    }
+  };
+  try {
+    const manager = nav?.wakeLock;
+    if (manager && typeof manager.request === "function") {
+      const request = manager.request.call(manager, "screen");
+      if (request && typeof request.then === "function") {
+        request.then(
+          (lock) => {
+            if (released) releaseLock(lock);
+            else sentinel = lock;
+          },
+          () => {
+            // Denied or no user activation: transfers still work.
+          },
+        );
+      } else if (request) {
+        sentinel = request;
+      }
+    }
+  } catch {
+    // Unsupported or denied; transfers still work.
+  }
+  return function release() {
+    if (released) return;
+    released = true;
+    const lock = sentinel;
+    sentinel = null;
+    releaseLock(lock);
+  };
 }
 
 /** Add-to-home-screen instructions for the current platform. */
@@ -416,6 +477,44 @@ export class QuotaGateWorker {
       // ignore
     }
   }
+}
+
+/**
+ * Build the quota-gated worker factory used by WebRTC receiveAssets().
+ * `createWorker` defaults to defaultPackWorker(), which switches to the
+ * Android native pack worker when __d2sAndroidAssets is present.
+ */
+export function createSyncPackWorkerFactory({
+  createWorker = defaultPackWorker,
+  quotaCheck,
+  onDecision,
+} = {}) {
+  return ({ root } = {}) =>
+    new QuotaGateWorker({
+      root,
+      createWorker,
+      ...(typeof quotaCheck === "function" ? { quotaCheck } : {}),
+      ...(typeof onDecision === "function" ? { onDecision } : {}),
+    });
+}
+
+function activeManifestHash(value) {
+  const pick = (candidate) => {
+    if (typeof candidate === "string" && candidate) return candidate;
+    if (!candidate || typeof candidate !== "object") return "";
+    for (const key of ["manifestHash", "hash"]) {
+      if (typeof candidate[key] === "string" && candidate[key]) return candidate[key];
+    }
+    return "";
+  };
+  if (!value || typeof value !== "object") return pick(value);
+  const direct = pick(value);
+  if (direct) return direct;
+  for (const child of [value.manifest, value.active, value.record, value.result]) {
+    const found = pick(child);
+    if (found) return found;
+  }
+  return "";
 }
 
 // ---------------------------------------------------------------------------
@@ -629,6 +728,47 @@ export function importZipFile({ file, createWorker, onProgress, signal } = {}) {
   });
 }
 
+/**
+ * Import a .zip through the native Android store when available, otherwise
+ * fall back to the browser pack-worker stream import.
+ *
+ * @param {object} opts
+ * @param {{size?: number, stream?: () => ReadableStream, name?: string}} [opts.file]
+ * @param {() => any} [opts.createWorker]
+ * @param {(event: {direction: "receive", bytes: number, total: number}) => void} [opts.onProgress]
+ * @param {AbortSignal} [opts.signal]
+ * @param {any} [opts.assets] override; defaults to globalThis.__d2sAndroidAssets
+ * @returns {Promise<{manifestHash: string}>}
+ */
+export async function importZipSource({
+  file,
+  createWorker,
+  onProgress,
+  signal,
+  assets,
+} = {}) {
+  const native = assets === undefined ? globalThis.__d2sAndroidAssets : assets;
+  if (native && typeof native.importZip === "function") {
+    const active = await native.importZip((progress) => {
+      if (typeof onProgress !== "function") return;
+      try {
+        const rawBytes =
+          typeof progress === "number"
+            ? progress
+            : Number(progress?.bytes ?? progress?.loaded ?? 0);
+        const bytes = Number.isFinite(rawBytes) && rawBytes > 0 ? rawBytes : 0;
+        const rawTotal = Number(progress?.total ?? file?.size ?? 0);
+        const total = Number.isFinite(rawTotal) && rawTotal > 0 ? rawTotal : 0;
+        onProgress({ direction: "receive", bytes, total });
+      } catch {
+        // UI callback errors are isolated.
+      }
+    });
+    return { manifestHash: activeManifestHash(active) };
+  }
+  return await importZipFile({ file, createWorker, onProgress, signal });
+}
+
 function defaultSaveBlob({ parts, fileName }) {
   const blob = new Blob(parts, { type: "application/zip" });
   const url = URL.createObjectURL(blob);
@@ -838,11 +978,320 @@ function yieldToEventLoop() {
 // Browser wiring
 // ---------------------------------------------------------------------------
 
-function defaultPackWorker() {
+export function defaultPackWorker() {
+  if (globalThis.__d2sAndroidAssets) {
+    return createAndroidPackWorker();
+  }
   if (typeof Worker !== "function") {
     throw new Error("Web Workers are unavailable in this browser");
   }
   return new Worker(new URL("./asset-pack.worker.js", import.meta.url), { type: "module" });
+}
+
+// ---------------------------------------------------------------------------
+// Android native asset bridge helpers (filesDir/d2 via __d2sAndroidAssets)
+// ---------------------------------------------------------------------------
+
+let androidReceiveRoot = null;
+
+function nativeReceiveRoot() {
+  if (!androidReceiveRoot) {
+    androidReceiveRoot = {
+      async getDirectoryHandle() {
+        throw new Error("Android receive uses NativeAssetStore, not OPFS");
+      },
+    };
+  }
+  return androidReceiveRoot;
+}
+
+function androidExportPackBytes(assets) {
+  const worker = createAndroidPackWorker({ assets });
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let settled = false;
+    const finish = (fn, value) => {
+      if (settled) return;
+      settled = true;
+      try {
+        if (typeof worker.terminate === "function") worker.terminate();
+      } catch {
+        // ignore
+      }
+      fn(value);
+    };
+    const handleMessage = (event) => {
+      const msg = event && typeof event === "object" && "data" in event ? event.data : event;
+      if (!msg || typeof msg !== "object") return;
+      if (msg.type === "chunk") {
+        let bytes = null;
+        if (msg.data instanceof ArrayBuffer) bytes = new Uint8Array(msg.data);
+        else if (ArrayBuffer.isView(msg.data)) {
+          bytes = new Uint8Array(msg.data.buffer, msg.data.byteOffset, msg.data.byteLength);
+        }
+        if (!bytes || bytes.byteLength === 0) return;
+        chunks.push(bytes);
+      } else if (msg.type === "export-done") {
+        finish(resolve, {
+          chunks,
+          manifestHash: typeof msg.manifestHash === "string" ? msg.manifestHash : "",
+        });
+      } else if (msg.type === "error") {
+        finish(reject, new Error(msg.message || "Android pack export failed"));
+      }
+    };
+    const handleError = (event) => {
+      finish(reject, new Error(event?.message || "Android pack worker failed"));
+    };
+    if (typeof worker.addEventListener === "function") {
+      worker.addEventListener("message", handleMessage);
+      worker.addEventListener("error", handleError);
+    } else {
+      worker.onmessage = handleMessage;
+      worker.onerror = handleError;
+    }
+    try {
+      worker.postMessage({ type: "export-start" });
+    } catch (err) {
+      finish(reject, err);
+    }
+  });
+}
+
+function createChunkReader(chunks) {
+  const starts = [];
+  let total = 0;
+  for (const chunk of chunks) {
+    starts.push(total);
+    total += chunk.byteLength;
+  }
+  const read = (offset, length) => {
+    if (
+      !Number.isSafeInteger(offset) ||
+      !Number.isSafeInteger(length) ||
+      offset < 0 ||
+      length < 0 ||
+      offset + length > total
+    ) {
+      throw new Error("Android pack export read out of range");
+    }
+    const out = new Uint8Array(length);
+    if (length === 0 || chunks.length === 0) return out;
+    let lo = 0;
+    let hi = starts.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (starts[mid] <= offset) lo = mid;
+      else hi = mid - 1;
+    }
+    let idx = lo;
+    let cursor = offset;
+    let outPos = 0;
+    while (outPos < length && idx < chunks.length) {
+      const chunk = chunks[idx];
+      const within = cursor - starts[idx];
+      const take = Math.min(length - outPos, chunk.byteLength - within);
+      if (take > 0) {
+        out.set(chunk.subarray(within, within + take), outPos);
+        outPos += take;
+        cursor += take;
+      }
+      idx++;
+    }
+    if (outPos < length) throw new Error("Android pack export truncated");
+    return out;
+  };
+  return { total, read };
+}
+
+function readZipU16(bytes, off) {
+  return bytes[off] | (bytes[off + 1] << 8);
+}
+
+function readZipU32(bytes, off) {
+  return (
+    (bytes[off] |
+      (bytes[off + 1] << 8) |
+      (bytes[off + 2] << 16) |
+      (bytes[off + 3] << 24)) >>>
+    0
+  );
+}
+
+const zipTextDecoder = new TextDecoder();
+const syncTextEncoder = new TextEncoder();
+
+function readZipEntryBytes(reader, entry) {
+  const raw = reader.read(entry.dataStart, entry.compSize);
+  if (entry.method === 0) return raw;
+  if (entry.method === 8) return inflateSync(raw);
+  throw new Error(`Android pack export: unsupported zip method ${entry.method}`);
+}
+
+function nativeVirtualFileHandle(name, reader, entry) {
+  const file = {
+    name,
+    get size() {
+      return entry.uncompSize;
+    },
+    async arrayBuffer() {
+      const bytes = readZipEntryBytes(reader, entry);
+      return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+    },
+    async text() {
+      return zipTextDecoder.decode(readZipEntryBytes(reader, entry));
+    },
+    slice(start = 0, end = entry.uncompSize) {
+      const from = Math.max(
+        0,
+        Math.min(entry.uncompSize, Number.isFinite(start) ? Math.floor(start) : 0),
+      );
+      const rawTo = end === undefined ? entry.uncompSize : Number(end);
+      const to = Math.max(from, Math.min(entry.uncompSize, Number.isFinite(rawTo) ? Math.floor(rawTo) : entry.uncompSize));
+      return {
+        size: to - from,
+        async arrayBuffer() {
+          if (entry.method === 0) {
+            const bytes = reader.read(entry.dataStart + from, to - from);
+            return bytes.buffer;
+          }
+          const all = readZipEntryBytes(reader, entry);
+          const out = all.slice(from, to);
+          return out.buffer;
+        },
+      };
+    },
+  };
+  return {
+    kind: "file",
+    name,
+    async getFile() {
+      return file;
+    },
+  };
+}
+
+function makeNativeDirHandle(node, reader) {
+  const makeFileHandle = (child) => {
+    if (child.entry) return nativeVirtualFileHandle(child.name, reader, child.entry);
+    const bytes = child.bytes;
+    return {
+      kind: "file",
+      name: child.name,
+      async getFile() {
+        return new Blob([bytes]);
+      },
+    };
+  };
+  const handle = {
+    kind: "directory",
+    name: node.name || "",
+    async getDirectoryHandle(name, { create = false } = {}) {
+      const child = node.children.get(name);
+      if (child && child.kind === "directory") return makeNativeDirHandle(child, reader);
+      if (create) throw new Error("Android native sync root is read-only");
+      const err = new Error(`directory not found: ${name}`);
+      err.name = "NotFoundError";
+      throw err;
+    },
+    async getFileHandle(name) {
+      const child = node.children.get(name);
+      if (!child || child.kind !== "file") {
+        const err = new Error(`file not found: ${name}`);
+        err.name = "NotFoundError";
+        throw err;
+      }
+      return makeFileHandle(child);
+    },
+    async *entries() {
+      for (const [name, child] of node.children) {
+        yield [name, child.kind === "directory" ? makeNativeDirHandle(child, reader) : makeFileHandle(child)];
+      }
+    },
+    async *keys() {
+      for (const name of node.children.keys()) yield name;
+    },
+    async *values() {
+      for (const child of node.children.values()) {
+        yield child.kind === "directory" ? makeNativeDirHandle(child, reader) : makeFileHandle(child);
+      }
+    },
+  };
+  handle[Symbol.asyncIterator] = () => handle.entries();
+  return handle;
+}
+
+function addNativeTreeFile(rootNode, path, payload) {
+  const parts = path.split("/").filter(Boolean);
+  let node = rootNode;
+  for (let i = 0; i < parts.length - 1; i++) {
+    let child = node.children.get(parts[i]);
+    if (!child || child.kind !== "directory") {
+      child = { kind: "directory", name: parts[i], children: new Map() };
+      node.children.set(parts[i], child);
+    }
+    node = child;
+  }
+  const name = parts.at(-1);
+  node.children.set(name, { kind: "file", name, ...payload });
+}
+
+/**
+ * Build a read-only OPFS-like root for sendAssets() backed by the Android
+ * NativeAssetStore export streamed through createAndroidPackWorker().
+ */
+export async function createNativeSyncRoot(assets = globalThis.__d2sAndroidAssets) {
+  if (!assets || typeof assets.beginExport !== "function") {
+    throw new Error("createNativeSyncRoot: __d2sAndroidAssets is unavailable");
+  }
+  const exported = await androidExportPackBytes(assets);
+  const reader = createChunkReader(exported.chunks);
+  const entries = [];
+  let manifest = null;
+  let offset = 0;
+  while (offset + 30 <= reader.total) {
+    const header = reader.read(offset, 30);
+    if (readZipU32(header, 0) !== 0x04034b50) break;
+    const flags = readZipU16(header, 6);
+    if (flags & 0x0008) throw new Error("Android pack export uses unsupported data descriptors");
+    const method = readZipU16(header, 8);
+    const compSize = readZipU32(header, 18);
+    const uncompSize = readZipU32(header, 22);
+    const nameLen = readZipU16(header, 26);
+    const extraLen = readZipU16(header, 28);
+    const name = zipTextDecoder.decode(reader.read(offset + 30, nameLen));
+    const dataStart = offset + 30 + nameLen + extraLen;
+    if (dataStart + compSize > reader.total) {
+      throw new Error("Android pack export truncated entry");
+    }
+    const entry = { name, method, compSize, uncompSize, dataStart };
+    if (name === "manifest.json") {
+      manifest = JSON.parse(zipTextDecoder.decode(readZipEntryBytes(reader, entry)));
+    } else {
+      entries.push(entry);
+    }
+    offset = dataStart + compSize;
+  }
+  if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) {
+    throw new Error("Android pack export is missing manifest.json");
+  }
+  const build = typeof manifest.build === "string" ? manifest.build : "";
+  const gen = "g-native";
+  const tree = { kind: "directory", name: "", children: new Map() };
+  addNativeTreeFile(tree, "d2/active.json", {
+    bytes: syncTextEncoder.encode(
+      JSON.stringify({
+        build,
+        manifestHash: exported.manifestHash || "native",
+        gen,
+        at: 0,
+      }),
+    ),
+  });
+  for (const entry of entries) {
+    addNativeTreeFile(tree, `d2/${gen}/${entry.name}`, { entry });
+  }
+  return makeNativeDirHandle(tree, reader);
 }
 
 function signalUrl() {
@@ -914,6 +1363,7 @@ function startSyncPage() {
       hintTimer: null,
       expiryTimer: null,
       exporting: false,
+      wakeRelease: null,
     },
     receive: {
       attempt: 0,
@@ -925,6 +1375,7 @@ function startSyncPage() {
       fallbackTimer: null,
       totalBytes: 0,
       importing: false,
+      wakeRelease: null,
     },
     staging: createStagingStore(),
   };
@@ -977,6 +1428,27 @@ function startSyncPage() {
     if (!els.receiveFallbackNote) return;
     els.receiveFallbackNote.textContent = text || "";
     els.receiveFallbackNote.hidden = !text;
+  };
+
+  const requestWake = (holder) => {
+    if (!holder || holder.wakeRelease) return;
+    holder.wakeRelease = acquireScreenWakeLock();
+  };
+  const releaseWake = (holder) => {
+    if (!holder || typeof holder.wakeRelease !== "function") return;
+    const release = holder.wakeRelease;
+    holder.wakeRelease = null;
+    release();
+  };
+  const syncRootForSend = async () => {
+    const assets = globalThis.__d2sAndroidAssets;
+    if (assets) return await createNativeSyncRoot(assets);
+    return await getOpfsRoot();
+  };
+  const syncRootForReceive = async () => {
+    const assets = globalThis.__d2sAndroidAssets;
+    if (assets && typeof assets.beginSync === "function") return nativeReceiveRoot();
+    return await getOpfsRoot();
   };
 
   // --- QR rendering --------------------------------------------------------
@@ -1053,6 +1525,7 @@ function startSyncPage() {
       // ignore
     }
     state.send.ws = null;
+    releaseWake(state.send);
   };
 
   const resetSend = () => {
@@ -1115,59 +1588,64 @@ function startSyncPage() {
     state.send.phase = "connected";
     updateSendControls();
     setSendStatus("Device connected — preparing the pack…", "info");
-    let root;
+    requestWake(state.send);
     try {
-      root = await getOpfsRoot();
-    } catch (err) {
-      if (attempt !== state.send.attempt) return;
-      state.send.phase = "error";
-      updateSendControls();
-      setSendStatus(`Transfer failed: ${err?.message ?? err}`, "error");
-      showSendFallbackHint();
-      return;
-    }
-    if (attempt !== state.send.attempt) return;
-    try {
-      const controller = state.send.controller;
-      const result = await sendAssets({
-        ws,
-        root,
-        signal: controller?.signal,
-        onProgress: (event) => handleSendProgress(event, attempt),
-      });
-      if (attempt !== state.send.attempt) return;
-      if (result && result.cancelled) return;
-      if (result && result.done) {
-        state.send.phase = "done";
+      let root;
+      try {
+        root = await syncRootForSend();
+      } catch (err) {
+        if (attempt !== state.send.attempt) return;
+        state.send.phase = "error";
         updateSendControls();
-        showTrack(els.sendProgress);
-        setBar(els.sendBar, 100);
-        setSendStatus(
-          playOnMobile
-            ? "Pack sent! Your phone is importing it — follow the steps there."
-            : "Pack sent! The other device is importing it.",
-          "ok",
-        );
-        setSendWarning("");
-      } else {
-        state.send.phase = "fallback";
-        updateSendControls();
-        setSendStatus("Direct transfer didn't finish.", "warn");
-        showSendFallbackHint(state.send.fallbackReason);
-      }
-    } catch (err) {
-      if (attempt !== state.send.attempt) return;
-      state.send.phase = "error";
-      updateSendControls();
-      const message = err?.message ?? String(err);
-      setSendStatus(`Transfer failed: ${message}`, "error");
-      if (/no active generation/i.test(message)) {
-        setSendWarning(
-          "This device has no extracted assets yet. Run setup first at /setup.html, then come back to send.",
-        );
-      } else {
+        setSendStatus(`Transfer failed: ${err?.message ?? err}`, "error");
         showSendFallbackHint();
+        return;
       }
+      if (attempt !== state.send.attempt) return;
+      try {
+        const controller = state.send.controller;
+        const result = await sendAssets({
+          ws,
+          root,
+          signal: controller?.signal,
+          onProgress: (event) => handleSendProgress(event, attempt),
+        });
+        if (attempt !== state.send.attempt) return;
+        if (result && result.cancelled) return;
+        if (result && result.done) {
+          state.send.phase = "done";
+          updateSendControls();
+          showTrack(els.sendProgress);
+          setBar(els.sendBar, 100);
+          setSendStatus(
+            playOnMobile
+              ? "Pack sent! Your phone is importing it — follow the steps there."
+              : "Pack sent! The other device is importing it.",
+            "ok",
+          );
+          setSendWarning("");
+        } else {
+          state.send.phase = "fallback";
+          updateSendControls();
+          setSendStatus("Direct transfer didn't finish.", "warn");
+          showSendFallbackHint(state.send.fallbackReason);
+        }
+      } catch (err) {
+        if (attempt !== state.send.attempt) return;
+        state.send.phase = "error";
+        updateSendControls();
+        const message = err?.message ?? String(err);
+        setSendStatus(`Transfer failed: ${message}`, "error");
+        if (/no active generation/i.test(message)) {
+          setSendWarning(
+            "This device has no extracted assets yet. Run setup first at /setup.html, then come back to send.",
+          );
+        } else {
+          showSendFallbackHint();
+        }
+      }
+    } finally {
+      releaseWake(state.send);
     }
   };
 
@@ -1326,6 +1804,7 @@ function startSyncPage() {
     }
     state.receive.ws = null;
     state.receive.connected = false;
+    releaseWake(state.receive);
     if (clearStaging) {
       try {
         clearSyncStaging(state.staging);
@@ -1381,9 +1860,8 @@ function startSyncPage() {
     }
   };
 
-  const makeQuotaWorkerFactory = (attempt) => ({ root }) =>
-    new QuotaGateWorker({
-      root,
+  const makeQuotaWorkerFactory = (attempt) =>
+    createSyncPackWorkerFactory({
       createWorker: defaultPackWorker,
       quotaCheck: (totalBytes) => checkQuota(totalBytes),
       onDecision: (decision) => {
@@ -1487,67 +1965,74 @@ function startSyncPage() {
     setBar(els.receiveBar, 0);
     if (els.manualCode) els.manualCode.value = code;
     setReceiveStatus(`Joining room ${code}…`, "info");
-    armReceiveFallbackTimer(attempt);
+    requestWake(state.receive);
+    try {
+      await requestPersistentStorage();
+      if (attempt !== state.receive.attempt) return;
+      armReceiveFallbackTimer(attempt);
 
-    let ws;
-    try {
-      ws = connectSignaling(signalUrl());
-    } catch (err) {
-      if (attempt !== state.receive.attempt) return;
-      receiveFailed(err);
-      return;
-    }
-    state.receive.ws = ws;
-    let root;
-    try {
-      root = await getOpfsRoot();
-    } catch (err) {
-      if (attempt !== state.receive.attempt) return;
+      let ws;
       try {
-        ws.close();
-      } catch {
-        // ignore
-      }
-      receiveFailed(err);
-      return;
-    }
-    if (attempt !== state.receive.attempt) {
-      try {
-        ws.close();
-      } catch {
-        // ignore
-      }
-      return;
-    }
-    try {
-      const result = await receiveAssets({
-        ws,
-        roomId: code,
-        root,
-        signal: state.receive.controller?.signal,
-        staging: state.staging,
-        workerFactory: makeQuotaWorkerFactory(attempt),
-        onProgress: (event) => handleReceiveProgress(event, attempt),
-      });
-      if (attempt !== state.receive.attempt) return;
-      clearReceiveTimers();
-      if (result && result.cancelled) return;
-      if (result && result.fallback) {
-        setReceiveStatus("Direct transfer timed out.", "warn");
-        setReceiveFallback(
-          "Direct transfer didn't connect within 8 seconds or the link dropped. Import the .zip file below or ask the other device for a new code.",
-        );
+        ws = connectSignaling(signalUrl());
+      } catch (err) {
+        if (attempt !== state.receive.attempt) return;
+        receiveFailed(err);
         return;
       }
-      if (result && result.manifestHash) {
-        packDone(result.manifestHash);
-      } else {
-        receiveFailed(new Error("Transfer ended without a saved pack."));
+      state.receive.ws = ws;
+      let root;
+      try {
+        root = await syncRootForReceive();
+      } catch (err) {
+        if (attempt !== state.receive.attempt) return;
+        try {
+          ws.close();
+        } catch {
+          // ignore
+        }
+        receiveFailed(err);
+        return;
       }
-    } catch (err) {
-      if (attempt !== state.receive.attempt) return;
-      clearReceiveTimers();
-      receiveFailed(err);
+      if (attempt !== state.receive.attempt) {
+        try {
+          ws.close();
+        } catch {
+          // ignore
+        }
+        return;
+      }
+      try {
+        const result = await receiveAssets({
+          ws,
+          roomId: code,
+          root,
+          signal: state.receive.controller?.signal,
+          staging: state.staging,
+          workerFactory: makeQuotaWorkerFactory(attempt),
+          onProgress: (event) => handleReceiveProgress(event, attempt),
+        });
+        if (attempt !== state.receive.attempt) return;
+        clearReceiveTimers();
+        if (result && result.cancelled) return;
+        if (result && result.fallback) {
+          setReceiveStatus("Direct transfer timed out.", "warn");
+          setReceiveFallback(
+            "Direct transfer didn't connect within 8 seconds or the link dropped. Import the .zip file below or ask the other device for a new code.",
+          );
+          return;
+        }
+        if (result && result.manifestHash) {
+          packDone(result.manifestHash);
+        } else {
+          receiveFailed(new Error("Transfer ended without a saved pack."));
+        }
+      } catch (err) {
+        if (attempt !== state.receive.attempt) return;
+        clearReceiveTimers();
+        receiveFailed(err);
+      }
+    } finally {
+      releaseWake(state.receive);
     }
   };
 
@@ -1569,8 +2054,11 @@ function startSyncPage() {
     setBar(els.receiveBar, 0);
     const name = file.name || "pack.zip";
     setReceiveStatus(`Importing ${name}…`, "info");
+    requestWake(state.receive);
 
     try {
+      await requestPersistentStorage();
+      if (attempt !== state.receive.attempt) return;
       const decision = await checkQuota(file.size);
       if (attempt !== state.receive.attempt) return;
       if (!decision.ok) {
@@ -1579,7 +2067,7 @@ function startSyncPage() {
         setReceiveFallback("Free up space on this device, then import the .zip file again.");
         return;
       }
-      const result = await importZipFile({
+      const result = await importZipSource({
         file,
         createWorker: defaultPackWorker,
         signal: state.receive.importController?.signal,
@@ -1621,6 +2109,7 @@ function startSyncPage() {
         "The .zip file couldn't be imported. Make sure it is the d2s-asset-pack.zip from the other device and try again.",
       );
     } finally {
+      releaseWake(state.receive);
       if (attempt === state.receive.attempt) {
         state.receive.importing = false;
         state.receive.importController = null;
@@ -1699,12 +2188,27 @@ function startSyncPage() {
   }
 
   window.addEventListener("pagehide", () => {
+    const androidShell = Boolean(globalThis.__d2sAndroid);
     cancelSend();
-    cancelReceive({ clearStaging: true });
-    try {
-      clearSyncStaging(state.staging);
-    } catch {
-      // ignore
+    cancelReceive({ clearStaging: !androidShell });
+    if (!androidShell) {
+      try {
+        clearSyncStaging(state.staging);
+      } catch {
+        // ignore
+      }
+    }
+  });
+
+  // Transient visibility changes (Android backgrounding, tab switches) must
+  // keep any resumable staging generation intact; only cancel/pagehide clears.
+  document.addEventListener("visibilitychange", () => {
+    if (typeof document.hidden === "boolean" && document.hidden) return;
+    if (state.send.phase === "sending" || state.send.phase === "connected") {
+      requestWake(state.send);
+    }
+    if (state.receive.controller && !state.receive.packDone) {
+      requestWake(state.receive);
     }
   });
 

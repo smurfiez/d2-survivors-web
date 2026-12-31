@@ -352,6 +352,8 @@ export function initAudio(loaded: AudioManifest | null) {
   loadSounds((key) => UI_SOUNDS.includes(key));
   addEventListener('keydown', unlock, true);
   addEventListener('pointerdown', unlock, true);
+  addEventListener('pointerup', unlock, true);
+  addEventListener('touchend', unlock, true);
   addEventListener('click', (e) => {
     if (e.target instanceof Element && e.target.closest('button')) play('click');
   });
@@ -999,6 +1001,8 @@ function unlock() {
   startError = null;
   removeEventListener('keydown', unlock, true);
   removeEventListener('pointerdown', unlock, true);
+  removeEventListener('pointerup', unlock, true);
+  removeEventListener('touchend', unlock, true);
   const context = ctx;
   // A context the browser stops (suspended, interrupted) goes in the diagnostics' log, and its coming back.
   let stopped = false;
@@ -1024,13 +1028,28 @@ function unlock() {
     tickLoops();
   }, AMBIENCE_TICK);
   // A browser may suspend the context on its own (a backgrounded tab, an audio device that changed): the page coming
-  // back, or the next key or click, starts it again.
+  // back, or the next key or click, starts it again. A hidden page or the Android shell's background mode also mutes
+  // the game: the context suspends and the music pauses, and both come back once the page shows again.
+  const onBackgroundChange = () => {
+    if (!ctx || ctx.state === 'closed') return;
+    if (backgrounded()) {
+      const element = track?.element;
+      if (element && !element.paused) element.pause();
+      if (ctx.state === 'running') void ctx.suspend().catch(() => {});
+    } else {
+      wakeAudio();
+    }
+  };
   if (typeof document !== 'undefined') {
-    document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) wakeAudio();
-    });
+    document.addEventListener('visibilitychange', onBackgroundChange);
   }
+  addEventListener('d2s-background-change', onBackgroundChange);
   for (const gesture of GESTURES) addEventListener(gesture, resumeContext, true);
+}
+
+/** Whether the page is hidden or the Android shell's background render skip is on. */
+function backgrounded() {
+  return (typeof document !== 'undefined' && document.hidden) || (globalThis as { __d2sBackgroundRenderSkip?: boolean }).__d2sBackgroundRenderSkip === true;
 }
 
 const audioSession = () => (globalThis.navigator as { audioSession?: { type: string } } | undefined)?.audioSession;
@@ -1076,7 +1095,7 @@ function keepResuming() {
     if (!ctx || ctx.state === 'running' || ctx.state === 'closed') {
       clearInterval(resumeTimer!);
       resumeTimer = null;
-    } else if (typeof document === 'undefined' || !document.hidden) {
+    } else if (!backgrounded()) {
       resumeContext();
     }
   }, RESUME_RETRY);
@@ -1115,7 +1134,7 @@ function buildEffects(context: AudioContext) {
 
 /** Starts the context again if the browser suspended it, and the music if it paused it; cheap enough for every key and click. */
 function resumeContext() {
-  if (!ctx) return;
+  if (!ctx || backgrounded()) return;
   if (ctx.state !== 'running' && ctx.state !== 'closed') void ctx.resume().catch(() => {});
   // iOS pauses a media element for an interruption and never plays it again: the music stayed silent after (HOR-3565).
   // A track fading out has left `track` already, so the one here is meant to play.

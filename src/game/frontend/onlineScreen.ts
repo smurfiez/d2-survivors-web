@@ -39,6 +39,7 @@
 // At the account's first sign-in the device's offline saves are read and Tyrael's wings and the golden glow they
 // earned are carried over (claim.ts), said once in the account's first popup.
 import { play } from '../audio.ts';
+import { TOUCH } from '../config.ts';
 import { cleanName, nameProblem } from '../../leaderboard/name.ts';
 import { isChinese, language, serverLanguage, tr } from '../lang/index.ts';
 import { className } from '../leaderboardView.ts';
@@ -1190,8 +1191,9 @@ export function onlineScreen(c: Context, menu: OnlineMenu, back: () => void, acc
       if (!overlay) {
         const box = appealField();
         surface.place(box, left + PAD, y, inner, APPEAL_BOX_HEIGHT);
-        // place sizes a font to one line's height: a few lines' box takes about a seventh of its height.
-        box.style.fontSize = `${Math.max(12, Math.round(parseFloat(box.style.height) * 0.13))}px`;
+        // place sizes a font to one line's height: a few lines' box takes about a seventh of its height. On touch the
+        // field stays 16 px or more so the page never zooms in on focus.
+        box.style.fontSize = `${Math.max(TOUCH ? 16 : 12, Math.round(parseFloat(box.style.height) * 0.13))}px`;
         box.style.display = '';
         box.disabled = busy;
       }

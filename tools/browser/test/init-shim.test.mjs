@@ -74,9 +74,9 @@ function recordingInstallers(calls) {
       calls.push(["desktop", target, deps]);
       return installDesktopBridge(target, deps);
     },
-    installTouch(doc) {
-      calls.push(["touch", doc]);
-      return installTouch(doc);
+    installTouch(doc, opts) {
+      calls.push(["touch", doc, opts]);
+      return installTouch(doc, opts);
     },
     createSetupDeps(config) {
       calls.push(["setupDeps", config]);

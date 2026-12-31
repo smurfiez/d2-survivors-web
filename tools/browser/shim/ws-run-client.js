@@ -24,9 +24,14 @@ export function detectClientTamper(g = globalThis, doc = g?.document) {
         typeof g?.__d2sElectrobunReplay?.run === "function" ||
         typeof g?.__d2sElectrobunSignIn === "function")
     );
+    const isAndroidKeepAlive = Boolean(
+      g?.__d2sKeepAlive && typeof g?.__d2sNativeSignIn === "function"
+    );
     const patched = [];
     const checks = [
-      ...(isElectrobunKeepAlive ? [] : [["requestAnimationFrame", g?.requestAnimationFrame]]),
+      ...(isElectrobunKeepAlive || isAndroidKeepAlive
+        ? []
+        : [["requestAnimationFrame", g?.requestAnimationFrame]]),
       ["performance.now", g?.performance?.now],
       ["WeakMap.prototype.get", g?.WeakMap?.prototype?.get],
       ["Storage.prototype.setItem", g?.Storage?.prototype?.setItem],

@@ -7,6 +7,7 @@
 // `view` to fit what falls outside the crop (the logo, footers, sliders) into it. Portrait is portrait.ts's gate, an
 // upright phone or tablet, shared with the in-run HUD; desktop and phones held sideways keep the letterboxed frame.
 import { play } from '../audio.ts';
+import { TOUCH } from '../config.ts';
 import { currentKeydown, watchKeydowns } from '../keyRoute.ts';
 import { inputMode, promptKey } from '../padPrompts.ts';
 import { isPortrait, isSidewaysPhone } from '../portrait.ts';
@@ -402,7 +403,9 @@ export class Surface {
    */
   place(el: HTMLElement, x: number, y: number, width: number, height: number) {
     const at = this.toClient(x, y, width, height);
-    Object.assign(el.style, { position: 'fixed', left: `${at.x}px`, top: `${at.y}px`, width: `${at.width}px`, height: `${at.height}px`, fontSize: `${Math.round(at.height * 0.62)}px` });
+    // A touch field stays at 16 px or more so iOS and Android never zoom the page when it takes focus.
+    const fontSize = Math.max(TOUCH ? 16 : 0, Math.round(at.height * 0.62));
+    Object.assign(el.style, { position: 'fixed', left: `${at.x}px`, top: `${at.y}px`, width: `${at.width}px`, height: `${at.height}px`, fontSize: `${fontSize}px` });
   }
 
   private toClient(x: number, y: number, width: number, height: number) {

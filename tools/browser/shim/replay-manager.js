@@ -424,6 +424,14 @@ export function createReplayManager(deps) {
       const merged = { ...state, ...next };
       state = merged;
       if (stopped) return;
+      if (state.free !== true && current) {
+        const job = current;
+        detachJob(job);
+        asking = false;
+        Promise.resolve()
+          .then(() => transport.drop(job.lease))
+          .catch((error) => log(`drop failed: ${String(error)}`));
+      }
       void maybeAsk();
     },
     stop() {

@@ -4,7 +4,7 @@ import { Application, Assets, TextureStyle } from 'pixi.js';
 import { loadD2Assets, loadFrontAssets } from './game/assets.ts';
 import { BUILD } from './game/build.ts';
 import { markOrigin } from './provenance.ts';
-import { DEBUG, RESOLUTION } from './game/config.ts';
+import { DEBUG, PHONE, RESOLUTION } from './game/config.ts';
 import { hashedUrl, probeWebp } from './game/d2url.ts';
 import { fetchD2 } from './game/d2Fetch.ts';
 import { installDiagnostics } from './game/diagnostics.ts';
@@ -130,7 +130,8 @@ try {
     // Pixel art: no multisampling. And no preserveDrawingBuffer (Pixi's default, false): each frame starts clean.
     antialias: false,
     // A laptop with two GPUs draws on the faster one (HOR-306); the desktop app also asks Chromium for it (desktop/main.ts).
-    powerPreference: 'high-performance',
+    // Phones keep the default: the high-performance profile can cost battery and heat without a discrete GPU to pick.
+    powerPreference: (PHONE ? 'default' : 'high-performance') as 'high-performance',
     ...(DEBUG.webgl1 && { preferWebGLVersion: 1 as const }),
     // The screen's density up to RESOLUTION, capped by the backbuffer's pixel budget; RenderScale keeps it so as the
     // window changes, and steps it down while a run's frames don't keep up (HOR-218).

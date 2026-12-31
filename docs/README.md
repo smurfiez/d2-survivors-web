@@ -86,6 +86,7 @@ Two kinds of doc live in this repo, and they're kept differently. **Living docs*
 | [Game files](reference/game-files.md) | The extraction from the player's Diablo II or D2R, what it writes, how monsters are packed |
 | [Your own files on the website](reference/own-files.md) | The browser's own extraction: setup, picker, workers, storage, service worker |
 | [The desktop app](reference/desktop.md) | The Electron app: finding Diablo II, building, signing, updates, Windows |
+| [The Android APK shell](../tools/android/README.md) | The Android WebView shell: asset store, P2P sync, background play, sign-in, self-updates |
 
 **Shipping:** how work reaches players.
 

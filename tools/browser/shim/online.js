@@ -278,12 +278,27 @@ export function createOnline(deps = {}) {
   async function request(base, build, method, path, body) {
     const url = `${normalizeBase(base)}${path}`;
     const token = sessionToken(mirror);
-    const payload =
+    let payload =
       body === undefined || body === null
         ? undefined
         : typeof body === "string"
           ? body
           : JSON.stringify(body);
+    if (path === "/v1/auth/handoff" && typeof payload === "string") {
+      try {
+        const parsed = JSON.parse(payload);
+        if (
+          parsed &&
+          typeof parsed === "object" &&
+          !Array.isArray(parsed) &&
+          !("session" in parsed)
+        ) {
+          payload = JSON.stringify({ ...parsed, session: "bearer" });
+        }
+      } catch {
+        // Non-JSON handoff bodies are left untouched.
+      }
+    }
     const requestBuild = resolveForkBuild(deps.build) ?? build;
     const isRunStart = typeof path === "string" && RUN_START_PATH_RE.test(path);
     if (isRunStart && typeof deps.checkBuildMatch === "function") {

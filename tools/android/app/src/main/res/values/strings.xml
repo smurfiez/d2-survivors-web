@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">D2 Survivors</string>
+    <string name="keepalive_channel_name">Background play</string>
+    <string name="keepalive_channel_description">Keeps an active run or asset sync running while the app is in the background.</string>
+    <string name="keepalive_run_text">Run in progress — tap to return</string>
+    <string name="keepalive_sync_text">Syncing assets — tap to return</string>
+    <string name="keepalive_stop">Stop</string>
+</resources>

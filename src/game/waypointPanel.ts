@@ -501,7 +501,8 @@ function rowButton(hud: D2Hud, art: WaypointArt, view: WaypointPanelInput, state
   button.setAttribute('aria-label', [row.label, line?.text].filter(Boolean).join(': '));
   button.addEventListener('pointerenter', () => (icon.style.backgroundImage = url(iconFile(true))));
   button.addEventListener('pointerleave', () => (icon.style.backgroundImage = url(iconFile(false))));
-  if (row.hover.length) hud.hover(button, (): HoverLine[] => row.hover.map((text, n) => ({ text, color: n === 0 ? 'gold' : 'white' })));
+  // A finger's first tap starts the row (or asks its second tap); the box is the mouse's hover alone.
+  if (row.hover.length) hud.hover(button, (): HoverLine[] => row.hover.map((text, n) => ({ text, color: n === 0 ? 'gold' : 'white' })), 'Tap again', undefined, true);
   button.onclick = () => {
     if (!row.open) return;
     hud.hideHover();

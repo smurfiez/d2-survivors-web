@@ -1,0 +1,112 @@
+name: Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      game_url:
+        description: "Game URL loaded by the APK (blank uses https://d2s.smurfiez.com/play/)"
+        required: false
+        default: ""
+  pull_request:
+    paths:
+      - "tools/android/**"
+      - ".github/workflows/android-apk.yml"
+  push:
+    tags:
+      - "android/v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+
+      - name: Preload bridge tests
+        run: node --test tools/android/test/*.test.mjs
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.14.9"
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install Android platform 35 and build tools 35.0.0
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Build debug APK
+        if: ${{ !startsWith(github.ref, 'refs/tags/android/v') }}
+        env:
+          D2S_GAME_URL_INPUT: ${{ inputs.game_url }}
+        run: |
+          args=()
+          if [ -n "$D2S_GAME_URL_INPUT" ]; then
+            args+=("-PD2S_GAME_URL=$D2S_GAME_URL_INPUT")
+          fi
+          bash tools/android/build-apk.sh debug "${args[@]}"
+
+      - name: Build release APK
+        if: ${{ startsWith(github.ref, 'refs/tags/android/v') }}
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          D2S_VERSION_NAME: ${{ github.ref_name }}
+        run: |
+          version="${D2S_VERSION_NAME#android/v}"
+          bash tools/android/build-apk.sh release "-PD2S_VERSION_NAME=$version"
+
+      - name: Stage APK artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: d2-survivors-android-apk
+          path: |
+            tools/android/app/build/outputs/apk/debug/*.apk
+            tools/android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
+  publish:
+    if: ${{ startsWith(github.ref, 'refs/tags/android/v') }}
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download APK artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: d2-survivors-android-apk
+          path: release-apk
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-apk/**/*.apk
+          generate_release_notes: true
+          fail_on_unmatched_files: true

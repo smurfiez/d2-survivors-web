@@ -1,5 +1,5 @@
 import type { Application } from 'pixi.js';
-import { VIEW_HEIGHT, VIEW_WIDTH } from './config.ts';
+import { PHONE, VIEW_HEIGHT, VIEW_WIDTH } from './config.ts';
 import { guarded } from './diagnostics.ts';
 
 /**
@@ -64,10 +64,12 @@ export function softwareResolution(scale: number, top: number) {
 
 /**
  * The resolutions frames can step through, from `top` (the window's start) down: LADDER's rungs below it, to the lowest
- * that keeps a D2 pixel MIN_D2_PIXEL backbuffer pixels across at `scale` (viewScale) and no lower than LADDER's last.
+ * that keeps a D2 pixel `minD2Pixel` backbuffer pixels across at `scale` (viewScale) and no lower than LADDER's last.
+ * Phones pass a smaller allowance: a 390px-tall screen's D2 pixel is 0.65 CSS pixels across, so MIN_D2_PIXEL alone
+ * would leave no rung below the top.
  */
-export function rungs(top: number, scale: number) {
-  const floor = Math.max(LADDER[LADDER.length - 1], MIN_D2_PIXEL / Math.max(scale, 1e-6));
+export function rungs(top: number, scale: number, minD2Pixel = MIN_D2_PIXEL) {
+  const floor = Math.max(LADDER[LADDER.length - 1], minD2Pixel / Math.max(scale, 1e-6));
   return [top, ...LADDER.filter((r) => r < top - 0.05 && r >= floor - 1e-9)];
 }
 
@@ -275,7 +277,7 @@ export class RenderScale {
       this.key = key;
       const capped = cappedResolution(width, height, dpr, this.max);
       const top = this.fixed ?? (this.software ? softwareResolution(viewScale(width, height), capped) : capped);
-      this.adaptive = this.fixed === null && !this.software ? new AdaptiveScale(rungs(top, viewScale(width, height)), {}, this.adaptive?.refreshMs) : null;
+      this.adaptive = this.fixed === null && !this.software ? new AdaptiveScale(rungs(top, viewScale(width, height), PHONE ? 0.6 : MIN_D2_PIXEL), {}, this.adaptive?.refreshMs) : null;
       this.apply(top);
       return;
     }

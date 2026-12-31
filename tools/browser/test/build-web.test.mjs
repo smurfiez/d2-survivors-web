@@ -733,6 +733,13 @@ test("stamps shim imports with the content tag and writes the offline shell mani
     `/shim/extract/setup-deps.js?v=${tag}`,
     `/shim/vendor/qrcode.js?v=${tag}`,
     `/shim/replay.worker.js?v=${tag}`,
+    "/shim/touch.css",
+    "/setup.html",
+    "/shim/sync.html",
+    "/manifest.json",
+    "/icon-192.png",
+    "/icon-512.png",
+    "/apple-touch-icon.png",
   ]) {
     assert.ok(urls.includes(expected), `manifest includes ${expected}`);
   }
@@ -760,6 +767,38 @@ test("stamps shim imports with the content tag and writes the offline shell mani
   assert.equal(/^\s*import\s/m.test(sw), false);
   assert.equal(/^\s*export\s/m.test(sw), false);
   assert.ok(sw.includes("const APP_SHELL_MANIFEST = {"));
+});
+
+test("ships the PWA manifest, 192 icon and mobile web meta tags", () => {
+  const manifest = JSON.parse(
+    fs.readFileSync(path.join(REPO_ROOT, "public/manifest.json"), "utf8"),
+  );
+  assert.equal(manifest.id, "/play/");
+  assert.equal(manifest.orientation, "landscape");
+  assert.ok(
+    manifest.icons.some((icon) => icon.src === "icon-192.png" && icon.sizes === "192x192"),
+  );
+  assert.ok(manifest.icons.some((icon) => icon.purpose === "maskable"));
+
+  const icon = fs.readFileSync(path.join(REPO_ROOT, "public/icon-192.png"));
+  assert.equal(icon.subarray(1, 4).toString("ascii"), "PNG");
+  assert.equal(icon.readUInt32BE(16), 192);
+  assert.equal(icon.readUInt32BE(20), 192);
+
+  const play = fs.readFileSync(path.join(REPO_ROOT, "play/index.html"), "utf8");
+  assert.match(play, /viewport-fit=cover/);
+  assert.match(play, /name="apple-mobile-web-app-capable"/);
+  assert.match(play, /name="mobile-web-app-capable"/);
+  assert.match(play, /name="apple-mobile-web-app-status-bar-style"/);
+
+  const sync = fs.readFileSync(path.join(REPO_ROOT, "tools/browser/shim/sync.html"), "utf8");
+  assert.match(sync, /<link rel="manifest" href="\/manifest\.json">/);
+  assert.match(sync, /<link rel="apple-touch-icon" href="\/apple-touch-icon\.png">/);
+
+  const signin = fs.readFileSync(path.join(REPO_ROOT, "tools/browser/shim/signin.html"), "utf8");
+  assert.match(signin, /viewport-fit=cover/);
+  assert.match(signin, /safe-area-inset/);
+  assert.match(signin, /color-scheme:\s*dark/);
 });
 
 test("fails loudly when sw.js lacks the APP_SHELL_MANIFEST marker", (t) => {

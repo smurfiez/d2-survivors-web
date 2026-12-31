@@ -33,8 +33,9 @@ html.d2s-touch canvas {
   user-select: none;
 }
 
-/* Safe-area padding on overlays and (landscape) HUD edges. */
-html.d2s-touch .overlay,
+/* Safe-area padding on plain overlays and setup pages; the D2 UI frames and
+   HUD keep their own layout. */
+html.d2s-touch body:not(.d2ui) .overlay,
 html.d2s-touch .setup,
 html.d2s-touch #setup,
 html.d2s-touch .setup-page {
@@ -42,39 +43,8 @@ html.d2s-touch .setup-page {
     calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
 }
 
-@media (orientation: landscape) {
-  html.d2s-touch #build {
-    top: calc(12px + env(safe-area-inset-top));
-    left: calc(16px + env(safe-area-inset-left));
-  }
-  html.d2s-touch #clock {
-    top: calc(12px + env(safe-area-inset-top));
-  }
-  html.d2s-touch #run-info {
-    top: calc(14px + env(safe-area-inset-top));
-    right: calc(16px + env(safe-area-inset-right));
-  }
-  html.d2s-touch #boss {
-    top: calc(74px + env(safe-area-inset-top));
-  }
-  html.d2s-touch #asides {
-    right: calc(12px + env(safe-area-inset-right));
-  }
-  html.d2s-touch #life {
-    left: calc(16px + env(safe-area-inset-left));
-    bottom: calc(16px + env(safe-area-inset-bottom));
-  }
-  html.d2s-touch #xp {
-    bottom: calc(16px + env(safe-area-inset-bottom));
-  }
-  html.d2s-touch #touch {
-    top: calc(44px + env(safe-area-inset-top));
-    right: calc(12px + env(safe-area-inset-right));
-  }
-}
-
 /* Portrait: ask for landscape before gameplay starts (landscape-first). */
-html.d2s-touch body.d2s-portrait::before {
+html.d2s-touch.d2s-play-page body.d2s-portrait::before {
   content: "Rotate your device to landscape";
   position: fixed;
   inset: 0;
@@ -96,20 +66,6 @@ html.d2s-touch body.d2s-portrait::before {
   user-select: none;
 }
 
-/* Larger, thumb-friendly stock touch-only controls. */
-html.d2s-touch .touch-only,
-html.d2s-touch #touch button,
-html.d2s-touch #char-close,
-html.d2s-touch #drop-held,
-html.d2s-touch #sell-held,
-html.d2s-touch #move-held {
-  min-width: 48px;
-  min-height: 48px;
-  padding: 10px 16px;
-  font-size: 15px;
-  touch-action: manipulation;
-}
-
 html.d2s-touch #touch {
   gap: 10px;
 }
@@ -120,12 +76,6 @@ html.d2s-touch #touch {
 }
 html.d2s-touch #touch button:not(.hidden) {
   display: inline-block !important;
-}
-html.d2s-touch .overlay button,
-html.d2s-touch .overlay input,
-html.d2s-touch .overlay select {
-  min-height: 44px;
-  font-size: 15px;
 }
 
 /* Hide desktop keyboard-shortcut labels on touch devices. */

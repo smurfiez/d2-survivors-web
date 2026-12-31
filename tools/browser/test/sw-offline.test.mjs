@@ -136,6 +136,7 @@ function loadSw({
   timers = null,
   registrationActive = null,
   root = null,
+  getDirectory = null,
 } = {}) {
   let source = SW_SOURCE;
   if (manifest !== null) {
@@ -185,7 +186,8 @@ function loadSw({
     setTimeout: timers ? timers.setTimeout : setTimeout,
     clearTimeout: timers ? timers.clearTimeout : clearTimeout,
   };
-  if (root) sandbox.navigator = { storage: { getDirectory: async () => root } };
+  if (getDirectory) sandbox.navigator = { storage: { getDirectory } };
+  else if (root) sandbox.navigator = { storage: { getDirectory: async () => root } };
   vm.createContext(sandbox);
   vm.runInContext(source, sandbox, { filename: "sw.js" });
 
@@ -219,7 +221,13 @@ function loadSw({
   return { caches, calls, dispatchLifecycle, dispatchMessage, dispatchFetch };
 }
 
-const getRequest = (path) => ({ url: new URL(path, ORIGIN).href, method: "GET" });
+const getRequest = (path, headers = null) => ({
+  url: new URL(path, ORIGIN).href,
+  method: "GET",
+  headers: headers
+    ? { get: (name) => headers[String(name).toLowerCase()] ?? null }
+    : undefined,
+});
 const responseBody = async (res) => res.text();
 const sorted = (values) => [...values].sort();
 
@@ -568,6 +576,13 @@ test("/play/ navigation is network-first and falls back to the cached shell", as
   // /play canonicalizes to the cached /play/ shell.
   const canonical = await offline.dispatchFetch(getRequest("/play"));
   assert.equal(await responseBody(canonical), "cached shell");
+
+  // /play/index.html canonicalizes to the same cached /play/ shell.
+  const viaIndex = await offline.dispatchFetch(getRequest("/play/index.html"));
+  assert.equal(await responseBody(viaIndex), "cached shell");
+  const freshIndex = await online.dispatchFetch(getRequest("/play/index.html"));
+  assert.equal(await responseBody(freshIndex), "fresh shell");
+  assert.equal(online.calls.fetches.at(-1).init.cache, "no-store");
 });
 
 test("uncached navigation routes pass straight through without the 2.5s shell race", async () => {
@@ -783,4 +798,119 @@ test("/d2/* serves strictly from OPFS and never falls back to the network", asyn
   const devHit = await dev.dispatchFetch(getRequest("/d2/items.json"));
   assert.equal(devHit.status, 200);
   assert.equal(await responseBody(devHit), '{"items":1}');
+});
+
+test("/d2/* serves HTTP Range requests with 206, 416 and Accept-Ranges", async () => {
+  const state = { files: new Map(), dirs: new Set(["", "d2", "d2/g-1"]) };
+  state.files.set(
+    "d2/active.json",
+    enc.encode(JSON.stringify({ build: "b", manifestHash: "h", gen: "g-1", at: 1 })),
+  );
+  state.files.set("d2/g-1/items.bin", enc.encode("0123456789"));
+  const sw = loadSw({ manifest: null, root: fakeDirHandle(state) });
+
+  const full = await sw.dispatchFetch(getRequest("/d2/items.bin"));
+  assert.equal(full.status, 200);
+  assert.equal(full.headers.get("accept-ranges"), "bytes");
+  assert.equal(full.headers.get("content-length"), "10");
+  assert.equal(await responseBody(full), "0123456789");
+
+  const partial = await sw.dispatchFetch(
+    getRequest("/d2/items.bin", { range: "bytes=2-5" }),
+  );
+  assert.equal(partial.status, 206);
+  assert.equal(partial.headers.get("accept-ranges"), "bytes");
+  assert.equal(partial.headers.get("content-range"), "bytes 2-5/10");
+  assert.equal(partial.headers.get("content-length"), "4");
+  assert.equal(await responseBody(partial), "2345");
+
+  const openEnded = await sw.dispatchFetch(
+    getRequest("/d2/items.bin", { range: "bytes=7-" }),
+  );
+  assert.equal(openEnded.status, 206);
+  assert.equal(openEnded.headers.get("content-range"), "bytes 7-9/10");
+  assert.equal(await responseBody(openEnded), "789");
+
+  const suffix = await sw.dispatchFetch(
+    getRequest("/d2/items.bin", { range: "bytes=-3" }),
+  );
+  assert.equal(suffix.status, 206);
+  assert.equal(suffix.headers.get("content-range"), "bytes 7-9/10");
+  assert.equal(await responseBody(suffix), "789");
+
+  const clamped = await sw.dispatchFetch(
+    getRequest("/d2/items.bin", { range: "bytes=8-999" }),
+  );
+  assert.equal(clamped.status, 206);
+  assert.equal(clamped.headers.get("content-range"), "bytes 8-9/10");
+  assert.equal(await responseBody(clamped), "89");
+
+  const unsatisfiable = await sw.dispatchFetch(
+    getRequest("/d2/items.bin", { range: "bytes=10-12" }),
+  );
+  assert.equal(unsatisfiable.status, 416);
+  assert.equal(unsatisfiable.headers.get("accept-ranges"), "bytes");
+  assert.equal(unsatisfiable.headers.get("content-range"), "bytes */10");
+
+  const invalidUnit = await sw.dispatchFetch(
+    getRequest("/d2/items.bin", { range: "items=0-1" }),
+  );
+  assert.equal(invalidUnit.status, 200);
+  assert.equal(await responseBody(invalidUnit), "0123456789");
+  assert.equal(sw.calls.fetches.length, 0, "range requests never touch the network");
+});
+
+test("/d2/* caches the active generation and invalidates on activate, message or miss", async () => {
+  const state = { files: new Map(), dirs: new Set(["", "d2"]) };
+  const setActive = (gen, files = {}) => {
+    for (const key of [...state.files.keys()]) {
+      if (key.startsWith("d2/g-")) state.files.delete(key);
+    }
+    state.dirs.add(`d2/${gen}`);
+    state.files.set(
+      "d2/active.json",
+      enc.encode(JSON.stringify({ build: "b", manifestHash: "h", gen, at: 1 })),
+    );
+    for (const [rel, content] of Object.entries(files)) {
+      state.files.set(`d2/${gen}/${rel}`, enc.encode(content));
+    }
+  };
+  setActive("g-1", { "items.json": "gen1" });
+  let directoryCalls = 0;
+  const sw = loadSw({
+    manifest: null,
+    getDirectory: async () => {
+      directoryCalls += 1;
+      return fakeDirHandle(state);
+    },
+  });
+
+  assert.equal(await responseBody(await sw.dispatchFetch(getRequest("/d2/items.json"))), "gen1");
+  assert.equal(await responseBody(await sw.dispatchFetch(getRequest("/d2/items.json"))), "gen1");
+  assert.equal(directoryCalls, 1, "active generation cached across requests");
+
+  setActive("g-2", { "items.json": "gen2" });
+  sw.dispatchMessage("d2s-opfs-changed");
+  assert.equal(await responseBody(await sw.dispatchFetch(getRequest("/d2/items.json"))), "gen2");
+  assert.equal(directoryCalls, 2, "d2s-opfs-changed message invalidates the cache");
+
+  setActive("g-3", { "items.json": "gen3" });
+  await sw.dispatchLifecycle("activate");
+  assert.equal(await responseBody(await sw.dispatchFetch(getRequest("/d2/items.json"))), "gen3");
+  assert.equal(directoryCalls, 3, "activate invalidates the cache");
+
+  setActive("g-4", { "items.json": "gen4" });
+  sw.dispatchMessage({ type: "d2s-opfs-changed" });
+  assert.equal(await responseBody(await sw.dispatchFetch(getRequest("/d2/items.json"))), "gen4");
+  assert.equal(directoryCalls, 4);
+
+  // A miss clears the cached generation and retries against the fresh active pointer.
+  setActive("g-5", { "items.json": "gen5", "fresh.json": "new" });
+  assert.equal(await responseBody(await sw.dispatchFetch(getRequest("/d2/fresh.json"))), "new");
+  assert.equal(directoryCalls, 5, "a cache miss invalidates and re-reads the active generation");
+  assert.equal(await responseBody(await sw.dispatchFetch(getRequest("/d2/items.json"))), "gen5");
+
+  const missing = await sw.dispatchFetch(getRequest("/d2/nope.json"));
+  assert.equal(missing.status, 404);
+  assert.equal(sw.calls.fetches.length, 0, "d2 requests never touch the network");
 });

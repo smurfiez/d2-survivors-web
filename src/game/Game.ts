@@ -25,7 +25,7 @@ import { baalLines, fastClearRow, openedLine, summaryOf, tierClearBanner } from 
 import { heldDrop } from './dropGuard.ts';
 import { inventoryFound, inventoryHintDue } from './inventoryHint.ts';
 import { freshStartDeclined, freshStartDue, keptNoteDue, showPlainFreshStart } from './betaNote.ts';
-import { DEBUG, frameSteps, frameTicks, GROUND_Z, MAX_FRAME, TICK, TOUCH } from './config.ts';
+import { DEBUG, frameSteps, frameTicks, GROUND_Z, MAX_FRAME, PHONE, TICK, TOUCH } from './config.ts';
 import { updateCosmetics } from './cosmetics.ts';
 import { between, Interpolation } from './interpolate.ts';
 import { OWN_SLOT, worldPoint, type Intent, type Point, type PressHit, type Turn } from './intent.ts';
@@ -2063,11 +2063,15 @@ export class Game {
 
     // Pixi hands over at most 100 ms a frame unless told otherwise: MAX_FRAME's worth (HOR-286).
     app.ticker.minFPS = 1 / MAX_FRAME;
+    // Phones draw at 60 fps at most, saving battery and heat without costing the 30 Hz simulation a tick.
+    if (PHONE) app.ticker.maxFPS = 60;
+    this.syncRunActive();
     // A frame that throws is noted and the next one runs: Pixi's ticker would otherwise stop for good, freezing the
     // screen on whatever it showed (black, behind the veil between acts: HOR-197).
     app.ticker.add((ticker) => {
       try {
         this.through(() => this.tick(ticker.deltaMS / 1000));
+        this.syncRunActive();
       } catch (error) {
         this.frameGuard.fail('frame', error);
       }
@@ -2313,6 +2317,7 @@ export class Game {
   private toMainMenu() {
     if (!this.frontend) return this.chooseClass();
     this.state = 'select';
+    this.syncRunActive();
     this.frontend.menu();
   }
 
@@ -2528,6 +2533,7 @@ export class Game {
     document.body.classList.remove('no-run');
     document.body.classList.add('in-camp');
     this.state = 'camp';
+    this.syncRunActive();
     performance.mark('d2s:camp');
     return standing;
   }
@@ -5099,6 +5105,7 @@ export class Game {
     this.startCowLevel();
     this.layChase();
     this.state = 'playing';
+    this.syncRunActive();
     this.warmHero();
     this.tellMuted();
     // A save that can't be written (HOR-591; a save with the Warlock on a game without him, HOR-4429) is said as the run
@@ -5668,6 +5675,17 @@ export class Game {
   /** Whether a run is up (in play or held by its screens), not the menus, town, the camp or the way between acts. */
   private get inRun() {
     return !!this.world && !this.camp && this.state !== 'select' && this.state !== 'town' && this.state !== 'travel' && this.state !== 'loading';
+  }
+
+  /** Whether the last run-active state sent to the Android shell; null before the first. */
+  private runActiveSent: boolean | null = null;
+
+  /** Tells the Android shell whether a run is being played (its background service runs only for an active run). */
+  private syncRunActive() {
+    const active = this.inRun && this.state === 'playing';
+    if (active === this.runActiveSent) return;
+    this.runActiveSent = active;
+    (globalThis as { __d2sAndroid?: { setRunActive?: (active: boolean) => void } }).__d2sAndroid?.setRunActive?.(this.inRun && this.state === 'playing');
   }
 
   /**
@@ -7130,6 +7148,7 @@ export class Game {
     if (run !== this.runId) return;
     attempt('travel: loading screen', () => this.frontend?.hide());
     this.state = 'playing';
+    this.syncRunActive();
     // A Siege's act's time, what a fast act's jump goes by, counts from here (HOR-8155), and its clock, stopped at the
     // boss's fall while his portals waited, runs again, its start moved on by the wait (HOR-8616, siege.ts siegeResumes):
     // before the act's save below, so what it keeps runs from here.
@@ -8048,6 +8067,7 @@ export class Game {
     // A Hardcore tier's time limit ends the run alive (HOR-3537): checked out as an exit (HOR-3540).
     if (hardcore()) attempt('hardcore: the check-out', () => this.hcEnd());
     this.state = 'dead';
+    this.syncRunActive();
     this.deathTime = 0;
     this.world.player.action = null;
     play(`${this.kit.id}.death`);
@@ -8104,6 +8124,7 @@ export class Game {
    */
   private siegeDeath() {
     this.state = 'dead';
+    this.syncRunActive();
     this.deathTime = 0;
     this.world.player.action = null;
     play(`${this.kit.id}.death`);
@@ -8151,6 +8172,7 @@ export class Game {
    */
   private dieForGood() {
     this.state = 'dead';
+    this.syncRunActive();
     this.deathTime = 0;
     this.world.player.action = null;
     const cls = this.kit.id;
@@ -8766,6 +8788,7 @@ export class Game {
     // The screen holds the ended run, as victory() left it: back from Charsi's the state was still 'town', which her
     // next opening took for the menu's and hid the HUD under 'no-run' for the rest of the run (HOR-468).
     this.state = 'dead';
+    this.syncRunActive();
     // A retired copy playing out her saved run (HOR-2275) ends it here: she goes on no further.
     const next = this.whose === 'hero' ? nextDifficulty(this.difficulty) : null;
     const taken = this.baalSlain?.taken ?? null;
@@ -10536,6 +10559,7 @@ export class Game {
   /** D2's death or victory screen over the run, drawn by the front end; the plain card without D2's art. */
   private showEnding(view: GameOverView, actions: GameOverActions) {
     this.runOver = true;
+    this.syncRunActive();
     // The run's last notices (Baal's loot as it's taken, a sale) would print through the screen's lines: the summary
     // says it all.
     this.hud.clearNotices();
@@ -13654,7 +13678,10 @@ export class Game {
    * next tap, and SAVE AND EXIT left the run (HOR-900).
    */
   private holdQuietly() {
-    if (this.displayHold.hold(this.state === 'playing', performance.now() / 1000)) this.state = 'paused';
+    if (this.displayHold.hold(this.state === 'playing', performance.now() / 1000)) {
+      this.state = 'paused';
+      this.syncRunActive();
+    }
   }
 
   /**
@@ -13727,6 +13754,7 @@ export class Game {
     }
     if (this.state !== 'playing') return;
     this.state = 'paused';
+    this.syncRunActive();
     // The hero as she stands is the saved run's (HOR-765): what the menu's line says SAVE AND EXIT keeps, and what a tab
     // killed from here resumes.
     if (this.checkpointRun()) writeSave(this.save);
@@ -13780,6 +13808,7 @@ export class Game {
     this.displayHold.claim();
     hideDisplayBack();
     this.state = this.camp ? 'camp' : 'playing';
+    this.syncRunActive();
     this.frontend?.hide();
     this.hud.hidePause();
     this.onlinePauseWarn();
@@ -13852,6 +13881,7 @@ export class Game {
   private leaveRun() {
     if (this.state !== 'paused') return;
     if (this.training) return this.leaveTraining();
+    this.syncRunActive();
     this.hud.hidePause();
     // A tier run kept for CONTINUE isn't abandoned (HOR-558); bankGold writes the save.
     if (this.world.terror) tierLeft(this.save, this.kit.id);

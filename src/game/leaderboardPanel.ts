@@ -282,7 +282,8 @@ function head(hud: D2Hud, layout: LadderLayout, narrow: boolean, state: LbState,
     button.setAttribute('aria-label', `Terror ${c.tier}`);
     button.setAttribute('aria-pressed', String(c.shown));
     button.disabled = !c.usable;
-    hud.hover(button, () => tierHover(c.tier, data.tiers));
+    // First tap picks the tier; the box is the mouse's hover alone.
+    hud.hover(button, () => tierHover(c.tier, data.tiers), 'Tap again', undefined, true);
     button.onclick = () => {
       hud.hideHover();
       if (c.usable && !c.shown) actions.tier(c.tier);
@@ -376,17 +377,17 @@ function runRow(hud: D2Hud, row: LbRow, rect: Rect, narrow: boolean, columns: Co
     slot.className = 'lb-skill';
     place(slot, [columns.build.x - left + i * ICON_STEP, iconTop, ICON, ICON]);
     slot.append(hud.buildIcon(skill.id, run.classId as ClassName));
-    hud.hover(slot, (): HoverLine[] => buildHover(skill));
+    hud.hover(slot, (): HoverLine[] => buildHover(skill), 'Tap again', undefined, true);
     slot.setAttribute('aria-label', `${skill.name} ${skill.level}`);
     button.append(slot);
   });
   // The ladder's dead and unranked (HOR-3541): the row's hover says where she fell and to what, or why she isn't ranked.
-  if (ladder && row.hover.length) hud.hover(button, (): HoverLine[] => row.hover);
+  if (ladder && row.hover.length) hud.hover(button, (): HoverLine[] => row.hover, 'Tap again', undefined, true);
   if (row.marked) {
     // D2's red for what's wrong: a mark at the row's end, its hover the reasons.
     const mark = text(hud, '!', 'font16', 'red', cell(columns.mark, one, 16), 'center');
     mark.classList.add('lb-mark');
-    hud.hover(mark, (): HoverLine[] => row.hover);
+    hud.hover(mark, (): HoverLine[] => row.hover, 'Tap again', undefined, true);
     button.append(mark);
   }
   button.setAttribute('aria-label', [run.rank, run.name, run.cls, `Level ${run.level}`, ...(ladder ? [ladder.xp, ladder.deep] : [run.time]), run.date].filter(Boolean).join(', '));
@@ -416,7 +417,7 @@ function lineRow(hud: D2Hud, row: LbRow, rect: Rect, narrow: boolean, actions: L
     button.append(fitted(hud, row.line.text, width - split - 8, ['font16', 'font8', 'font6'], row.line.color, [split, Math.round((height - 16) / 2), width - split - 8, 16], 'left'));
   }
   button.setAttribute('aria-label', [row.label, row.line?.text].filter(Boolean).join(': '));
-  if (row.hover.length) hud.hover(button, (): HoverLine[] => row.hover);
+  if (row.hover.length) hud.hover(button, (): HoverLine[] => row.hover, 'Tap again', undefined, true);
   button.onclick = () => {
     hud.hideHover();
     if (acts) actions.row(row);

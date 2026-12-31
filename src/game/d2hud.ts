@@ -7,7 +7,7 @@ import { cardKey, withKey, type KeyAction } from './keys.ts';
 import { COLLECT_BUTTON, collectLine, collectTapAgain } from './uniquesTab.ts';
 import { GEAR_SET_EMPTY, GEAR_SET_FILL, GEAR_SET_KEEP, GEAR_SET_WEAR, gearSetCount, gearSetName } from './gearSets.ts';
 import type { KeyRow } from './pandemonium.ts';
-import { CHARMS_EMPTY, diffNumbers, DRAG_PX, endCompare, onCompareBox, pointHints, runSortGrid, sortButtonLines, STASH_TAB_LABELS, STASH_TAB_NOTES, statPlus, uniquesCount, type Change, type CharacterView, type GearSetButtons, type StashView } from './character.ts';
+import { CHARMS_EMPTY, diffNumbers, DRAG_PX, endCompare, holdForAll, onCompareBox, pointHints, runSortGrid, sortButtonLines, STASH_TAB_LABELS, STASH_TAB_NOTES, statPlus, uniquesCount, type Change, type CharacterView, type GearSetButtons, type StashView } from './character.ts';
 import { CHARMS, STASH_PAGES, type GridName, type StashPage } from './itemGrid.ts';
 import { isLarzuk, STASH_COLS, STASH_ROWS, STASH_ROWS_BEFORE, type Item } from './items.ts';
 import type { EssenceCount } from './essences.ts';
@@ -579,6 +579,24 @@ export const SIDEWAYS_PANEL_TOP = 28;
 const SIDEWAYS_PANEL_BOTTOM = 494;
 // With the stash open (HOR-6177), from its taller panel's top, Charsi's trade tabs on its strip (style.css).
 export const SIDEWAYS_STASH_TOP = STASH_TOP;
+/** Portrait's CSS custom properties (setPortraitScale), cleared when the screen is landscape. */
+const PORTRAIT_VARS = [
+  '--pt-s',
+  '--pt-ctrl-h',
+  '--pt-right-x',
+  '--pt-mid-x',
+  '--pt-mid-clip',
+  '--pt-bars-s',
+  '--pt-bars-x',
+  '--pt-bars-y',
+  '--pt-belt-s',
+  '--pt-belt-x',
+  '--pt-belt-y',
+  '--pt-over-belt',
+  '--pt-panel',
+  '--pt-panel-titled',
+  '--pt-panel-stash',
+] as const;
 
 /**
  * A sideways phone's scales, CSS pixels per D2 pixel: the control panel's as wide as the screen between its notches
@@ -922,7 +940,7 @@ export class D2Hud {
   /** The lines the box last drew, so a rebuild redraws only on a change. */
   private hoverKey = '';
   /** Each hover target's lines, read when it's hovered or tapped. */
-  private hoverLines = new WeakMap<HTMLElement, { lines: () => HoverLine[]; tapAgain?: string }>();
+  private hoverLines = new WeakMap<HTMLElement, { lines: () => HoverLine[]; tapAgain?: string; tapFirst?: boolean }>();
   /** The target a tap showed the box of: the next tap on it acts. */
   private armed: HTMLElement | null = null;
   /** Whether the press under way is a finger's. */
@@ -2029,6 +2047,8 @@ export class D2Hud {
     button.addEventListener('pointerdown', (e) => (shift = !!(e as PointerEvent).shiftKey), true);
     button.addEventListener('keydown', (e) => (shift = !!(e as KeyboardEvent).shiftKey), true);
     button.addEventListener('click', (e) => (shift = (e as MouseEvent).shiftKey), true);
+    // A finger has no Shift: a long press compacts, as a stat's "+" spends every point.
+    holdForAll(button, () => runSortGrid(grid, 'compact'));
     return button;
   }
 
@@ -2375,8 +2395,16 @@ export class D2Hud {
     // A desktop window taller than 4:3 (HOR-2520): the world past the frame's top, in its pixels (style.css --ui-tall).
     document.documentElement.style.setProperty('--ui-tall', `${uiTall(innerWidth, innerHeight, isPortrait())}px`);
     if (isPortrait()) this.setPortraitScale();
+    else this.clearPortraitScale();
     if (isSidewaysPhone()) this.setSidewaysScale(scale);
     this.fitTree();
+  }
+
+  /** Drops portrait's sizes when the screen turns landscape, so no stale --pt-* value (--pt-over-belt) lingers. */
+  private clearPortraitScale() {
+    const root = document.documentElement.style;
+    for (const name of PORTRAIT_VARS) root.removeProperty(name);
+    root.removeProperty('--pt-tree');
   }
 
   /**
@@ -2384,10 +2412,18 @@ export class D2Hud {
    * panel and the side panels get their own scales, as CSS variables for style.css. See sidewaysScales.
    */
   private setSidewaysScale(scale: number) {
-    const { ctrl, panel, stash } = sidewaysScales(innerWidth, innerHeight, safeArea(), scale);
-    document.documentElement.style.setProperty('--sp-ctrl', String(ctrl));
-    document.documentElement.style.setProperty('--sp-panel', String(panel));
-    document.documentElement.style.setProperty('--sp-panel-stash', String(stash));
+    const safe = safeArea();
+    const { ctrl, panel, stash } = sidewaysScales(innerWidth, innerHeight, safe, scale);
+    const root = document.documentElement.style;
+    root.setProperty('--sp-ctrl', String(ctrl));
+    root.setProperty('--sp-panel', String(panel));
+    root.setProperty('--sp-panel-stash', String(stash));
+    // The leaderboard's 680×462 panel sits at y 56 in its 800×600 holder: scale it to the screen and centre it.
+    const across = innerWidth - safe.left - safe.right;
+    const height = innerHeight - safe.top - safe.bottom;
+    const lb = Math.max(scale, Math.min(across / 680, height / 462));
+    root.setProperty('--sp-lb', String(lb));
+    root.setProperty('--sp-lb-t', String((height - 462 * lb) / (2 * lb) - 56));
   }
 
   /**
@@ -3725,9 +3761,9 @@ export class D2Hud {
    * made one click of two taps close together on the running game, so the second tap was lost and the box kept asking
    * for it (HOR-4925). The browser's click of a tap is swallowed, and the second tap clicks the node itself.
    */
-  hover(node: HTMLElement, lines: () => HoverLine[], tapAgain?: string, tapMs?: number) {
+  hover(node: HTMLElement, lines: () => HoverLine[], tapAgain?: string, tapMs?: number, tapFirst = false) {
     const known = this.hoverLines.has(node);
-    this.hoverLines.set(node, { lines, tapAgain });
+    this.hoverLines.set(node, { lines, tapAgain, tapFirst });
     if (known) return;
     const entry = () => this.hoverLines.get(node)!;
     node.addEventListener('pointerenter', (e) => {
@@ -3772,6 +3808,8 @@ export class D2Hud {
       const from = down;
       down = null;
       if (e.pointerType !== 'touch' || !from || Math.hypot(e.clientX - from.x, e.clientY - from.y) > DRAG_PX) return;
+      // A node that acts on a finger's first tap lets its click run untouched.
+      if (entry().tapFirst) return;
       this.tapTaken = performance.now();
       tap();
     });
@@ -3781,7 +3819,7 @@ export class D2Hud {
     node.addEventListener(
       'click',
       (e) => {
-        if (!this.touchPress || this.tapping) return;
+        if (!this.touchPress || this.tapping || entry().tapFirst) return;
         e.stopImmediatePropagation();
         if (this.tapTaken) this.tapTaken = 0;
         else tap();

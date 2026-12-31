@@ -51,7 +51,7 @@ function showProbe(closed: () => void) {
     const canvas = document.querySelector('#stage canvas')?.getBoundingClientRect();
     const cs = getComputedStyle(insets);
     const lines = [
-      `standalone ${matchMedia('(display-mode: standalone)').matches || ('standalone' in navigator && (navigator as { standalone?: boolean }).standalone)}`,
+      `standalone ${matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || ('standalone' in navigator && (navigator as { standalone?: boolean }).standalone)}`,
       `screen ${screen.width}x${screen.height} dpr ${devicePixelRatio}`,
       `inner ${innerWidth}x${innerHeight}`,
       `client ${document.documentElement.clientWidth}x${document.documentElement.clientHeight}`,

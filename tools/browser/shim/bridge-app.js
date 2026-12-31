@@ -7,6 +7,30 @@
 
 const MAX_REPORT_BODY = 1_500_000;
 
+/** True when the only available pointer is coarse (a phone). */
+export function isCoarseOnlyPointer(target) {
+  try {
+    const mm = target?.matchMedia;
+    if (typeof mm !== "function") return false;
+    const coarse = Boolean(mm.call(target, "(pointer: coarse)")?.matches);
+    const fine = Boolean(mm.call(target, "(pointer: fine)")?.matches);
+    return coarse && !fine;
+  } catch {
+    return false;
+  }
+}
+
+/** Background replay verification is disabled on phones and in the Android shell. */
+export function shouldDisableBackgroundReplays(target) {
+  let android = false;
+  try {
+    android = Boolean(target?.__d2sAndroid);
+  } catch {
+    android = false;
+  }
+  return android || isCoarseOnlyPointer(target);
+}
+
 export function installAppBridge(target, deps) {
   const { mirror, locale, fullscreen, online, replays, facts, report } = deps;
 
@@ -112,12 +136,13 @@ export function installAppBridge(target, deps) {
   }
 
   // main.cjs app:replays normalizes the state before handing it on. Replay
-  // checking is always on in the browser port, so a stale disabled state from
-  // localStorage or the former Help toggle still forwards on: true.
+  // checking stays on for desktop browsers (ignoring a stale disabled state
+  // from localStorage or the former Help toggle), but phones and the Android
+  // shell disable background verification to save battery.
   function setReplayState(state) {
     if (!state || typeof state !== "object") return;
     replays({
-      on: true,
+      on: !shouldDisableBackgroundReplays(target),
       free: state.free === true,
       server: typeof state.server === "string" ? state.server : null,
       build: typeof state.build === "string" ? state.build : "",

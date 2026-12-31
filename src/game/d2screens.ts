@@ -793,6 +793,12 @@ export class D2Store {
     };
     // A finger's hold on a gamble's offer gambles it till the bag is full (HOR-8452), as a stat's "+" spends every point.
     if (gambles) holdForAll(tile, () => !maxed && ware.canBuy && buy(true));
+    // A finger's hold on a rank buys as many as the gold covers, as Ctrl+Shift-click does.
+    if (rankWare) holdForAll(tile, () => {
+      if (maxed || !ware.canBuy) return;
+      const count = (ware as RankWareView).bulk?.max.count ?? 0;
+      if (count > 0) buy(false, count);
+    });
     return tile;
   }
 
@@ -1226,11 +1232,12 @@ export class D2Store {
           button.setAttribute('aria-label', label);
           button.setAttribute('aria-pressed', String(on));
           button.append(div(`auto-check${on ? ' on' : ''}`), this.hud.canvas(label, 'font8', on ? 'white' : 'grey', { align: 'left' }));
-          this.hud.hover(button, () =>
+          const lines = () =>
             locked
-              ? [{ text: label, color: 'grey' }, { text: 'Stop at cap disables Auto-Clean', color: 'red' }]
-              : [{ text: label, color: 'white' }, { text: desc, color: 'grey' }],
-          );
+              ? [{ text: label, color: 'grey' as const }, { text: 'Stop at cap disables Auto-Clean', color: 'red' as const }]
+              : [{ text: label, color: 'white' as const }, { text: desc, color: 'grey' as const }];
+          // On a finger's tap the checkbox toggles at once: its box is the mouse's hover alone.
+          this.hud.hover(button, lines, 'Tap again', undefined, true);
           button.onclick = () => {
             if (autoState.running || locked) return;
             act();

@@ -610,6 +610,8 @@ export function guardDisplay(app: Application, hooks: () => DisplayHooks | null)
         attempt('display check', checkDrawing);
         if (lost) return;
       }
+      // The page is backgrounded (the Android shell keeps the simulation running): skip drawing the frame.
+      if ((globalThis as { __d2sBackgroundRenderSkip?: boolean }).__d2sBackgroundRenderSkip === true) return;
       // Whatever drew last (the game's own renders into textures, the lighting's) left the filter stack as it found it.
       recoverRenderer(renderer);
       try {

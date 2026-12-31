@@ -618,7 +618,7 @@ export function optionsScreen(c: Context, inGame?: { back: () => void }, startOn
         ? TOUCH
           ? 'Tap a line to choose'
           : 'Enter to choose - Esc to go back'
-        : TOUCH && surface.view.portrait
+        : TOUCH
           ? 'Drag a slider to adjust'
           : 'Arrows or drag to adjust - Esc to go back';
 
@@ -776,6 +776,9 @@ export function optionsScreen(c: Context, inGame?: { back: () => void }, startOn
         // Sliders: the label right-aligned before the bar. The rest: centred.
         const left = row.slider ? BAR.x - 24 - width : WIDTH / 2 - width / 2;
         const right = row.slider ? BAR.x + BAR.width : WIDTH / 2 + width / 2;
+        // A sideways phone's reach finds each row as a target, sliders on their bar alone.
+        if (row.slider) surface.target(row.label, BAR.x, y - 12, BAR.width, STEP);
+        else surface.target(row.label, left, y - 12, width, STEP);
         surface.print(g, label, left, y, { font: 'font42', align: 'left' });
         if (row.slider) {
           surface.picture(g, bar, BAR.x, y + 2);

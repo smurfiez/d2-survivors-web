@@ -732,7 +732,10 @@ export function lootFilterScreen(c: Context, back: () => void, overRun: boolean)
       // move as the choice does. A view too short for the normal fonts falls back to compact (font8 summary and sentence,
       // tighter spacing, 16 px rows) so every row and hint still fits above the HUD.
       const now = said(lines[chosen]);
-      const never = wrapped(surface, v, NEVER_HINT, { font: 'font8', color: grey });
+      // A phone held sideways draws the whole 800×600 frame at about 0.65×: font8 would be 5 px there, so its
+      // footnotes and compact fallback stay in font16.
+      const sideways = isSidewaysPhone() && !v.portrait;
+      const never = wrapped(surface, v, NEVER_HINT, { font: sideways ? 'font16' : 'font8', color: grey });
       const selectableLines = lines.filter((row) => row.kind !== 'heading');
       // On the main page, the active profile and the priority order always show above the rows.
       const current = filter();
@@ -796,16 +799,17 @@ export function lootFilterScreen(c: Context, back: () => void, overRun: boolean)
       const extra = Math.max(0, ...selectableLines.map((row) => layout(row).rows - 1));
       const backGap = lines.some((row) => row.kind === 'back') ? GAP : 0;
       const measure = (compact: boolean) => {
-        const sentence = wrapped(surface, v, now.text, { font: compact ? 'font8' : 'font16', color: now.red ? surface.color('red') : tan });
+        const bodyFont = compact && !sideways ? 'font8' : 'font16';
+        const sentence = wrapped(surface, v, now.text, { font: bodyFont, color: now.red ? surface.color('red') : tan });
         const tallest = Math.max(
           sentence.height,
-          ...selectableLines.map((row) => wrapped(surface, v, said(row).text, { font: compact ? 'font8' : 'font16', color: tan }).height),
+          ...selectableLines.map((row) => wrapped(surface, v, said(row).text, { font: bodyFont, color: tan }).height),
         );
         const sentenceGap = compact ? 4 : 8;
         const neverGap = compact ? 2 : 4;
         const hintRoom = sentenceGap + tallest + neverGap + never.height + (compact ? 2 : 4);
-        const summary = page === 'main' ? wrapped(surface, v, summaryText, { font: compact ? 'font8' : 'font16', color: tan }) : null;
-        const priority = page === 'main' ? wrapped(surface, v, PRIORITY_LINE, { font: 'font8', color: grey }) : null;
+        const summary = page === 'main' ? wrapped(surface, v, summaryText, { font: bodyFont, color: tan }) : null;
+        const priority = page === 'main' ? wrapped(surface, v, PRIORITY_LINE, { font: sideways ? 'font16' : 'font8', color: grey }) : null;
         const summaryGap = compact ? 2 : 4;
         const summaryRoom = summary && priority ? summary.height + summaryGap + priority.height + (compact ? 4 : 8) : 0;
         const headingSpan = compact ? 0.5 : HEADING_SPAN;
@@ -813,6 +817,7 @@ export function lootFilterScreen(c: Context, back: () => void, overRun: boolean)
         // Each row, a heading's smaller share, PREVIOUS MENU's half line, and the chosen line's wrapped words.
         const spans = lines.reduce((sum, row) => sum + (row.kind === 'heading' ? headingSpan : 1), 0) + backGap + extra;
         const room = bottom - v.top - 16 - titleRoom - hintRoom - summaryRoom;
+        // Keep the compact rows at least font16's height, so a landscape phone never clips the text together.
         const lineStep = Math.max(compact ? 16 : STEP.min, Math.min(STEP.max, Math.floor(room / spans)));
         const height = titleRoom + summaryRoom + spans * lineStep + hintRoom;
         return { sentence, tallest, sentenceGap, neverGap, hintRoom, summary, priority, summaryGap, summaryRoom, headingSpan, titleRoom, lineStep, height };
@@ -861,7 +866,7 @@ export function lootFilterScreen(c: Context, back: () => void, overRun: boolean)
               const wy = y + at.line * lineStep;
               g.drawImage(text, Math.round(at.x), wy, text.width * scale, text.height * scale);
               const wTop = wy - (lineStep - 16) / 2;
-              surface.target(`${label(row)}: ${choice.word}`, at.x - WORD_GAP / 2, wTop, text.width * scale + WORD_GAP, lineStep);
+              surface.target(`${label(row)}: ${choice.word}`, at.x - (WORD_GAP * scale) / 2, wTop, text.width * scale + WORD_GAP * scale, lineStep);
               words.push({
                 left: at.x - (WORD_GAP * scale) / 2,
                 right: at.x + text.width * scale + (WORD_GAP * scale) / 2,

@@ -65,6 +65,18 @@ describe('the rungs frames step through', () => {
   it('never go below the ladder', () => {
     expect(rungs(1, 10).at(-1)).toBe(LADDER.at(-1));
   });
+
+  it('gives a 390px-tall phone rungs down to 1 when its pixel allowance is 0.6', () => {
+    // 844×390: the camera draws a D2 pixel 0.65 CSS pixels across.
+    const scale = viewScale(844, 390);
+    expect(scale).toBeCloseTo(0.65);
+    // MIN_D2_PIXEL's 1.5 over 0.65 is 2.31, above every ladder rung: only the top would be left.
+    expect(rungs(1.54, scale)).toEqual([1.54]);
+    // The phone's 0.6 over 0.65 is 0.923: the rungs down to 1 stay.
+    expect(rungs(1.54, scale, 0.6)).toEqual([1.54, 1.25, 1]);
+    // The default allowance is unchanged.
+    expect(rungs(2, 2, MIN_D2_PIXEL)).toEqual(rungs(2, 2));
+  });
 });
 
 /** Feeds `seconds` of frames at `ms` each (or as long as `ms(resolution)` takes); the resolutions it moved to. */

@@ -3,6 +3,7 @@
 // or stick, confirm and back), as D2R's do. Drawn in D2's font16 lines, the chosen one gold, centred in the view on a
 // desktop and a portrait phone alike.
 import { play } from '../audio.ts';
+import { TOUCH } from '../config.ts';
 import { bindAction, buttonName, DEAD_ZONE, PAD_ACTION_LABELS, PAD_ACTIONS, padSettings, resetPadSettings, setDeadZone, setPadEnabled, setRumble, type PadAction } from '../gamepad.ts';
 import { activePad } from '../padControl.ts';
 import { padFamilyNow } from '../padPrompts.ts';
@@ -97,6 +98,7 @@ export function controllerScreen(c: Context, back: () => void, overRun: boolean)
         const y = top + i * STEP;
         const lit = i === chosen;
         const shown = value(row);
+        surface.target(label(row), 8, y - 3, WIDTH - 16, STEP, !!listening);
         if (shown === null) {
           surface.print(g, label(row), WIDTH / 2, y, { font: 'font16', color: lit ? gold : white });
           return;
@@ -116,7 +118,7 @@ export function controllerScreen(c: Context, back: () => void, overRun: boolean)
         g.drawImage(name, Math.round(left), y, name.width * scale, name.height * scale);
         g.drawImage(setting, Math.round(left + (name.width + 16) * scale), y, setting.width * scale, setting.height * scale);
       });
-      const hint = listening ? 'Press the button for it' : 'Enter to choose, then press a button - Esc to go back';
+      const hint = listening ? 'Press the button for it' : TOUCH ? 'Tap a line to choose' : 'Enter to choose, then press a button - Esc to go back';
       surface.printFit(g, hint, WIDTH / 2, top + rows.length * STEP + 14, { font: 'font16', color: surface.color('tan') }, v.width - 16);
     },
     pointerMove(_x, y) {

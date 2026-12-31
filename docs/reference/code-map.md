@@ -4,7 +4,7 @@ Every source file in `src/`, `tools/`, `desktop/`, `server/` and `online/`, one 
 
 Where the game starts: `src/main.ts` boots the page and `src/game/Game.ts` runs the game. The other reference docs ([docs/README.md](../README.md)) explain the systems these files make up.
 
-[desktop/](#desktop) · [desktop/setup/](#desktopsetup) · [online/](#online) · [online/src/](#onlinesrc) · [server/](#server) · [src/](#src) · [src/d2/](#srcd2) · [src/game/](#srcgame) · [src/game/acts/](#srcgameacts) · [src/game/classes/](#srcgameclasses) · [src/game/frontend/](#srcgamefrontend) · [src/game/lang/](#srcgamelang) · [src/game/online/](#srcgameonline) · [src/game/ownFiles/](#srcgameownfiles) · [src/game/siege/](#srcgamesiege) · [src/landing/](#srclanding) · [src/leaderboard/](#srcleaderboard) · [src/site/](#srcsite) · [src/wiki/](#srcwiki) · [tools/](#tools) · [tools/balance/](#toolsbalance) · [tools/casc/](#toolscasc) · [tools/docs/](#toolsdocs) · [tools/harness/](#toolsharness) · [tools/harness/headless/](#toolsharnessheadless) · [tools/leaderboard/](#toolsleaderboard) · [tools/perf/](#toolsperf) · [tools/provenance/](#toolsprovenance) · [tools/site/](#toolssite) · [tools/skill-chart/](#toolsskill-chart) · [tools/video/](#toolsvideo) · [tools/web/](#toolsweb) · [tools/wiki/](#toolswiki)
+[desktop/](#desktop) · [desktop/setup/](#desktopsetup) · [online/](#online) · [online/src/](#onlinesrc) · [server/](#server) · [src/](#src) · [src/d2/](#srcd2) · [src/game/](#srcgame) · [src/game/acts/](#srcgameacts) · [src/game/classes/](#srcgameclasses) · [src/game/frontend/](#srcgamefrontend) · [src/game/lang/](#srcgamelang) · [src/game/online/](#srcgameonline) · [src/game/ownFiles/](#srcgameownfiles) · [src/game/siege/](#srcgamesiege) · [src/landing/](#srclanding) · [src/leaderboard/](#srcleaderboard) · [src/site/](#srcsite) · [src/wiki/](#srcwiki) · [tools/](#tools) · [tools/android/](#toolsandroid) · [tools/balance/](#toolsbalance) · [tools/browser/](#toolsbrowser) · [tools/casc/](#toolscasc) · [tools/docs/](#toolsdocs) · [tools/harness/](#toolsharness) · [tools/harness/headless/](#toolsharnessheadless) · [tools/leaderboard/](#toolsleaderboard) · [tools/perf/](#toolsperf) · [tools/provenance/](#toolsprovenance) · [tools/site/](#toolssite) · [tools/skill-chart/](#toolsskill-chart) · [tools/video/](#toolsvideo) · [tools/web/](#toolsweb) · [tools/wiki/](#toolswiki)
 
 ## desktop/
 
@@ -985,6 +985,16 @@ The Node tools: the extraction that turns a player's Diablo II (classic 1.14 or 
 | [first-skill.ts](../../tools/first-skill.ts) | Misc: each class's first skill before HOR-420 (`FIRST_SKILL`, `firstQuery`), for the tools that open the game with ?class= and wait for it to play. |
 | [terrain-shots.ts](../../tools/terrain-shots.ts) | Misc: screenshots of every area's ground and scenery and the hero crossing each act's borders, to review terrain against D2 (`node tools/terrain-shots.ts <out dir>`); `--measure` counts draw calls, sprites and texture memory with each (HOR-4917). |
 
+## tools/android/
+
+The Android APK WebView shell: native `/d2/*` asset storage, P2P sync staging, foreground keep-alive service, Chrome Custom Tabs sign-in, and GitHub Releases APK self-updates.
+
+| File | What it holds |
+|---|---|
+| [README.md](../../tools/android/README.md) | Build requirements, release signing, layout, native host/binary bridge protocol, and in-app updater notes. |
+| [app/src/main/assets/preload.js](../../tools/android/app/src/main/assets/preload.js) | Document-start bridge exposing `__d2sKeepAlive`, `__d2sBackgroundRenderSkip`, `__d2sNativeSignIn`, `__d2sNativeSignInCancel`, `__d2sAndroid`, `__d2sAndroidAssets`, and `__d2sShellUpdate` / `__d2sShellUpdateStatus`. |
+| [test/preload.test.mjs](../../tools/android/test/preload.test.mjs) | Node VM harness tests for `preload.js` (visibility spoofing, rAF ticker handoff, auth, binary/base64 asset sync, and shell update bridge). |
+
 ## tools/balance/
 
 The archetype power ladder: each class's D2 endgame builds measured at five stages of a run in a Node arena, the same inputs giving the same report.
@@ -1003,6 +1013,14 @@ The archetype power ladder: each class's D2 endgame builds measured at five stag
 | [merc-targets.ts](../../tools/balance/merc-targets.ts) | The mercenaries against the design's targets (HOR-1686, §3.4; the Frost Grump since HOR-9101), from the ladder's merc columns: each type's median gain against the types' mean, the builds each is best for, the median build's gain and the most, stage by stage. |
 | [state.ts](../../tools/balance/state.ts) | `npm run balance:state`: reads the live leaderboard's statistics, the analytics client, the gate's push baseline, the newest bot careers, the ladder's rows, Linear (`LINEAR_API_KEY` or `--linear <file>`) and the kits, and writes the balance report: docs/balance/<date>-state.md and .json, docs/balance/state-latest.json and docs/balance-state.md (HOR-2954). |
 | [state-model.ts](../../tools/balance/state-model.ts) | The balance report from those sources, pure: `RULES`, `analyze` (each class's live and bot index, each skill's ladder standing, buff proposals sized to the median, never a cut), `renderMarkdown`, `classifyTicket`, `scanKit` and `scanLife` (the kits' damage functions and constants, CHARSTATS). |
+
+## tools/browser/
+
+The browser port shim: OPFS extraction, service worker, P2P asset sync, replay verification, and build/dev scripts.
+
+| File | What it holds |
+|---|---|
+| [shim/android-pack-worker.js](../../tools/browser/shim/android-pack-worker.js) | Worker-like shim for the Android shell that speaks the `asset-pack.worker.js` message protocol and streams imports and exports through `__d2sAndroidAssets` instead of OPFS. |
 
 ## tools/casc/
 

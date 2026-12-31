@@ -22,14 +22,16 @@ interface ElectrobunSignInResult {
 interface ElectrobunAuthBridge {
   __d2sElectrobunSignIn?: (request: ElectrobunSignInRequest) => Promise<ElectrobunSignInResult | null | undefined> | ElectrobunSignInResult | null | undefined;
   __d2sElectrobunSignInCancel?: () => void;
+  __d2sNativeSignIn?: (request: ElectrobunSignInRequest) => Promise<ElectrobunSignInResult | null | undefined> | ElectrobunSignInResult | null | undefined;
+  __d2sNativeSignInCancel?: () => void;
 }
 const electrobunBridge = () => globalThis as typeof globalThis & ElectrobunAuthBridge;
 
-/** The browser sign-in's CANCEL where Electrobun exposes its system-browser bridge; null otherwise. */
+/** The browser sign-in's CANCEL where Electrobun or the Android shell exposes its system-browser bridge; null otherwise. */
 export function electrobunSignInCancel(): (() => void) | null {
   const bridge = electrobunBridge();
-  const cancel = bridge.__d2sElectrobunSignInCancel;
-  return typeof cancel === 'function' ? () => void bridge.__d2sElectrobunSignInCancel!() : null;
+  const cancel = bridge.__d2sNativeSignInCancel ?? bridge.__d2sElectrobunSignInCancel;
+  return typeof cancel === 'function' ? () => void cancel() : null;
 }
 
 const base64Url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -45,8 +47,9 @@ export async function signInUrl(api: string, provider: SignInProvider, page: { o
   }
   const app = base64Url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
   const bridge = electrobunBridge();
-  if (typeof bridge.__d2sElectrobunSignIn === 'function') {
-    const nativeResult = await bridge.__d2sElectrobunSignIn({ base: api, provider, challenge: app });
+  const signIn = bridge.__d2sNativeSignIn ?? bridge.__d2sElectrobunSignIn;
+  if (typeof signIn === 'function') {
+    const nativeResult = await signIn({ base: api, provider, challenge: app });
     const nativeCode = nativeResult && typeof nativeResult.code === 'string' ? nativeResult.code : '';
     const nativeError = nativeResult && typeof nativeResult.error === 'string' ? nativeResult.error : 'failed';
     return `${page.origin}${page.pathname}?d2s_signin=1#` + (nativeCode ? `d2s-signin=${encodeURIComponent(nativeCode)}` : `d2s-signin-error=${encodeURIComponent(nativeError)}`);
