@@ -9,7 +9,7 @@ import { checkAlerts, countAnswer, countRoute, flushAnswers, measure, ROUTE_KEYS
 import { signIn, testServer } from './fakes.ts';
 
 const OTHER = 'https://play.d2s.smurfiez.com';
-const agent = (name: string, electron: string) => `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) ${name}/20261204.1 Chrome/152.0.7977.149 Electron/${electron} Safari/537.36`;
+const CHROME = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36';
 
 /** The counts by route class and outcome, flushed. */
 async function counts(s: ReturnType<typeof testServer>) {
@@ -104,18 +104,13 @@ describe("a new run from a client that says it's another app's copy (FOREIGN_RUN
     return { authorization: `Bearer ${body.session.token}` };
   }
 
-  it("at enforce: its integrity note or its User-Agent refused with the official app's line, the note's account marked so its save is refused too", async () => {
+  it("at enforce: its integrity note refused with the official app's line, the note's account marked so its save is refused too", async () => {
     const s = watched({ FOREIGN_RUNS: 'enforce' });
     const auth = await player(s);
     const marks = () => (s.db.prepare("SELECT COUNT(*) AS n FROM moderation WHERE action = 'foreign-app'").get() as { n: number }).n;
     const start = (headers: Record<string, string>, integrity?: unknown) => s.call('POST', '/v1/run/softcore/start', { headers: { ...auth, ...headers }, body: { ...(integrity !== undefined && { integrity }) } });
-    const save = async (agentIs?: string) => (await s.call('GET', '/v1/save/softcore', { headers: { ...auth, 'x-d2s-build': 'dev', ...(agentIs && { 'user-agent': agentIs }) } })).status;
+    const save = async () => (await s.call('GET', '/v1/save/softcore', { headers: { ...auth, 'x-d2s-build': 'dev' } })).status;
     const foreign = { asar: 'foreign', page: [] };
-    const ask = vi.spyOn(s.env.ACCOUNTS, 'get');
-    expect((await start({ 'user-agent': agent('AnotherSurvivors', '45.5.0') })).status).toBe(403);
-    // Our own app's User-Agent with a foreign note (its file renamed): refused, nothing marked.
-    expect((await start({ 'user-agent': agent('D2Survivors', '44.7.1') }, foreign)).status).toBe(403);
-    expect(ask).not.toHaveBeenCalled();
     expect(marks()).toBe(0);
     expect(await save()).toBe(200);
     const byNote = await start({}, foreign);
@@ -123,21 +118,19 @@ describe("a new run from a client that says it's another app's copy (FOREIGN_RUN
     expect(await byNote.json()).toMatchObject({ error: 'official_app_needed', message: FOREIGN_MESSAGE });
     expect(marks()).toBe(1);
     expect(await save()).toBe(403);
-    expect(await save(agent('D2Survivors', '44.7.1'))).toBe(200);
-    expect((await counts(s)).filter((c) => c.class === 'run-start')).toEqual([{ class: 'run-start', outcome: 'refused-foreign', n: 3 }]);
+    expect((await counts(s)).filter((c) => c.class === 'run-start')).toEqual([{ class: 'run-start', outcome: 'refused-foreign', n: 1 }]);
   });
 
-  it("at enforce: never our app or the beta's, a browser's page, or a run already under way", async () => {
+  it("at enforce: a browser's page and a run already under way are not refused here", async () => {
     const s = watched({ FOREIGN_RUNS: 'enforce' });
     const auth = await player(s);
     const notRefused = async (path: string, headers: Record<string, string>, body: unknown = {}) => {
       const answer = await s.call('POST', path, { headers: { ...auth, ...headers }, body });
       return ((await answer.json().catch(() => ({}))) as { error?: string }).error !== 'official_app_needed';
     };
-    expect(await notRefused('/v1/run/softcore/start', { 'user-agent': agent('D2Survivors', '44.7.1') })).toBe(true);
-    expect(await notRefused('/v1/run/softcore/start', { 'user-agent': agent('D2SurvivorsBeta', '44.7.1') })).toBe(true);
-    expect(await notRefused('/v1/run/softcore/start', { 'user-agent': agent('SomeBrowser', '45.5.0'), origin: 'https://d2s.smurfiez.com' })).toBe(true);
-    for (const path of ['/v1/run/softcore/batch', '/v1/save/softcore/actions', '/v1/place']) expect(await notRefused(path, { 'user-agent': agent('D2Survivors', '44.7.1') })).toBe(true);
+    expect(await notRefused('/v1/run/softcore/start', { 'user-agent': CHROME })).toBe(true);
+    expect(await notRefused('/v1/run/softcore/start', { 'user-agent': CHROME, origin: 'https://d2s.smurfiez.com' })).toBe(true);
+    for (const path of ['/v1/run/softcore/batch', '/v1/save/softcore/actions', '/v1/place']) expect(await notRefused(path, { 'user-agent': CHROME })).toBe(true);
   });
 
   it('at count: counted as one it would refuse, and asked of its object as before', async () => {
@@ -324,7 +317,7 @@ describe("the route counts' minutes and their isolation (HOR-9409's review)", ()
   });
 });
 
-describe('play from a copy of the game by its User-Agent (FOREIGN_RUNS, HOR-9404)', () => {
+describe("play from a phone's page by its User-Agent (FOREIGN_RUNS, HOR-9404)", () => {
   const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 19_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148';
   const ANDROID = 'Mozilla/5.0 (Linux; Android 16; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Mobile Safari/537.36';
   const refused = async (s: ReturnType<typeof watched>, method: 'GET' | 'POST', path: string, ua: string) => {
@@ -332,15 +325,15 @@ describe('play from a copy of the game by its User-Agent (FOREIGN_RUNS, HOR-9404
     return ((await answer.json().catch(() => ({}))) as { error?: string }).error === 'official_app_needed';
   };
 
-  it('refuses every play call at the door, unset; none of our app, and nothing where it is off or count', async () => {
+  it('refuses every play call at the door, unset; not a desktop browser, and nothing where it is off or count', async () => {
     const s = watched();
     const ask = vi.spyOn(s.env.ACCOUNTS, 'get');
-    for (const ua of [IPHONE, ANDROID, agent('AnotherSurvivors', '45.5.0'), agent('AnotherSurvivors', '44.7.1'), agent('D2Survivors', '43.8.6')]) {
+    for (const ua of [IPHONE, ANDROID]) {
       for (const path of ['/v1/run/softcore/start', '/v1/run/hardcore/batch', '/v1/save/softcore/actions', '/v1/replays/lease', '/v1/place', '/v1/claim']) expect(await refused(s, 'POST', path, ua)).toBe(true);
       for (const path of ['/v1/save/softcore', '/v1/save/hardcore?copy=1', '/v1/run/softcore']) expect(await refused(s, 'GET', path, ua)).toBe(true);
     }
     expect(ask).not.toHaveBeenCalled();
-    expect(await refused(s, 'POST', '/v1/run/softcore/start', agent('D2Survivors', '44.7.1'))).toBe(false);
+    expect(await refused(s, 'POST', '/v1/run/softcore/start', CHROME)).toBe(false);
     for (const off of ['off', 'count']) expect(await refused(watched({ FOREIGN_RUNS: off }), 'POST', '/v1/run/softcore/start', IPHONE)).toBe(false);
   });
 

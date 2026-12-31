@@ -6,9 +6,8 @@
 //   spent for nobody. Calls with no Origin (the desktop app, older apps, the owner's tools, internal jobs) and the
 //   sign-in's own pages (/auth/, outside /v1/) never are.
 // - **Foreign run starts** (`foreignStart`): a new run asked by a client that says, in this call, it's another app's
-//   copy: its integrity note (`foreign`, desktop/asarIntegrity.ts) or its User-Agent (integrity.ts agentApart). Judged
-//   by the call alone, never by the account's mark: the same account on the official app plays at once, and nothing is
-//   written for it. A run under way, saves, recovery and moving to the official app never ask it.
+//   copy by its integrity note (`foreign`). Judged by the call alone, never by the account's mark. A run under way,
+//   saves and recovery never ask it.
 //
 // Each has a switch, `off`, `count` or `enforce`: `count`, its default, refuses nothing and counts what it would have
 // refused (`would-origin`, `would-foreign`), so the owner judges the numbers before anything is refused (HOR-9409: a
@@ -16,7 +15,6 @@
 // account, address, User-Agent, build or token.
 import type { Env } from './env.ts';
 import { allowedOrigin } from './http.ts';
-import { agentApart } from './integrity.ts';
 
 export type Switch = 'off' | 'count' | 'enforce';
 
@@ -111,11 +109,10 @@ export function originVerdict(request: Request, env: Env, pathname: string): 're
 
 /**
  * Whether a run start is from a client that says, in this call, it's another app's copy (`foreign`: its integrity note
- * says so, or `agent`, its User-Agent's mark, is set): `refuse` with FOREIGN_RUNS at `enforce` (its
- * default, HOR-9404), `would` at `count`, null otherwise.
+ * says so): `refuse` with FOREIGN_RUNS at `enforce` (its default, HOR-9404), `would` at `count`, null otherwise.
  */
-export function foreignStart(env: Env, foreign: boolean, agent: string | null): 'refuse' | 'would' | null {
-  if (!foreign && !agent) return null;
+export function foreignStart(env: Env, foreign: boolean): 'refuse' | 'would' | null {
+  if (!foreign) return null;
   const mode = switchOf(env.FOREIGN_RUNS, 'enforce');
   return mode === 'off' ? null : mode === 'enforce' ? 'refuse' : 'would';
 }
@@ -132,13 +129,11 @@ const PLAY = /^\/v1\/(?:(?:run|save|replays|beta)\/|(?:place|claim)$)/;
 
 /**
  * Whether a call is play asked by a copy of the game that its User-Agent gives away, refused before its session is read:
- * a phone's (we ship no phone version), or an Electron app that isn't ours by its name or its Electron (`agentApart`: so
- * the Worker goes up before a release that raises Electron, or its players can't play). A copy whose calls hide it is
- * refused by its run's start or first batch, and from then on by its account's mark (account.ts `refuseCopy`).
+ * a phone's (we ship no phone version). A copy whose calls hide it is refused by its run's start or first batch, and
+ * from then on by its account's mark (account.ts `refuseCopy`).
  */
 export function copyCall(request: Request, env: Env, pathname: string): boolean {
   if (!PLAY.test(pathname) || !copiesRefused(env)) return false;
   const agent = (request.headers.get('user-agent') ?? '').slice(0, 512);
-  if (/\bElectron\//.test(agent)) return agentApart(agent, request.headers.get('origin')) !== null;
   return /\b(?:iPhone|iPad|iPod|Android)\b/.test(agent);
 }

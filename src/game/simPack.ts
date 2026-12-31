@@ -1,9 +1,9 @@
 // A sim pack made from an extraction anywhere (HOR-8709): what tools/replay/bundle.ts makePack builds from public/d2, the
 // same bundle (tools/replay/format.ts, its format and kind), built here from any list of files, and checked. The beta's
 // players extract with batch/next's extractor, whose game data hash no pack on the beta server had: their game sends
-// its own (the desktop app's main process from its extraction folder, desktop/betaPack.ts; a /next/ page from the files
-// it extracted in the browser, online/betaPack.ts), and the server stores it once its files hash as the run's data
-// (online/src/beta.ts). No page, no Node: the server, the page and the desktop app all read this one.
+// its own (a Node job from an extraction folder, tools/replay/betaPack.ts; or a /next/ page from the files it
+// extracted in the browser, online/betaPack.ts), and the server stores it once its files hash as the run's data
+// (online/src/beta.ts). No page, no Node: the server and the page all read this one.
 import { HASHED_FILES, hashTexts } from './hashTexts.ts';
 
 /** A replay bundle's format (tools/replay/format.ts FORMAT, which tests/betaPack.test.ts holds it to). */

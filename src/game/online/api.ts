@@ -65,10 +65,7 @@ export interface Transport {
   held?(): string | null;
   /** The build the calls carry now (liveCopy.ts liveTransport: live's, which may be raised by live's 426). */
   build?(): string;
-  /**
-   * The beta app's (HOR-8709, preload.ts d2app.betaPack): its main process builds the sim pack of its own extraction
-   * (desktop/betaPack.ts) and sends it to the beta server as game data `data` (betaPack.ts); absent anywhere else.
-   */
+  /** A transport that can send a sim pack for game data `data` itself (betaPack.ts); absent where it can't. */
   sendPack?(data: string): Promise<Answer>;
   /** The website's: `bytes` posted to `path` as `type` (a /next/ page's own sim pack, betaPack.ts), two minutes at most. */
   sendBytes?(path: string, bytes: Uint8Array, type: string): Promise<Answer>;
@@ -77,8 +74,6 @@ export interface Transport {
 /** The desktop app's way (preload.ts d2app.online): the main process makes the call with its bearer token. */
 interface DesktopOnline {
   online?(base: string, build: string, method: Method, path: string, body?: string): Promise<{ status: number | null; body: string | null }>;
-  /** The beta app's alone (HOR-8709): its extraction's sim pack sent by its main process. */
-  betaPack?(base: string, build: string, data: string): Promise<{ status: number | null; body: string | null }>;
   onlineSignIn?(base: string, build: string, provider: SignInProvider, lang: 'en' | 'ko'): Promise<{ status: number | null; body: string | null }>;
   onlineSignInCancel?(): Promise<void>;
 }
@@ -1014,17 +1009,6 @@ export function desktopTransport(base: string, build = onlineBuild()): Transport
         return { status: null, body: {} };
       }
     },
-    // The beta app's own sim pack (HOR-8709), built and sent by its main process: its preload offers it alone.
-    ...(app.betaPack && {
-      async sendPack(data: string) {
-        try {
-          const answer = await app.betaPack!(base, build, data);
-          return { status: answer.status, body: parse(answer.body) };
-        } catch {
-          return { status: null, body: {} };
-        }
-      },
-    }),
     // Where the preload has no sign-in in the browser, the screen offers the email code alone.
     ...(app.onlineSignIn && {
       async signInWith(provider: SignInProvider, lang: 'en' | 'ko') {

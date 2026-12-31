@@ -5,8 +5,7 @@
 // its files hash as the run's data and keeps it (online/src/beta.ts), and the start is asked once more (Game.ts
 // withTicket). Two ways, on the beta alone:
 //
-// - **The beta app** (its preload alone offers d2app.betaPack): its main process builds the pack from the app's own
-//   extraction folder and sends it with the app's token (desktop/betaPack.ts), so the page reads none of its files.
+// - **A transport that offers `sendPack`**: the pack goes through it as game data `data`.
 // - **A /next/ page on the player's own files** (liveCopyHere, ownFilesInUse): the files it extracted in the browser's
 //   private file system (tools/web/storage.ts), read and gzipped here and posted with the page's session. A page on the
 //   site's hosted files has nothing to send: the beta update puts their pack.

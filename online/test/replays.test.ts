@@ -2456,10 +2456,10 @@ describe("the page's engine family, for the owner alone (HOR-8091)", () => {
     const session = { up: 734, runs: 3, reloads: 1, hidden: 2 };
     const handed: unknown[] = [];
     service = (job) => (handed.push(job.acts.find((a) => a.header)?.header), honest(job));
-    const run = await rankedRun(p, [], undefined, { platform: 'blink/electron', session });
+    const run = await rankedRun(p, [], undefined, { platform: 'blink/desktop', session });
     await p.server.deliver();
     expect((await p.proof(run)).truth).toBe('proven');
-    expect(handed).toEqual([expect.objectContaining({ platform: 'blink/electron', session })]);
+    expect(handed).toEqual([expect.objectContaining({ platform: 'blink/desktop', session })]);
     // Her own answers never name it.
     expect(JSON.stringify(await p.proof(run, false))).not.toContain('reloads');
   });

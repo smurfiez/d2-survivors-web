@@ -107,7 +107,7 @@ interface LastAct {
  * session (HOR-7592) carries `auth`: the object checks it holds the session (`authorize`), and takes the account's
  * creation time from what it holds. Online play's shut stays the Worker's, checked before it asks.
  */
-export type AccountCall = { account: { id: string; created: number }; mode: Mode; now?: number; auth?: { session: string }; passOn?: Mode; apart?: boolean } & (
+export type AccountCall = { account: { id: string; created: number }; mode: Mode; now?: number; auth?: { session: string }; passOn?: Mode } & (
   | { op: 'state' | 'delete' }
   // HOR-8635: whether this object was deleted (its mark), asked at sign-in; it makes and writes nothing.
   | { op: 'deleted' }
@@ -137,9 +137,7 @@ export type AccountCall = { account: { id: string; created: number }; mode: Mode
   // `oldBuild`: the call's build is older than MIN_BUILD, let through for its own run alone (the owner's decision 10).
   // `smoke`: staging's smoke key, whose made-up game data has no sim pack (a run start's check, HOR-7464).
   // `load`: the load test's run (HOR-7539, the smoke key with X-D2S-Load), marked so its end asks for no replay.
-  // `agent`: what sets a start's call apart as another app's by its User-Agent (HOR-9112, integrity.ts agentApart).
-  // `ourMac`: a batch from our own Mac app (HOR-9404, integrity.ts phoneCopy).
-  | { op: 'runStart' | 'runBatch' | 'runTail' | 'runEnd'; body: Record<string, unknown>; build?: string; oldBuild?: boolean; smoke?: boolean; load?: boolean; writeThrough?: boolean; agent?: string; ourMac?: boolean }
+  | { op: 'runStart' | 'runBatch' | 'runTail' | 'runEnd'; body: Record<string, unknown>; build?: string; oldBuild?: boolean; smoke?: boolean; load?: boolean; writeThrough?: boolean }
   // A Hardcore hero locked 24 hours or more, buried by her player (runs.ts layToRest, HOR-7092).
   | { op: 'runLayToRest'; body: Record<string, unknown>; build?: string }
   // A run's proof as its player sees it, or whole (`whole`: staging's smoke key); the replay service's job and verdict
@@ -653,12 +651,11 @@ export class AccountObject implements DurableObject {
   }
 
   /**
-   * Play refused on an account marked `foreign`, from anything but our own app (HOR-9404, costGuard.ts `copiesRefused`):
-   * its save, its runs, nothing read or written. `apart`: the call isn't our app's by its User-Agent (index.ts askAs), so
-   * the same account on the official app plays on, and the admin's calls, which never say it, still reach it.
+   * Play refused on an account marked `foreign` (HOR-9404, costGuard.ts `copiesRefused`): its save, its runs, nothing
+   * read or written. Admin calls are not in COPY_REFUSED and still reach it.
    */
   private refuseCopy(call: AccountCall) {
-    if (!call.apart || !COPY_REFUSED.has(call.op) || !copiesRefused(this.env) || !this.foreign()) return;
+    if (!COPY_REFUSED.has(call.op) || !copiesRefused(this.env) || !this.foreign()) return;
     throw new ApiError(403, FOREIGN_REFUSED, FOREIGN_MESSAGE);
   }
 
@@ -852,8 +849,8 @@ export class AccountObject implements DurableObject {
           return json(200, this.runs(call).state(now));
         case 'runStart': {
           await needTables(this.env, now);
-          // A copy of the game by its note, from anything but our own app (HOR-9404): marked, and its start refused.
-          if (call.apart && foreignApp(call.body.integrity) && copiesRefused(this.env)) {
+          // A copy of the game by its note (HOR-9404): marked, and its start refused.
+          if (foreignApp(call.body.integrity) && copiesRefused(this.env)) {
             await this.markForeign(call, null, now, 'the integrity note says foreign').catch((error: unknown) => console.warn(`[foreign] ${call.account.id} left unmarked: ${error instanceof Error ? error.message : String(error)}`));
             throw new ApiError(403, FOREIGN_REFUSED, FOREIGN_MESSAGE);
           }
@@ -892,9 +889,8 @@ export class AccountObject implements DurableObject {
           // Granted on D2R data: the account is on D2R's rules from now on. Refused (thrown), or its copy stale: as it was.
           if (trying && !('differs' in ticket)) this.becomeD2r(now);
           if ('differs' in ticket) return json(409, { error: 'differs', message: "The game's copy isn't the server's save.", ...ticket });
-          // Another app's copy of the game (HOR-9107), by its note or its User-Agent (HOR-9112, index.ts `agent`): the account
-          // marked, its run playing on as any, its player told nothing.
-          const by = foreignApp(call.body.integrity) ? 'the integrity note says foreign' : call.agent ? `its User-Agent: ${call.agent}` : null;
+          // Another app's copy of the game (HOR-9107), by its note: the account marked, its run playing on as any, its player told nothing.
+          const by = foreignApp(call.body.integrity) ? 'the integrity note says foreign' : null;
           if (by && typeof ticket.run === 'string') await this.markForeign(call, ticket.run, now, by);
           return json(200, ticket);
         }
@@ -903,7 +899,7 @@ export class AccountObject implements DurableObject {
           // A phone's page (HOR-9404): we ship none, so another app's copy, its account marked as a foreign start marks it,
           // and the batch refused unkept (costGuard.ts copiesRefused), which ends the run on its page. A run's first batch
           // carries the header, before any play. A mark that fails never changes the answer.
-          const phone = phoneCopy(call.body.log, call.ourMac === true);
+          const phone = phoneCopy(call.body.log);
           if (phone) {
             const run = typeof call.body.run === 'string' ? call.body.run.slice(0, 17) : '';
             await this.markForeign(call, run, now, `its page: ${phone}`).catch((error: unknown) => console.warn(`[foreign] ${call.account.id} left unmarked: ${error instanceof Error ? error.message : String(error)}`));

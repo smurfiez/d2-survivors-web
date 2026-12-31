@@ -33,7 +33,7 @@ export function marksOf(locale: string | undefined): Marks {
 
 /**
  * The player's region: the desktop app's system locale, the computer's regional format (preload.ts systemLocale,
- * Electron's app.getSystemLocale), else the browser's language, the closest a web page gets.
+ * the desktop shell's system locale), else the browser's language, the closest a web page gets.
  */
 function regionLocale(): string | undefined {
   try {

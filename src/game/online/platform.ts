@@ -8,16 +8,14 @@
  * online/src/integrity.ts `phoneCopy`): serve a phone again, and that check goes first.
  *
  * - engine: `webkit` (every browser on iOS and iPadOS, as Apple has them all run on it, and Safari), `blink` (Chrome,
- *   Edge, Samsung Internet, Opera, the desktop app's Electron), `gecko` (Firefox off iOS), `other`.
+ *   Edge, Samsung Internet, Opera, the Electrobun shell), `gecko` (Firefox off iOS), `other`.
  * - device: `ios` (an iPadOS page asking for the desktop site says it's a Mac: its touch points tell it apart),
- *   `android`, `electron` (the desktop app), `desktop` (the rest).
+ *   `android`, `desktop` (the rest).
  */
-export type PlatformFamily = `${'webkit' | 'blink' | 'gecko' | 'other'}/${'ios' | 'android' | 'electron' | 'desktop'}`;
+export type PlatformFamily = `${'webkit' | 'blink' | 'gecko' | 'other'}/${'ios' | 'android' | 'desktop'}`;
 
 /** `ua` (navigator.userAgent) and `touchPoints` (navigator.maxTouchPoints) as a family. */
 export function platformFamily(ua: string, touchPoints: number): PlatformFamily {
-  // The desktop app first: a Mac's says Macintosh, and one with a touch screen would read as an iPad (HOR-9404).
-  if (/\bElectron\//.test(ua)) return 'blink/electron';
   const ios = /\b(iPhone|iPad|iPod)\b/.test(ua) || (/\bMacintosh\b/.test(ua) && touchPoints > 1);
   const device = ios ? 'ios' : /\bAndroid\b/.test(ua) ? 'android' : 'desktop';
   if (ios) return `webkit/${device}`;

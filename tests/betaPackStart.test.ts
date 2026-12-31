@@ -1,5 +1,5 @@
 // A start the beta refuses for want of a simulation for the page's game data (HOR-8709): where the page can send its own
-// sim pack (the beta app's main process, online/betaPack.ts), the game sends it under the loading screen's line and asks
+// sim pack (online/betaPack.ts), the game sends it under the loading screen's line and asks
 // once more; where the sending fails it says so; where the pack went and the start is still refused, no RE-EXTRACT, which
 // would change nothing. A page with nothing to send says what it always said. Game's own withTicket, on a stand-in.
 import { beforeAll, expect, test, vi } from 'vitest';
@@ -50,7 +50,7 @@ async function start(answers: { status: number; body: Record<string, unknown> }[
   return { runStart, sent, say, go, frontend: game.frontend };
 }
 
-test("the beta app sends its pack under the loading screen's line, then asks once more", async () => {
+test("the page sends its pack under the loading screen's line, then asks once more", async () => {
   const s = await start([NO_SIMULATION, { status: 503, body: { error: 'full' } }], async () => ({ status: 200, body: { data: '0123456789abcdef', stored: true } }));
   expect(s.sent).toHaveBeenCalledTimes(1);
   expect(s.sent).toHaveBeenCalledWith('0123456789abcdef');

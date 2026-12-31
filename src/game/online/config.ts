@@ -15,8 +15,6 @@ interface BuildEnv {
   VITE_PREVIEW?: string;
   VITE_ONLINE?: string;
   VITE_ONLINE_API?: string;
-  /** '1': the Windows beta app's page (HOR-8709, desktop/build.ts --beta): it plays the beta's server, as /next/ does. */
-  VITE_BETA_APP?: string;
   /** A dev build's stand-in for live's server, for COPY MY LIVE SAVE (HOR-8709): a second local server. */
   VITE_LIVE_API?: string;
 }
@@ -36,9 +34,6 @@ export function onlineApi(env: BuildEnv = (import.meta.env ?? {}) as BuildEnv, o
   if (runtime) return runtime;
   if (env.DEV && env.MODE === 'warlock') return null;
   if (env.DEV) return env.VITE_ONLINE_API || STAGING_API;
-  // The beta app (HOR-8709) plays the beta's server; a local one where its build names one (deploy/beta-app.md, the
-  // app's own D2S_ONLINE_URL letting it through).
-  if (env.VITE_BETA_APP === '1') return env.VITE_ONLINE_API || STAGING_API;
   if (env.VITE_PREVIEW) return STAGING_API;
   return open || env.VITE_ONLINE === '1' ? LIVE_API : null;
 }
@@ -56,17 +51,12 @@ export function betaPage(env: BuildEnv = (import.meta.env ?? {}) as BuildEnv): b
   return !env.DEV && !!env.VITE_PREVIEW;
 }
 
-/** Whether this is the Windows beta app's page (HOR-8709: desktop/build.ts --beta, its own app beside the live one). */
-export function betaApp(env: BuildEnv = (import.meta.env ?? {}) as BuildEnv): boolean {
-  return !env.DEV && env.VITE_BETA_APP === '1';
-}
-
 /**
- * Where COPY MY LIVE SAVE is offered (HOR-8709): the beta, at /next/ and in the beta app, whose online saves are the beta
- * server's; and a dev build that names a stand-in for live (VITE_LIVE_API). Never a release, which is live itself.
+ * Where COPY MY LIVE SAVE is offered (HOR-8709): a preview at /next/, whose online saves are the beta server's, and a dev
+ * build that names a stand-in for live (VITE_LIVE_API). Never a release, which is live itself.
  */
 export function liveCopyHere(env: BuildEnv = (import.meta.env ?? {}) as BuildEnv): boolean {
-  return betaPage(env) || betaApp(env) || (!!env.DEV && !!env.VITE_LIVE_API);
+  return betaPage(env) || (!!env.DEV && !!env.VITE_LIVE_API);
 }
 
 /** The server COPY MY LIVE SAVE reads the live save from: live's, or a dev build's stand-in. */
@@ -96,7 +86,7 @@ export const FALLBACK_RELEASE = '20261125.1';
  * were the first update carrying both rolled back, its Worker before would refuse the preflight, and every call from a
  * page left on the new build would fail, a run's batches too. So step 1 ships the Worker (it allows x-d2s-page, keeps
  * the page minimum, and the update raises it) with this off, and the at-rest reload alone moves old pages; step 2 turns
- * this on once every Worker a rollback could put back allows it (deploy/beta-update.md, "Pages left on the old build").
+ * this on once every Worker a rollback could put back allows it ("Pages left on the old build").
  */
 export const SEND_PAGE_HEADER = false;
 

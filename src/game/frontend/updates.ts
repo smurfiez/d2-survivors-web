@@ -1,5 +1,5 @@
-// The desktop app's updates (HOR-186), as the game sees them: desktop/updates.ts looks for and downloads a newer build
-// in the background and says what it's doing through the preload's window.d2update. The screen's bottom-left corner
+// The desktop shell's updates (HOR-186), as the game sees them: the shell looks for and downloads a newer build in the
+// background and says what it's doing through the bridge window.d2update. The screen's bottom-left corner
 // says so as it happens (updateStatus.ts, HOR-396); once a build is in, the main menu shows "Build … is ready" with
 // RESTART TO UPDATE, a run hears it in its notices column, and GAME OPTIONS has the AUTO UPDATE line. On the website there's no
 // bridge, and none of it shows: there the page asks the site's build.json instead (webBuild.ts, HOR-2079), and the
@@ -10,7 +10,7 @@ import { betaPage } from '../online/config.ts';
 import type { UpdateStatus } from './updateLine.ts';
 import { asksForBuild, atRest, behindBalance, BUILD_FILE, isNewBuild, MIN_GAP_MS, onNewBuild, POLL_MS, servedBalance, servedBuild, servedChecks } from './webBuild.ts';
 
-/** desktop/api.ts's UpdateApi, as far as the game uses it. */
+/** src/setup/types.ts UpdateApi, as far as the game uses it. */
 interface Bridge {
   state(): Promise<{ active: boolean; check: boolean; ready: string | null; status: UpdateStatus }>;
   setCheck(on: boolean): Promise<void>;

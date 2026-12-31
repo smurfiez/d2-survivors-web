@@ -31,7 +31,7 @@ import { withOverloadRetries } from './d1Retry.ts';
 import { isShardCall, serveShard, SHARD_PATH, withShards } from './shards.ts';
 import { entry } from './slowLog.ts';
 import { kitAllowed, serveKit } from './playerKits.ts';
-import { agentApart, foreignApp, officialApp, ourMacApp, stopForeignApp } from './integrity.ts';
+import { foreignApp, stopForeignApp } from './integrity.ts';
 import { AGAIN_OFF_S, drop as dropLease, HELD_MOST, lease as leaseJob, netOf, readVerdict, report as reportLease, shareOf, sweepPlayerReplays, VERDICT_BODY_MOST } from './playerReplays.ts';
 import { replayDials } from './replayCost.ts';
 import { sweepBoards } from './storeSweep.ts';
@@ -100,14 +100,13 @@ const mayPlayerReplay = (env: Env, account: Account) => account.state === 'activ
 
 /**
  * What every call of players' replays asks first, the lease's and the kit's alike (HOR-9409): `off` for an app that
- * may not replay (`mayPlayerReplay`) or while online is shut; `foreign` for another app's copy by its User-Agent
- * (integrity.ts agentApart, HOR-9112); null for one that may go on. The dial's share and a stopped app are each
- * route's own (a lease's verdict still counts for an app the share has since left out; playerReplays.ts leaseJob and
- * playerKits.ts kitAllowed read `stopped`).
+ * may not replay (`mayPlayerReplay`) or while online is shut; null for one that may go on. The dial's share and a
+ * stopped app are each route's own (a lease's verdict still counts for an app the share has since left out;
+ * playerReplays.ts leaseJob and playerKits.ts kitAllowed read `stopped`).
  */
-async function replayRefusal(request: Request, env: Env, account: Account, now: number): Promise<'off' | 'foreign' | null> {
+async function replayRefusal(env: Env, account: Account, now: number): Promise<'off' | null> {
   if (!mayPlayerReplay(env, account) || (await shutState(env, now)).shut) return 'off';
-  return agentApart(request.headers.get('user-agent'), request.headers.get('origin')) ? 'foreign' : null;
+  return null;
 }
 
 /** Who a playing call is for (HOR-7592): the account, and its `s2` session where it has one, which its object checks. */
@@ -140,9 +139,7 @@ type PlayerCall = AccountCall extends infer C ? (C extends AccountCall ? Omit<C,
  * renewed a cookie session, its cookie goes with the call's answer (session.ts renewedCookie).
  */
 async function askAs(request: Request, env: Env, who: Player, call: PlayerCall, now: number): Promise<Response> {
-  // Not our own app's by its User-Agent: what a marked account is refused play by (HOR-9404, account.ts refuseCopy).
-  const apart = !officialApp(request.headers.get('user-agent'), request.headers.get('origin'));
-  const answer = await askAccount(env, { ...call, ...(apart && { apart }), account: { id: who.id, created: who.created }, ...(who.session && { auth: { session: who.session.id } }) } as AccountCall);
+  const answer = await askAccount(env, { ...call, account: { id: who.id, created: who.created }, ...(who.session && { auth: { session: who.session.id } }) } as AccountCall);
   const renewed = Number(answer.headers.get(RENEWED_HEADER));
   if (who.session && renewed > 0) renewedCookie(request, who.session, renewed, now);
   return answer;
@@ -366,25 +363,16 @@ async function route(request: Request, env: Env, now: number): Promise<Response>
     const smoke = op === 'runStart' && smokeCall(request, env);
     // The load test's run (HOR-7539): marked, so its end asks for no replay.
     const load = smoke && loadCall(request, env);
-    // A start from another app's copy of the game by its User-Agent (HOR-9112): its account marked silently, as its
-    // integrity note saying foreign marks it (account.ts markForeign).
-    const agent = op === 'runStart' ? agentApart(request.headers.get('user-agent'), request.headers.get('origin')) : null;
-    // A batch from our own Mac app, whose page could be misread as an iPad's (HOR-9404, integrity.ts phoneCopy).
-    const ourMac = op === 'runBatch' && ourMacApp(request.headers.get('user-agent'), request.headers.get('origin'));
     // A new run from a client that says, in this call, it's another app's copy (HOR-9409, costGuard.ts foreignStart):
-    // with FOREIGN_RUNS at `enforce` (the default) refused, its player told to get the official app; at `count` counted,
-    // and the run starts as before (marked silently, HOR-9107). The same account on the official app plays at once.
-    const foreign = op === 'runStart' ? foreignStart(env, foreignApp(body.integrity), agent) : null;
-    // By its note alone, its calls not our app's: its account's object marks it as it refuses (account.ts), so its save
-    // is refused from then on. Under our app's own User-Agent (a player who renamed the app's file says the same note),
-    // refused here with nothing marked.
-    if (foreign === 'refuse' && officialApp(request.headers.get('user-agent'), request.headers.get('origin'))) throw new ApiError(403, FOREIGN_REFUSED, FOREIGN_MESSAGE);
+    // with FOREIGN_RUNS at `enforce` (the default) its account's object marks it and refuses it (account.ts); at
+    // `count` counted, and the run starts as before (marked silently, HOR-9107).
+    const foreign = op === 'runStart' ? foreignStart(env, foreignApp(body.integrity)) : null;
     if (foreign === 'would') wouldForeign.add(request);
     // While an update is warned or online is shut (HOR-8536), each batch is written as it comes, not held in its object's
     // memory: the deploy that follows finds nothing held, so no run under way loses batches to it. A notice unread (D1
     // failing) counts as one.
     const writeThrough = op === 'runBatch' && (await shutState(env, now).then((state) => state.shut || state.update !== null, () => true));
-    const answer = await askAs(request, env, who, { op, body, build, ...(old && { oldBuild: true }), ...(smoke && { smoke: true }), ...(load && { load: true }), ...(writeThrough && { writeThrough: true }), ...(agent && { agent }), ...(ourMac && { ourMac }), mode, now }, now);
+    const answer = await askAs(request, env, who, { op, body, build, ...(old && { oldBuild: true }), ...(smoke && { smoke: true }), ...(load && { load: true }), ...(writeThrough && { writeThrough: true }), mode, now }, now);
     // A start refused for want of its simulation, which a reload can't get past (13 Nov), counted for its alert
     // (opsCheck.ts starts-refused, HOR-7874).
     if (op === 'runStart' && answer.status === 426 && ((await answer.clone().json().catch(() => null)) as { why?: unknown } | null)?.why === 'no_simulation') await countRefusedStart(env, now);
@@ -416,18 +404,16 @@ async function route(request: Request, env: Env, now: number): Promise<Response>
     if ((await replayDials(env, now)).playerReplays <= 0) return json(200, { none: true, again: AGAIN_OFF_S });
     const { row: account } = await requireSession(request, env, now);
     if (!account) throw new ApiError(401, 'unauthorized', 'Sign in first.');
-    const refused = await replayRefusal(request, env, account, now);
+    const refused = await replayRefusal(env, account, now);
     if (refused === 'off') return json(200, { none: true, again: AGAIN_OFF_S });
     const [, id, dropped] = replays;
     if (!id) {
       const body = await readJson(request);
       if (typeof body.data !== 'string' || !/^[0-9a-f]{16}$/.test(body.data)) throw new ApiError(400, 'bad_data', 'data is the game data hash, 16 hex.');
-      // Another app's copy of the game (HOR-9107, desktop/asarIntegrity.ts leaseWord): its app stopped for good, told only
-      // to come back in an hour, as a dial at 0 tells it. One log line, the first time (integrity.ts stopForeignApp).
-      // Or by its User-Agent (HOR-9112, integrity.ts agentApart), which the clone's app sends today.
-      const agent = refused === 'foreign' ? agentApart(request.headers.get('user-agent'), request.headers.get('origin')) : null;
-      if (body.app === 'foreign' || agent) {
-        await stopForeignApp(env, account.id, null, null, `its app asked a replay lease from another app (${agent ? `its User-Agent: ${agent}` : 'the lease says foreign'})`, now, true);
+      // Another app's copy of the game (HOR-9107): its app stopped for good, told only to come back in an hour, as a
+      // dial at 0 tells it. One log line, the first time (integrity.ts stopForeignApp).
+      if (body.app === 'foreign') {
+        await stopForeignApp(env, account.id, null, null, 'its app asked a replay lease from another app (the lease says foreign)', now, true);
         return json(200, { none: true, again: AGAIN_OFF_S });
       }
       // The cores it says it replays on (HOR-8447, the owner's 22 Nov): that many leases at once, 3 at most.
@@ -460,7 +446,7 @@ async function route(request: Request, env: Env, now: number): Promise<Response>
     // active, admitted, online open, not another app's copy by its User-Agent, its replays not stopped; and an app with
     // a lease of that build out (playerKits.ts kitAllowed). All before the bucket is read.
     const none = () => new ApiError(404, 'no_kit', 'No replay kit for that build.');
-    if (shareOf(account.id) >= share || (await replayRefusal(request, env, account, now))) throw none();
+    if (shareOf(account.id) >= share || (await replayRefusal(env, account, now))) throw none();
     if (!(await kitAllowed(env, account, kitAsked[1], now))) throw none();
     return serveKit(env, kitAsked[1], now);
   }

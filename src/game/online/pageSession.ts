@@ -3,7 +3,7 @@
 // it, no player sees it, and nothing here touches the game: it counts.
 //
 // Why: on 1 Dec a group of deep Terror players had their runs refused in whole sessions, flipping at a break, and each
-// refused session began with a freshly loaded page; every page our code builds (the dev page, Electron, the installed
+// refused session began with a freshly loaded page; every page our code builds (the dev page, the desktop shell, the installed
 // app, fresh and restarted) played the same runs as the replay did. What a page went through between loading and a run
 // is what no log said.
 //
@@ -130,7 +130,7 @@ export function noteUnpressed(kind: string, stack: string | undefined) {
 }
 
 /**
- * An Error's stack as its callers' frames: past its own line (Chrome's and Electron's `Error`; Firefox and Safari have
+ * An Error's stack as its callers' frames: past its own line (Chrome's `Error`; Firefox and Safari have
  * none) and the frame that made it, folders off, each kept short.
  */
 export function stackFrames(stack: string | undefined): string[] {

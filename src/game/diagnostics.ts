@@ -5,7 +5,6 @@
 // It also holds the two helpers that keep a failure in one part of a load from taking the rest down with it: attempt
 // (a step that may throw) and settled (a load that may throw or reject), both of which note what went wrong and go on.
 
-import { onlineBuild } from './online/config.ts';
 import { ownStorageFunctions } from './previewStorage.ts';
 
 export type DiagLevel = 'error' | 'warn' | 'note';
@@ -333,19 +332,17 @@ export function installDiagnostics(build: string) {
   if (import.meta.env?.DEV) Object.assign(globalThis, { diagnostics });
 }
 
-/** desktop/api.ts's DesktopFacts: what the desktop app's main process knows (HOR-466). */
+/** The desktop facts the page bridge reports (HOR-466). */
 export interface DesktopFacts {
   memory: Record<string, { now: number; peak: number }>;
   gpu: Record<string, string>;
   gone: { type: string; reason: string; exitCode: number; atSeconds: number }[];
-  /** The app's check of its own app.asar (desktop/asarIntegrity.ts describeAsar, HOR-4054): "ok", "unreadable (app.asar: EBUSY)". */
-  asar?: string;
   data: { app?: string; audio?: string; at?: string; leftOut?: string[]; install?: string } | null;
 }
 
 /**
  * The desktop line: each process's memory now and at its peak (MB), whether WebGL and compositing are still on the
- * GPU, the processes that went away, how the game files were extracted, and its check of its own app.asar.
+ * GPU, the processes that went away, and how the game files were extracted.
  */
 export function formatDesktop(facts: DesktopFacts) {
   const memory = Object.entries(facts.memory)
@@ -360,60 +357,35 @@ export function formatDesktop(facts: DesktopFacts) {
   // What it was extracted from (HOR-5682): D2R, or classic with its heroes' MPQs' sizes.
   const from = facts.data?.install ? ` from ${facts.data.install}` : '';
   const data = facts.data ? `extracted by ${facts.data.app}${from}, audio ${facts.data.audio}${left}` : 'unknown';
-  // Its check of its own app.asar (HOR-4054): a run from a patched one is refused; an unreadable one's isn't marked.
-  const asar = facts.asar ? `; app.asar ${facts.asar}` : '';
-  return `memory ${memory}; GPU ${gpu}; processes gone: ${gone}; data ${data}${asar}`;
+  return `memory ${memory}; GPU ${gpu}; processes gone: ${gone}; data ${data}`;
 }
 
-/** The desktop app's bridge to its main process (desktop/preload.ts), or none on the website. */
+/** The page's desktop bridge, or none where there isn't one. */
 const desktopApp = () => (globalThis as { d2app?: { facts(): Promise<DesktopFacts> } }).d2app ?? null;
 let desktopFacts: string | null = null;
 
 /**
- * A run start's integrity note (online/src/integrity.ts): the app's app.asar check's word, the page's outside scripts.
- * `foreign` (HOR-9107): the page runs in another app's copy of the game, whose runs the server replays nothing of.
+ * A run start's integrity note (online/src/integrity.ts): the page's outside scripts. `asar` stays `unknown` now that
+ * the old desktop app is gone; the server still reads old clients' words.
  */
 export interface IntegrityNote {
   asar: 'ok' | 'patched' | 'unknown' | 'foreign';
   page: string[];
 }
 
-/** The app.asar check's word as the main process last said it (asarWord); null till it has said one. */
-let asarSeen: IntegrityNote['asar'] | null = null;
-
 /**
- * DesktopFacts' asar line (desktop/asarIntegrity.ts describeAsar) as the note's word: `ok`, `patched`, `unknown` for an
- * unreadable one; null for the check not done yet ('?') or no line at all. HOR-9107: `foreign` for another app's
- * (`foreign (executable electron)`), and for Electron running a folder (`unpackaged`) on any `build` but our own
- * development's ("dev", onlineBuild: a release's page run from a folder is another app's copy of it).
- */
-export function asarWord(line: string | undefined, build: string = onlineBuild()): IntegrityNote['asar'] | null {
-  if (!line || line === '?') return null;
-  if (line === 'unpackaged') return build === 'dev' ? 'ok' : 'foreign';
-  return line === 'ok' ? 'ok' : line.startsWith('patched') ? 'patched' : line.startsWith('foreign') ? 'foreign' : 'unknown';
-}
-
-/**
- * The integrity note a run start sends (src/game/online/run.ts ticket), from what the page already knows: the desktop
- * app's check of its own app.asar, as its main process last said it (read again in the background, one call, only till
- * it has said one), and outsideScriptNames. The website's is `unknown`. A signal for a moderator alone: it never blocks
- * or changes play, the player is never shown it, and the server refuses a run for
- * one word alone, `foreign` (another app's copy of the game: HOR-9404).
+ * The integrity note a run start sends (src/game/online/run.ts ticket), from what the page already knows: its outside
+ * scripts (outsideScriptNames). A signal for a moderator alone: it never blocks or changes play, and the player is
+ * never shown it.
  */
 export function integrityNote(scope: Scope = globalThis as unknown as Scope): IntegrityNote {
-  if (asarSeen === null && desktopApp()) void refreshDesktop();
   let page: string[] = [];
   try {
     page = outsideScriptNames(scope).slice(0, 12);
   } catch {
     // Nothing said of the page rather than a start held up.
   }
-  return { asar: asarSeen ?? 'unknown', page };
-}
-
-/** For tests: the word as if the main process had said it. */
-export function _setAsarSeen(word: IntegrityNote['asar'] | null) {
-  asarSeen = word;
+  return { asar: 'unknown', page };
 }
 
 /** Reads the desktop app's facts again (at most a second's wait); nothing on the website. */
@@ -424,10 +396,7 @@ async function refreshDesktop() {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const facts = await Promise.race([bridge.facts(), new Promise<null>((resolve) => (timer = setTimeout(() => resolve(null), 1000)))]);
     clearTimeout(timer);
-    if (facts) {
-      desktopFacts = formatDesktop(facts);
-      asarSeen = asarWord(facts.asar) ?? asarSeen;
-    }
+    if (facts) desktopFacts = formatDesktop(facts);
   } catch (error) {
     desktopFacts = `? (${describe(error)})`;
   }

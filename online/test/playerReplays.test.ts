@@ -275,25 +275,6 @@ describe("another app's copy of the game (HOR-9107)", () => {
     expect(await asked(b, 'ok')).toHaveProperty('lease');
   });
 
-  it("by its User-Agent (HOR-9112): the clone's app is stopped the same way though it says ok; ours is leased as ever, and a browser's page never read", async () => {
-    const s = server('1');
-    s.env.FOREIGN_RUNS = 'count';
-    const runner = await account(s, 'runner@example.com');
-    const clone = await account(s, 'clone@example.com');
-    const b = await account(s, 'b@example.com');
-    await playRun(s, runner);
-    const agent = (name: string, electron: string) => `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) ${name}/20261204.1 Chrome/152.0.7977.149 Electron/${electron} Safari/537.36`;
-    const asked = async (who: Who, headers: Record<string, string>) => (await (await s.call('POST', '/v1/replays/lease', { headers: { ...who.auth, ...headers }, body: { data: DATA, app: 'ok' }, ip: who.ip })).json()) as LeaseAnswer;
-    expect(await asked(b, { 'user-agent': agent('D2Survivors', '44.7.1') })).toHaveProperty('lease');
-    // A page in an Electron browser sends an Origin: never read.
-    expect(await asked(clone, { 'user-agent': agent('AnotherSurvivors', '45.5.0'), origin: 'https://another-site.example' })).not.toEqual({ none: true, again: AGAIN_OFF_S });
-    expect(s.db.prepare("SELECT COUNT(*) AS n FROM moderation WHERE action = 'foreign-app'").get()).toEqual({ n: 0 });
-    expect(await asked(clone, { 'user-agent': agent('AnotherSurvivors', '45.5.0') })).toEqual({ none: true, again: AGAIN_OFF_S });
-    expect(s.db.prepare("SELECT reason FROM moderation WHERE account = ? AND action = 'foreign-app'").all(clone.id)).toEqual([
-      { reason: 'its app asked a replay lease from another app (its User-Agent: Electron/45.5.0, app AnotherSurvivors)' },
-    ]);
-    expect(s.db.prepare('SELECT stopped IS NOT NULL AS stopped FROM player_replayers WHERE account = ?').get(clone.id)).toEqual({ stopped: 1 });
-  });
 });
 
 describe("a job's account object busy (23 Nov, live)", () => {
@@ -1917,18 +1898,11 @@ describe("other builds' runs, with their replay kits (playerKits.ts)", () => {
       expect(get).not.toHaveBeenCalled();
     });
 
-    it("refuses an app whose replays were stopped, another app's by its User-Agent, and any while online is shut", async () => {
+    it("refuses an app whose replays were stopped, and any while online is shut", async () => {
       const stopped = await leased();
       stopped.s.db.prepare('INSERT INTO player_replayers (account, stopped) VALUES (?, ?) ON CONFLICT (account) DO UPDATE SET stopped = excluded.stopped').run(stopped.a.id, stopped.s.now);
       expect((await stopped.kitAsk()).status).toBe(404);
       expect(stopped.get).not.toHaveBeenCalled();
-      const clone = await leased();
-      const agent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) AnotherSurvivors/1 Chrome/152.0 Electron/45.5.0 Safari/537.36';
-      // Refused at the door (HOR-9404), or by the kit's own check where the switch is at count.
-      expect((await clone.kitAsk({ 'user-agent': agent })).status).toBe(403);
-      clone.s.env.FOREIGN_RUNS = 'count';
-      expect((await clone.kitAsk({ 'user-agent': agent })).status).toBe(404);
-      expect(clone.get).not.toHaveBeenCalled();
       const shut = await leased();
       expect((await shut.s.call('POST', '/v1/admin/shut', { headers: { authorization: `Bearer ${ADMIN}` }, body: { shut: true, reason: 'the test' } })).status).toBe(200);
       expect((await shut.kitAsk()).status).toBe(404);

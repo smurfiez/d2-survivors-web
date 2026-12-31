@@ -54,7 +54,7 @@ export const SIGN_IN = {
   email: 'SIGN IN WITH EMAIL',
 } as const;
 
-/** The desktop app's wait while the system browser signs in (moment 8). */
+/** The desktop shell's wait while the system browser signs in (moment 8). */
 export const browserWait = (provider: string) => `Your browser opened to sign in with ${provider}. Finish there, and the game goes on by itself.`;
 export const BROWSER_HINT = 'Closed it by mistake? CANCEL, then sign in again.';
 
@@ -407,7 +407,7 @@ export const CAMP_OLD_APP: Popup = { title: OLD.title, text: OLD.app };
  */
 export const CAMP_OWN_FILES: Popup = { title: 'ONLINE NEEDS HOSTED FILES', text: "Online play needs the game's hosted files for now. Your heroes are kept." };
 /**
- * The same refusal in the desktop app (HOR-8373, HOR-8391): its extraction isn't one the server holds a simulation for
+ * The same refusal in the desktop shell (HOR-8373, HOR-8391): its extraction isn't one the server holds a simulation for
  * (files from an earlier build or install, a modded install), which the restart for a new build it used to ask for
  * never changes. RE-EXTRACT opens the setup screen's re-extraction, as the menu's Re-extract game files does.
  */

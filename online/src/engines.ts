@@ -8,7 +8,7 @@
 import type { Env } from './env.ts';
 
 /** The families the page names (platform.ts PlatformFamily). */
-const FAMILY = /^(webkit|blink|gecko|other)\/(ios|android|electron|desktop)$/;
+const FAMILY = /^(webkit|blink|gecko|other)\/(ios|android|desktop)$/;
 
 /**
  * The family a batch's log names in its act header: as named where it's one the page names, "other" for anything else

@@ -1,5 +1,5 @@
 // Controller support (HOR-511): the browser's Gamepad API in its standard mapping (Chrome, Edge, Firefox, Safari, and
-// the desktop app's Electron), read once a frame; another device only once it has pressed a button (HOR-2621). This file is the pad itself: its buttons by the standard layout, the
+// the desktop shell), read once a frame; another device only once it has pressed a button (HOR-2621). This file is the pad itself: its buttons by the standard layout, the
 // stick's dead zone and analog reach, which button does what in a run (remappable in Options), the rumble, whether the
 // game reads a pad at all (CONTROLLER ON/OFF), and whether the player is on the pad or the keys now. padControl.ts
 // routes what it reads to the run, the menus and the screens.
@@ -341,7 +341,7 @@ const anyPressed = (pad: Gamepad) => pad.buttons.some((b) => !!b && (b.pressed |
 
 /**
  * The first pad the browser has in the standard mapping (Xbox, PlayStation and Switch pads in Chrome, Edge and the
- * desktop app's Electron), else the first other device that has pressed a button (pressed), as a snapshot.
+ * desktop shell), else the first other device that has pressed a button (pressed), as a snapshot.
  */
 export function readGamepad(): PadSnapshot | null {
   if (typeof navigator === 'undefined' || !navigator.getGamepads || !padSettings().enabled) return null;

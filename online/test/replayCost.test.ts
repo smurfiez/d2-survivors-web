@@ -4516,28 +4516,11 @@ describe("HOR-8434: a hidden or banned account asks no replay; shown again, its 
     expect(s.played).toEqual([]);
   });
 
-  it("another app's by its User-Agent (HOR-9112): a start from the clone's app marks its account as the note does, one line naming it; our app's own changes nothing", async () => {
-    const { s } = await setup('Kashya', { FOREIGN_RUNS: 'count', REPLAY_SAMPLE: 'all' });
-    const agent = (name: string, electron: string) => `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) ${name}/20261204.1 Chrome/152.0.7977.149 Electron/${electron} Safari/537.36`;
-    const ours = await player(s, 'Gheed', { 'user-agent': agent('D2Survivors', '44.7.1') });
-    const clone = await player(s, 'Akara', { 'user-agent': agent('AnotherSurvivors', '45.5.0') });
-    const mine = await plainRun(s, ours);
-    expect(queued(ours)).toEqual([['sample', mine]]);
-    const theirs = await plainRun(s, clone);
-    expect(jobsOf(clone)).toEqual([]);
-    expect((await clone.proof(theirs)).truth).toBeNull();
-    expect(s.db.prepare("SELECT actor, mode, run, reason FROM moderation WHERE action = 'foreign-app'").all()).toEqual([
-      { actor: 'replays', mode: 'softcore', run: theirs, reason: 'a run started in another app (its User-Agent: Electron/45.5.0, app AnotherSurvivors): replayed no more' },
-    ]);
-    expect(s.db.prepare('SELECT state FROM accounts WHERE id = ?').get(clone.id)).toEqual({ state: 'active' });
-    expect(s.db.prepare('SELECT stopped IS NOT NULL AS stopped FROM player_replayers WHERE account = ?').get(clone.id)).toEqual({ stopped: 1 });
-  });
-
   it("a phone's page (HOR-9404), refusing off (FOREIGN_RUNS count): its run's act header marks its account as another app's, one line naming the family; a desktop page changes nothing", async () => {
     const { s } = await setup('Warriv', { REPLAY_SAMPLE: 'all', FOREIGN_RUNS: 'count' });
     for (const [name, platform] of [['Meshif', 'webkit/ios'], ['Jerhyn', 'blink/android']]) {
       const phone = await player(s, name);
-      const before = await plainRun(s, phone, [[]], {}, { platform: 'blink/electron' });
+      const before = await plainRun(s, phone, [[]], {}, { platform: 'blink/desktop' });
       expect(queued(phone)).toEqual([['sample', before]]);
       const run = await plainRun(s, phone, [[]], {}, { platform });
       await plainRun(s, phone, [[]], {}, { platform });
@@ -4551,7 +4534,7 @@ describe("HOR-8434: a hidden or banned account asks no replay; shown again, its 
     }
   });
 
-  it("a phone's page (HOR-9404), as live has it: its first batch refused and kept nowhere, its account marked, then its save and runs refused; the same account on our app still plays", async () => {
+  it("a phone's page (HOR-9404), as live has it: its first batch refused and kept nowhere, its account marked, then its save and runs refused", async () => {
     const { s } = await setup('Ormus', { REPLAY_SAMPLE: 'all' });
     const phone = await player(s, 'Asheara');
     const run = await plainRun(s, phone, [[]], {}, { platform: 'webkit/ios' });
@@ -4559,22 +4542,12 @@ describe("HOR-8434: a hidden or banned account asks no replay; shown again, its 
     expect(kept(run).n).toBe(0);
     expect(jobsOf(phone)).toEqual([]);
     expect(s.db.prepare("SELECT run, reason FROM moderation WHERE account = ? AND action = 'foreign-app'").all(phone.id)).toEqual([{ run, reason: 'a run started in another app (its page: webkit/ios): replayed no more' }]);
-    const ask = async (method: 'GET' | 'POST', path: string, agent?: string) => {
-      const answer = await s.call(method, path, { headers: { ...phone.auth, 'x-d2s-build': 'dev', ...(agent && { 'user-agent': agent }) }, ...(method === 'POST' && { body: {} }) });
+    const ask = async (method: 'GET' | 'POST', path: string) => {
+      const answer = await s.call(method, path, { headers: { ...phone.auth, 'x-d2s-build': 'dev' }, ...(method === 'POST' && { body: {} }) });
       return [answer.status, ((await answer.json()) as { error?: string }).error];
     };
     for (const [method, path] of [['GET', '/v1/save/softcore'], ['GET', '/v1/save/softcore?copy=1'], ['GET', '/v1/run/softcore'], ['POST', '/v1/run/softcore/start'], ['POST', '/v1/run/softcore/batch'], ['POST', '/v1/run/softcore/end']] as const)
       expect(await ask(method, path)).toEqual([403, 'official_app_needed']);
-    const app = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) D2Survivors/20261219.1 Chrome/152.0.7977.149 Electron/44.7.1 Safari/537.36';
-    for (const path of ['/v1/save/softcore', '/v1/run/softcore']) expect((await ask('GET', path, app))[0]).toBe(200);
-  });
-
-  it("our own Mac app's page misread as an iPad's (HOR-9404): never marked", async () => {
-    const { s } = await setup('Elzix', { REPLAY_SAMPLE: 'all' });
-    const mac = await player(s, 'Geglash', { 'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) D2Survivors/20261219.1 Chrome/152.0.7977.149 Electron/44.7.1 Safari/537.36' });
-    const run = await plainRun(s, mac, [[]], {}, { platform: 'webkit/ios' });
-    expect(queued(mac)).toEqual([['sample', run]]);
-    expect(s.db.prepare("SELECT COUNT(*) AS n FROM moderation WHERE action = 'foreign-app'").get()).toEqual({ n: 0 });
   });
 
   it("another app's, marked with jobs waiting (HOR-9107): they're dropped as a hide drops them, never played; a moderator's ban still reads banned", async () => {

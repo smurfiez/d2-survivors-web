@@ -1,7 +1,7 @@
 // HOR-197: the diagnostics' ring buffer and report, and the helpers that keep a failing step in the journey between
 // acts (Game.travel) from leaving the run behind a black veil.
 import { afterEach, beforeEach, describe as group, expect, it, vi } from 'vitest';
-import { _setAsarSeen, asarWord, attempt, DiagLog, describe, diagnostics, formatDesktop, formatReport, integrityNote, isSoftwareRenderer, outsideScriptNames, outsideScripts, settled, within } from '../src/game/diagnostics.ts';
+import { attempt, DiagLog, describe, diagnostics, formatDesktop, formatReport, integrityNote, isSoftwareRenderer, outsideScriptNames, outsideScripts, settled, within } from '../src/game/diagnostics.ts';
 import { namespaceStorage } from '../src/game/previewStorage.ts';
 
 beforeEach(() => {
@@ -185,7 +185,6 @@ group('isSoftwareRenderer', () => {
 // relies on; the report says when one is in the page.
 // The run start's integrity note (online/src/integrity.ts): what the page already knows, sent as a signal alone.
 group('integrityNote', () => {
-  afterEach(() => _setAsarSeen(null));
 
   it("names the page's outside scripts short: the bookmarklet with its version, each built-in replaced", () => {
     const raw = WeakMap.prototype.get;
@@ -195,20 +194,6 @@ group('integrityNote', () => {
     };
     expect(outsideScriptNames({ WeakMap, requestAnimationFrame: Math.max } as never)).toEqual([]);
     expect(outsideScriptNames({ WeakMap: Patched, __D2ZH: true, __D2ZH_VERSION: 'V68 <b>' } as never)).toEqual(['d2_zh:V68b', 'WeakMap.get']);
-  });
-
-  it("reads the app's app.asar line as its word: ok, patched, unknown for unreadable, none till checked", () => {
-    expect(asarWord('ok')).toBe('ok');
-    expect(asarWord("patched (app.asar isn't its app.asar.sha256)")).toBe('patched');
-    expect(asarWord('unreadable (app.asar: EBUSY)')).toBe('unknown');
-    expect(asarWord('?')).toBeNull();
-    expect(asarWord(undefined)).toBeNull();
-  });
-
-  it("says foreign for another app's copy (HOR-9107): a packaged app not ours, or one run from a folder but by our own dev build", () => {
-    expect(asarWord('foreign (executable electron, not run from app.asar)')).toBe('foreign');
-    expect(asarWord('unpackaged', '20261204.1')).toBe('foreign');
-    expect(asarWord('unpackaged', 'dev')).toBe('ok');
   });
 
   it("names the page's scripts that aren't the game's own files (HOR-9107), each once, and none of ours or our known hosts'", () => {
@@ -221,10 +206,9 @@ group('integrityNote', () => {
     expect(outsideScriptNames(at('file:///C:/app/index.html', ['file:///C:/app/assets/index.js', 'file:///C:/mods/hd-loader.js']))).toEqual(['script:hd-loader.js']);
   });
 
-  it("is unknown on the website (no app), and the app's word once its main process said it", () => {
+  it("is unknown on the website, and names the page's outside scripts", () => {
     expect(integrityNote({ WeakMap } as never)).toEqual({ asar: 'unknown', page: [] });
-    _setAsarSeen('patched');
-    expect(integrityNote({ WeakMap, __D2ZH: true } as never)).toEqual({ asar: 'patched', page: ['d2_zh'] });
+    expect(integrityNote({ WeakMap, __D2ZH: true } as never)).toEqual({ asar: 'unknown', page: ['d2_zh'] });
   });
 });
 

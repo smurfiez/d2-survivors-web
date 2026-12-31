@@ -111,7 +111,7 @@ describe('the game sends it where it has a way to', () => {
     }),
   });
 
-  test("the beta app's main process sends it: kept, or held already, is sent", async () => {
+  test("a transport that can send it sends it: kept, or held already, is sent", async () => {
     const sent: string[] = [];
     expect(await sendBetaPack(new OnlineClient(transport({ status: 200, body: { data: 'a', stored: true } }, sent)), '0123456789abcdef')).toEqual({ sent: true });
     expect(await sendBetaPack(new OnlineClient(transport({ status: 200, body: { data: 'a', stored: false, held: true } })), '0123456789abcdef')).toEqual({ sent: true });

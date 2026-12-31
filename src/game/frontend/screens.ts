@@ -558,7 +558,7 @@ export const HINT_MAX_WIDTH = WIDTH - 60;
  * Options' hint while WebGL draws on the CPU (HOR-306). A player with a graphics card has a browser with its hardware
  * acceleration off, most often (three reports read "Update its driver" as the game saying they had none, HOR-3727):
  * Chrome's and Edge's switch is "Use graphics acceleration when available", under System (Edge's System and
- * performance). The desktop app's Electron has no such switch, so there it's the driver.
+ * performance). The desktop shell has no such switch, so there it's the driver.
  */
 export const SOFTWARE_HINT = IN_APP
   ? 'The game is drawn without your graphics card. Update its driver'
