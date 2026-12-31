@@ -207,7 +207,7 @@ export const bestTier = (save: Save, cls: ClassName) => terrorOf(save, cls)?.bes
  * HOR-8337 makes every tier past T266 harder, so a hero can't keep a deep tier she cleared before it. Each ladder whose
  * deepest tier cleared (`from`: its best, or its climb's cleared) reaches a box starts at the box's tier (`at`), once a
  * save ever (meta.ts boxTiers); one under T250 stays as it is. The deepest box first. The release notes and the board
- * reset's runbook (deploy/beta-update.md, 5d) cite this table.
+ * reset's runbook cite this table.
  */
 export const TIER_BOXES: readonly { from: number; at: number }[] = [
   { from: 2000, at: 800 },

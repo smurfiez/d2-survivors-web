@@ -228,7 +228,7 @@ The last line of the log names the archive. Then send the archives off the box, 
 
 ## 8. The first sign-in, and the first update
 
-1. **Play one run.** Build the app for your domain ([docs/reference/desktop.md](../reference/desktop.md)), sign in with your own email, play a short run and see it checked. When its replay is done, the server's log has a line with `"replay"` and `"passed":true`. `npm run online:mod -- look --name <your name> --env live` shows the account and its runs on the boards.
+1. **Play one run.** Open the deployed browser build for your domain ([tools/browser/README.md](../../tools/browser/README.md)), sign in with your own email, play a short run and see it checked. When its replay is done, the server's log has a line with `"replay"` and `"passed":true`. `npm run online:mod -- look --name <your name> --env live` shows the account and its runs on the boards.
 2. **Start the ledger, before your first update.** `tools/selfhost/update-live.sh` keeps a list of the commits that went live and refuses a build that lacks one of them. With no list on the box it starts from the running image's commit. To have the first install on record too, write it yourself, on the box:
    ```bash
    echo "<commit> $(date -u +%Y-%m-%dT%H:%M:%SZ)" > /root/d2s-online.went-live
@@ -239,7 +239,7 @@ Before you invite anyone, decide what the server may do to an account on its own
 
 ## Optional parts
 
-- **A beta server** beside live, with its own accounts, for trying an update first: [deploy/beta-app.md](../../deploy/beta-app.md#the-beta-server-on-the-box). `tools/selfhost/box-beta.sh` installs it. It takes port 8810, so live can then have 11 shards at most.
+- **A beta server** beside live, with its own accounts, for trying an update first: `tools/selfhost/box-beta.sh` installs it ([deploy/selfhost.md](../../deploy/selfhost.md)). It takes port 8810, so live can then have 11 shards at most.
 - **RAID.** `deploy/raid.sh check` reads the state of the arrays. `deploy/raid.sh install` caps a resync's speed, so it can't take the disks from the server ([After a reboot](../../deploy/selfhost.md#after-a-reboot)).
 - **A power-on watchdog,** for a Hetzner dedicated server only: [deploy/watchdog.md](../../deploy/watchdog.md).
 - **A second replay computer:** [deploy/pc-replay/README.md](../../deploy/pc-replay/README.md).

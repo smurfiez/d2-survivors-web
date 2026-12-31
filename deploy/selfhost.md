@@ -1,6 +1,6 @@
 # The online server on your own box (HOR-8536)
 
-> **Fork note (unused upstream doc):** This fork does not use upstream's VPS/Electron scripts, `.env.deploy`, or `api.d2s.smurfiez.com`. For live fork deploys (Cloudflare Pages + `https://d2s-api.smurfiez.com`), use [tools/browser/README.md](../tools/browser/README.md), [.opencode/skills/game-update/SKILL.md](../.opencode/skills/game-update/SKILL.md), and `../d2-private-server/AGENTS.md`.
+> **Fork note (unused upstream doc):** This fork does not use upstream's VPS/desktop scripts, `.env.deploy`, or `api.d2s.smurfiez.com`. For live fork deploys (Cloudflare Pages + `https://d2s-api.smurfiez.com`), use [tools/browser/README.md](../tools/browser/README.md), [.opencode/skills/game-update/SKILL.md](../.opencode/skills/game-update/SKILL.md), and `../d2-private-server/AGENTS.md`.
 
 How the online server (`online/`, [docs/reference/online.md](../docs/reference/online.md)) runs on one Linux box, how to update it, and how to go back. To install it from nothing, follow [Set up a server](../docs/runbooks/set-up-a-server.md).
 
@@ -106,7 +106,7 @@ The server and the replays share one box, on different cores. A replay on a shar
 
 - **To move the split with no restart:** `docker update --cpuset-cpus <cpus> <container>`, the replays' first. Then change the units to match, so a restart keeps it.
 - The memory figures are caps, not reservations. Watch `docker stats` before you raise one.
-- The beta runs on what live leaves idle ([beta-app.md](beta-app.md#the-beta-server-on-the-box)).
+- The beta runs on what live leaves idle.
 
 ## The box's env file
 
@@ -227,9 +227,9 @@ Two lessons are built into the script:
 sh tools/selfhost/update-live.sh [--in 2] [--for 5] [--reshard N] [--board-reset-above N] [--keep-held] [--min-build <build|none>] [--installers <build>] [--replaces <commit>]...
 ```
 
-Run it from a terminal, in a clean checkout of the commit to ship, with `.env.deploy` loaded. It asks you to type `live`. Without a terminal it refuses, unless `D2S_OWNER_WORD` holds the operator's written approval for this run ([live-release.md](live-release.md#running-it)).
+Run it from a terminal, in a clean checkout of the commit to ship, with `.env.deploy` loaded. It asks you to type `live`. Without a terminal it refuses, unless `D2S_OWNER_WORD` holds the operator's written approval for this run.
 
-A release passes `--min-build <build> --installers <build>`, so the server and the apps change in one hold ([The short hold](live-release.md#the-short-hold)).
+A release passes `--min-build <build> --installers <build>`, so the server and the apps change in one hold.
 
 1. **Checks.** Nothing changes yet.
    - The checkout is committed, and the unit on the box says how many shards there are.
@@ -240,8 +240,8 @@ A release passes `--min-build <build> --installers <build>`, so the server and t
 3. **Warned and held** (`online/maintenance.ts live`): `baseline`, `warn`, `wait`, `hold`. It prints the message to post on Discord. If online is already held for an update, nobody is warned again. If you shut online yourself, it stays shut. If another update changed the image meanwhile, this one stops and opens online again as it was.
 4. **Restarted.** The server stops. The new image becomes `:current`, `MIN_BUILD` goes in `/etc/d2s-online.env` (the file before is kept as `/etc/d2s-online.env.before-update`), the objects are resharded (`--reshard`), and the new database migrations run. Then it starts.
 5. **Checked.** Every shard's `/health` on the box, for 90 s at most, then live's through Cloudflare. Then, still held:
-   - `--installers <build>`: the staged installers are swapped in (`deploy/downloads.sh --swap`). If the swap fails, everything rolls back. If it worked and a later check found a problem, online stays held and both ways on are printed.
-   - `--board-reset-above N`: the Terror boards start over past tier N ([beta-update.md](beta-update.md#5d-the-boards-started-over-past-a-tier)).
+   - `--installers <build>`: the staged installers are swapped in (the legacy downloads script's `--swap`). If the swap fails, everything rolls back. If it worked and a later check found a problem, online stays held and both ways on are printed.
+   - `--board-reset-above N`: the Terror boards start over past tier N.
 6. **Open,** and one look at the first minutes (`watch`). With `--keep-held` it stays held and prints the commands to open or to go back. That can't be combined with `--reshard`.
 7. **Later, by hand:** retire the older builds' replay jobs that no longer matter, `npm run online:mod -- retire-old-jobs --builds <...> --env live`, first as a dry run, then with `--apply` ([online.md](online.md#old-builds-jobs-retired-at-a-release)).
 
@@ -251,7 +251,7 @@ The state of the hold is in `$WORK` (`/tmp/d2s/d2s-update-live/` by default). It
 
 **`--env staging`** does the same to the beta server on the box, never to live, and asks for `staging`. Use it to rehearse a release:
 
-- `--rehearsal-site <folder>` swaps installers on a scratch site, staged by `deploy/downloads.sh --stage --rehearsal-site`.
+- `--rehearsal-site <folder>` swaps installers on a scratch site, staged by the legacy downloads script's `--stage --rehearsal-site`.
 - `--rehearsal-from <checkout>` takes the installers and the build tag of another checkout.
 - `--rehearse-rollback` makes the swap fail on purpose, so you see the rollback work.
 

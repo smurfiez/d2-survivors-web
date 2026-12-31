@@ -15,7 +15,7 @@ de-minified tree or extracted desktop bundle in the shell or in the site build.
 ## Background behavior
 
 The game must keep running when the window is unfocused, covered by another
-window, minimized, or hidden - the same requirement the Electron build met with
+window, minimized, or hidden - the same requirement the earlier desktop build met with
 `backgroundThrottling: false`, plus no self-pause.
 
 Two layers enforce it:

@@ -80,7 +80,7 @@ export async function liveAccount(env: Pick<Env, 'LIVE_API'>, token: string, bui
 
 /**
  * Live's name on the beta account where it has none yet. Held by an account this sign-in didn't make (one made by the
- * beta's own sign-in before it, left unreachable: deploy/beta-app.md), it's taken from it, a generic name given there as
+ * beta's own sign-in before it, left unreachable), it's taken from it, a generic name given there as
  * a moderator's reset gives one; held by another live-keyed account, it stays theirs and the game asks for a name.
  */
 async function liveName(env: Env, account: Account, name: string | null, now: number): Promise<Account> {

@@ -2301,7 +2301,7 @@ To see what a ticket changed, search for its number: comments, tests and docs ca
 - **HOR-8498**: Players' replays: a job handed out twice gets ticks the server doesn't store, so honest apps are counted as wrong
 - **HOR-8512**: Players' apps replay runs of older builds too, so players can clear the replay backlog
 - **HOR-8515**: Online: the boards' tier summary still reads every run (771k rows, 1.3 s of D1 each, 222 an hour), and players' calls fail while it runs
-- **HOR-8517**: Live release runbook: a live release in one command (deploy/live-release.sh), reviewed and rehearsed
+- **HOR-8517**: Live release runbook: a live release in one command, reviewed and rehearsed
 - **HOR-8519**: Online: players' replay leases read thousands of rows each (70M rows an hour), and live's errors climb as more apps help
 - **HOR-8520**: Online: more presses on Charsi's Imbue right after an imbue crash the replay, so an honest run is refused
 - **HOR-8523**: Online: turning players' checks off (player-replays 0) strands the jobs already handed to players, placing runs too, and the box sits idle *(dropped)*

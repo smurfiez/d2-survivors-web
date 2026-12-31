@@ -18,12 +18,11 @@ This fork ships two independent pieces that must agree on `build` and `lockId`:
 
 **Run any live action only on the operator's explicit go in this conversation.** A request to plan, review or dry-run stops after the dry run. One session drives the live window; do not overlap another release or heavy build/test job.
 
-**Never use these upstream artifacts** — they belong to the retired VPS/Electron release pipeline and are kept only for the upstream Vitest suites:
+**Never use these upstream artifacts** — they belong to the retired VPS release pipeline and are kept only for the upstream Vitest suites:
 
-- `deploy/live-release.sh`
 - `tools/selfhost/update-live.sh`
-- `deploy/downloads.sh`
 - `deploy/site.sh`
+- `deploy/deploy.sh`
 - `.env.deploy`
 - `https://api.d2s.smurfiez.com`
 

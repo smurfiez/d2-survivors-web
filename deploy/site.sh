@@ -21,7 +21,7 @@ while [ $# -gt 0 ]; do
 done
 
 D2S_OWNER_WORD="${D2S_OWNER_WORD:-}"
-# Or the owner's written word (D2S_OWNER_WORD, the owner 16 Dec: deploy/live-release.md).
+# Or the owner's written word (D2S_OWNER_WORD).
 if [ -z "$dry" ] && [ ! -t 0 ] && [ ${#D2S_OWNER_WORD} -lt 20 ]; then
   echo "The website goes up only from the owner's terminal (deploy/site.md). --dry-run runs anywhere." >&2
   exit 1

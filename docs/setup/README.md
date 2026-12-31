@@ -20,8 +20,8 @@ This repository came out of a private one. Its domain, server addresses, account
 |---|---|
 | Play and change the game on your machine | Nothing here ([Run the game](../start-here/run-the-game.md)) |
 | Run the online server on your machine | Four throwaway keys you make yourself ([Run a server](../start-here/run-a-server.md)) |
-| Hand the desktop app to a few people | The settings ([the short way](../start-here/make-a-release.md#an-app-to-hand-to-a-friend)). For a Mac build that opens without a warning, Apple's signing too |
-| Release it, with updates | That, and a web server for its update feed |
+| Ship the browser client | The settings ([the short way](../start-here/make-a-release.md)) and the fork's deploy ([tools/browser/README.md](../../tools/browser/README.md)) |
+| Package the Electrobun shell | [tools/electrobun/README.md](../../tools/electrobun/README.md) |
 | Host online play | All of [the servers](#2-the-machines-envdeploy), [Cloudflare](#3-cloudflare), [the online server's keys](#4-the-online-servers-keys) and [email](#5-email) |
 
 There are three places a value can live:
@@ -54,7 +54,7 @@ Alone it lists each setting, how many files hold it and which are still placehol
 | `tipsPage` | `https://www.reddit.com/r/diablo2survivors/` | The tip link on the site and in the app | A tip page, or remove the link. The game itself must stay free |
 | `socialPage`, `authorSite` | `https://www.reddit.com/r/diablo2survivors/`, `https://github.com/smurfiez` | The author's links in the footer and `public/llms.txt` | Yours, or remove them |
 | `analyticsScript`, `analyticsSiteId` | `https://analytics.example/script.js`, a zeroed id ending in 7 | The cookieless page counter on the live site (`play/index.html`) | A self-hosted Umami's script address and website id, or remove the script tag |
-| `desktopAppId` | `dev.smurf.d2-survivors` | The desktop app's identity (`desktop/electron-builder.json`) | Your domain reversed. Choose once: installed apps are matched by it |
+| `desktopAppId` | `dev.smurf.d2-survivors` | The removed desktop app's identity | Your domain reversed. Choose once: installed apps are matched by it |
 | `macSigningIdentity`, `macTeamId` | `YOUR NAME (TEAMID1234)`, `TEAMID1234` | The Mac app's signature | [Apple's signing](#7-signing-the-mac-app) |
 | `linearTeamId`, `linearProjectId`, `linearStateId`, `linearReportLabelId`, `linearBetaLabelId`, `linearAppealLabelId` | Zeroed ids ending in 1 to 6 | Where the online appeals file their issues (the in-game REPORT files in GitHub Issues, through `GITHUB_REPORT_TOKEN`) | [Discord, Linear and the old replay PC](#6-discord-linear-and-the-old-replay-pc) |
 
@@ -67,9 +67,9 @@ After a change, run `npx tsc`, `npx vitest run` and `node tools/project.ts check
 
 **Before you release a build that updates itself or plays online, `domain` must be yours.** The desktop app asks its update feed and its online server at that address.
 
-**If you rename the app, or move to a new Electron,** tell the online server. It refuses online play to an app it doesn't know: `OUR_AGENT_NAMES` and `OUR_ELECTRON_MAJORS` in `online/src/integrity.ts` must hold your app's name and its Electron's major version ([Copies of the app](../reference/online.md)). `online/test/foreignAgent.test.ts` fails if they don't match. An app that keeps the name "D2 Survivors" shares its install name and its data folder with the original on the same computer.
+**The online server no longer checks a desktop app's name or desktop app's major version:** those checks and their test were removed with the desktop app. A fork with its own desktop shell must provide its own checks on its own server ([Copies of the app](../reference/online.md)).
 
-**The licence holder stays.** `LICENSE.txt`, `LEGAL.md` and the copyright line in `desktop/electron-builder.json` name framara, who wrote the original. Keep that notice and [AUTHOR.md](../../AUTHOR.md); add your own beside them for what you write.
+**The licence holder stays.** `LICENSE.txt`, `LEGAL.md` and the copyright lines name framara, who wrote the original. Keep that notice and [AUTHOR.md](../../AUTHOR.md); add your own beside them for what you write.
 
 ## 2. The machines: .env.deploy
 
@@ -108,7 +108,7 @@ Cloudflare sits in front of the site and the API (DNS, TLS, cache, protection), 
 |---|---|---|---|
 | `CLOUDFLARE_ACCOUNT_ID` | `.env.deploy` | Wrangler and R2's tools (`tools/selfhost/`) | The dashboard's account home, or a zone's Overview page |
 | `CLOUDFLARE_API_TOKEN` | `.env.deploy` | The same | My Profile, API Tokens, limited to R2 on your account |
-| `D2_CF_ZONE`, `D2_CF_TOKEN` | `.env.deploy` | `deploy/downloads.sh` and `deploy/takedown.sh`, to empty the cache. Optional: without them the scripts tell you what to purge by hand | The zone's id, and a second token that may only purge that zone's cache |
+| `D2_CF_ZONE`, `D2_CF_TOKEN` | `.env.deploy` | `deploy/takedown.sh`, to empty the cache. Optional: without them the scripts tell you what to purge by hand | The zone's id, and a second token that may only purge that zone's cache |
 | `R2_S3_ACCOUNT` | The online server's env file | `online/src/s3Bucket.ts`: the account id again | As above |
 | `R2_S3_KEY_ID`, `R2_S3_SECRET` | The online server's env file | The same: reads and writes the two buckets | R2, Manage API Tokens, Object Read & Write on the named buckets only |
 | `R2_RUNS_BUCKET`, `R2_TABLES_BUCKET` | The online server's env file | The buckets' names | Make two **private** buckets, for example `my-runs` and `my-tables` |
@@ -179,13 +179,13 @@ A Windows PC used to take the replays the server had no room for, through a Clou
 A Mac refuses an unsigned download, so the public Mac build was signed and notarized. This needs a paid Apple Developer account.
 
 1. Make a **Developer ID Application** certificate and install it in the login keychain. Its name, without the "Developer ID Application: " part, is `macSigningIdentity`; the ten characters in brackets are `macTeamId`.
-2. Make an app-specific password for your Apple account, and store it once under the name `desktop/dist.ts` looks for, `d2s-notary`:
+2. Make an app-specific password for your Apple account, and store it once under the name the removed desktop packaging script looked for, `d2s-notary`:
 
    ```bash
    xcrun notarytool store-credentials d2s-notary --apple-id you@example.com --team-id TEAMID1234
    ```
 
-Without a stored profile the build is signed but not notarized, and says so. The Windows and Linux packages were never signed. [The desktop app](../reference/desktop.md#signing-notarization-and-updates-mac) has the rest.
+Without a stored profile the build is signed but not notarized, and says so. The Windows and Linux packages were never signed. The desktop app's packaging pipeline is gone; this section is kept for reference.
 
 ## 8. Things that aren't secrets but were removed
 

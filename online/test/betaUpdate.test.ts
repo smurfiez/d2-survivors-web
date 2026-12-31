@@ -1,4 +1,4 @@
-// The update's checks in online/maintenance.ts (HOR-7810, HOR-7873; deploy/beta-update.md): the baseline before it and
+// The update's checks in online/maintenance.ts (HOR-7810, HOR-7873): the baseline before it and
 // the watch after, the server's answers to every call the update makes, and the owner's Discord messages. (deploy/beta.sh,
 // whose gates this file also played, went with the Cloudflare staging Worker on 19 Dec 2026, HOR-9552.)
 import { describe, expect, it } from 'vitest';

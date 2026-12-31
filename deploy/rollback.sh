@@ -6,7 +6,7 @@
 #   deploy/rollback.sh 20261017.13       that release
 #   deploy/rollback.sh --list            the releases kept (the newest five) and which is live
 #   deploy/rollback.sh --dry-run [build] what it would do
-# A desktop app already updated to the rolled-back build keeps it (electron-updater never goes back a version) until a
+# An installed desktop app already updated to the rolled-back build keeps it until a
 # newer build ships: fix forward with the next deploy.
 set -euo pipefail
 cd "$(dirname "$0")/.."

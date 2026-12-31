@@ -35,7 +35,7 @@ d2s.smurfiez.com {
   header /download/ Cache-Control "no-cache"
   @stableinstallers path /download/D2-Survivors-Setup-win-x64.exe /download/D2-Survivors-mac-arm64.dmg /download/D2-Survivors-mac-x64.dmg /download/D2-Survivors-linux-x64.AppImage
   header @stableinstallers Cache-Control "no-cache"
-  # The versioned packages and their blockmaps (a version in the name, desktop/electron-builder.json artifactName), each
+  # The versioned packages and their blockmaps (a version in the name), each
   # written once and never replaced (a fix is a new version): kept 30 days by browsers and by Cloudflare where a cache
   # rule covers /download/ (HOR-9409), so each release's updates are mostly served from Cloudflare's cache, not this
   # box. Range and HEAD as before; the feeds (*.yml) and the stable names above stay asked again each time.

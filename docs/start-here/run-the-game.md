@@ -21,12 +21,12 @@ From a fresh clone to playing, in about twenty minutes. Most of that is the extr
 npm ci
 ```
 
-Electron's own program isn't part of this: it downloads (about 130 MB) the first time a test or the desktop app needs it. `npm ci` also reports known vulnerabilities, all in the tool that packages the app: [what's left and why](../history/open-problems.md#tests-tools-and-release).
+The fork installs no desktop runtime; the optional Electrobun shell lives in `tools/electrobun/` and has its own dependencies.
 
 ## 2. Check that it's healthy
 
 ```bash
-npx tsc && npx tsc -p desktop
+npx tsc
 ```
 
 ```bash
@@ -43,7 +43,7 @@ node tools/extract.ts "/path/to/Diablo II"
 
 This writes the art, sounds and tables into `public/d2/`, which git ignores. It reads a D2R install the same way. [Game files](../reference/game-files.md) has its options and what each part is.
 
-Skip this and the browser version still runs, with plain shapes, no sound and a bare class list in place of the menus and the camp. That's enough to look around, but not to judge anything. The desktop app doesn't start without Diablo II.
+Skip this and the browser version still runs, with plain shapes, no sound and a bare class list in place of the menus and the camp. That's enough to look around, but not to judge anything. The browser port's setup screen extracts the player's own files into OPFS instead ([Your own files on the website](../reference/own-files.md)).
 
 ## 4. Play
 
@@ -57,19 +57,7 @@ The first time, a page asks which files to use. **Press HOSTED FILES:** here tha
 
 A development page takes parameters that put you where you want to be: `/play/?class=sorceress&god` is a Sorceress who can't die. [Debug parameters](../reference/debug.md) lists them all.
 
-**The desktop app** is what players use:
-
-```bash
-npm run desktop:dev
-```
-
-It finds Diablo II, extracts it into its data folder and plays from there. It never updates itself in development.
-
-**If you also play the released app, give this one another folder.** They share one otherwise, your saves included:
-
-```bash
-D2S_USER_DATA="$HOME/d2s-dev" npm run desktop:dev
-```
+**The browser port's build and dev harness:** `npm run setup:assets` builds the setup screen, extractor worker and part fingerprints into `work/dist/`; `node tools/browser/lib/build-src.mjs` builds the web tree and replay kit; `node tools/browser/serve.mjs --api-base <url> --build <id>` serves the full site on `http://127.0.0.1:5299/play/` ([tools/browser/README.md](../../tools/browser/README.md)). **The Electrobun shell** (`tools/electrobun/`) wraps the deployed site as a desktop app ([its README](../../tools/electrobun/README.md)).
 
 ## 5. Know where online play points
 
@@ -83,7 +71,6 @@ D2S_USER_DATA="$HOME/d2s-dev" npm run desktop:dev
 | Coloured shapes and no sound | `public/d2/` is empty or half done: run step 3 again |
 | The extraction finds no install | Give it the folder that holds the `.mpq` files, or D2R's own folder |
 | A test about tables fails after an extraction | The extraction is older than the code: run it again |
-| `npm run desktop:dev` says Electron isn't installed | Its download failed. Get it again: `node node_modules/electron/install.js` |
 
 ## Where to go next
 

@@ -1,5 +1,5 @@
 #!/bin/sh
-# The beta's online server on the server's box beside live, the AX42 since 2 Dec (HOR-8709, deploy/beta-app.md "The beta server on the box"; the
+# The beta's online server on the server's box beside live, the AX42 since 2 Dec (HOR-8709; the
 # owner's word of 27 Nov: "Yes, CCX33"), from a person's terminal, step by step. The beta server is staging's code and
 # keys (ENVIRONMENT=staging, BETA_COPY=on) at the lowest CPU weight Docker gives, with its own everything, never live's:
 #   the image      d2s-online-beta:<commit> and :current, staged in /root/d2s-online-beta (live's is /root/d2s-online)
@@ -20,16 +20,16 @@
 #   sh tools/selfhost/box-beta.sh stop      both units stopped and disabled (staging's Worker on Cloudflare is the way back)
 #   sh tools/selfhost/box-beta.sh image     the image alone, built from this checkout and tagged d2s-online-beta:<commit>,
 #                                           its tag the last line; nothing restarted (update-live.sh --env staging's step 2)
-# The switch of api-staging.d2s.smurfiez.com from Cloudflare's Worker to the box is by hand (deploy/beta-app.md).
+# The switch of api-staging.d2s.smurfiez.com from Cloudflare's Worker to the box is by hand.
 set -eu
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 CMD=${1:-}
 case "$CMD" in install | start | update | status | stop | image) ;; *) echo "usage: sh tools/selfhost/box-beta.sh install | start | update | status | stop | image" >&2; exit 2 ;; esac
 # A person's terminal, on the owner's word: never an agent's command. Or the owner's written word (D2S_OWNER_WORD, the
-# owner 16 Dec: deploy/live-release.md), as update-live.sh --env staging passes it on in a release's modes gate.
+# owner 16 Dec), as update-live.sh --env staging passes it on in a release's modes gate.
 OWNER_WORD="${D2S_OWNER_WORD:-}"
 if [ ! -t 0 ] && [ ${#OWNER_WORD} -lt 20 ]; then
-  echo "tools/selfhost/box-beta.sh runs only from a person's terminal, on the owner's word (deploy/beta-app.md)." >&2
+  echo "tools/selfhost/box-beta.sh runs only from a person's terminal, on the owner's word." >&2
   exit 1
 fi
 ENV_FILE="$ROOT/.env.deploy"

@@ -1,7 +1,7 @@
 // postBuild hook: Electrobun packages the CEF helpers as bare .app folders
 // without an Info.plist, so macOS registers them as foreground apps and they
 // can surface in the Dock/taskbar and app switcher. Write the same LSUIElement
-// plist Electron uses for its helpers. postBuild runs after the full macOS
+// plist CEF uses for its helpers. postBuild runs after the full macOS
 // .app wrapper (including Contents/Frameworks) exists and before update
 // packaging/signing, so release artifacts carry the fixed helper bundles.
 import { copyFileSync, existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";

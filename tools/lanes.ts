@@ -30,7 +30,7 @@ import { nextStep, type StepState } from './schedule.ts';
 const MAX_LANES = 4;
 const MB = 1024 * 1024;
 /**
- * What each lane adds to the extractor's peak, a little over what a D2R 3.x extraction in Electron's runtime measured
+ * What each lane adds to the extractor's peak, a little over what a D2R 3.x extraction in the earlier desktop runtime measured
  * (HOR-1897, 29 Oct, a Mac): 1.77 GB with two lanes, 2.37 GB with four, so 300 MB a lane, its storage opened (the
  * indices' keys, 150 MB of JS heap) and its share of the steps' sheets and sounds.
  */

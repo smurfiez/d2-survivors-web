@@ -14,7 +14,7 @@
 // - **Done in one batch** (D1's transaction): the reset, the archive, the rows' deletion, the heroes and the moderation
 //   log's one line, all or none. `planReset` says what it would change and changes nothing.
 // - **Its admin call** (moderation.ts `/board-reset`, `tools/online-mod.ts board-reset`): a dry run unless `apply`, run
-//   by deploy/beta.sh's gate 5d (`--board-reset-above`) right before online opens (deploy/beta-update.md), and on live
+//   by deploy/beta.sh's gate 5d (`--board-reset-above`) right before online opens, and on live
 //   by tools/selfhost/update-live.sh's (`--board-reset-above`), held, before the open.
 // - **Undone** (`undoReset`, `board-reset --undo <at>`): the update's rollback puts back what its reset changed
 //   (deploy/rollback-update.sh, the owner's 17 Nov): the rows it archived back on the boards, each hero it moved as she

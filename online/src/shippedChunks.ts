@@ -8,7 +8,7 @@
 // - `lines`: each line's length. No frame of the shipped file is past its line's end, or its last line.
 // - `acts`: where the file calls a method `act`. The page's record starts at the direct caller of `Game.act`
 //   (pageSession.ts stackFrames drops act's own frame), which our source only ever calls as `this.act(...)`: in Chrome's
-//   and Electron's stacks the first frame is at one of these places, or it isn't the shipped file's.
+//   and Chrome's stacks the first frame is at one of these places, or it isn't the shipped file's.
 //
 // Proof only of what it names: a frame the shipped file can't make.
 import { within } from './deadline.ts';
@@ -62,7 +62,7 @@ export function chunkPlace(frame: string): { file: string; line: number; column:
 
 /** The first of a record's caller frames that the shipped file it names can't have made, or null. */
 export function editedFrame(frames: readonly string[], shapes: Shapes): string | null {
-  // A record with `fn (place)` in it is Chrome's or Electron's: Firefox and Safari place a call at another column of it.
+  // A record with `fn (place)` in it is Chrome's: Firefox and Safari place a call at another column of it.
   const v8 = frames.some((f) => f.trim().endsWith(')'));
   for (const [i, frame] of frames.entries()) {
     const at = chunkPlace(frame);

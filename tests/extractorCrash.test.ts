@@ -92,7 +92,7 @@ describe('lanes, by the memory there is (HOR-1897)', () => {
   });
 
   test("four lanes' room is what was measured for them, with some to spare", () => {
-    // A D2R extraction peaked at 2.37 GB with four lanes, 1.77 GB with two, 1.01 GB in order (Electron, 29 Oct).
+    // A D2R extraction peaked at 2.37 GB with four lanes, 1.77 GB with two, 1.01 GB in order (29 Oct).
     expect(BASE_BYTES + 4 * LANE_BYTES).toBeGreaterThan(2.37 * GB);
     expect(BASE_BYTES + 2 * LANE_BYTES).toBeGreaterThan(1.77 * GB);
   });

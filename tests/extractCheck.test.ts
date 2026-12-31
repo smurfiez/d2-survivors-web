@@ -138,17 +138,4 @@ test("deploy.sh refuses a live release without the Warlock, and puts the server'
   expect(script.indexOf('warlock.json","utf8")).installed')).toBeLessThan(script.indexOf('tools/changelog.ts release'));
   const put = script.indexOf('node tools/replay/bundle.ts put live');
   expect(script.indexOf('node online/tables.ts live')).toBeGreaterThan(put);
-  expect(script.indexOf('node online/tables.ts live')).toBeLessThan(script.indexOf("keep=(--filter='protect download/')"));
-});
-
-// The live release's own path (HOR-4429): gate 0 refuses before anything on live changes, gate 6 (downloads.sh) puts
-// the tables beside the sim packs.
-test('the live release checks his extraction at gate 0 and puts the tables at gate 6', () => {
-  const release = readFileSync('deploy/live-release.sh', 'utf8');
-  expect(release.indexOf('warlock.json","utf8")).installed')).toBeGreaterThan(release.indexOf('gate 0 '));
-  expect(release.indexOf('warlock.json","utf8")).installed')).toBeLessThan(release.indexOf('gate 1 '));
-  const downloads = readFileSync('deploy/downloads.sh', 'utf8');
-  const put = downloads.indexOf('node tools/replay/bundle.ts put live');
-  expect(downloads.indexOf('node online/tables.ts live')).toBeGreaterThan(put);
-  expect(downloads.indexOf('node online/tables.ts live')).toBeLessThan(downloads.indexOf('step "7.'));
 });

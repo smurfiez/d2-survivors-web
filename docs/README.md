@@ -85,7 +85,6 @@ Two kinds of doc live in this repo, and they're kept differently. **Living docs*
 |---|---|
 | [Game files](reference/game-files.md) | The extraction from the player's Diablo II or D2R, what it writes, how monsters are packed |
 | [Your own files on the website](reference/own-files.md) | The browser's own extraction: setup, picker, workers, storage, service worker |
-| [The desktop app](reference/desktop.md) | The Electron app: finding Diablo II, building, signing, updates, Windows |
 | [The Android APK shell](../tools/android/README.md) | The Android WebView shell: asset store, P2P sync, background play, sign-in, self-updates |
 
 **Shipping:** how work reaches players.
@@ -105,9 +104,6 @@ Two kinds of doc live in this repo, and they're kept differently. **Living docs*
 | [The watchdog](../deploy/watchdog.md) | `deploy/watchdog.sh` (HOR-9386): the VPS checks the server's box every 30 s and, after 5 min of silence outside a planned hold, presses its power button through Hetzner Robot; setting it up, pausing it, testing it |
 | [A second replay computer](../deploy/pc-replay/README.md) | A spare Windows PC as a replay place after the box (HOR-8299): Docker Desktop, the Cloudflare Tunnel, pausing and checking it |
 | [The stage](../deploy/stage.md) | `tools/stage.ts`: an update played on your own computer first, with an update mid-play, heavy and load players and bots; its red cases |
-| [The beta update's runbook](../deploy/beta-update.md) | How staging's online server gets a new build on the box (`tools/selfhost/update-live.sh --env staging`, `tools/selfhost/box-beta.sh update`); the beta update's script and its gates, retired 19 Dec 2026, and what of them still stands |
-| [The Windows beta app](../deploy/beta-app.md) | "D2 Survivors Beta" (HOR-8709): built from batch/next beside the live app, its own identity and feed, COPY MY LIVE SAVE, and the beta server beside live's at the lowest CPU weight (`tools/selfhost/box-beta.sh`) |
-| [The live release's runbook](../deploy/live-release.md) | `deploy/live-release.sh`: a live release's installers (`--skip-server`, live's online server by `tools/selfhost/update-live.sh`), each gate's time and rollback, what players see on Discord |
 | [The plain website](../deploy/site.md) | d2s.smurfiez.com since the takedown (HOR-8691): the wiki, the leaderboard, Discord, Ko-fi and the downloads, with no picture, font or game file; its build and audit, the local preview and putting it up |
 | [The old leaderboard's server](../deploy/leaderboard.md) and [its design](design/2026-10-24-leaderboards.md) | The VPS service the first boards ran on, retired 19 Dec 2026, and what of it stays in the repo |
 | [Taking the site down](takedown.md) | The takedown, ready beforehand |

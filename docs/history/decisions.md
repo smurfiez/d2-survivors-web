@@ -177,7 +177,7 @@ The choices that shaped the game and its server, and why. Each says what it repl
 - **Balance releases are tagged.** Terror runs from older builds are refused from then on, so a tag needs the owner's word (HOR-3851, HOR-3861).
 - **The old balance gate gave way to a short check.** It took three hours a side, failed on the live build and decided nothing. Since 30 October every class is played from fixed heroes against the live build's numbers in minutes (HOR-2215, HOR-2509, HOR-2673). [The balance check](../release.md#the-balance-check).
 - **The harness plays what players play:** a kept hero to Baal, then Terror, with a mercenary, Cain's gifts and Charsi's ranks (HOR-2215, HOR-4794).
-- **One scripted runbook for a live release,** started by one typed word, since a release by hand stumbled at almost every step (HOR-8517). [The runbook](../../deploy/live-release.md).
+- **One scripted runbook for a live release,** started by one typed word, since a release by hand stumbled at almost every step (HOR-8517). The runbook has since been removed with the Electron release pipeline.
 - **Server, apps and the oldest accepted build move together** since 30 November (HOR-8872, HOR-9080).
 - **Every mode is played on staging before a release** and must be proven with its loot. It replaced the owner's own test runs (HOR-8981). Before that, beta updates had to prove one honest clear up to the board, because players had been the testers (HOR-7810, HOR-7849).
 - **A stage with real history, a private candidate, and rollback first** made the beta's pipeline (HOR-7871 to HOR-7874). A fifth part, one beta update a day on the same road as live, was cancelled (HOR-7875). The candidate was retired with Cloudflare.

@@ -48,8 +48,8 @@ What D2 Survivors is made of, what each machine does, how the parts talk to each
 One TypeScript program, drawn with PixiJS and built by Vite. The same code runs in the desktop app, in a browser, in the online server (its rules only) and in Node for tests, balance runs and replays.
 
 - **It ships no Blizzard file.** The player points the app at their own Diablo II 1.14 or Diablo II: Resurrected, and the extractor writes the art, sounds and data tables to their disk ([Game files](../reference/game-files.md)). Without them the browser version runs with plain shapes and no sound.
-- **The desktop app** is the version players use ([The desktop app](../reference/desktop.md)). It's Electron: it finds Diablo II, runs the extractor, updates itself from the feed on the VPS, and closes the page off from the network.
-- **The browser version** still builds, and is how you develop. The public one was taken down on 20 November 2026 after a request on Activision Blizzard's behalf ([Taking the site down](../takedown.md)). Don't put it back up without reading that.
+- **The browser port** is the runtime: the game, setup screen, browser extraction and replay verification all run in the browser. The Electrobun shell (`tools/electrobun/`) wraps the deployed site as a desktop app; there is no desktop app in the repository.
+- **The website** was taken down on 20 November 2026 after a request on Activision Blizzard's behalf ([Taking the site down](../takedown.md)). Don't put it back up without reading that.
 - **Same input, same game.** The simulation steps in fixed ticks from a seed and draws no other random number, so a run's inputs replay to the same result on any machine ([Input logs and replays](../reference/replay.md)). Online play's proof depends on this, and so do the balance tools.
 
 ## The VPS

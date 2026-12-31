@@ -37,7 +37,7 @@ It exits 0 only if every check passed. The report and every log are in `.stage/r
 | `--keep`, `--work <dir>`, `--report <file>` | Keep the storage, choose the folder, write the report elsewhere too |
 | `--no-keep-before`, `--no-commit-sims` | Break the update on purpose, for the red cases |
 
-**Pass it before every update of the server** ([beta-update.md](beta-update.md#pass-the-stage-first)). A fail is a fix to make, never a check to skip.
+**Pass it before every update of the server.** A fail is a fix to make, never a check to skip.
 
 ## How it plays an update
 

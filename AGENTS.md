@@ -1,6 +1,6 @@
 # AGENTS.md — d2-survivors-web
 
-Browser port (fork) of D2 Survivors by framara: TypeScript/Vite game, browser-only runtime, Electron app in `desktop/`, Electrobun shell in `tools/electrobun/`, Cloudflare Worker source in `online/`. Sibling repos: `../d2-private-server` (deployed server), `../d2-replay` (replay engine).
+Browser port (fork) of D2 Survivors by framara: TypeScript/Vite game, browser-only runtime, Electrobun shell in `tools/electrobun/`, Cloudflare Worker source in `online/`. Sibling repos: `../d2-private-server` (deployed server), `../d2-replay` (replay engine).
 
 ## Start here
 
@@ -11,7 +11,7 @@ Read [README.md](README.md), [the docs' index](docs/README.md), then [the projec
 - **Never commit Blizzard files or game data**: nothing from `public/d2/`, `extracted/`, `work/`, `data/`, `local/`, no MPQ, art, sound, font, table or game screenshot (`tests/noGameFiles.test.ts` catches most).
 - **Never commit a secret, server address, private path or player's data** (`tests/noSecrets.test.ts`); keys go in ignored env files or on the server. Never print a key's value. The fork's Pages deploys use local Wrangler OAuth, not `.env.deploy`.
 - **Never copy Diablo II's code.** Ask "what does D2 do?" using its `.txt` tables first ([docs/working.md#what-d2-really-does](docs/working.md#what-d2-really-does)); write ours fresh.
-- **Never release, deploy or touch a live server on your own.** Only the operator starts a release in this session: no `env -u CLOUDFLARE_API_TOKEN tools/browser/deploy/pages/deploy.sh`, `tools/changelog.ts release`, `desktop:dist`, build tag or live `deploy/` script. Live scripts refuse without a terminal; do not work around that.
+- **Never release, deploy or touch a live server on your own.** Only the operator starts a release in this session: no `env -u CLOUDFLARE_API_TOKEN tools/browser/deploy/pages/deploy.sh`, `tools/changelog.ts release`, build tag or live `deploy/` script. Live scripts refuse without a terminal; do not work around that.
 - **Docs change with the code, same commit** ([how](docs/README.md#how-the-docs-stay-alive)). Run `npm run docs:affected`, update the living docs it lists, and add a new source file's line to [docs/reference/code-map.md](docs/reference/code-map.md) (`tests/docs.test.ts` enforces it). Records (`docs/audits/`, `docs/balance/`, `docs/design/`, `docs/perf/`, `docs/history/`, `docs/plans/`) are never rewritten to match the code.
 - **Fork player-facing lines go directly in `public/changelog.json`, not upstream `changes/<ticket>.json`** (numeric `YYYYMMDD.N`, validated with `node tools/browser/lib/changelog.mjs check`). Add Korean and Chinese (`ko`, `zh`, `zh-TW`) in `src/game/lang/`; coverage tests fail without them. Do not use upstream `tools/changelog.ts release`. A nerf only adds `"balance": true` on the owner's word.
 
@@ -19,19 +19,19 @@ Read [README.md](README.md), [the docs' index](docs/README.md), then [the projec
 
 Requires Node `>=22.18` (`.nvmrc` pins 22); `npm ci` at the root. All core tests pass with no Diablo II files.
 
-- **Before commit (CI's checks):** `npx tsc`, `npx tsc -p desktop`, `npx tsc -p online`, `npx tsc -p online/test`, `npx vitest run --maxWorkers 2`.
+- **Before commit (CI's checks):** `npx tsc`, `npx tsc -p online`, `npx tsc -p online/test`, `npx vitest run --maxWorkers 2`.
 - **Focused test:** `npx vitest run tests/<file>.test.ts` (or `-t "<name>"`). The full suite is 1,200+ files and over 15 min on CI (sharded 3); `tests/replayBench.test.ts` runs only when named explicitly.
 - **Fork tool suites** are plain `node:test`, outside Vitest: `node --test tools/browser/test/*.test.mjs`, `tools/electrobun/test/*.test.mjs`, `tools/leaderboard/test/*.test.mjs`, `reddit/test/*.test.mjs`. Browser tests need `cd tools/browser && npm ci` first (it has its own lockfile; CI does this).
 - **Docs check:** `node tools/docs.ts check`; `npm run docs:affected`.
 - **Balance/simulation:** `npm run balance:check` for balance changes; `npm run balance:replay` for anything the simulation reads (`npm run balance:quick` runs the Node harness with no browser; see [docs/cloud.md#the-balance-harness-in-node](docs/cloud.md#the-balance-harness-in-node)).
-- **Build web output:** `node tools/browser/lib/build-src.mjs` (→ `work/dist/...`), then `node tools/browser/lib/build-web.mjs --api-base <url> --build <id>` (→ `work/build/web`). Dev harness: `node tools/browser/serve.mjs --api-base <url> --build <id>` serves `http://127.0.0.1:5299/play/`. Details: [README.md](README.md) and [tools/browser/README.md](tools/browser/README.md).
+- **Build web output:** `npm run setup:assets` (setup screen, extractor worker and part fingerprints into `work/dist/`), `node tools/browser/lib/build-src.mjs` (→ `work/dist/...`), then `node tools/browser/lib/build-web.mjs --api-base <url> --build <id>` (→ `work/build/web`). Dev harness: `node tools/browser/serve.mjs --api-base <url> --build <id>` serves `http://127.0.0.1:5299/play/`. Details: [README.md](README.md) and [tools/browser/README.md](tools/browser/README.md).
 - Never hand-edit generated output under `work/`, `extracted/` or `work/build/web`; no lint/format script is configured.
 
 ## Architecture notes
 
-- Source is the TypeScript in `src/`, `play/`, `desktop/`, `tools/`, `tests/`; there is no de-minified tree or extracted desktop bundle. `src/main.ts` boots the page, `src/game/Game.ts` runs the game.
+- Source is the TypeScript in `src/`, `play/`, `tools/`, `tests/`; there is no de-minified tree or extracted desktop bundle. `src/main.ts` boots the page, `src/game/Game.ts` runs the game, `src/setup/` holds the setup screen and `tools/extract/` the browser extraction worker and part fingerprints.
 - **Browser-only runtime:** Node is only the dev harness, build/CI scripts, server and tests — never game logic. Play is gated on a local OPFS extraction of the player's own D2 files (`tools/browser/shim/`).
-- `desktop/` is the upstream Electron app and setup/extractor (`npx tsc -p desktop`); `tools/electrobun/` is the fork's CEF shell loading the deployed site, released via `electrobun/v*` tags — do not confuse the two.
+- `tools/electrobun/` is the fork's CEF shell loading the deployed site, released via `electrobun/v*` tags.
 - `online/` holds the online Worker source and `online/test/` (types checked separately with `npx tsc -p online` / `-p online/test`; its tests also run in the root Vitest config). Root `deploy/` and `tools/selfhost/` are unused upstream legacy configs/scripts kept only for the Vitest suites; the fork's live web deploy lives in `tools/browser/deploy/pages/`.
 - `tools/browser/` holds the fork shim: OPFS extraction, service worker, P2P asset sync, replay worker/verification, `build-src`/`build-web`, dev harness and `node:test` suites.
 
@@ -43,7 +43,7 @@ Requires Node `>=22.18` (`.nvmrc` pins 22); `npm ci` at the root. All core tests
 
 ## Fork deployment
 
-- **Unused upstream legacy:** root `deploy/` (`deploy/live-release.sh`, `deploy/downloads.sh`, `deploy/site.sh`), `tools/selfhost/update-live.sh`, `.env.deploy`, and `https://api.d2s.smurfiez.com` are upstream scripts and configs kept only for the Vitest suites — never use them for a live deploy.
+- **Unused upstream legacy:** root `deploy/` (`deploy/site.sh`, `deploy/deploy.sh`), `tools/selfhost/update-live.sh`, `.env.deploy`, and `https://api.d2s.smurfiez.com` are upstream scripts and configs kept only for the Vitest suites — never use them for a live deploy.
 - **Live web deploy (Cloudflare Pages):** only the operator runs `env -u CLOUDFLARE_API_TOKEN tools/browser/deploy/pages/deploy.sh`. It defaults to `--from-source`, `--api-base https://d2s-api.smurfiez.com`, `--project-name d2s`, and `--build` from `replay.lock.json` (all overridable), authenticates with local Wrangler OAuth (no `.env.deploy`), builds `src/`, verifies `replay.lock.json`, and deploys to Pages branch `main`.
 - **Live API server:** `../d2-private-server` at `https://d2s-api.smurfiez.com`, running the Bun runtime (d2s-bun systemd unit, numeric `YYYYMMDD.N` builds). See `../d2-private-server/AGENTS.md` and `.opencode/skills/game-update/SKILL.md` for the web-only and lockstep server + Pages procedures and operator approval.
 - **Fork changelog:** entries go directly in `public/changelog.json` (numeric `YYYYMMDD.N`, validated with `node tools/browser/lib/changelog.mjs check`, with `ko`/`zh`/`zh-TW` in `src/game/lang/`), not upstream `changes/<ticket>.json` or `tools/changelog.ts release`.

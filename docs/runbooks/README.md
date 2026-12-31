@@ -13,7 +13,6 @@ If you've never touched a live server of this game, read [the rules](#before-you
 | [Set up a server](set-up-a-server.md) | From an empty Linux server to a running online server and replay service |
 | [The report service](../../deploy/report.md) | The in-game REPORT form, filed as GitHub Issues by a Pages Function or the Node service |
 | [The plain website](../../deploy/site.md) | The wiki, the leaderboard and the download page |
-| [The beta app and the beta server](../../deploy/beta-app.md) | A second app and server where an update is tried first |
 | [A second replay computer](../../deploy/pc-replay/README.md) | A spare PC that helps check runs |
 | [The watchdog](../../deploy/watchdog.md) | Turns a dead Hetzner dedicated server back on |
 
@@ -22,7 +21,6 @@ If you've never touched a live server of this game, read [the rules](#before-you
 | Runbook | What it's for |
 |---|---|
 | [Releasing](../release.md) | The whole path from a change to the players: gates, changelog, builds |
-| [The live release](../../deploy/live-release.md) | The one command that builds, checks and ships the desktop apps |
 | [The stage](../../deploy/stage.md) | An update played on your own computer before any player gets it |
 
 ## An update of the server
@@ -30,7 +28,6 @@ If you've never touched a live server of this game, read [the rules](#before-you
 | Runbook | What it's for |
 |---|---|
 | [The online server on your own box](../../deploy/selfhost.md) | How it runs there, the update script, the rollback, the shards, the disk |
-| [The beta's update](../../deploy/beta-update.md) | The same update on the beta server first, and its steps by hand |
 | [The online server](../../deploy/online.md) | Its settings, the shut switch, replays, alerts |
 
 ## Something is wrong
@@ -60,7 +57,7 @@ Each of these cost the original project an outage or a lost evening.
 
 1. **One person drives.** One person runs every command of an update. Everyone else keeps their hands off the server until online is open again.
 2. **Do the slow work first.** Builds, uploads, smoke tests and simulations all go before the players are locked out. What's left inside is the restart and the swap of the installers. Aim for under ten minutes.
-3. **The server and the apps go out together.** An app that is newer or older than its server gets refused. `--min-build` and `--installers` do both in one restart ([the short hold](../../deploy/live-release.md#the-short-hold)).
+3. **The server and the apps go out together.** An app that is newer or older than its server gets refused. `--min-build` and `--installers` do both in one restart.
 4. **Keep each released build's replay kit.** A run can only be checked on the build that played it. Without the kit, the runs of everyone who hasn't updated wait for ever ([replay kits](../../deploy/online.md#players-apps-on-other-builds-replay-kits)).
 5. **Know the way back before you start,** and have its command ready.
 

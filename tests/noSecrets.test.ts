@@ -35,7 +35,7 @@ const KINDS: [string, RegExp][] = [
 /** Addresses that belong to nobody here: private, loopback, documentation and reserved ranges, and public resolvers. */
 const HARMLESS = /^(?:0|10|127|22[4-9]|23\d|24\d|25[0-5])\.|^192\.168\.|^172\.(?:1[6-9]|2\d|3[01])\.|^169\.254\.|^100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|^192\.0\.[02]\.|^198\.(?:1[89]|51)\.|^203\.0\.113\.|^(?:1\.1\.1\.1|1\.0\.0\.1|8\.8\.8\.8|8\.8\.4\.4|9\.9\.9\.9)$/;
 /** Four numbers that are a version (a file's, a browser's), written as one. */
-const VERSION = /(?:version|Chrome\/|Chromium|Electron\/|Safari\/|v)\W{0,4}$/i;
+const VERSION = /(?:version|Chrome\/|Chromium|Safari\/|v)\W{0,4}$/i;
 
 export function addresses(text: string): string[] {
   const found: string[] = [];
@@ -52,7 +52,6 @@ const NOT_ADDRESSES = new Set([
   'package-lock.json',
   'docs/design/2026-10-17-pacing-research/genre.md',
   'docs/perf/2026-10-18-windows.md',
-  'docs/reference/desktop.md',
   'online/src/providers.ts',
   'tests/platformFamily.test.ts',
   // Fork test fixtures with documentation-only addresses.

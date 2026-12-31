@@ -20,7 +20,7 @@ The fork now builds directly from the upstream **TypeScript source** imported at
 
 ### Upstream TypeScript source, built with Vite
 
-- `src/`, `desktop/`, `tools/`, `play/`, `tests/` and `vite.config.ts` hold the upstream TypeScript source. The game runs in the browser (or inside the Electrobun CEF shell) through Vite's production build; `node tools/browser/lib/build-src.mjs` produces the source-built web tree (`work/dist/web`), setup screen (`work/dist/setup`), extractor worker (`work/dist/extract-worker.cjs`) and replay kit (`work/dist/kit`).
+- `src/`, `tools/`, `play/`, `tests/` and `vite.config.ts` hold the upstream TypeScript source. The game runs in the browser (or inside the Electrobun CEF shell) through Vite's production build; `node tools/browser/lib/build-src.mjs` produces the source-built web tree (`work/dist/web`), setup screen (`work/dist/setup`), extractor worker (`work/dist/extract-worker.cjs`) and replay kit (`work/dist/kit`). `npm run setup:assets` builds the setup screen, extractor worker and part fingerprints into `work/dist/` on their own.
 - `node tools/browser/lib/build-web.mjs` assembles the deployable static site (`work/build/web`) from those source-built outputs plus the fork shim, Pages headers and site pages. No extracted desktop bundle or de-minified tree is used.
 - The shipped game bundle is no longer patched at serve time; fork UI changes (PLAY ON MOBILE, hidden HELP CHECK RUNS, root-relative `/setup.html` links, hidden EMAIL/PASSKEY sign-in, Electrobun sign-in bridge, Reddit links and framara credit) live in the TypeScript source.
 
@@ -58,7 +58,6 @@ Requires Node `>=22.18` (`.nvmrc` pins 22) and `npm ci` at the repository root.
 
 ```bash
 npx tsc
-npx tsc -p desktop
 npx tsc -p online && npx tsc -p online/test
 npx vitest run
 node --test tools/browser/test/
@@ -72,8 +71,10 @@ Core tests need no Diablo II files. Fork tool tests install their own dependenci
 ### Source build and static site
 
 ```bash
-# Build source outputs: work/dist/web, work/dist/setup,
-# work/dist/extract-worker.cjs and work/dist/kit
+# Build setup assets (work/dist/setup, extractor worker, part fingerprints)
+npm run setup:assets
+
+# Build source outputs: work/dist/web and work/dist/kit
 node tools/browser/lib/build-src.mjs
 
 # Assemble the deployable static site at work/build/web
@@ -101,7 +102,7 @@ The harness serves the shim, setup UI, replay kit and source-built web output, p
 ## Layout
 
 ```text
-src/                  upstream game TypeScript source (simulation, UI, online client)
+src/                  upstream game TypeScript source (simulation, UI, online client, setup screen)
 play/                 play page HTML in source form
 tools/browser/        fork shim, extraction, LAN sync, replay shim, build-web, dev harness, tests
 tools/electrobun/     Electrobun CEF shell, passkey/picker bridges, release scripts and tests

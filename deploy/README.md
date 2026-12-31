@@ -1,6 +1,6 @@
 # Deploying to the VPS
 
-> **Fork note (unused upstream doc):** This fork does not use upstream's VPS/Electron scripts, `.env.deploy`, or `api.d2s.smurfiez.com`. For live fork deploys (Cloudflare Pages + `https://d2s-api.smurfiez.com`), use [tools/browser/README.md](../tools/browser/README.md), [.opencode/skills/game-update/SKILL.md](../.opencode/skills/game-update/SKILL.md), and `../d2-private-server/AGENTS.md`.
+> **Fork note (unused upstream doc):** This fork does not use upstream's VPS scripts, `.env.deploy`, or `api.d2s.smurfiez.com`. For live fork deploys (Cloudflare Pages + `https://d2s-api.smurfiez.com`), use [tools/browser/README.md](../tools/browser/README.md), [.opencode/skills/game-update/SKILL.md](../.opencode/skills/game-update/SKILL.md), and `../d2-private-server/AGENTS.md`.
 
 The VPS serves the legacy website and a few small services; the fork deploys to Cloudflare Pages and GitHub Releases. The online server has a box of its own ([selfhost.md](selfhost.md)). To find the page for what you're doing, start at [the runbooks](../docs/runbooks/README.md).
 

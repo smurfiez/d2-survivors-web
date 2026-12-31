@@ -629,16 +629,10 @@ describe('nothing deploys to Cloudflare since its Workers were deleted (HOR-9552
 
   it('no script deploys a Worker, a D1 or a queue: the deploys and the box run without them', () => {
     for (const file of ['deploy/online.sh', 'deploy/beta.sh', 'deploy/candidate.sh', 'tools/selfhost/switch-live.sh']) expect(existsSync(join(ROOT, file)), file).toBe(false);
-    for (const file of ['tools/selfhost/update-live.sh', 'tools/selfhost/box-beta.sh', 'tools/selfhost/box-image.sh', 'deploy/deploy.sh', 'deploy/downloads.sh']) {
+    for (const file of ['tools/selfhost/update-live.sh', 'tools/selfhost/box-beta.sh', 'tools/selfhost/box-image.sh', 'deploy/deploy.sh']) {
       const live = read(file).split('\n').filter((line) => !line.trim().startsWith('#'));
       expect(live.filter((line) => /\bwrangler (deploy|rollback|queues|secret)\b|\bwrangler d1 \S+[^\n]*--remote\b/.test(line)), file).toEqual([]);
     }
-  });
-
-  it("live-release.sh's server gates refuse whatever the environment says: every run is --skip-server", () => {
-    const script = read('deploy/live-release.sh');
-    expect(script).not.toContain('D2S_LIVE_ON_CLOUDFLARE');
-    expect(script).toMatch(/^if \[ -z "\$skip_server" \]; then\n  echo "REFUSED: /m);
   });
 
   it("the repo's unit and Caddy site agree on the shards: one upstream per player shard, 8800 up", () => {

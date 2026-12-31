@@ -30,10 +30,8 @@ The tools run `.ts` files directly, so Node must strip types on its own: Node 22
 ```bash
 npm ci
 npx vitest run
-npx tsc && npx tsc -p desktop
+npx tsc
 ```
-
-Electron's own program (about 130 MB) downloads later, the first time a test or the desktop app needs it.
 
 `npx vitest run` passes on Node 22.18+ without `public/d2`, with no `rsync` on the VM (HOR-8183): what needs the game's tables skips without `public/d2`, `tests/releaseLayout.test.ts`'s server steps without `rsync`. So does a test that reads `public/d2` at load rather than in a skipped test: a skipped `describe`'s body still runs, so read the file inside the test. Node 22's `node:sqlite` binds an empty `Uint8Array` over a zero-length buffer as NULL (Node 26's doesn't), so a test's leaderboard summary carries a real build, never `build: ''`. A heavy test that runs past vitest's 5 s on a 4-core VM takes a 30 s timeout (the rain's lines in `tests/weather.test.ts` and the drops at every difficulty in `tests/onlineItemCheck.test.ts` since HOR-8317 and HOR-8319), what it checks unchanged. A test that checks a child process's leftovers holds the child until it has looked: a busy VM is slow enough to see the child end first.
 

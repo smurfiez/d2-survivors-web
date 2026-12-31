@@ -1,6 +1,6 @@
 // HOR-9205 across a release: a Stone of Jordan spent on the Diablo Clone is never on Charsi's Buy Back page (meta.ts
 // soldItems), and the server refuses its buyBack. But a run opened on the build before keeps playing across the
-// release's hold, which raises MIN_BUILD to the new build (deploy/live-release.md): its own save actions still reach the
+// release's hold, which raises MIN_BUILD to the new build: its own save actions still reach the
 // new server (the owner's decision 10, HOR-9153), its page still offers the Stone, and its replay, on its own build,
 // buys it back. So the new server takes that run's buy back (saveActions.ts ActionEnv `oldBuild`), and refuses every
 // other: the new build's, in its run or the camp. Run in Node on fakes.ts, the game's rules put in as the Worker's

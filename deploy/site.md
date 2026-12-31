@@ -68,11 +68,11 @@ The wiki says which build it was written from: the last release in the changelog
 
 ## Putting it up
 
-`deploy/site.sh` builds, audits and uploads `dist-site/` into `/home/deploy/d2s.smurfiez.com/site/`, beside the releases. The operator decides when: it runs only from a terminal, or with `D2S_OWNER_WORD` ([live-release.md](live-release.md#running-it)). It refuses while the takedown notice is live. `--dry-run` builds and prints the upload.
+`deploy/site.sh` builds, audits and uploads `dist-site/` into `/home/deploy/d2s.smurfiez.com/site/`, beside the releases. The operator decides when: it runs only from a terminal, or with `D2S_OWNER_WORD`. It refuses while the takedown notice is live. `--dry-run` builds and prints the upload.
 
 - **Caddy's block** must be the one in [Caddyfile.d2survivors](Caddyfile.d2survivors), whose last `handle` serves `site/`. `deploy/enable-site.sh` puts it there on a new VPS. On one with an older block, `deploy/site.sh --caddy <rev>` swaps it, where `<rev>` is the commit whose block is live now. Use `--dry-run` with it first.
 - **The preview service** is installed once by hand ([Run links](#run-links)).
-- **Every live release puts the site up itself** at its gate 7 ([live-release.md](live-release.md#7-after)), from the same commit, so the wiki and the patch notes match the game players get. A failure there is a note.
+- **The legacy live release put the site up itself** at its gate 7, from the same commit, so the wiki and the patch notes matched the game players got; that pipeline was removed with the desktop app.
 - **Search engines are told to stay away:** Caddy sends `X-Robots-Tag: noindex` on the whole address. Remove that line if you want the site to be found.
 
 To take the site down again, `deploy/takedown.sh` removes `site/` with the preview and the mirror ([docs/takedown.md](../docs/takedown.md)). To take only the website down and keep the downloads, delete `site/` on the server: every page answers 404 again.

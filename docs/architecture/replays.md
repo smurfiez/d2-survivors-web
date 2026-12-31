@@ -83,5 +83,5 @@ It plays them in the replay service, which runs beside the online server and can
 | The replay service | `tools/replay/service.ts`, `tools/replay/worker.ts` |
 | What is replayed, and what follows | `online/src/replays.ts`, `online/src/replayRules.ts`, `online/src/replayJob.ts`, `online/src/replayer.ts` |
 | Sharing jobs with players | `online/src/playerReplays.ts`, `online/src/playerKits.ts` |
-| The app's side | `desktop/replays.ts`, `desktop/replayKits.ts`, `src/game/frontend/helpReplays.ts` |
-| Making a build's kit | `tools/replay/kit.ts`, `tools/replay/liveKits.ts` |
+| The app's side | the removed desktop app's replay manager, `src/game/frontend/helpReplays.ts` |
+| Making a build's kit | `tools/replay/kit.ts` |

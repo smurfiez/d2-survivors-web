@@ -23,7 +23,7 @@ if (target !== 'staging' && target !== 'live' && target !== 'dev') {
   console.error('usage: node online/tables.ts staging|live|dev [--dry-run]');
   process.exit(2);
 }
-if (target === 'live' && !dry && !(process.stdin.isTTY || (process.env.D2S_OWNER_WORD ?? '').length >= 20)) { // or the owner's written word (D2S_OWNER_WORD, the owner 16 Dec: deploy/live-release.md)
+if (target === 'live' && !dry && !(process.stdin.isTTY || (process.env.D2S_OWNER_WORD ?? '').length >= 20)) { // or the owner's written word (D2S_OWNER_WORD)
   console.error("Live's tables are put from a person's terminal only (docs/release.md, \"Opening day\").");
   process.exit(1);
 }

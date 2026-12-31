@@ -2,7 +2,7 @@
 
 Every build the project numbered, oldest first: 183 of them, from 14 October to 24 December 2026. A build is the date and that day's count (`20261014.1`). The list comes from the original repository's build tags and [the changelog](../../public/changelog.json), which starts at 20261015.36 and holds 126 of them. A build marked † is in the tags only: its line comes from its commit, and players got no changelog entry for it.
 
-**Balance** marks a balance release: from 26 October these raise the build the Terror boards accept, and most of them restart or reset a board. How releases work: [Releasing](../release.md) and [the live runbook](../../deploy/live-release.md).
+**Balance** marks a balance release: from 26 October these raise the build the Terror boards accept, and most of them restart or reset a board. How releases work: [Releasing](../release.md).
 
 Before 14 October the game was deployed without build numbers (work began on 12 October), so nothing here covers those two days.
 

@@ -33,7 +33,6 @@ dist-site/
 dist-rework/
 release/
 desktop/dist/
-desktop/electron-builder.beta.json
 server/dist/
 server/dist-lb/
 *.mpq
