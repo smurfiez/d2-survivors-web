@@ -269,6 +269,27 @@ export function createAudioSeam(options = {}) {
 
   const ext = audioExtension(format);
   let pending = [];
+  // Bounded like the desktop extractor's encoder pool (tools/encode.ts):
+  // every WebCodecs encode holds its PCM and resampled Float32 copy, so
+  // starting every sound and music track at once exhausted memory and
+  // crashed the tab near the end of a classic 1.14 extraction.
+  const concurrency = Math.max(1, Math.floor(Number(options.concurrency) || 2));
+  const queue = [];
+  let running = 0;
+
+  function startNext() {
+    while (running < concurrency && queue.length > 0) {
+      const task = queue.shift();
+      running++;
+      Promise.resolve()
+        .then(task)
+        .catch(() => {})
+        .then(() => {
+          running--;
+          startNext();
+        });
+    }
+  }
 
   function writeAudio(pcm, base, kind) {
     if (!includeMusic && kind === "music") {
@@ -280,24 +301,27 @@ export function createAudioSeam(options = {}) {
       return "wav";
     }
     const bitrate = audioBitrate(kind, pcm.channels);
-    const job = Promise.resolve()
-      .then(() =>
+    const job = new Promise((resolve) => {
+      queue.push(() =>
         encodeCompressed({
           samples: pcm.data,
           sampleRate: pcm.sampleRate,
           channels: pcm.channels,
           bitrate,
           bitsPerSample: pcm.bitsPerSample,
-        }),
-      )
-      .then((bytes) => {
-        if (!bytes) throw new Error(`${format} encoder is not supported`);
-        writeFile(`${base}.${ext}`, bytes);
-      })
-      .catch((err) => {
-        warn(`${base}.${ext}: ${errorMessage(err)}`);
-      });
+        })
+          .then((bytes) => {
+            if (!bytes) throw new Error(`${format} encoder is not supported`);
+            writeFile(`${base}.${ext}`, bytes);
+          })
+          .catch((err) => {
+            warn(`${base}.${ext}: ${errorMessage(err)}`);
+          })
+          .then(resolve),
+      );
+    });
     pending.push(job);
+    startNext();
     return ext;
   }
 
@@ -737,7 +761,11 @@ function createSyncFs(sab, writer, rootHandle) {
 
   // --- output tree (virtual cache + serialized OPFS writer queue) ---
 
-  const files = new Map(); // relative path -> Uint8Array
+  // Relative path -> bytes while they are still needed for read-back, else
+  // null once written to OPFS. Keeping every output's bytes in every lane held
+  // the whole extraction in renderer memory on top of the page's own reading.
+  const files = new Map();
+  const sizes = new Map(); // relative path -> byte length, kept after bytes are released
   const dirs = new Set([""]);
   const queue = [];
   let pumping = false;
@@ -845,6 +873,20 @@ function createSyncFs(sab, writer, rootHandle) {
     return { kind: "in", path: String(file) };
   }
 
+  // Steps read back manifests (all JSON) and, for D2R's Warlock, the classic
+  // missile/overlay sheets it recolours. Everything else is only written.
+  function keepsBytes(rel) {
+    return rel.endsWith(".json") || rel.startsWith("sprites/missiles/") || rel.startsWith("sprites/overlays/");
+  }
+
+  function writeAndMaybeRelease(rel, bytes, stored = bytes) {
+    enqueue(() =>
+      Promise.resolve(writer.writeFile(rel, bytes)).then(() => {
+        if (!keepsBytes(rel) && files.get(rel) === stored) files.set(rel, null);
+      }),
+    );
+  }
+
   const fds = new Map();
   let nextFd = 3;
 
@@ -854,13 +896,16 @@ function createSyncFs(sab, writer, rootHandle) {
       const rel = where.rel;
       if (flags.includes("w") || flags.includes("a")) {
         ensureDirs(rel.includes("/") ? rel.slice(0, rel.lastIndexOf("/")) : "");
-        files.set(rel, new Uint8Array(0));
-        enqueue(() => writer.writeFile(rel, files.get(rel)));
+        const bytes = new Uint8Array(0);
+        files.set(rel, bytes);
+        sizes.set(rel, 0);
+        writeAndMaybeRelease(rel, bytes);
       }
       if (dirs.has(rel)) throw fsError("EISDIR", "open", file);
       if (!files.has(rel)) throw fsError("ENOENT", "open", file);
       const bytes = files.get(rel);
-      return { kind: "out", path: file, bytes, size: bytes.length, offset: 0 };
+      if (!bytes) throw fsError("EIO", "open", file, "file bytes were released");
+      return { kind: "out", path: file, bytes, size: sizes.get(rel) ?? bytes.length, offset: 0 };
     }
     const st = inputStat(file);
     return { kind: "in", path: file, size: st.size, offset: 0 };
@@ -875,8 +920,9 @@ function createSyncFs(sab, writer, rootHandle) {
       if (where.kind === "out") {
         const rel = where.rel;
         if (dirs.has(rel)) throw fsError("EISDIR", "read", file);
+        if (!files.has(rel)) throw fsError("ENOENT", "open", file);
         const stored = files.get(rel);
-        if (!stored) throw fsError("ENOENT", "open", file);
+        if (!stored) throw fsError("EIO", "read", file, "file bytes were released");
         bytes = stored;
       } else {
         const st = inputStat(file);
@@ -894,7 +940,8 @@ function createSyncFs(sab, writer, rootHandle) {
       const parent = rel.includes("/") ? rel.slice(0, rel.lastIndexOf("/")) : "";
       ensureDirs(parent);
       files.set(rel, bytes);
-      enqueue(() => writer.writeFile(rel, bytes));
+      sizes.set(rel, bytes.length);
+      writeAndMaybeRelease(rel, bytes);
     },
 
     appendFileSync(file, data, options) {
@@ -936,9 +983,8 @@ function createSyncFs(sab, writer, rootHandle) {
       if (where.kind === "out") {
         const rel = where.rel;
         if (files.has(rel)) {
-          const bytes = files.get(rel);
           return {
-            size: bytes.length,
+            size: sizes.get(rel) ?? 0,
             isFile: () => true,
             isDirectory: () => false,
             isSymbolicLink: () => false,
@@ -980,6 +1026,7 @@ function createSyncFs(sab, writer, rootHandle) {
         const allFiles = [...files.keys()];
         const allDirs = [...dirs].filter(Boolean).sort((a, b) => b.length - a.length);
         files.clear();
+        sizes.clear();
         dirs.clear();
         dirs.add("");
         for (const f of allFiles) enqueue(() => removeOpfs(f, false));
@@ -988,6 +1035,7 @@ function createSyncFs(sab, writer, rootHandle) {
       }
       if (files.has(rel)) {
         files.delete(rel);
+        sizes.delete(rel);
         enqueue(() => removeOpfs(rel, false));
         return;
       }
@@ -998,7 +1046,10 @@ function createSyncFs(sab, writer, rootHandle) {
         if ((childFiles.length || childDirs.length) && !recursive) {
           throw fsError("ENOTEMPTY", "rm", target);
         }
-        for (const f of childFiles) files.delete(f);
+        for (const f of childFiles) {
+          files.delete(f);
+          sizes.delete(f);
+        }
         for (const d of childDirs) dirs.delete(d);
         dirs.delete(rel);
         enqueue(() => removeOpfs(rel, true));
@@ -1087,8 +1138,9 @@ function createSyncFs(sab, writer, rootHandle) {
       if (position === null || position === undefined) handle.offset = end;
       const rel = outRel(handle.path);
       files.set(rel, next);
+      sizes.set(rel, next.length);
       const copy = next.slice();
-      enqueue(() => writer.writeFile(rel, copy));
+      writeAndMaybeRelease(rel, copy, next);
       return len;
     },
   };

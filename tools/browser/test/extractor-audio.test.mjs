@@ -169,6 +169,42 @@ test("headless fake AAC encoder: writeAudio returns m4a and writes .m4a bytes", 
   assert.deepEqual(writes[0][1], new Uint8Array([1, 2, 3, 4]));
 });
 
+test("audio encoding runs a bounded number of jobs at once", async () => {
+  const done = [];
+  const releases = [];
+  let active = 0;
+  let maxActive = 0;
+  const seam = createAudioSeam({
+    aac: true,
+    writeFile: (file) => done.push(file),
+    encodeAac: async () => {
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      await new Promise((resolve) => releases.push(resolve));
+      active -= 1;
+      return new Uint8Array([1]);
+    },
+    warn: () => assert.fail("unexpected warning"),
+  });
+  const wait = () => new Promise((resolve) => setTimeout(resolve, 0));
+  for (let i = 0; i < 5; i++) seam.writeAudio(pcm(), `/out/sounds/s${i}`, "sound");
+  assert.equal(seam.pendingCount(), 5);
+  await wait();
+  assert.equal(active, 2, "at most two encodes may be in flight");
+  for (let i = 0; i < 5; i++) {
+    assert.ok(releases.length > 0);
+    releases.shift()();
+    await wait();
+  }
+  await seam.audioWritten();
+  assert.equal(maxActive, 2);
+  assert.equal(seam.pendingCount(), 0);
+  assert.deepEqual(
+    done,
+    ["/out/sounds/s0.m4a", "/out/sounds/s1.m4a", "/out/sounds/s2.m4a", "/out/sounds/s3.m4a", "/out/sounds/s4.m4a"],
+  );
+});
+
 test("headless fake Opus encoder: writeAudio returns m4a and writes Opus MP4 bytes", async () => {
   const writes = [];
   const calls = [];

@@ -808,7 +808,7 @@ export function createSetupDeps(deps = {}) {
       let settled = false;
       let cancelled = false;
 
-      function cleanup() {
+      function releaseWorker() {
         for (const loop of brokers) loop.stop();
         brokers.clear();
         try {
@@ -816,6 +816,10 @@ export function createSetupDeps(deps = {}) {
         } catch {
           // Worker may already be gone.
         }
+      }
+
+      function cleanup() {
+        releaseWorker();
         if (activeRun === run) activeRun = null;
       }
 
@@ -866,6 +870,9 @@ export function createSetupDeps(deps = {}) {
           return;
         }
         if (raw.type !== "done") return;
+        // The worker is finished writing and still holds its output map (and
+        // any pending state); let it go before hashing reads every file back.
+        releaseWorker();
 
         const finalGen = typeof raw.gen === "string" && raw.gen ? raw.gen : gen;
         let result;
