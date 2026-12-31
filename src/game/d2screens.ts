@@ -88,7 +88,7 @@ const FORGE_BUTTONS: Record<ForgeAct, Rect> = {
 const FORGE_AUTO_TOGGLE: Rect = [8, 372, 148, 28];
 const FORGE_REPEAT_LAST: Rect = [164, 372, 148, 28];
 /** The opened Auto-Temper panel sits under the Forge's text and above the panel's bottom edge. */
-const AUTO_PANEL: Rect = [4, 84, 312, 340];
+const AUTO_PANEL: Rect = [4, 84, 312, 348];
 const AUTO_DONE_REASON: Record<NonNullable<AutoTemperProgress['doneReason']>, string> = {
   reached: 'Target hit!',
   budget: 'Budget reached',
@@ -1073,12 +1073,12 @@ export class D2Store {
           autoPanel.append(line);
         };
 
-        // Header: title, essences, close; item name, tempers and next chance underneath.
+        // Header: title, essences and close; the item with its tempers and next chance on the row under them.
         const title = div('auto-title');
-        place(title, [8, 4, 154, 18]);
+        place(title, [8, 3, 154, 16]);
         title.append(this.hud.canvas('Auto-Temper', 'font16', 'gold', { shadow: true, align: 'left', maxWidth: 154 }));
         const essences = div('auto-essences');
-        place(essences, [162, 6, 106, 16]);
+        place(essences, [162, 4, 106, 14]);
         essences.append(
           this.hud.canvas(`Essences: ${autoState.essences}`, 'font8', autoState.essences > 0 ? 'white' : 'red', { align: 'right', maxWidth: 106 }),
         );
@@ -1093,26 +1093,28 @@ export class D2Store {
           auto.toggle();
         };
         const itemLine = div('auto-item');
-        place(itemLine, [8, 23, 132, 14]);
+        place(itemLine, [8, 32, 132, 14]);
         itemLine.append(this.hud.canvas(trItem(view.item.name, view.item.rarity, view.item.base), 'font8', 'white', { align: 'left', maxWidth: 132 }));
         const meta = div('auto-meta');
-        place(meta, [144, 24, 160, 12]);
+        place(meta, [144, 34, 160, 11]);
         meta.append(this.hud.canvas(`Tempers: ${view.held} / ${view.cap} · Next: ${pct}%`, 'font6', 'grey', { align: 'right', maxWidth: 160 }));
         autoPanel.append(title, essences, close, itemLine, meta);
-        divider(42);
+        divider(49);
 
-        // Target lines: one row per lit line, its held tempers at the right; rows scroll when the item has many.
+        // Target lines: one row per lit line, its held tempers at the right when it holds any; rows scroll when the
+        // item has many. The stop rule lives in the label's hover, keeping the list's header to one line.
         const targetsLabel = div('auto-targets-label');
-        place(targetsLabel, [8, 46, 120, 12]);
+        place(targetsLabel, [8, 52, 120, 14]);
         targetsLabel.append(this.hud.canvas('Target line', 'font8', 'gold', { align: 'left', maxWidth: 120 }));
+        this.hud.hover(targetsLabel, (): HoverLine[] => [
+          { text: 'Target line', color: 'gold' },
+          { text: 'Stops after +1 lands on any chosen line.', color: 'grey' },
+        ]);
         const targetsCount = div('auto-targets-count');
-        place(targetsCount, [132, 47, 172, 12]);
+        place(targetsCount, [132, 52, 172, 14]);
         targetsCount.append(this.hud.canvas(`${litLines.length} temperable lines`, 'font8', 'grey', { align: 'right', maxWidth: 172 }));
-        const targetsHint = div('auto-hint');
-        place(targetsHint, [8, 58, 296, 12]);
-        targetsHint.append(this.hud.canvas('Stops after +1 lands on any chosen line.', 'font8', 'grey', { align: 'left', maxWidth: 296 }));
         const targetsBox = div('auto-targets');
-        place(targetsBox, [8, 72, 292, 56]);
+        place(targetsBox, [8, 68, 292, 72]);
         for (const line of litLines) {
           const key = line.key!;
           const on = autoState.cfg.targets.includes(key);
@@ -1127,7 +1129,7 @@ export class D2Store {
           const text = div('auto-line-text');
           text.append(this.hud.canvas(line.text, 'font8', on ? 'white' : 'grey', { align: 'left', maxWidth: 236 }));
           const held = div('auto-line-held');
-          held.append(this.hud.canvas(temperMark(line.held), 'font8', on && line.held > 0 ? 'gold' : 'grey', { align: 'right' }));
+          if (line.held > 0) held.append(this.hud.canvas(temperMark(line.held), 'font8', on ? 'gold' : 'grey', { align: 'right' }));
           row.append(check, text, held);
           if (!autoState.running) {
             const toggle = () => {
@@ -1146,13 +1148,13 @@ export class D2Store {
           }
           targetsBox.append(row);
         }
-        autoPanel.append(targetsLabel, targetsCount, targetsHint, targetsBox);
-        divider(132);
+        autoPanel.append(targetsLabel, targetsCount, targetsBox);
+        divider(142);
 
         // Budget: the chosen cap, its stepper and four presets including Max with its real value.
         const overBudget = autoState.cfg.budget > autoState.essences;
         const budgetLabel = div('auto-budget-label');
-        place(budgetLabel, [8, 137, 204, 18]);
+        place(budgetLabel, [8, 148, 204, 18]);
         budgetLabel.append(this.hud.canvas(`Budget: ${autoState.cfg.budget}`, 'font16', overBudget ? 'red' : 'white', { align: 'left', maxWidth: 204 }));
         this.hud.hover(budgetLabel, (): HoverLine[] => [
           { text: `Budget: ${autoState.cfg.budget}`, color: overBudget ? 'red' : 'white' },
@@ -1160,8 +1162,8 @@ export class D2Store {
         ]);
         autoPanel.append(budgetLabel);
         const budgetButtons: [Rect, string, string, string, () => void][] = [
-          [[216, 135, 40, 26], '-', 'Lower budget', 'Lower budget', () => auto.bumpBudget(-1)],
-          [[260, 135, 40, 26], '+', 'Raise budget', 'Raise budget', () => auto.bumpBudget(1)],
+          [[216, 146, 40, 26], '-', 'Lower budget', 'Lower budget', () => auto.bumpBudget(-1)],
+          [[260, 146, 40, 26], '+', 'Raise budget', 'Raise budget', () => auto.bumpBudget(1)],
         ];
         for (const [rect, label, name, hoverText, act] of budgetButtons) {
           const button = this.hud.textButton(rect, label, () => [{ text: hoverText, color: 'white' }], () => {
@@ -1174,10 +1176,10 @@ export class D2Store {
         }
         const maxBudget = Math.max(1, autoState.essences);
         const presets: [Rect, string, number, string][] = [
-          [[8, 164, 68, 22], '10', 10, `Budget: ${10}`],
-          [[80, 164, 68, 22], '25', 25, `Budget: ${25}`],
-          [[152, 164, 68, 22], '50', 50, `Budget: ${50}`],
-          [[224, 164, 72, 22], `Max ${maxBudget}`, maxBudget, `Max budget: ${maxBudget}`],
+          [[8, 174, 68, 22], '10', 10, `Budget: ${10}`],
+          [[80, 174, 68, 22], '25', 25, `Budget: ${25}`],
+          [[152, 174, 68, 22], '50', 50, `Budget: ${50}`],
+          [[224, 174, 72, 22], `Max ${maxBudget}`, maxBudget, `Max budget: ${maxBudget}`],
         ];
         for (const [rect, label, value, hoverText] of presets) {
           const button = this.hud.textButton(rect, label, () => [{ text: hoverText, color: 'white' }], () => {
@@ -1191,7 +1193,7 @@ export class D2Store {
           autoPanel.append(button);
         }
 
-        // Odds: chance within budget and expected cost, or why the goal is unreachable.
+        // Odds: chance within budget and expected cost on one line, or why the goal is unreachable.
         const est = estimateAutoTemper(litLines.length, view.cap, view.held, chosen.length, {
           budget: autoState.cfg.budget,
           autoUndo: autoState.cfg.autoUndo,
@@ -1200,80 +1202,52 @@ export class D2Store {
         });
         const chance = Math.round(est.chanceWithinBudget * 100);
         const estNode = div('auto-estimate');
-        place(estNode, [8, 190, 296, 28]);
-        if (chosen.length === 0) {
-          estNode.append(this.hud.canvas('Choose a target line', 'font8', 'grey', { align: 'left', maxWidth: 296 }));
-        } else {
-          estNode.append(this.hud.canvas(`Chance within budget: ${chance}%`, 'font8', 'white', { align: 'left', maxWidth: 296 }));
+        place(estNode, [8, 198, 296, 14]);
+        if (chosen.length > 0) {
           if (est.expectedEssences === null) {
             const why = autoState.cfg.stopAtCap && autoState.cfg.autoClean ? 'Stop at cap disables Auto-Clean' : 'Not reachable without Auto-Clean';
             estNode.append(this.hud.canvas(why, 'font8', 'red', { align: 'left', maxWidth: 296 }));
           } else {
             const expected = Math.round(est.expectedEssences * 10) / 10;
-            estNode.append(this.hud.canvas(`Expected cost: ~${expected} essences`, 'font8', 'blue', { align: 'left', maxWidth: 296 }));
+            estNode.append(
+              this.hud.canvas(`Chance within budget: ${chance}% · ~${expected} essences`, 'font8', 'white', { align: 'left', maxWidth: 296 }),
+            );
           }
         }
         autoPanel.append(estNode);
-        divider(222);
+        divider(214);
 
-        // Safeguards: Auto-Undo, Auto-Clean (disabled by Stop at cap) and Stop at cap.
+        // Safeguards: compact checkbox rows like the target lines. Stop at cap locks Auto-Clean, and its hover says why.
         const cleanLocked = autoState.cfg.stopAtCap;
-        const toggles: [Rect, string, string, boolean, boolean, () => void][] = [
-          [[6, 226, 96, 26], 'Auto-Undo (3)', 'Auto-Undo undoes off-target hits for 3 essences', autoState.cfg.autoUndo, false, () => auto.toggleAutoUndo()],
-          [[106, 226, 96, 26], 'Auto-Clean (1)', 'Auto-Clean clears the item at its temper cap for 1 essence', autoState.cfg.autoClean && !cleanLocked, cleanLocked, () => auto.toggleAutoClean()],
-          [[206, 226, 96, 26], 'Stop at cap', 'Stop when the item reaches its temper cap', autoState.cfg.stopAtCap, false, () => auto.toggleStopAtCap()],
-        ];
-        for (const [rect, label, desc, on, locked, act] of toggles) {
-          const button = this.hud.textButton(
-            rect,
-            label,
-            () =>
-              locked
-                ? [{ text: label, color: 'grey' }, { text: 'Stop at cap disables Auto-Clean', color: 'red' }]
-                : [{ text: label, color: 'white' }, { text: desc, color: 'grey' }],
-            () => {
-              if (autoState.running || locked) return;
-              act();
-            },
-          );
-          button.classList.add('auto-toggle');
-          button.classList.toggle('on', on);
-          button.classList.toggle('greyed', autoState.running || locked);
+        const safeguard = (rect: Rect, label: string, desc: string, on: boolean, locked: boolean, act: () => void) => {
+          const button = document.createElement('button');
+          button.className = `auto-safeguard${on ? ' on' : ''}${autoState.running || locked ? ' greyed' : ''}`;
+          place(button, rect);
+          button.setAttribute('aria-label', label);
           button.setAttribute('aria-pressed', String(on));
-          autoPanel.append(button);
-        }
+          button.append(div(`auto-check${on ? ' on' : ''}`), this.hud.canvas(label, 'font8', on ? 'white' : 'grey', { align: 'left' }));
+          this.hud.hover(button, () =>
+            locked
+              ? [{ text: label, color: 'grey' }, { text: 'Stop at cap disables Auto-Clean', color: 'red' }]
+              : [{ text: label, color: 'white' }, { text: desc, color: 'grey' }],
+          );
+          button.onclick = () => {
+            if (autoState.running || locked) return;
+            act();
+          };
+          return button;
+        };
+        autoPanel.append(
+          safeguard([8, 224, 146, 18], 'Auto-Undo (3)', 'Auto-Undo undoes off-target hits for 3 essences', autoState.cfg.autoUndo, false, () => auto.toggleAutoUndo()),
+          safeguard([158, 224, 146, 18], 'Stop at cap', 'Stop when the item reaches its temper cap', autoState.cfg.stopAtCap, false, () => auto.toggleStopAtCap()),
+          safeguard([8, 244, 146, 18], 'Auto-Clean (1)', 'Auto-Clean clears the item at its temper cap for 1 essence', autoState.cfg.autoClean && !cleanLocked, cleanLocked, () => auto.toggleAutoClean()),
+        );
 
-        // Inline note: the result's before > after once landed, else a plain-language safeguard hint.
-        const note = div('auto-note');
-        place(note, [8, 256, 296, 12]);
-        if (autoState.result && !autoState.running) {
-          note.classList.add('result');
-          const before = div('auto-before');
-          before.append(this.hud.canvas(autoState.result.before, 'font8', 'grey', { align: 'left', maxWidth: 132 }));
-          const sep = div('auto-arrow');
-          sep.append(this.hud.canvas('>', 'font8', 'grey'));
-          const after = div('auto-after');
-          after.append(this.hud.canvas(autoState.result.after, 'font8', 'gold', { align: 'left', maxWidth: 132 }));
-          note.append(before, sep, after);
-        } else if (!autoState.running) {
-          const hint =
-            cleanLocked && autoState.cfg.autoClean
-              ? { text: 'Stop at cap disables Auto-Clean', color: 'red' as const }
-              : cleanLocked
-                ? { text: 'Stop when the item reaches its temper cap', color: 'grey' as const }
-                : autoState.cfg.autoClean
-                  ? { text: 'Auto-Clean clears the item at its temper cap for 1 essence', color: 'grey' as const }
-                  : autoState.cfg.autoUndo
-                    ? { text: 'Auto-Undo undoes off-target hits for 3 essences', color: 'grey' as const }
-                    : null;
-          if (hint) note.append(this.hud.canvas(hint.text, 'font8', hint.color, { align: 'left', maxWidth: 296 }));
-        }
-        autoPanel.append(note);
-
-        // Status: active step, completion result, or why Run is blocked.
+        // Status: the active step and counters, the result strip with the target's before > after line, or the hint
+        // when idle — one block over Run, so the panel has no empty middle.
         const progress = autoState.progress;
         const prog = div('auto-progress');
-        place(prog, [8, 270, 296, 30]);
+        place(prog, [8, 264, 296, 46]);
         if (autoState.running) {
           const step = autoState.step === 'undo' ? 'Undoing off-target temper…' : autoState.step === 'clean' ? 'Cleaning at cap…' : 'Tempering…';
           prog.append(this.hud.canvas(step, 'font16', 'gold', { align: 'left', maxWidth: 296 }));
@@ -1287,15 +1261,38 @@ export class D2Store {
             const stats = `${progress.tries} tries · ${progress.undos} undos · ${progress.spent} essences spent`;
             prog.append(this.hud.canvas(stats, 'font8', 'grey', { align: 'left', maxWidth: 296 }));
           }
+          if (autoState.result) {
+            const result = div('auto-result');
+            const before = div('auto-before');
+            before.append(this.hud.canvas(autoState.result.before, 'font8', 'grey', { align: 'left', maxWidth: 132 }));
+            const sep = div('auto-arrow');
+            sep.append(this.hud.canvas('>', 'font8', 'grey'));
+            const after = div('auto-after');
+            after.append(this.hud.canvas(autoState.result.after, 'font8', 'gold', { align: 'left', maxWidth: 132 }));
+            result.append(before, sep, after);
+            prog.append(result);
+          }
         } else if (startReason) {
           prog.append(this.hud.canvas(startReason, 'font8', startReason === 'Choose a target line' ? 'grey' : 'red', { align: 'left', maxWidth: 296 }));
           if (autoState.last && !autoState.canRepeat && autoState.repeatReason) prog.append(this.hud.canvas(autoState.repeatReason, 'font8', 'grey', { align: 'left', maxWidth: 296 }));
         } else if (autoState.last && !autoState.canRepeat && autoState.repeatReason) {
           prog.append(this.hud.canvas(autoState.repeatReason, 'font8', 'grey', { align: 'left', maxWidth: 296 }));
+        } else {
+          const hint =
+            cleanLocked && autoState.cfg.autoClean
+              ? { text: 'Stop at cap disables Auto-Clean', color: 'red' as const }
+              : cleanLocked
+                ? { text: 'Stop when the item reaches its temper cap', color: 'grey' as const }
+                : autoState.cfg.autoClean
+                  ? { text: 'Auto-Clean clears the item at its temper cap for 1 essence', color: 'grey' as const }
+                  : autoState.cfg.autoUndo
+                    ? { text: 'Auto-Undo undoes off-target hits for 3 essences', color: 'grey' as const }
+                    : null;
+          if (hint) prog.append(this.hud.canvas(hint.text, 'font8', hint.color, { align: 'left', maxWidth: 296 }));
         }
         autoPanel.append(prog);
 
-        const startRect: Rect = autoState.last ? [8, 304, 142, 28] : [8, 304, 296, 28];
+        const startRect: Rect = autoState.last ? [8, 312, 146, 28] : [8, 312, 296, 28];
         const startHover = (): HoverLine[] => [
           { text: 'Run Auto-Temper', color: 'white' },
           { text: 'Temper, undo and clean until the chosen line gains +1', color: 'grey' },
@@ -1307,7 +1304,7 @@ export class D2Store {
         start.classList.add('auto-start');
         start.classList.toggle('greyed', !canStart);
         autoPanel.append(start);
-        if (autoState.last) autoPanel.append(makeRepeat([158, 304, 142, 28], 'auto-repeat', 'Repeat Last'));
+        if (autoState.last) autoPanel.append(makeRepeat([158, 312, 146, 28], 'auto-repeat', 'Repeat Last'));
 
         autoPanelNodes.push(autoPanel);
       }

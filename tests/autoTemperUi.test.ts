@@ -175,7 +175,9 @@ function draw(state: AutoTemperUi, calls: string[] = []) {
 const all = (node: Node): Node[] => [node, ...node.children.flatMap(all)];
 const texts = (node: Node) => all(node).filter((n) => n.tagName === 'CANVAS').map((n) => n.text ?? '');
 const nodesWithClass = (node: Node, cls: string) => all(node).filter((n) => n.classList.contains(cls));
-const button = (node: Node, label: string) => all(node).find((n) => n.tagName === 'BUTTON' && n.label === label);
+const button = (node: Node, label: string) =>
+  all(node).find((n) => n.tagName === 'BUTTON' && (n.label === label || n.getAttribute('aria-label') === label));
+const click = (node: Node) => node.onclick?.(null);
 
 describe('Auto-Temper panel (QoL suite #12)', () => {
   test('shows item context, target lines with held counts, budget, odds and actions', () => {
@@ -187,13 +189,15 @@ describe('Auto-Temper panel (QoL suite #12)', () => {
       expect(list).toContain('Tempers: 2 / 6 · Next: 45%');
       expect(list).toContain('Target line');
       expect(list).toContain('3 temperable lines');
-      expect(list).toContain('Stops after +1 lands on any chosen line.');
       expect(list).toContain('+2 to All Skills');
       expect(list).toContain('×2');
+      expect(list).not.toContain('×0');
       expect(list).toContain('Budget: 25');
       const est = estimateAutoTemper(3, 6, 2, 1, { budget: 25, autoUndo: true, autoClean: false, stopAtCap: true });
-      expect(list).toContain(`Chance within budget: ${Math.round(est.chanceWithinBudget * 100)}%`);
-      expect(list).toContain(`Expected cost: ~${Math.round(est.expectedEssences! * 10) / 10} essences`);
+      expect(list).toContain(`Chance within budget: ${Math.round(est.chanceWithinBudget * 100)}% · ~${Math.round(est.expectedEssences! * 10) / 10} essences`);
+      expect(list).toContain("Stop when the item reaches its temper cap");
+      const label = nodesWithClass(panel, 'auto-targets-label')[0];
+      expect((label.hoverLines!() as { text: string }[]).some((line) => line.text === 'Stops after +1 lands on any chosen line.')).toBe(true);
       expect(button(panel, 'Run Auto-Temper')).toBeDefined();
       expect(button(panel, 'Max 7')).toBeDefined();
       expect(button(panel, '10')).toBeDefined();
@@ -216,9 +220,9 @@ describe('Auto-Temper panel (QoL suite #12)', () => {
       expect(clean.classList.contains('on')).toBe(false);
       const lines = clean.hoverLines!() as { text: string }[];
       expect(lines.some((l) => l.text === 'Stop at cap disables Auto-Clean')).toBe(true);
-      clean.press!();
+      click(clean);
       expect(calls).toEqual([]);
-      button(panel, 'Stop at cap')!.press!();
+      click(button(panel, 'Stop at cap')!);
       expect(calls).toEqual(['stop']);
     });
   });

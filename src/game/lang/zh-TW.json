@@ -13568,6 +13568,7 @@
   "Raise budget": "提高預算",
   "Max #": "最大 {0}",
   "Chance within budget: #%": "預算內機率：{0}%",
+  "Chance within budget: #% · ~# essences": "預算內機率：{0}% · ~{1} 精華",
   "Expected cost: ~# essences": "預計消耗：~{0} 精華",
   "Not reachable without Auto-Clean": "不啟用自動清除則無法達成",
   "Stop at cap disables Auto-Clean": "達到上限停止開啟時自動清除無效",
