@@ -1,7 +1,8 @@
 # Remove Electron; Electrobun is the desktop app
 
 *2027-01-01 — scope chosen in conversation: full repo + legacy deploy purge; remove the online
-Worker's Electron checks too.*
+Worker's Electron checks too. Runs on `main` (clean tree after the mobile merge); the design docs
+were cherry-picked to `main`.*
 
 ## Intent and why
 
@@ -42,8 +43,13 @@ tests, deploy scripts and docs, keeping Electrobun and the browser port unchange
 - `tools/electrobun/` has one doc sentence comparing with Electron; its shell, preload, release
   workflow and tests do not use any of the above and are not touched beyond that wording.
 - `AGENTS.md` rules: historical records (`docs/audits/`, `docs/balance/`, `docs/design/`,
-  `docs/perf/`, `docs/history/`, `docs/plans/`) are never rewritten. `docs/game-inventory/` is
-  treated as a record here too (upstream inventory).
+  `docs/perf/`, `docs/history/`, `docs/plans/`) are never rewritten. `docs/game-inventory/`,
+  `docs/notes/`, `docs/superpowers/plans/` and dated `docs/superpowers/specs/` (including the
+  2026-12-24 design) are treated as records here too and stay untouched.
+- The Windows beta app (`desktop/build.ts --beta`, `desktop/identity.ts` beta, `desktop/betaPack.ts`
+  main-process pack, preload `d2app.betaPack`) was Electron-only. Preview `/next/` pages
+  (`VITE_PREVIEW`, `betaPage()`), `liveCopyHere/liveCopyApi/liveCopyBuild`, `onlinePage`, and the
+  browser `src/game/online/betaPack.ts` pack flow are still live and stay.
 
 ## Goals
 
@@ -122,6 +128,14 @@ tests, deploy scripts and docs, keeping Electrobun and the browser port unchange
 - `src/game/online/platform.ts`: drop the `electron` family and its Electron UA branch; update
   the doc comment. Update `tests/platformFamily.test.ts` and online tests that pass
   `blink/electron` as a platform.
+- Windows beta-app product code that only the Electron beta build used is removed:
+  `VITE_BETA_APP`/`betaApp()` from `src/game/online/config.ts` and its callers, and the
+  `d2app.betaPack` bridge member + `app.betaPack` path in `src/game/online/api.ts` (verify the
+  Electrobun preload exposes none of it; if it does, keep that path). Keep `betaPage`,
+  `liveCopyHere`, `liveCopyApi`, `liveCopyBuild`, `onlinePage` and the browser `betaPack.ts`
+  sending flow. `tests/betaApp.test.ts` is split: its surviving product assertions
+  (`onlineApi`, `betaPage`, `liveCopyHere`, `liveCopyBuild`, `onlinePage`, browser pack) move to
+  a trimmed test; Electron beta-app assertions go.
 - `src/game/diagnostics.ts`: remove the Electron executable/asar check wording; update
   `tests/diagnostics.test.ts`.
 - Remaining `src/game` comments naming Electron (`frontend/exit.ts`, `frontend/screens.ts`,
@@ -189,8 +203,9 @@ that are living notes mentioning Electron updated, historical records untouched.
 
 ### 8. Verification
 
-- `grep -rni electron` over tracked files: only the historical records listed in Non-goals,
-  this removal design record, the third-party `electron-to-chromium` lockfile entry, and
+- `grep -rni electron` over tracked files: only the historical records listed in Non-goals
+  (incl. `docs/notes/`, dated specs/plans), this removal design record,
+  `tools/electrobun/llms.txt`, the third-party `electron-to-chromium` lockfile entry, and
   ignored build artifacts may match; zero matches in `src/`, `tools/`, `online/`, `tests/`,
   `deploy/`, `package.json`, workflows and living docs.
 - `npx tsc`, `npx tsc -p online`, `npx tsc -p online/test`; no `-p desktop`.
