@@ -6,8 +6,9 @@
 //   node tools/browser/serve.mjs [--port 5299] [--web <dir>]
 //     [--kit <dir>] [--api-base <url>] [--build <id>] [--replay-fixture <dir>]
 //
-// Defaults: --web  work/deminified/web if present, else extracted/desktop/dist/web
-//           --kit  extracted/desktop/dist/replay-kit
+// Defaults: --web  work/dist/web (legacy work/deminified/web if present)
+//           --kit  work/dist/replay-kit
+//           --setup work/dist/setup
 // /d2/* is never served from disk here: only the service worker answers it
 // from the active OPFS generation (fail closed with no SW). `--data` is
 // accepted and ignored for backwards compatibility.
@@ -53,17 +54,19 @@ const arg = (name, fallback) => {
 };
 const pickDir = (candidates) => candidates.find((d) => d && fs.existsSync(d)) ?? null;
 
+const workWeb = path.join(repoRoot, "work/dist/web");
 const deminified = path.join(repoRoot, "work/deminified/web");
-const extractedWeb = path.join(repoRoot, "extracted/desktop/dist/web");
-const webDir = path.resolve(repoRoot, arg("--web", fs.existsSync(deminified) ? deminified : extractedWeb));
-const kitDir = path.resolve(repoRoot, arg("--kit", "extracted/desktop/dist/replay-kit"));
+const defaultWeb = fs.existsSync(workWeb) ? workWeb : fs.existsSync(deminified) ? deminified : workWeb;
+const webDir = path.resolve(repoRoot, arg("--web", defaultWeb));
+const kitDir = path.resolve(repoRoot, arg("--kit", "work/dist/replay-kit"));
+const setupDir = path.resolve(repoRoot, arg("--setup", "work/dist/setup"));
 const port = Number(arg("--port", process.env.PORT ?? 5299));
 const build = arg("--build", null);
 const rawApiBase = arg("--api-base", null);
 const apiBase = rawApiBase ? String(rawApiBase).replace(/\/+$/, "") : null;
 const replayFixtureArg = arg("--replay-fixture", null);
 const replayFixtureDir = replayFixtureArg ? path.resolve(repoRoot, replayFixtureArg) : null;
-const extractWorkerPath = path.join(repoRoot, "extracted/desktop/dist/extract-worker.cjs");
+const extractWorkerPath = path.join(repoRoot, "work/dist/extract-worker.cjs");
 const opts = {
   webDir,
   kitDir: pickDir([kitDir]),
@@ -325,7 +328,7 @@ const server = http.createServer(async (req, res) => {
 
     // Setup page and its assets (COOP/COEP headers only here).
     if (pathname === "/setup.html" || pathname.startsWith("/setup/")) {
-      const route = resolveSetupRoute(pathname);
+      const route = resolveSetupRoute(pathname, setupDir);
       if (!route) {
         res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
         res.end("not found");

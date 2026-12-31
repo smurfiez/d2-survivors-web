@@ -6,10 +6,10 @@ import { fileURLToPath } from "node:url";
 import { applyLaneSeam } from "../shim/extract/lane-seam.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const workerPath = path.join(here, "../../../extracted/desktop/dist/extract-worker.cjs");
+const workerPath = path.join(here, "../../../work/dist/extract-worker.cjs");
 const source = fs.existsSync(workerPath) ? fs.readFileSync(workerPath, "utf8") : "";
 const maybeTest = (name, fn) =>
-  source ? test(name, fn) : test(name, { skip: "requires extracted/desktop/dist/extract-worker.cjs" }, () => {});
+  source ? test(name, fn) : test(name, { skip: "requires work/dist/extract-worker.cjs" }, () => {});
 
 maybeTest("lane seam disables the PNG pool but keeps lane scheduling", () => {
   const out = applyLaneSeam(source);

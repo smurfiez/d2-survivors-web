@@ -20,9 +20,12 @@ only small JSON.
   names/exports so `play/index.html` loads unchanged) is an explicit opt-in:
   pass `--deminified` (or `FROM_SOURCE=0`) to `deploy.sh`, or `--input
   work/deminified/web` to `build-web.mjs`.
-- `serve.mjs` defaults to `work/deminified/web`; `build-web.mjs` requires its
-  input tree and fails with `run tools/deminify first` when a deminified input
-  is missing.
+- `serve.mjs` defaults to `work/dist/web` (legacy `work/deminified/web` when
+  present); `build-web.mjs` requires its input tree and fails with
+  `run tools/deminify first` when a deminified input is missing.
+- `node tools/browser/lib/build-setup-assets.mjs` builds the setup screen,
+  extractor worker and part fingerprints into `work/dist/`; `deploy.sh` runs it
+  before the Vite build.
 - Never serve or deploy the shipped minified bundle; never commit game files.
   `work/`, `extracted/`, `data/`, `local/` are gitignored (never stage
   `work/` or `extracted/`).
@@ -47,11 +50,12 @@ node tools/browser/serve.mjs [--port 5299] [--web <dir>] [--data <dir>]
 
 Defaults:
 
-- `--web`: `work/deminified/web` if present, else `extracted/desktop/dist/web`.
+- `--web`: `work/dist/web` (legacy `work/deminified/web` if present).
 - `--data`: `D2_DATA_DIR` or `~/Library/Application Support/D2 Survivors CDP/d2`
   (falls back to `.../D2 Survivors/d2` when present). Without a data dir,
   `/d2/*` 404s.
-- `--kit`: `extracted/desktop/dist/replay-kit`.
+- `--kit`: `work/dist/replay-kit`.
+- `--setup`: `work/dist/setup`.
 - `--port`: `PORT` or `5299`; listens on `http://127.0.0.1:5299`.
 - `--api-base <url>`: private server origin the served JS API constant is
   rewritten to (also the dev proxy + signaling target). When set and different
@@ -65,11 +69,11 @@ Routes (mirrored by the static Pages build's paths):
 GET /                  -> play/index.html
 GET /play/*            -> web/play/* (index.html transformed, see below)
 GET /assets/* /download/* /wiki/* -> as in web/
-GET /setup.html        -> extracted/desktop/dist/setup/index.html (transformed)
-GET /setup/*           -> extracted/desktop/dist/setup/*   (COOP/COEP only here)
-GET /kit/*             -> extracted/desktop/dist/replay-kit/*
+GET /setup.html        -> work/dist/setup/index.html (transformed)
+GET /setup/*           -> work/dist/setup/*   (COOP/COEP only here)
+GET /kit/*             -> work/dist/replay-kit/*
 GET /sw.js /shim/* /boot.js -> tools/browser/shim/*
-GET /extract-worker.cjs -> extracted/desktop/dist/extract-worker.cjs
+GET /extract-worker.cjs -> work/dist/extract-worker.cjs
 GET /d2/*              -> service worker: active OPFS generation (no network fallback)
 ALL /v1/* /auth/*      -> dev proxy to --api-base (when set)
 WS  /ws-signal         -> dev signaling relay

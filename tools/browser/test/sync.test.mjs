@@ -999,7 +999,7 @@ function freePort() {
 }
 
 test("serve.mjs injects runtime config into /shim/sync.html before its scripts", async () => {
-  const hasWeb = ["work/deminified/web", "extracted/desktop/dist/web"].some((rel) =>
+  const hasWeb = ["work/dist/web", "work/deminified/web"].some((rel) =>
     fs.existsSync(path.resolve(here, "../../..", rel)),
   );
   if (!hasWeb) return;
@@ -1094,7 +1094,7 @@ test("smoke list: serve.mjs setup transform links to the sync page", () => {
   assert.match(noMain, /href="\/shim\/sync\.html"/);
 
   // Optional check against the local extracted setup page when present.
-  const setupPath = path.resolve(here, "../../../extracted/desktop/dist/setup/index.html");
+  const setupPath = path.resolve(here, "../../../work/dist/setup/index.html");
   if (fs.existsSync(setupPath)) {
     const realOut = injectSyncLink(fs.readFileSync(setupPath, "utf8"));
     assert.ok(realOut.indexOf('href="/shim/sync.html"') < realOut.indexOf('<p class="legal"'));

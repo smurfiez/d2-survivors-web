@@ -100,7 +100,7 @@ test("serves /claim pages from siteDir and falls back to site assets", () => {
 });
 
 test("serves /extract-worker.cjs with a JS content type", () => {
-  const extractWorker = path.resolve("extracted/desktop/dist/extract-worker.cjs");
+  const extractWorker = path.resolve("work/dist/extract-worker.cjs");
   assert.equal(resolveRoute("/extract-worker.cjs", { webDir }), null);
   const route = resolveRoute("/extract-worker.cjs", { webDir, extractWorker });
   assert.equal(route.file, extractWorker);

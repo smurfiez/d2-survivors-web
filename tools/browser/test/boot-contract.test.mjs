@@ -10,7 +10,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "../../..");
 
 function gameAssetDir() {
-  for (const rel of ["work/deminified/web/assets", "extracted/desktop/dist/web/assets"]) {
+  for (const rel of ["work/dist/web/assets", "work/deminified/web/assets"]) {
     const dir = path.join(repoRoot, rel);
     if (fs.existsSync(dir)) return dir;
   }
@@ -67,7 +67,7 @@ test("serve.mjs imports and uses the game UI transforms", () => {
 });
 
 test("serve.mjs keeps the boot contract and fails closed for /d2 without a service worker", async () => {
-  if (!gameAssetDir() || !fs.existsSync(path.resolve(repoRoot, "extracted/desktop/dist/setup/index.html"))) return;
+  if (!gameAssetDir() || !fs.existsSync(path.resolve(repoRoot, "work/dist/setup/index.html"))) return;
   const port = await freePort();
   const buildId = "20261222.1-fork.1";
   const child = spawn(

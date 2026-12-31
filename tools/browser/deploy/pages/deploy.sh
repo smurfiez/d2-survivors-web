@@ -13,7 +13,9 @@
 # legacy deminified tree at work/deminified/web).
 # Requires: Node 26, either src/ built via Vite (default) or the legacy
 # de-minified web tree at work/deminified/web (produced by tools/deminify),
-# extracted/desktop/dist/{setup,extract-worker.cjs},
+# setup assets built by node tools/browser/lib/build-setup-assets.mjs into
+# work/dist/{setup,extract-worker.cjs,extract-parts.json} (deploy.sh runs it),
+#
 # the pre-bundled ../d2-replay/dist/browser-worker.js verified by replay.lock.json,
 # and Wrangler authenticated (`npx wrangler login` or CLOUDFLARE_API_TOKEN).
 set -euo pipefail
@@ -115,6 +117,8 @@ cd "$REPO_ROOT"
 # source-built) tree can be built for a staging or production API origin without
 # editing any source. Deploys always verify replay.lock.json against the
 # pre-bundled replay worker.
+node tools/browser/lib/build-setup-assets.mjs
+
 if [ "$FROM_SOURCE" = "1" ]; then
   npx vite build --outDir work/dist/web
   node tools/browser/lib/build-web.mjs --from-source --input work/dist/web --api-base "$API_BASE" --build "$BUILD_ID" --verify-lock
