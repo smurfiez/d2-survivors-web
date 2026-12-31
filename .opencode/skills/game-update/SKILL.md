@@ -95,10 +95,10 @@ Use this whenever `replay.lock.json` (`build` or `lockId`) changes. Build IDs ar
    env -u CLOUDFLARE_API_TOKEN tools/browser/deploy/pages/deploy.sh
    ```
 
-8. **Verify live parity** across `/health`, `/build.json`, `/download/latest.yml` and `/changelog.json`:
+8. **Verify live parity** across `/health`, `/build.json` and `/changelog.json`:
 
    ```bash
-   node -e 'const fs=require("node:fs"); const lock=JSON.parse(fs.readFileSync("replay.lock.json","utf8")); const ymlVer=lock.build.replace(/^(\d{4})/,"$1."); Promise.all([fetch("https://d2s-api.smurfiez.com/health").then(r=>r.json()), fetch("https://d2s.smurfiez.com/build.json").then(r=>r.json()), fetch("https://d2s.smurfiez.com/download/latest.yml").then(r=>r.text()), fetch("https://d2s.smurfiez.com/changelog.json").then(r=>r.json())]).then(([h,b,yml,c])=>{ if(h.build!==lock.build||h.lockId!==lock.lockId||b.build!==lock.build||b.lockId!==lock.lockId||b.apiBase!=="https://d2s-api.smurfiez.com"||!b.webRev||!yml.includes(`version: ${ymlVer}`)||c[0].build!==lock.build){ console.error("LIVE PARITY MISMATCH",{lock,ymlVer,h,b,changelogBuild:c[0].build}); process.exit(1); } console.log("LIVE PARITY OK",b); })'
+   node -e 'const fs=require("node:fs"); const lock=JSON.parse(fs.readFileSync("replay.lock.json","utf8")); Promise.all([fetch("https://d2s-api.smurfiez.com/health").then(r=>r.json()), fetch("https://d2s.smurfiez.com/build.json").then(r=>r.json()), fetch("https://d2s.smurfiez.com/changelog.json").then(r=>r.json())]).then(([h,b,c])=>{ if(h.build!==lock.build||h.lockId!==lock.lockId||b.build!==lock.build||b.lockId!==lock.lockId||b.apiBase!=="https://d2s-api.smurfiez.com"||!b.webRev||c[0].build!==lock.build){ console.error("LIVE PARITY MISMATCH",{lock,h,b,changelogBuild:c[0].build}); process.exit(1); } console.log("LIVE PARITY OK",b); })'
    ```
 
    Also confirm `https://d2s.smurfiez.com/play/` and `https://d2s.smurfiez.com/setup` return `200`, with `cross-origin-opener-policy: same-origin` and `cross-origin-embedder-policy: require-corp` on `/setup`.
@@ -110,7 +110,7 @@ Use this whenever `replay.lock.json` (`build` or `lockId`) changes. Build IDs ar
 | Changelog check, sync audit or local checks | Unchanged | Fix locally and rerun before touching live |
 | Pages deploy on a web-only push | Old `webRev`, same `build` / `lockId` | Check Wrangler OAuth (`npx wrangler login`), fix and rerun `deploy.sh` |
 | Server cutover before Pages deploy | API on new lock, web on old lock | Run `env -u CLOUDFLARE_API_TOKEN tools/browser/deploy/pages/deploy.sh` immediately; do not leave the mismatch up |
-| Live parity check fails | Mixed or stale versions | Compare `/health`, `/build.json`, `/download/latest.yml`, `/changelog.json` against `replay.lock.json`; rerun the failing side or restore the previous server config and restart `d2s-bun.service` |
+| Live parity check fails | Mixed or stale versions | Compare `/health`, `/build.json`, `/changelog.json` against `replay.lock.json`; rerun the failing side or restore the previous server config and restart `d2s-bun.service` |
 | `/ws-game` rejects clients (`426`) | `lockId` mismatch | Verify server env `D2S_BUILD` / `D2S_ACCEPT_BUILDS` and Pages `build.json` agree with `replay.lock.json` |
 
 Reference docs: `tools/browser/README.md`, `.opencode/skills/game-update/SKILL.md`, `../d2-private-server/AGENTS.md`. Upstream `deploy/README.md`, `deploy/live-release.md`, `deploy/selfhost.md` and `docs/start-here/make-a-release.md` are legacy and unused.

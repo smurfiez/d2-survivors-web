@@ -19,7 +19,7 @@ All other trademarks are the property of their respective owners.
 - The one Blizzard exception to "only original code" is the fonts for Korean and Chinese: the packaged desktop app the original project shipped carries fonts of Diablo II: Resurrected's, cut to the characters the game shows, so the text reads as in D2R. They are not in this repository, and whoever packages an app with them answers for it.
 - The game's names for items, skills and monsters are Diablo II's own, and the Chinese ones follow Diablo II: Resurrected's official translation ([docs/reference/languages.md](docs/reference/languages.md)). They are Blizzard's too.
 - The Exocet typeface is not included; it is read from a file you supply.
-- Two open fonts, Metamorphous and EB Garamond, come with the repository, the website and the desktop app for the setup and the site's pages, under the SIL Open Font License; their licenses are beside them in `src/game/ownFiles/fonts/`.
+- Metamorphous and EB Garamond, under the SIL Open Font License, come with the repository for the setup screen's looks; their licenses are beside them in `src/game/ownFiles/fonts/`. The site's pages use Inknut Antiqua, Alegreya Sans and Almendra, also under the SIL Open Font License, self-hosted from `src/landing/fonts/` with their license texts beside them.
 - AvQest, by Graham Meade (GemFonts 98 / Imitation Warehouse), free for personal and commercial use, comes with the game for D2's menus when a player's files have neither D2's fonts nor D2R's Exocet; its license is beside it in `src/game/fonts/`. It comes down on any notice from its author.
 
 ## Non-commercial
