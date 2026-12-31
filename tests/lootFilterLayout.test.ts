@@ -42,7 +42,7 @@ import {
   type LootRule,
   type Outcome,
 } from '../src/game/lootFilter.ts';
-import { activeLootProfile } from '../src/game/lootProfiles.ts';
+import { BUILTIN_LOOT_PROFILES, activeLootProfile } from '../src/game/lootProfiles.ts';
 
 const KINDS: Exclude<GearType, 'essence'>[] = ['weapon', 'shield', 'quiver', 'head', 'body', 'gloves', 'belt', 'boots', 'ring', 'amulet', 'charm', 'jewel'];
 const item = (rarity: ItemRarity, type: Exclude<GearType, 'essence'>, chased = false): Item => ({
@@ -242,6 +242,64 @@ async function screenModule() {
   return import('../src/game/frontend/lootFilterScreen.ts');
 }
 
+async function wrappingPanel(start: LootFilter) {
+  const { lootFilterScreen } = await screenModule();
+  const view = { portrait: true, x: 250, y: -24.5, width: 300, height: 649, scale: 1.3, top: 11.5, bottom: 518.5 };
+  const metrics = { font8: { cw: 4, lh: 8 }, font16: { cw: 8, lh: 16 }, font30: { cw: 12, lh: 30 } } as const;
+  const make = (text: string, style: { font?: string; maxWidth?: number; color?: string } = {}) => {
+    const m = metrics[(style.font ?? 'font16') as keyof typeof metrics] ?? metrics.font16;
+    const lines = style.maxWidth ? Math.max(1, Math.ceil((text.length * m.cw) / style.maxWidth)) : 1;
+    return { text, width: Math.min(text.length * m.cw, style.maxWidth ?? Infinity), height: lines * m.lh, color: style.color };
+  };
+  const drawn: { text: string; x: number; y: number; width: number; height: number }[] = [];
+  const targets: { label: string; x: number; y: number; width: number; height: number }[] = [];
+  const surface = {
+    view,
+    text: (text: string, style?: { font?: string; maxWidth?: number; color?: string }) => make(text, style ?? {}),
+    printFit: (g: CanvasRenderingContext2D, text: string, x: number, y: number, style: { font?: string; maxWidth?: number; color?: string }, maxWidth: number) => {
+      const c = make(text, style);
+      const sc = Math.min(1, maxWidth / Math.max(1, c.width));
+      const w = c.width * sc;
+      const h = c.height * sc;
+      g.drawImage(c as unknown as CanvasImageSource, Math.round(x - w / 2), Math.round(y), w, h);
+      return h;
+    },
+    picture: () => {},
+    color: (name: string) => name,
+    target: (label: string, x: number, y: number, w: number, h: number) => targets.push({ label, x, y, width: w, height: h }),
+    show: vi.fn(),
+  };
+  const g = {
+    drawImage: (img: { text: string; width: number; height: number }, x: number, y: number, w?: number, h?: number) => {
+      drawn.push({ text: img.text, x, y, width: w ?? img.width, height: h ?? img.height });
+    },
+    fillRect: () => {},
+    fillStyle: '',
+  } as unknown as CanvasRenderingContext2D;
+  let filter = start;
+  const back = vi.fn();
+  const c = { surface, manifest: {}, lootFilter: { get: () => filter, set: (next: LootFilter) => (filter = next) } } as unknown as Context;
+  const screen = lootFilterScreen(c, back, true);
+  const draw = () => {
+    targets.length = 0;
+    drawn.length = 0;
+    screen.draw(g, 0);
+  };
+  draw();
+  const at = (label: string) => {
+    const t = targets.find((t) => t.label === label);
+    if (!t) throw new Error(`no ${label} in ${targets.map((t) => t.label).join(', ')}`);
+    return [t.x + t.width / 2, t.y + t.height / 2] as const;
+  };
+  const click = (label: string) => {
+    screen.pointerMove!(...at(label), 0);
+    draw();
+    screen.pointerDown!(...at(label), 0);
+    draw();
+  };
+  return { screen, view, targets, drawn, draw, filter: () => filter, back, click, at };
+}
+
 async function panel(start: LootFilter, width = 800) {
   const { lootFilterScreen } = await screenModule();
   const { surface, g, targets, drawn } = stubSurface(width);
@@ -315,9 +373,10 @@ describe('the panel (A, C, D)', () => {
     expect(p.filter()).toEqual({});
     p.click(BY_KIND_NAME);
     expect(p.targets.filter((t) => !t.label.includes(': ')).map((t) => t.label)).toEqual([...KIND_PAGE.map((rule) => RULE_NAMES[rule]), 'PREVIOUS MENU']);
-    // Esc on page 2 goes back to page 1, BY KIND chosen; another Esc leaves.
+    // Esc on page 2 goes back to page 1, BY KIND chosen (its hint is the live sentence); another Esc leaves.
     p.key('Escape');
     expect(p.back).not.toHaveBeenCalled();
+    expect(p.drawn).toContain(BY_KIND_HINT);
     expect(p.targets.some((t) => t.label === BY_KIND_NAME)).toBe(true);
     p.key('Enter');
     expect(p.targets.some((t) => t.label === 'GLOVES')).toBe(true);
@@ -337,14 +396,18 @@ describe('the panel (A, C, D)', () => {
     expect(p.targets.filter((t) => !t.label.includes(': ')).map((t) => t.label)).toEqual([...PRIORITY_ROWS.map((row) => row.label), 'PREVIOUS MENU']);
     p.key('Escape');
     expect(p.back).not.toHaveBeenCalled();
+    expect(p.drawn).toContain(DECIDES_HINT);
     expect(p.targets.some((t) => t.label === HOW_NAME)).toBe(true);
-    // First row opens the profile picker and Esc returns to it.
+    // First row opens the profile picker and Esc returns to it chosen: Enter opens it again.
     const q = await panel({});
     q.key('Enter');
     expect(q.targets.some((t) => t.label === 'HIDE MAGIC')).toBe(true);
     q.key('Escape');
     expect(q.back).not.toHaveBeenCalled();
     expect(q.targets.some((t) => t.label === 'MAGIC ITEMS')).toBe(true);
+    q.key('Enter');
+    expect(q.targets.some((t) => t.label === 'HIDE MAGIC')).toBe(true);
+    q.key('Escape');
     q.key('Escape');
     expect(q.back).toHaveBeenCalledTimes(1);
   });
@@ -405,6 +468,45 @@ describe('the panel (A, C, D)', () => {
     for (const text of [DROPS_HEADING, UNIQUES_HEADING, OVERRIDES_HEADING, PRIORITY_LINE]) expect(p.drawn).toContain(text);
     p.click('IN MY COLLECTION: BETTER ONLY');
     expect(p.filter()).toEqual({ collected: 'better' });
+  });
+
+  test('on a narrow portrait phone over a run, wrapped text fits inside the view with no overlap, and summary/headings take no press', async () => {
+    const { PRIORITY_LINE, DROPS_HEADING, UNIQUES_HEADING, OVERRIDES_HEADING } = await screenModule();
+    const terror = BUILTIN_LOOT_PROFILES.find((profile) => profile.name === 'Terror Farm')!;
+    const start: LootFilter = { ...terror.filter, keepAll: ['Shako'], sellAll: ['Gnasher'] };
+    const p = await wrappingPanel(start);
+    const { view } = p;
+    expect(p.drawn.some((block) => block.text === `Terror Farm: ${terror.hint}`)).toBe(true);
+    expect(p.drawn.some((block) => block.text === PRIORITY_LINE)).toBe(true);
+    for (const heading of [DROPS_HEADING, UNIQUES_HEADING, OVERRIDES_HEADING]) expect(p.drawn.some((block) => block.text === heading)).toBe(true);
+    for (const block of p.drawn) {
+      expect(block.y, block.text).toBeGreaterThanOrEqual(view.top - 0.5);
+      expect(block.y + block.height, block.text).toBeLessThanOrEqual(view.bottom + 0.5);
+      expect(block.x, block.text).toBeGreaterThanOrEqual(view.x - 0.5);
+      expect(block.x + block.width, block.text).toBeLessThanOrEqual(view.x + view.width + 0.5);
+    }
+    for (let i = 0; i < p.drawn.length; i++) {
+      for (let j = i + 1; j < p.drawn.length; j++) {
+        const a = p.drawn[i];
+        const b = p.drawn[j];
+        const overlapX = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+        const overlapY = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+        expect(overlapX > 0.5 && overlapY > 0.5, `${a.text} overlaps ${b.text}`).toBe(false);
+      }
+    }
+    for (const block of p.drawn.filter((block) => [DROPS_HEADING, UNIQUES_HEADING, OVERRIDES_HEADING].includes(block.text) || block.text === PRIORITY_LINE || block.text.startsWith('Terror Farm: '))) {
+      p.screen.pointerDown!(block.x + block.width / 2, block.y + block.height / 2, 0);
+      expect(p.filter()).toEqual(start);
+    }
+    p.draw();
+    expect(p.targets.some((t) => t.label === 'PROFILES & SHARE')).toBe(true);
+    expect(p.targets.some((t) => t.label === 'PREVIOUS MENU')).toBe(true);
+    p.screen.pointerMove!(...p.at('IN MY COLLECTION'), 0);
+    p.draw();
+    const words = p.targets.filter((t) => t.label.startsWith('IN MY COLLECTION: '));
+    expect(words).toHaveLength(6);
+    p.click('IN MY COLLECTION: BETTER ONLY');
+    expect(p.filter().collected).toBe('better');
   });
 
   test('the live sentence for the chosen line, with the always-on priority line and the never-touched footnote', async () => {
@@ -508,6 +610,12 @@ describe('the panel (A, C, D)', () => {
 });
 
 describe('texts', () => {
+  test('priority copy qualifies quest items and SELL-card exceptions', async () => {
+    const { PRIORITY_ROWS } = await screenModule();
+    expect(PRIORITY_ROWS[0].text).toContain('quest items other than the Horadric Codex and the Standard of Heroes');
+    expect(PRIORITY_ROWS[2].text).toContain("kept twins, except Annihilus, Hellfire Torch and Gheed's Fortune");
+  });
+
   test('every new string reads in Korean, Simplified and Traditional Chinese, the live sentences whole', async () => {
     vi.stubGlobal('window', globalThis);
     const { HOW_NAME, ACTIVE_NAME, DROPS_HEADING, UNIQUES_HEADING, OVERRIDES_HEADING, READY_HEADING, SAVED_HEADING, SHARE_HEADING, DECIDES_HINT, PRIORITY_LINE, PRIORITY_ROWS } = await screenModule();

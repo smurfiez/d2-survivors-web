@@ -13594,11 +13594,11 @@
   "Which rule wins and why": "哪条规则优先及原因",
   "KEEP wins over every other line. Otherwise the strictest wins: HIDDEN > HIDE AND SELL > SELL > PICK UP": "保留优先于其他所有规则。其余情况以最严格的一行为准：隐藏 > 隐藏并出售 > 出售 > 捡起",
   "1 ALWAYS PICKED UP": "1 总是拾取",
-  "New uniques and sets, Annihilus, Hellfire Torch, Gheed's Fortune, quest items, essences, and your own drops are always picked up": "新的暗金和套装物品、毁灭、地狱火炬、基德的好运、任务物品、精华以及你自己丢下的物品总是会被拾取",
+  "New uniques and sets, Annihilus, Hellfire Torch, Gheed's Fortune, quest items other than the Horadric Codex and the Standard of Heroes, essences, and your own drops are always picked up": "新的暗金和套装物品、毁灭、地狱火炬、基德的好运、除赫拉迪姆法典和英雄的旗帜之外的任务物品、精华以及你自己丢下的物品总是会被拾取",
   "2 FORCE PICKUP": "2 强制拾取",
   "Affix rules, chased jewels, ethereal-only twins, and Uniques-tab cards set to KEEP force a pickup": "词缀规则、好词缀珠宝、仅限无形的副本，以及暗金标签页中设为保留的卡片会强制拾取",
   "3 FORCE SALE": "3 强制出售",
-  "Uniques-tab cards set to SELL force a sale": "暗金标签页中设为出售的卡片会强制出售",
+  "Uniques-tab cards set to SELL sell that item's kept twins, except Annihilus, Hellfire Torch and Gheed's Fortune": "暗金标签页中设为出售的卡片会出售该物品已保留的副本，毁灭、地狱火炬和基德的好运除外",
   "4 UNIQUES & RUNEWORDS": "4 暗金与符文之语",
   "IN MY COLLECTION decides uniques and sets alone; RUNEWORDS decides runewords alone": "已在我的收藏中单独决定暗金和套装物品；符文之语单独决定符文之语",
   "5 EVERYTHING ELSE": "5 其余情况"

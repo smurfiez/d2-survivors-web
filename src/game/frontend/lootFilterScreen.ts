@@ -100,9 +100,9 @@ const AFFIXES_HINT = 'Pick up chosen rolls, whatever your lines say';
 export const DECIDES_HINT = 'Which rule wins and why';
 export const PRIORITY_LINE = 'KEEP wins over every other line. Otherwise the strictest wins: HIDDEN > HIDE AND SELL > SELL > PICK UP';
 export const PRIORITY_ROWS: readonly { label: string; text: string }[] = [
-  { label: '1 ALWAYS PICKED UP', text: "New uniques and sets, Annihilus, Hellfire Torch, Gheed's Fortune, quest items, essences, and your own drops are always picked up" },
+  { label: '1 ALWAYS PICKED UP', text: "New uniques and sets, Annihilus, Hellfire Torch, Gheed's Fortune, quest items other than the Horadric Codex and the Standard of Heroes, essences, and your own drops are always picked up" },
   { label: '2 FORCE PICKUP', text: 'Affix rules, chased jewels, ethereal-only twins, and Uniques-tab cards set to KEEP force a pickup' },
-  { label: '3 FORCE SALE', text: 'Uniques-tab cards set to SELL force a sale' },
+  { label: '3 FORCE SALE', text: "Uniques-tab cards set to SELL sell that item's kept twins, except Annihilus, Hellfire Torch and Gheed's Fortune" },
   { label: '4 UNIQUES & RUNEWORDS', text: 'IN MY COLLECTION decides uniques and sets alone; RUNEWORDS decides runewords alone' },
   { label: '5 EVERYTHING ELSE', text: PRIORITY_LINE },
 ];
@@ -729,20 +729,16 @@ export function lootFilterScreen(c: Context, back: () => void, overRun: boolean)
       const white = surface.color('white');
       // Under the lines, the chosen one's sentence and what the filter never touches, wrapped to the view (a phone held
       // upright wraps each to two or three rows). Room for the tallest any line of the page says, so the lines never
-      // move as the choice does.
+      // move as the choice does. A view too short for the normal fonts falls back to compact (font8 summary and sentence,
+      // tighter spacing, 16 px rows) so every row and hint still fits above the HUD.
       const now = said(lines[chosen]);
-      const sentence = wrapped(surface, v, now.text, { font: 'font16', color: now.red ? surface.color('red') : tan });
       const never = wrapped(surface, v, NEVER_HINT, { font: 'font8', color: grey });
       const selectableLines = lines.filter((row) => row.kind !== 'heading');
-      const tallest = Math.max(sentence.height, ...selectableLines.map((row) => wrapped(surface, v, said(row).text, { font: 'font16', color: tan }).height));
-      const hintRoom = 8 + tallest + 4 + never.height + 4;
       // On the main page, the active profile and the priority order always show above the rows.
       const current = filter();
       const active = activeLootProfile(current);
       const hint = presetHint(current) ?? active?.hint ?? CUSTOM_HINT;
-      const summary = page === 'main' ? wrapped(surface, v, `${active?.name ?? 'CUSTOM'}: ${hint}`, { font: 'font16', color: tan }) : null;
-      const priority = page === 'main' ? wrapped(surface, v, PRIORITY_LINE, { font: 'font8', color: grey }) : null;
-      const summaryRoom = summary && priority ? summary.height + 4 + priority.height + 8 : 0;
+      const summaryText = `${active?.name ?? 'CUSTOM'}: ${hint}`;
       // One column, names right of the split and values left of it, shrunk together where the view is narrow (a phone
       // held upright): the widest name and the widest value fit either side.
       const width = (text: string) => surface.text(text, { font: 'font16' }).width;
@@ -770,7 +766,7 @@ export function lootFilterScreen(c: Context, back: () => void, overRun: boolean)
       const longest = Math.max(...values.map(width));
       const scale = Math.min(1, (v.width - 32 - 16) / (widest + longest));
       // The widest row of action words (IN MY COLLECTION's six): beside the names where the view has the room, and the
-      // whole block centred on it; wrapped under itself where it hasn't.
+      // whole block centred on it; wrapped under itself across the view's full width where it hasn't.
       const rowWidth = (row: Row) => (choices(row) ?? []).reduce((sum, choice, i) => sum + (i ? WORD_GAP : 0) + width(choice.word), 0);
       const widestRow = Math.max(...selectableRows.map(rowWidth));
       const block = (widest + 16 + widestRow) * scale;
@@ -779,16 +775,17 @@ export function lootFilterScreen(c: Context, back: () => void, overRun: boolean)
         ? Math.round(v.x + (v.width - block) / 2 + widest * scale + 8)
         : Math.min(Math.max(WIDTH / 2, v.x + 16 + widest * scale + 8), v.x + v.width - 16 - longest * scale - 8);
       const right = v.x + v.width - 16;
-      /** The chosen line's words laid out from the split, wrapping where they reach the view's edge: each word's place and row. */
+      const wordLeft = fits ? split + 8 : v.x + 16;
+      /** The chosen line's words laid out from the split (or the view's left edge when wrapped under), each word's place and row. */
       const layout = (row: Row) => {
         const placedWords: { x: number; line: number }[] = [];
-        let x = split + 8;
+        let x = wordLeft;
         let line = 0;
         for (const choice of choices(row) ?? []) {
           const w = width(choice.word) * scale;
-          if (x > split + 8 && x + w > right) {
+          if (x > wordLeft && x + w > right) {
             line++;
-            x = split + 8;
+            x = wordLeft;
           }
           placedWords.push({ x, line });
           x += w + WORD_GAP * scale;
@@ -797,25 +794,45 @@ export function lootFilterScreen(c: Context, back: () => void, overRun: boolean)
       };
       // Room for the most rows a chosen line's words take on this page, wherever it is.
       const extra = Math.max(0, ...selectableLines.map((row) => layout(row).rows - 1));
-      const room = bottom - v.top - 16 - TITLE_ROOM - hintRoom - summaryRoom;
       const backGap = lines.some((row) => row.kind === 'back') ? GAP : 0;
-      // Each row, a heading's smaller share, PREVIOUS MENU's half line, and the chosen line's wrapped words.
-      const spans = lines.reduce((sum, row) => sum + (row.kind === 'heading' ? HEADING_SPAN : 1), 0) + backGap + extra;
-      const lineStep = Math.max(STEP.min, Math.min(STEP.max, Math.floor(room / spans)));
-      const height = TITLE_ROOM + summaryRoom + spans * lineStep + hintRoom;
+      const measure = (compact: boolean) => {
+        const sentence = wrapped(surface, v, now.text, { font: compact ? 'font8' : 'font16', color: now.red ? surface.color('red') : tan });
+        const tallest = Math.max(
+          sentence.height,
+          ...selectableLines.map((row) => wrapped(surface, v, said(row).text, { font: compact ? 'font8' : 'font16', color: tan }).height),
+        );
+        const sentenceGap = compact ? 4 : 8;
+        const neverGap = compact ? 2 : 4;
+        const hintRoom = sentenceGap + tallest + neverGap + never.height + (compact ? 2 : 4);
+        const summary = page === 'main' ? wrapped(surface, v, summaryText, { font: compact ? 'font8' : 'font16', color: tan }) : null;
+        const priority = page === 'main' ? wrapped(surface, v, PRIORITY_LINE, { font: 'font8', color: grey }) : null;
+        const summaryGap = compact ? 2 : 4;
+        const summaryRoom = summary && priority ? summary.height + summaryGap + priority.height + (compact ? 4 : 8) : 0;
+        const headingSpan = compact ? 0.5 : HEADING_SPAN;
+        const titleRoom = compact ? 36 : TITLE_ROOM;
+        // Each row, a heading's smaller share, PREVIOUS MENU's half line, and the chosen line's wrapped words.
+        const spans = lines.reduce((sum, row) => sum + (row.kind === 'heading' ? headingSpan : 1), 0) + backGap + extra;
+        const room = bottom - v.top - 16 - titleRoom - hintRoom - summaryRoom;
+        const lineStep = Math.max(compact ? 16 : STEP.min, Math.min(STEP.max, Math.floor(room / spans)));
+        const height = titleRoom + summaryRoom + spans * lineStep + hintRoom;
+        return { sentence, tallest, sentenceGap, neverGap, hintRoom, summary, priority, summaryGap, summaryRoom, headingSpan, titleRoom, lineStep, height };
+      };
+      const normal = measure(false);
+      const compact = normal.height > bottom - v.top - 16;
+      const { sentence, tallest, sentenceGap, neverGap, summary, priority, summaryGap, summaryRoom, headingSpan, titleRoom, lineStep, height } = compact ? measure(true) : normal;
       const first = Math.round(Math.max(v.top + 8, (v.top + bottom) / 2 - height / 2));
       surface.printFit(g, 'LOOT FILTER', WIDTH / 2, first, { font: 'font30' }, v.width - 16);
       if (summary && priority) {
-        g.drawImage(summary, Math.round(WIDTH / 2 - summary.width / 2), first + TITLE_ROOM);
-        g.drawImage(priority, Math.round(WIDTH / 2 - priority.width / 2), first + TITLE_ROOM + summary.height + 4);
+        g.drawImage(summary, Math.round(WIDTH / 2 - summary.width / 2), first + titleRoom);
+        g.drawImage(priority, Math.round(WIDTH / 2 - priority.width / 2), first + titleRoom + summary.height + summaryGap);
       }
       // Each line's row, headings at their smaller span, PREVIOUS MENU's half line above it, and the chosen line's
       // wrapped words taking the rows under it.
-      let y = first + TITLE_ROOM + summaryRoom;
+      let y = first + titleRoom + summaryRoom;
       words = [];
       placed = lines.map((row, i): { left: number; right: number; top: number; bottom: number } | null => {
         if (row.kind === 'heading') {
-          const tall = HEADING_SPAN * lineStep;
+          const tall = headingSpan * lineStep;
           surface.printFit(g, label(row), WIDTH / 2, y + Math.max(0, (tall - 8) / 2), { font: 'font8', color: tan }, v.width - 16);
           y += tall;
           return null;
@@ -883,8 +900,8 @@ export function lootFilterScreen(c: Context, back: () => void, overRun: boolean)
         y += tall;
         return spot;
       });
-      g.drawImage(sentence, Math.round(WIDTH / 2 - sentence.width / 2), y + 8);
-      g.drawImage(never, Math.round(WIDTH / 2 - never.width / 2), y + 12 + tallest);
+      g.drawImage(sentence, Math.round(WIDTH / 2 - sentence.width / 2), y + sentenceGap);
+      g.drawImage(never, Math.round(WIDTH / 2 - never.width / 2), y + sentenceGap + tallest + neverGap);
     },
     pointerMove(x, y) {
       const i = rowAt(x, y);

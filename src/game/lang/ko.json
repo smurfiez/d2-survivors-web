@@ -15513,11 +15513,11 @@
   "Which rule wins and why": "어떤 규칙이 우선하는지와 이유",
   "KEEP wins over every other line. Otherwise the strictest wins: HIDDEN > HIDE AND SELL > SELL > PICK UP": "보관이 다른 모든 줄보다 우선합니다. 그 밖에는 가장 엄격한 줄이 우선합니다: 숨김 > 숨기고 판매 > 판매 > 줍기",
   "1 ALWAYS PICKED UP": "1 항상 줍기",
-  "New uniques and sets, Annihilus, Hellfire Torch, Gheed's Fortune, quest items, essences, and your own drops are always picked up": "새 고유 및 세트 아이템, 어나이얼러스, 지옥불 횃불, 기드의 행운, 퀘스트 아이템, 정수, 직접 버린 아이템은 항상 줍습니다",
+  "New uniques and sets, Annihilus, Hellfire Torch, Gheed's Fortune, quest items other than the Horadric Codex and the Standard of Heroes, essences, and your own drops are always picked up": "새 고유 및 세트 아이템, 어나이얼러스, 지옥불 횃불, 기드의 행운, 호라드림의 고서와 영웅들의 깃발을 제외한 퀘스트 아이템, 정수, 직접 버린 아이템은 항상 줍습니다",
   "2 FORCE PICKUP": "2 강제 줍기",
   "Affix rules, chased jewels, ethereal-only twins, and Uniques-tab cards set to KEEP force a pickup": "접사 규칙, 노리는 주얼, 무형 전용 쌍둥이, 보관으로 설정한 고유 탭 카드는 강제로 줍습니다",
   "3 FORCE SALE": "3 강제 판매",
-  "Uniques-tab cards set to SELL force a sale": "판매로 설정한 고유 탭 카드는 강제로 판매합니다",
+  "Uniques-tab cards set to SELL sell that item's kept twins, except Annihilus, Hellfire Torch and Gheed's Fortune": "판매로 설정한 고유 탭 카드는 보관한 쌍둥이를 판매합니다. 어나이얼러스, 지옥불 횃불, 기드의 행운은 제외입니다",
   "4 UNIQUES & RUNEWORDS": "4 고유 및 룬어",
   "IN MY COLLECTION decides uniques and sets alone; RUNEWORDS decides runewords alone": "내 수집품에 있음이 고유 및 세트 아이템을, 룬어가 룬어 아이템을 단독으로 결정합니다",
   "5 EVERYTHING ELSE": "5 그 외 모든 경우"
