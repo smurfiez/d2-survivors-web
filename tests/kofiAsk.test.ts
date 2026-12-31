@@ -1,4 +1,4 @@
-// HOR-8775: the desktop app's PLAY ONLINE asks for Ko-fi now and then (the owner, 29 Nov): never on the first press,
+// HOR-8775: the legacy PLAY ONLINE Ko-fi ask was disabled in this fork: never on the first press,
 // then at most once every 3 days, 30 days after KO-FI; never on the website, never where storage is refused, and only
 // from the main menu's stone (PLAY ONLINE opening on its own never asks). DISMISS is the safe way, Enter's and Esc's.
 import { readFileSync } from 'node:fs';
@@ -77,6 +77,4 @@ test('the main menu carries no Ko-fi ask and credits D2 Survivors by framara', (
   const front = readFileSync('src/game/frontend/index.ts', 'utf8');
   expect(front).not.toMatch(/kofiAskDue/);
   expect(front).not.toMatch(/withNote\(this\.context, menuScreen/);
-  // The desktop app hands a window.open of http(s) to the system's browser.
-  expect(readFileSync('desktop/main.ts', 'utf8')).toMatch(/if \(\/\^https\?:\/\.test\(url\)\) void shell\.openExternal\(url\);/);
 });

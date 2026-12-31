@@ -1,5 +1,5 @@
 // Blizzard's notices (HOR-1315) wherever the project names its games: the game's trademark screen (the title), Blizzard's
-// copyright line under the notice and clear of the prompt and the corner; the desktop app's setup screen, word for word;
+// copyright line under the notice and clear of the prompt and the corner; the setup screen, word for word;
 // the site's footer; the legal page, each game's notice in full; the download page, LEGAL.md and the README. Each in
 // Korean where players read it.
 import { readFileSync } from 'node:fs';
@@ -16,8 +16,8 @@ import { siteChrome } from '../src/landing/chrome.ts';
 import { SITE_TEXT } from '../src/landing/siteText.ts';
 
 const flags = vi.hoisted(() => ({ elsewhere: false }));
-// The title's SURVIVORS draws through the DOM, and the desktop app's updater reads its bridge off window, neither of
-// which a test has; another site's line comes on with the flag.
+// The title's SURVIVORS draws through the DOM, and the updates bridge reads off window, neither of which a test has;
+// another site's line comes on with the flag.
 vi.mock('../src/game/frontend/subtitle.ts', () => ({ drawSubtitle: () => {} }));
 vi.mock('../src/game/frontend/updates.ts', () => ({ updates: { ready: null, available: false, restart: () => {} } }));
 vi.mock('../src/game/official.ts', async (importOriginal) => ({
@@ -112,7 +112,7 @@ describe("the game's trademark screen", () => {
     // The notice's two lines at 700 px, the copyright's one, a line apart.
     expect([footer.height, copyright.height]).toEqual([36, 16]);
     expect(copyright.y).toBe(footer.y + footer.height + 4);
-    // Above the desktop app's update line in the corner (y 586), where the two-line notice always ended.
+    // Above the update line in the corner (y 586), where the two-line notice always ended.
     expect(copyright.y + copyright.height).toBeLessThanOrEqual(584);
     expect(prompt.y + prompt.height).toBeLessThanOrEqual(footer.y - 8);
     if (elsewhere) {
@@ -135,7 +135,7 @@ describe("the game's trademark screen", () => {
   });
 });
 
-describe("the desktop app's setup screen", () => {
+describe('the setup screen', () => {
   test("says the game's notice and copyright, word for word, in its HTML and in D2's look", () => {
     const legal = /<p class="legal">([\s\S]*?)<\/p>/.exec(read('src/setup/index.html'))![1];
     expect(legal.split('<br />')).toEqual([FOOTER, COPYRIGHT]);

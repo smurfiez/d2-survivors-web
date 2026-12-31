@@ -2,7 +2,7 @@
 // goatman3 in the catalog; using a stand-in"). Its extracted monster-catalog.json had every act's roster empty and only
 // what the act bosses, uniques and super uniques reach through their minions, and the setup took it as whole. A
 // Monsters part whose levels.txt gives an act no monster now stops the extraction with a GameDataError naming
-// levels.txt and the act, which the setup words as game data to update or repair (desktop/setup/failure.ts), rather
+// levels.txt and the act, which the setup words as game data to update or repair (src/setup/failure.ts), rather
 // than writing a catalog the game plays with stand-ins.
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';

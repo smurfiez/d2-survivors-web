@@ -1,6 +1,5 @@
-// The per-part fingerprints and the data folder's stamp (desktop/parts.ts, HOR-219): which parts a build extracts
-// differently. The website's own-files import re-extracts only those (canUpdateParts); the desktop app extracts every
-// part again once any is outdated (HOR-8391, tests/desktopUpdate.test.ts).
+// The per-part fingerprints and the data folder's stamp (tools/extract/parts.ts, HOR-219): which parts a build extracts
+// differently. The website's own-files import re-extracts only those (canUpdateParts).
 import { describe, expect, test } from 'vitest';
 import { canUpdateParts, checkData, fingerprintsOf, forgetParts, frontEndCurrent, outdatedParts, partFingerprints, stampAfter, type PartInfo, type Stamp } from '../tools/extract/parts.ts';
 

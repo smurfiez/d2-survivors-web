@@ -63,7 +63,6 @@ describe('where the panel may show', () => {
       }
     };
     walk(join(root, 'src/game'));
-    walk(join(root, 'desktop'));
     expect(importers).toEqual([]);
   });
 });

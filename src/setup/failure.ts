@@ -37,7 +37,7 @@ const MISSING: Advice = {
 };
 
 /**
- * The disk the extraction writes to is full, or hasn't the room to start (HOR-2656, desktop/space.ts): D2 Survivors'
+ * The disk the extraction writes to is full, or hasn't the room to start (HOR-2656): D2 Survivors'
  * own folder, on the system's disk, wherever the game is. The line under it says how much it needs, or the ENOSPC.
  */
 const FULL: Advice = {
@@ -288,7 +288,7 @@ export function extractorStopped({ code, at, stderr, log }: { code: number | nul
   return { message: lines.join('\n'), ...(stack.length > 0 && { stack: stack.join('\n') }) };
 }
 
-/** The message's first line, without the "Error: " the stack and Electron's invoke put before it. */
+/** The message's first line, without the "Error: " the stack and a bridge invoke put before it. */
 function firstLine(message: string) {
   return (message.trim().split('\n')[0] ?? '').replace(/^(Error: )?(Error invoking remote method '[^']+': )?(Error: )*/, '').trim();
 }

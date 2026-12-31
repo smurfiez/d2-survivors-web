@@ -2,8 +2,8 @@
 // unverified list. Saves played as players play them, seeded: heroes of two classes climbing the tiers in turns, finding
 // items where they clear and passing them through the shared stash, dying (in Hardcore, for good), Akara restarting
 // one, the device's clock ahead and put right, SEND MY RUNS off and on, on the website and in the desktop app. Their runs
-// leave by the game's own sending (leaderboardSend.ts queueRun and flushRuns, hcLife.ts's calls, the desktop app's
-// asarIntegrity.ts runToSend) and reach the real service (server/leaderboard.ts on a file store, the real item tables)
+// leave by the game's own sending (leaderboardSend.ts queueRun and flushRuns, hcLife.ts's calls) and reach the real
+// service (server/leaderboard.ts on a file store, the real item tables)
 // as Game.ts sends them; its answers come back through the game's listeners. Every answer must take the run whole:
 // HOR-4730's dead hero's finds read as impossible, HOR-3095's items from before an update and HOR-4673's lost
 // check-ins were each found by players first. Each tier sends its checkpoints on the game's schedule (HOR-5971, checks.ts checkDue),
@@ -37,7 +37,6 @@ import { heroKey } from '../src/leaderboard/climb.ts';
 import type { Release } from '../src/leaderboard/legit.ts';
 import { DEATH_WAVES } from '../src/leaderboard/record.ts';
 import type { ItemTables } from '../src/leaderboard/rolls.ts';
-import { runToSend } from './oldBuild/asar.ts';
 import { leaderboardHandler } from '../server/leaderboard.ts';
 import { FileStore } from '../server/leaderboardStore.ts';
 import { seedRandom } from './random.ts';
@@ -137,15 +136,13 @@ function service() {
 }
 type Service = ReturnType<typeof service>;
 
-/** The game's way out to `svc`: the website's fetch, or the desktop app's bridge (its main process's runToSend). */
+/** The game's way out to `svc`: the website's fetch, or the old desktop bridge. */
 function connect(svc: Service, desktop: boolean) {
   if (desktop) {
     (globalThis as { d2app?: unknown }).d2app = {
       leaderboard: async (method: string, path: string, body?: string) => {
         if (method !== 'POST') return { status: 404, body: null };
-        const sent = path === '/runs' || path === '/hc/runs' ? runToSend(body!, { state: 'ok' }) : body!;
-        if (sent === null) return { status: null, body: null };
-        const r = await svc.post(path, sent, true);
+        const r = await svc.post(path, body ?? '', true);
         return { status: r.status, body: r.body, retryAfter: null };
       },
     };

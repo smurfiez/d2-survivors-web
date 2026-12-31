@@ -32,7 +32,7 @@ describe("the game's start and the Game keep no call of the old leaderboard's", 
     expect(source('src/main.ts')).not.toMatch(/installLeaderboardQueue|leaderboardSend|forgeSend/);
   });
   test("the game holds none of them (HOR-7529): no runs, checks, deaths, check-ins or Forge syncs to send", () => {
-    for (const gone of ['src/game/leaderboardSend.ts', 'src/game/forgeSend.ts', 'desktop/leaderboard.ts']) expect([gone, existsSync(`${root}${gone}`)]).toEqual([gone, false]);
+    for (const gone of ['src/game/leaderboardSend.ts', 'src/game/forgeSend.ts']) expect([gone, existsSync(`${root}${gone}`)]).toEqual([gone, false]);
     const game = source('src/game/Game.ts');
     expect(game).not.toMatch(/leaderboardSend|forgeSend/);
     expect(game.match(/import \{([^}]*)\} from '\.\/hcLife\.ts'/)?.[1].split(',').map((n) => n.trim()).sort()).toEqual(['lifeAct', 'lifeCheckIn', 'lifeEnd']);

@@ -1,7 +1,6 @@
 // A full disk (HOR-2656): a player's extraction ran out of room on C:, where the app keeps its copy, while the game and
 // the app sat on D:; the ENOSPC lost its code on its way back from the PNG workers and the setup said only that
-// something went wrong. Now a whole extraction starts only once its disk has the room (desktop/space.ts), saying how
-// much it needs and on which disk, and an ENOSPC that still happens keeps its code and says so.
+// something went wrong. Now an ENOSPC keeps its code and the setup says how much room it needs, and where.
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
 import { join } from 'node:path';

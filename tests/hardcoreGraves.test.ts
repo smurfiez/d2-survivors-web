@@ -1,11 +1,9 @@
 // HOR-3539 (docs/design/2026-10-26-hardcore.md "Tamper protection", layers 1 and 2): Hardcore's save has a seal of its
 // own, an edited one still plays with its living heroes marked for good, and beside it the graves and the save's
-// generation are kept in three stores (localStorage's own key, IndexedDB, the desktop app's file), so a save copied
+// generation are kept in three stores (localStorage's own key, IndexedDB, the desktop bridge's file), so a save copied
 // back can't raise the dead and is told. Never a refusal, and never a legit player's save marked.
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import '../src/game/skills.ts';
-import { GraveFile } from '../desktop/graves.ts';
-import type { CopyDisk } from '../desktop/saveCopy.ts';
 import type { ClassName } from '../src/game/classes/kit.ts';
 import { farWritten, GRAVES_KEY, layGrave, MAX_GRAVES, openGraves, readGraves, settle, SETTLE_MS, useGraveStores, type FarStore, type NearStore } from '../src/game/graves.ts';
 import { deathSeams, fallenOf, hardcoreDeath } from '../src/game/hardcoreDeath.ts';
@@ -29,7 +27,7 @@ function page(mode: 'softcore' | 'hardcore') {
   return settleMode(true, `?mode=${mode}`, true);
 }
 
-/** The desktop app's file, in memory: what it holds, and a write that can be refused. */
+/** The desktop bridge's file, in memory: what it holds, and a write that can be refused. */
 function nearStore() {
   const store = { text: null as string | null, refuse: false };
   const near: NearStore = {
@@ -489,33 +487,6 @@ describe('the stores', () => {
     expect(readGraves(JSON.stringify({ v: 1, gen: 1, graves: Array.from({ length: MAX_GRAVES + 5 }, (_, i) => grave(i)) }))!.graves).toHaveLength(MAX_GRAVES);
   });
 
-  test("the desktop app's file: written whole, read back, and what doesn't read is refused", () => {
-    const files = new Map<string, string>();
-    const disk: CopyDisk = {
-      exists: (path) => files.has(path),
-      read: (path) => files.get(path)!,
-      write: (path, text) => void files.set(path, text),
-      rename: (from, to) => {
-        files.set(to, files.get(from)!);
-        files.delete(from);
-      },
-      mkdir: () => {},
-    };
-    const file = new GraveFile('/u/hc', disk);
-    expect(file.read()).toBeNull();
-    const text = JSON.stringify({ v: 1, gen: 3, graves: [] });
-    expect(file.write(text)).toBe(true);
-    expect(file.read()).toBe(text);
-    expect([...files.keys()].some((path) => path.endsWith('.new'))).toBe(false);
-    expect(file.write('{"gen":"x"}')).toBe(false);
-    expect(file.read()).toBe(text);
-    // A disk that refuses keeps the record before.
-    disk.write = () => {
-      throw new Error('EACCES');
-    };
-    expect(file.write(JSON.stringify({ v: 1, gen: 4, graves: [] }))).toBe(false);
-    expect(file.read()).toBe(text);
-  });
 });
 
 describe('no Hardcore run on a test page', () => {

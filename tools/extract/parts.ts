@@ -1,9 +1,8 @@
 // The game files come in parts, one per step of the extraction (tools/extract-all.ts STEPS). The build
-// (desktop/build.ts) fingerprints each part from the code that extracts it, and ships the fingerprints in
-// desktop/dist/extract-parts.json; the data folder's stamp records each part's fingerprint as it was extracted, and
-// main.ts compares the two at launch (HOR-219). An app update that outdates any part extracts every part again,
-// beside the old folder, and swaps it in (HOR-8391); the website's own-files import still re-extracts only the
-// outdated parts (canUpdateParts). The pure part of that, kept apart from Electron so it can be tested; and where an
+// (tools/browser/lib/build-setup-assets.mjs) fingerprints each part from the code that extracts it, and writes the
+// fingerprints in work/dist/extract-parts.json; the data folder's stamp records each part's fingerprint as it was
+// extracted, and setup compares the two (HOR-219). The website's own-files import re-extracts only the outdated parts
+// (canUpdateParts). The pure part of that, kept apart from the browser bundle so it can be tested; and where an
 // extractor that died starts again (HOR-1897).
 import { createHash } from 'node:crypto';
 import type { StepState } from '../schedule.ts';
@@ -19,7 +18,7 @@ export interface PartInfo {
   manifests: string[];
 }
 
-/** desktop/dist/extract-parts.json. */
+/** work/dist/extract-parts.json. */
 export interface PartsFile {
   /** Every part by its step's name, in STEPS order. */
   parts: Record<string, PartInfo>;

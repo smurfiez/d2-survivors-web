@@ -11,7 +11,7 @@ const { releaseChunks, shapesOf } = (await import('../tools/replay/chunkPut.ts' 
 
 const GAME = 'class G{act(e){n(Error().stack);o.sync.act(e)}\nequip(){this.act(1)}}';
 
-/** An app.asar as electron-builder packs one: two pickled sizes, the header, the files' bytes. */
+/** An app.asar archive: two pickled sizes, the header, the files' bytes. */
 function asar(version: string, chunks: Record<string, string>) {
   const bodies: Buffer[] = [];
   let offset = 0;

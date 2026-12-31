@@ -543,8 +543,6 @@ export const page: WrittenPage = {
     'src/game/audio.ts',
     'src/game/autoStats.ts',
     'src/game/gamepad.ts',
-    'desktop/saveCopy.ts',
-    'desktop/pageGone.ts',
   ],
   checked: '4c87bb0ad',
   sections,

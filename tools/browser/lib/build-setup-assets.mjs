@@ -1,5 +1,5 @@
 // Build the setup screen, extractor worker and part fingerprints into work/dist.
-// These are the non-Electron assets build-web.mjs and serve.mjs serve under
+// These are the assets build-web.mjs and serve.mjs serve under
 // /setup.html, /setup/*, /extract-worker.cjs and extract-parts.json.
 //
 //   node tools/browser/lib/build-setup-assets.mjs [--out <dir>]

@@ -1,4 +1,4 @@
-# Type-checks the game and the desktop app and runs the unit tests. Nothing here needs Diablo II's files: the tests
+# Type-checks the game, the online Worker and its tests, and runs the unit tests. Nothing here needs Diablo II's files: the tests
 # bring their own hand-written fixtures.
 name: CI
 
@@ -29,7 +29,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx tsc
-      - run: npx tsc -p desktop
       - run: npx tsc -p online
       - run: npx tsc -p online/test
 

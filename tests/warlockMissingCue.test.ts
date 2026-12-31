@@ -1,7 +1,7 @@
-// HOR-9513: a desktop player installed Diablo II: Resurrected and found no Warlock: the app was still extracted from
+// HOR-9513: a player installed Diablo II: Resurrected and found no Warlock: the app was still extracted from
 // their classic Diablo II (warlock.json says "not in this install (a classic one)"), and the hero select hid him
 // without a word. The foot of the hero select now says he comes from D2R's files, and where to switch: the app menu's
-// Re-extract game files…, then Change folder (desktop/setup/setup.ts) to D2R's.
+// Re-extract game files…, then Change folder (src/setup/setup.ts) to D2R's.
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import ko from '../src/game/lang/ko.json';

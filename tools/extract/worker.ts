@@ -1,5 +1,5 @@
-// The extractor in its own process (Electron's utilityProcess), so the setup screen keeps drawing while it works.
-// The build bundles this with tools/ into desktop/dist/extract-worker.cjs; main.ts runs it with
+// The extractor in its own process (a Node worker), so the setup screen keeps drawing while it works.
+// The build bundles this with tools/ into work/dist/extract-worker.cjs; the setup bridge runs it with
 //   all <Diablo II folder> <output folder>         every area, for the game
 //   front-end <Diablo II folder> <output folder>   only the fonts and title art, for the setup screen (seconds)
 //   parts <Diablo II folder> <output folder> <step>…   only these steps (by name), over a whole extraction: an
@@ -21,7 +21,6 @@ async function main() {
   try {
     const unknown = names.filter((name) => !STEPS.some((step) => step.name === name));
     if (mode === 'parts' && (unknown.length || !steps.length)) throw new Error(`No such steps: ${unknown.join(', ') || '(none given)'}`);
-    // The player's Exocet goes in after, from main.ts: it can be picked while this runs.
     const timings = await extractAll(installDir, out, {
       steps,
       fresh: mode !== 'parts',

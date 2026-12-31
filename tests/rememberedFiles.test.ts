@@ -1,5 +1,5 @@
-// HOR-867: once the game files are known, never ask for them again. What the desktop app does at launch with its data
-// folder and the install it remembers (desktop/parts.ts launchPlan()), and what the website's setup does with the
+// HOR-867: once the game files are known, never ask for them again. What an app launch did with its data folder and
+// the install it remembered (tools/extract/parts.ts launchPlan()), and what the website's setup does with the
 // stored files and the folder handle it kept (src/game/ownFiles/refresh.ts): re-extract on its own, after one click,
 // or show the setup.
 import { describe, expect, test } from 'vitest';
@@ -37,7 +37,7 @@ const unfinished = checkData(null, true, parts, hasAll);
 const gone = checkData(null, false, parts, hasAll);
 const ok = checkData(stamp, true, parts, hasAll);
 
-describe('the desktop app at launch', () => {
+describe('a launch with remembered files', () => {
   test('plays a whole, current folder', () => {
     expect(launchPlan(ok, true)).toEqual({ action: 'play' });
     expect(launchPlan(ok, false)).toEqual({ action: 'play' });

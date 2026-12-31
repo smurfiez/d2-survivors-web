@@ -1,7 +1,7 @@
 // HOR-9484: the game data hash leaves out what doesn't play, hirelings.json's sound names (its `sounds`, each type's
 // `sounds`). A sound mod's hirelings.json lacks act2hire.hit and the desert and barbarian hirelings' `hit`, and every
 // release that moved the hash refused its players' run starts (no_simulation) till a pack was put by hand (HOR-8373,
-// 22 Nov; 426 refused on 16 Dec). The Windows and Linux apps' .wav names (desktop/main.ts D2_AUDIO) hash as the Mac's.
+// 22 Nov; 426 refused on 16 Dec). Sound mods' .wav names hash as the standard .m4a ones.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { DATA_FILES, hashTexts } from '../src/game/hashTexts.ts';

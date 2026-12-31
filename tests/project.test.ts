@@ -53,6 +53,5 @@ describe('the project settings', () => {
     expect(isPlaceholder('my-game.org')).toBe(false);
     const settings = JSON.parse(readFileSync('project.json', 'utf8')) as Record<string, string>;
     expect(readFileSync('src/game/official.ts', 'utf8')).toContain(`OFFICIAL_HOST = '${settings.domain}'`);
-    expect(readFileSync('desktop/identity.ts', 'utf8')).toContain(`https://${settings.domain}/download/`);
   });
 });

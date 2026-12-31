@@ -1,5 +1,5 @@
 // Verified climbs through the game's queue (HOR-3060): leaderboardSend.ts posting to the service as the website does
-// (fetch) and as the desktop app does (its main process's bridge, desktop/leaderboard.ts, which may mark a run patched),
+// (fetch) and as the old desktop app did (its bridge, which may mark a run patched),
 // offline, with SEND MY RUNS off then on, and after an update from a build before the waves whose Terror runs still wait. Each
 // stored run's answer reaches the game (onClimbConfirmed) and trims the save's record.
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -10,11 +10,21 @@ import { climbCleared, climbConfirmed, climbLost, climbRecord } from '../src/gam
 import { BATCH_GAP, flushRuns, holdRuns, onClimbConfirmed, queuedRuns, queueRun, sendDeath } from './oldBuild/leaderboardSend.ts';
 import type { Save } from '../src/game/meta.ts';
 import { openTerror, tierCleared } from '../src/game/terror.ts';
-import { markPatched } from './oldBuild/asar.ts';
 import { amazonRun } from './leaderboardFixture.ts';
 import { fresh, storeKind, STORES } from './leaderboardStores.ts';
 
 const T0 = Date.parse('2026-10-25T00:00:00Z');
+/** An old build's patched mark on a run's record. */
+function markPatched(body: string) {
+  try {
+    const record = JSON.parse(body) as { notes?: unknown };
+    if (!Array.isArray(record.notes) || record.notes.includes('patched')) return body;
+    record.notes.push('patched');
+    return JSON.stringify(record);
+  } catch {
+    return body;
+  }
+}
 const config = { origins: ['https://d2s.smurfiez.com'], acceptDev: false };
 
 function body(text: string): AsyncIterable<Uint8Array> {
@@ -23,7 +33,7 @@ function body(text: string): AsyncIterable<Uint8Array> {
   })();
 }
 
-/** The service behind the website's fetch, or the desktop app's bridge; `up` false: no answer (offline). */
+/** The service behind the website's fetch, or the old desktop bridge; `up` false: no answer (offline). */
 function wire(desktop: boolean) {
   const store = fresh();
   const clock = { now: T0 };
@@ -115,7 +125,7 @@ describe.each(STORES)('on %s', (_, make) => {
   beforeEach(() => storeKind(make));
 
   for (const desktop of [false, true]) {
-    describe(desktop ? 'the desktop app' : 'the website', () => {
+    describe(desktop ? 'the old desktop bridge' : 'the website', () => {
       test('offline for ten tiers: the queue sends them once it can, each counting, and her record trims to nothing', async () => {
         const w = wire(desktop);
         const g = game();

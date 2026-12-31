@@ -1,5 +1,5 @@
 // The ownership notice on what we ship (tools/code-notice.ts): the same words in LICENSE.txt, at the top of a built
-// script and in the website's footer, and the app's package carries the file.
+// script and in the website's footer.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { build } from 'esbuild';
@@ -15,17 +15,13 @@ const root = join(import.meta.dirname, '..');
 const read = (file: string) => readFileSync(join(root, file), 'utf8');
 
 describe('the ownership notice', () => {
-  it('opens LICENSE.txt, with the licence whole after it, which the app packs beside its code and inside it', () => {
+  it('opens LICENSE.txt, with the licence whole after it', () => {
     expect(read('LICENSE.txt').startsWith(`${CODE_NOTICE.join('\n\n')}\n`)).toBe(true);
     expect(read('LICENSE.txt')).toContain('# D2 Survivors Community Licence 1.0');
-    // Inside app.asar through desktop/dist (electron-builder leaves a file it copies to the resources out of the asar).
-    expect(read('desktop/build.ts')).toContain("copyFileSync(join(root, 'LICENSE.txt'), join(out, 'LICENSE.txt'))");
-    const packed = JSON.parse(read('desktop/electron-builder.json')) as { extraResources: { from: string; to: string }[] };
-    expect(packed.extraResources).toContainEqual({ from: 'LICENSE.txt', to: 'LICENSE.txt' });
   });
 
   it("starts the setup screen's script, minified too", async () => {
-    const result = await build({ ...setupBuild(root, join(root, 'desktop', 'dist-test')), minify: true, write: false, logLevel: 'silent' });
+    const result = await build({ ...setupBuild(root, join(root, 'work', 'dist-test')), minify: true, write: false, logLevel: 'silent' });
     expect(result.outputFiles.find((file) => file.path.endsWith('.js'))!.text.startsWith(codeBanner(releaseMark(buildCommit(root))))).toBe(true);
   }, 120_000);
 
