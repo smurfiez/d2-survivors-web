@@ -23,7 +23,7 @@
 ## Review Focus
 
 - Existing GitHub label (`422 already_exists` on label create) must not fail a report; the issue still gets created.
-- `report-assets` branch creation race (`422` on ref create) and a missing `main` ref must produce a clear 502 without leaking the token.
+- `report-assets` branch creation race (`422` on ref create) must be tolerated, and a missing `main` ref must still file the issue with the screenshot-failure note (`202`, fixed log); neither may leak the token.
 - Pages request without `CF-Connecting-IP` (local dev) must not crash; address falls back to `unknown`.
 - GitHub 401/403 HTML/error bodies containing the token must never appear in answers or logs (fixed `502 {"error":"upstream"}`).
 - Oversized streamed body through the Pages Function adapter must stop reading at `MAX_BODY` and return `413 {"error":"too_large"}`.

@@ -9,6 +9,7 @@ This repository came out of a private one. Its domain, server addresses, account
   online/src/env.ts
   online/src/alerts.ts
   online/src/s3Bucket.ts
+  functions/api/report.ts
   server/report.ts
   server/ax42Watchdog.ts
 -->
@@ -55,7 +56,7 @@ Alone it lists each setting, how many files hold it and which are still placehol
 | `analyticsScript`, `analyticsSiteId` | `https://analytics.example/script.js`, a zeroed id ending in 7 | The cookieless page counter on the live site (`play/index.html`) | A self-hosted Umami's script address and website id, or remove the script tag |
 | `desktopAppId` | `dev.smurf.d2-survivors` | The desktop app's identity (`desktop/electron-builder.json`) | Your domain reversed. Choose once: installed apps are matched by it |
 | `macSigningIdentity`, `macTeamId` | `YOUR NAME (TEAMID1234)`, `TEAMID1234` | The Mac app's signature | [Apple's signing](#7-signing-the-mac-app) |
-| `linearTeamId`, `linearProjectId`, `linearStateId`, `linearReportLabelId`, `linearBetaLabelId`, `linearAppealLabelId` | Zeroed ids ending in 1 to 6 | Where the in-game REPORT and the appeals file their issues | [REPORT and Linear](#6-discord-linear-and-the-old-replay-pc) |
+| `linearTeamId`, `linearProjectId`, `linearStateId`, `linearReportLabelId`, `linearBetaLabelId`, `linearAppealLabelId` | Zeroed ids ending in 1 to 6 | Where the online appeals file their issues (the in-game REPORT files in GitHub Issues, through `GITHUB_REPORT_TOKEN`) | [Discord, Linear and the old replay PC](#6-discord-linear-and-the-old-replay-pc) |
 
 - **Commit before you run `set`,** so `git diff` shows exactly what it wrote and `git checkout .` undoes it.
 - **It replaces whole values only.** An ordinary word (an author called `sam`, a country) can be set once, but not changed again with the tool: it would stand in ordinary sentences too. Go back to before you set it.
@@ -96,7 +97,7 @@ The project ran on two rented Linux machines: a small VPS for the website and do
 | `/etc/d2s-online-beta.env` | `d2s-online-beta.service` | The beta server's own, never live's |
 | `/etc/d2s-replay.env`, `/etc/d2s-replay-beta.env` | The replay services | `REPLAY_KEY` alone, the same value as its online server's |
 | `/etc/d2s-online-backup.env` | `d2s-online-backup.service` | `RCLONE_DEST` and rclone's `RCLONE_CONFIG_*` for the backup bucket |
-| `/etc/d2s-report.env` | `d2s-report.service` | `LINEAR_API_KEY`, and any `REPORT_…` setting |
+| `/etc/d2s-report.env` | `d2s-report.service` | `GITHUB_REPORT_TOKEN`, and any `REPORT_…` or `GITHUB_REPORT_REPO` setting (the live Pages site keeps the token as its Pages secret instead) |
 | `/etc/d2s-ax42-watchdog.env` | `d2s-ax42-watchdog.service` | Written by `deploy/watchdog.sh` from `.env.deploy` |
 
 ## 3. Cloudflare
@@ -165,9 +166,11 @@ All optional.
 |---|---|---|---|
 | `D2_DISCORD_WEBHOOK` | `.env.deploy` | `deploy/announce.ts` posts each release's notes | The changelog channel's webhook |
 | `DISCORD_BOT_TOKEN` | `.env.deploy` | `tools/discord-setup.ts` builds the server's channels; `tools/discord-suggestions.ts` reads the suggestions | Discord's developer portal: a bot, invited to your server |
-| `LINEAR_API_KEY` | `/etc/d2s-report.env`, and the online server's env file | Files players' reports and appeals as issues | Linear, Settings, API. Another tracker needs its own code in `server/report.ts` |
-| `REPORT_LINEAR_TEAM`, `REPORT_LINEAR_PROJECT`, `REPORT_LINEAR_STATE`, `REPORT_LINEAR_LABEL`, `REPORT_LINEAR_BETA_LABEL` | `/etc/d2s-report.env` | The ids to file under, in place of `project.json`'s | Linear's API, or the command menu's "Copy model UUID" |
-| `REPORT_ORIGINS` | `/etc/d2s-report.env` | The sites a report may come from. Unset, your domain | |
+| `LINEAR_API_KEY` | The online server's env file | Files players' appeals in Linear | Linear, Settings, API |
+| `GITHUB_REPORT_TOKEN` | The Pages secret of the `d2s` project, or `/etc/d2s-report.env` for the Node service | Files players' reports as GitHub Issues | GitHub, Settings, Developer settings, fine-grained token: Issues read/write and Contents read/write on `smurfiez/d2-survivors-web` |
+| `GITHUB_REPORT_REPO` | The Pages project's env, or `/etc/d2s-report.env`, optional | The repository reports are filed in, instead of `smurfiez/d2-survivors-web` | `owner/repo` |
+| `REPORT_GITHUB_API_URL` | Test env only | Replaces GitHub's API with a local `http://` URL | Your own mock server |
+| `REPORT_ORIGINS` | The Pages project's env or `/etc/d2s-report.env` | The sites a report may come from. Unset, `https://d2s.smurfiez.com` | |
 
 A Windows PC used to take the replays the server had no room for, through a Cloudflare Tunnel: [its own page](../../deploy/pc-replay/README.md) lists what it needs.
 

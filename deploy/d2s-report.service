@@ -13,14 +13,14 @@ Group=deploy
 WorkingDirectory=/home/deploy/d2s.smurfiez.com/report
 # Node 22.18 or later runs the TypeScript as it is.
 ExecStart=/usr/bin/node server/main.js
-# LINEAR_API_KEY=… and nothing else secret: root-owned, mode 600, read by systemd before it drops to deploy. Never in
-# the repo.
+# GITHUB_REPORT_TOKEN=… and nothing else secret: root-owned, mode 600, read by systemd before it drops to deploy.
+# Never in the repo.
 EnvironmentFile=/etc/d2s-report.env
 Environment=NODE_ENV=production REPORT_PORT=8787
 Restart=on-failure
 RestartSec=5
 
-# It only reads its own code and talks to Linear: no writes anywhere, no other users' files, no devices.
+# It only reads its own code and talks to GitHub: no writes anywhere, no other users' files, no devices.
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=read-only

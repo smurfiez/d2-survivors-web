@@ -6552,7 +6552,7 @@
   "Thanks, sent.": "감사합니다. 보냈습니다.",
   "Couldn't reach the server: it will be sent the next time the game opens.": "서버에 연결할 수 없습니다. 다음에 게임을 열 때 보냅니다.",
   "The screenshot was refused. Leave it out and try again.": "스크린샷이 거부되었습니다. 스크린샷을 빼고 다시 시도하세요.",
-  "The server refused the report, and not for its text. Try again later, or copy the diagnostics and send them on Discord.": "서버가 제보를 거부했습니다. 글 때문은 아닙니다. 나중에 다시 시도하거나, 진단 정보를 복사해 디스코드로 보내 주세요.",
+  "The server refused the report, and not for its text. Try again later, or copy the diagnostics and open an issue on GitHub.": "서버가 제보를 거부했습니다. 글 때문은 아닙니다. 나중에 다시 시도하거나, 진단 정보를 복사해 GitHub에 이슈를 남겨 주세요.",
   "Couldn't send it, and there's no room to keep it for later.": "보낼 수 없고, 나중에 보내도록 저장할 공간도 없습니다.",
   "What happened, or what would you change? Any language is fine.": "무슨 일이 있었나요, 또는 무엇을 바꾸고 싶나요? 어떤 언어로 써도 됩니다.",
   "X (@name) or Reddit (u/name), only if you want a reply": "답변을 원할 때만: X (@이름) 또는 Reddit (u/이름)",

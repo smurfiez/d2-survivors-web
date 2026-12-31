@@ -251,11 +251,11 @@ export const QUESTIONS: Question[] = [
     id: 'report',
     en: [
       'How do I report a bug or suggest an idea?',
-      'In the game: Esc → REPORT. Or on {link:https://discord.gg/QPdAMTSeNu|Discord}, in #bug-reports and #ideas-and-wishlist.',
+      'In the game: Esc → REPORT. Or on {link:https://github.com/smurfiez/d2-survivors-web/issues|GitHub Issues}, with a bug or an idea.',
     ],
     ko: [
       '버그 제보나 아이디어는 어떻게 보내나요?',
-      '게임에서 Esc → 제보. 또는 {link:https://discord.gg/QPdAMTSeNu|디스코드}의 #bug-reports, #ideas-and-wishlist 채널에 남겨 주세요.',
+      '게임에서 Esc → 제보. 또는 {link:https://github.com/smurfiez/d2-survivors-web/issues|GitHub}에서 이슈를 남겨 주세요.',
     ],
   },
   {

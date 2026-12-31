@@ -1,10 +1,10 @@
 # The code map
 
-Every source file in `src/`, `tools/`, `desktop/`, `server/` and `online/`, one line each: what it holds, so you know which to open. `tests/docs.test.ts` fails when a source file has no line here, so a new module comes with its line, and a link to a file that's gone fails too. The tests in `tests/` and `online/test/` are named for what they test and aren't listed.
+Every source file in `src/`, `tools/`, `desktop/`, `server/`, `online/` and `functions/`, one line each: what it holds, so you know which to open. `tests/docs.test.ts` fails when a source file has no line here, so a new module comes with its line, and a link to a file that's gone fails too. The tests in `tests/` and `online/test/` are named for what they test and aren't listed.
 
 Where the game starts: `src/main.ts` boots the page and `src/game/Game.ts` runs the game. The other reference docs ([docs/README.md](../README.md)) explain the systems these files make up.
 
-[desktop/](#desktop) · [desktop/setup/](#desktopsetup) · [online/](#online) · [online/src/](#onlinesrc) · [server/](#server) · [src/](#src) · [src/d2/](#srcd2) · [src/game/](#srcgame) · [src/game/acts/](#srcgameacts) · [src/game/classes/](#srcgameclasses) · [src/game/frontend/](#srcgamefrontend) · [src/game/lang/](#srcgamelang) · [src/game/online/](#srcgameonline) · [src/game/ownFiles/](#srcgameownfiles) · [src/game/siege/](#srcgamesiege) · [src/landing/](#srclanding) · [src/leaderboard/](#srcleaderboard) · [src/site/](#srcsite) · [src/wiki/](#srcwiki) · [tools/](#tools) · [tools/android/](#toolsandroid) · [tools/balance/](#toolsbalance) · [tools/browser/](#toolsbrowser) · [tools/casc/](#toolscasc) · [tools/docs/](#toolsdocs) · [tools/harness/](#toolsharness) · [tools/harness/headless/](#toolsharnessheadless) · [tools/leaderboard/](#toolsleaderboard) · [tools/perf/](#toolsperf) · [tools/provenance/](#toolsprovenance) · [tools/site/](#toolssite) · [tools/skill-chart/](#toolsskill-chart) · [tools/video/](#toolsvideo) · [tools/web/](#toolsweb) · [tools/wiki/](#toolswiki)
+[desktop/](#desktop) · [desktop/setup/](#desktopsetup) · [functions/](#functions) · [online/](#online) · [online/src/](#onlinesrc) · [server/](#server) · [src/](#src) · [src/d2/](#srcd2) · [src/game/](#srcgame) · [src/game/acts/](#srcgameacts) · [src/game/classes/](#srcgameclasses) · [src/game/frontend/](#srcgamefrontend) · [src/game/lang/](#srcgamelang) · [src/game/online/](#srcgameonline) · [src/game/ownFiles/](#srcgameownfiles) · [src/game/siege/](#srcgamesiege) · [src/landing/](#srclanding) · [src/leaderboard/](#srcleaderboard) · [src/site/](#srcsite) · [src/wiki/](#srcwiki) · [tools/](#tools) · [tools/android/](#toolsandroid) · [tools/balance/](#toolsbalance) · [tools/browser/](#toolsbrowser) · [tools/casc/](#toolscasc) · [tools/docs/](#toolsdocs) · [tools/harness/](#toolsharness) · [tools/harness/headless/](#toolsharnessheadless) · [tools/leaderboard/](#toolsleaderboard) · [tools/perf/](#toolsperf) · [tools/provenance/](#toolsprovenance) · [tools/site/](#toolssite) · [tools/skill-chart/](#toolsskill-chart) · [tools/video/](#toolsvideo) · [tools/web/](#toolsweb) · [tools/wiki/](#toolswiki)
 
 ## desktop/
 
@@ -170,9 +170,17 @@ The Worker's code, checked against Cloudflare's runtime types (`npx tsc -p onlin
 | [claimCompact.ts](../../online/src/claimCompact.ts) | A proven run's item claims compacted to their ids, runs and acts (`claims_kept`), and a board run's verdict detail pruned, 30 days on once its logs are gone, while the `prune-claims` and `prune-boards` dials are on (HOR-9281): only runs past every reader of a claim's hash (`compactable`), scheduled with the verdict prune (`compact_due`) and every proven run from before once (`fillCompact`), a share a run's end (`compactRuns`) |
 | [waits.ts](../../online/src/waits.ts) | What a place "being checked" waits behind, for a moderator (HOR-8110, `waitsOf`): asked of its account object (replays.ts `waitsBehind`, the `waits` op) and said as a line, "rAa1 waits behind refused rAa2", for `look` and the `checking` alert. |
 
+## functions/
+
+Cloudflare Pages Functions on the live site: a file under `functions/api/` answers `/api/...` on the deployed Pages project.
+
+| File | What it holds |
+|---|---|
+| [report.ts](../../functions/api/report.ts) | Pages Function for `POST /api/report` (HOR-510): adapts the Pages `Request` and `env` to `reportHandler` with a per-isolate `RateLimit`, the client address from `CF-Connecting-IP`, and creates GitHub Issues. |
+
 ## server/
 
-The services on the VPS: players' REPORT forms filed as Linear issues, behind Caddy's /api/report, and the website's run previews. The old leaderboard service (HOR-2716) is retired since 19 Dec 2026; its handler and storage stay here for the tests and the smoke gate's in-memory API ([deploy/leaderboard.md](../../deploy/leaderboard.md)).
+The report handler and Node adapter, and the services on the VPS: the in-game REPORT forms (filed as GitHub Issues; the live Pages site runs `functions/api/report.ts`) and the website's run previews. The old leaderboard service (HOR-2716) is retired since 19 Dec 2026; its handler and storage stay here for the tests and the smoke gate's in-memory API ([deploy/leaderboard.md](../../deploy/leaderboard.md)).
 
 | File | What it holds |
 |---|---|
@@ -185,8 +193,8 @@ The services on the VPS: players' REPORT forms filed as Linear issues, behind Ca
 | [leaderboardHc.ts](../../server/leaderboardHc.ts) | Hardcore's calls on the leaderboard service (HOR-3540): `hardcoreRoute`, POSTs under /hc/ on their own rate bucket (`HC_LIMIT`): a run's check-in, an act begun, a check-out and a death walk the hero's life record (`life.ts` `walkLife`, `actBegun`) and answer the place on her line they confirm; a dead hero's key gets `410 dead` with where she fell; a clear (version 7) goes on Hardcore's own boards with Softcore's legit rules and climb (on `hcChains`), unverified with her reason when she doesn't rank; the heroes asked after come back dead or not. Till `LOST_CHECKINS_UNTIL` (HOR-4673) an unseen check-in isn't `offline`: the builds up to 20261029.3 sent each once. |
 | [leaderboardStore.ts](../../server/leaderboardStore.ts) | What the handler needs of storage (`RunStore`), and the runs file from before the database (HOR-4117): `FileStore`, one runs.jsonl (names, days, summaries, kept runs deflated) read into the index and compacted atomically (`compact`), for the tests; `MemoryStore` for the tests. |
 | [ax42Watchdog.ts](../../server/ax42Watchdog.ts) | The AX42's power-on watchdog on the VPS (HOR-9386, [deploy/watchdog.md](../../deploy/watchdog.md), `d2s-ax42-watchdog.service`): api's and the replays' /health and the box's ssh port every 30 s (`observe`), judged with no network (`decide`: down after 5 min of all failing, the hold from online's update notice, the pause file, the cap of 2 Robot calls in 2 h), the server found by its address (`pickServer`), the power button or a hardware reset (`resetType`) through Hetzner Robot's webservice, each line to Discord with every address masked (`maskIps`). |
-| [main.ts](../../server/main.ts) | Runs report.ts's handler on node:http at 127.0.0.1 for Caddy to proxy, the client's address from CF-Connecting-IP (`LINEAR_API_KEY=… node server/main.ts`). |
-| [report.ts](../../server/report.ts) | POST /api/report, assuming the worst of its input: caps and validates the body (`validateReport`), fences the player's text, rate-limits by hashed address, files a Linear issue (`reportHandler`). |
+| [main.ts](../../server/main.ts) | Runs report.ts's handler on node:http at 127.0.0.1 for Caddy to proxy (self-host), the client's address from CF-Connecting-IP (`GITHUB_REPORT_TOKEN=… node server/main.ts`). |
+| [report.ts](../../server/report.ts) | POST /api/report, assuming the worst of its input: caps and validates the body (`validateReport`), fences the player's text, rate-limits by hashed address, files a GitHub issue (`reportHandler`): uploads the screenshot to the `report-assets` branch, ensures the kind label, creates the issue (`GITHUB_REPORT_TOKEN`). |
 
 ## src/
 
@@ -458,7 +466,7 @@ The game itself, a module per system: the `Game` loop and its states, combat, mo
 | [recolor.ts](../../src/game/recolor.ts) | `recolorPng`: a monster page drawn as its colour variant by putting the variant's palette in the base page's PNG (PLTE, tRNS), without downloading the variant. |
 | [redraftSteps.ts](../../src/game/redraftSteps.ts) | Akara's re-draft as save actions online (HOR-7599): what the save doesn't hold of one under way (`OpenRedraft`), a hero's each (`OpenRedrafts`, `redraftsAfter`), its opening (`openRedraft`) and each step (`redraftStep`) on the save, every hand from the action's seed, and the hand as the game shows it (`redraftShown`). |
 | [renderScale.ts](../../src/game/renderScale.ts) | How many device pixels the world is drawn at: capped at `MAX_PIXELS`, and `AdaptiveScale` stepping down `LADDER` while frames run over budget; D2's own size on the canvas renderer (`softwareResolution`); `RenderScale`. |
-| [report.ts](../../src/game/report.ts) | REPORT: `ReportForm` sends a bug, balance note or idea with a screenshot and the run's context to POST /api/report, queued in localStorage when offline (`sendReport`, `flushReports`). |
+| [report.ts](../../src/game/report.ts) | REPORT: `ReportForm` sends a bug, balance note or idea with a screenshot and the run's context to POST /api/report, which files it in GitHub Issues, queued in localStorage when offline (`sendReport`, `flushReports`). |
 | [reportContext.ts](../../src/game/reportContext.ts) | The plain lines a report says of the run, the build, the worn gear and Charsi's ranks: `runContext`, `buildContext`, `gearContext`, `charsiContext`. |
 | [resume.ts](../../src/game/resume.ts) | A run saved to resume at its act's start (HOR-314): `SavedRun`, `captureRun`, `restoreRun`, `replayHero` replaying the build's history, the strict `readSavedRun`, and kept-hero snapshots (`takeSnapshot`, `bankAsStands`). |
 | [runIds.ts](../../src/game/runIds.ts) | Run ids (HOR-1647): every item that enters a run gets the next u32 from its world's counter, kept beside the item and never saved (`enterRun`, `runIdOf`, `newRunIds`). |

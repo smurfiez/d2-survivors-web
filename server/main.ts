@@ -1,8 +1,8 @@
 // The report service (HOR-510): report.ts's handler behind node:http, on 127.0.0.1 only, for Caddy's
 // `handle /api/report` to proxy to (deploy/report.md). Run it with Node 22.18 or later, which strips the types itself:
-//   LINEAR_API_KEY=… node server/main.ts
-// It reads the key from the environment and nowhere else (systemd's EnvironmentFile on the VPS), and logs one line per
-// report without the key, the address or what the player wrote.
+//   GITHUB_REPORT_TOKEN=… node server/main.ts
+// It reads the token from the environment and nowhere else (systemd's EnvironmentFile on the VPS), and logs one line per
+// report without the token, the address or what the player wrote.
 import { createServer, type IncomingMessage } from 'node:http';
 import { readConfig, reportHandler } from './report.ts';
 

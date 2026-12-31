@@ -28,7 +28,7 @@ What D2 Survivors is made of, what each machine does, how the parts talk to each
  ┌──────────────── VPS ───────────────┐  ┌── DEDICATED SERVER ──────┐
  │ Caddy: the website, the installers │  │ the online server        │
  │ and the update feed                │  │   accounts, saves, runs, │
- │ the REPORT service ──> Linear      │  │   boards                 │
+ │ the REPORT service ──> GitHub      │  │   boards                 │
  │ the watchdog ──────────────────────┼─>│ the replay service       │
  └────────────────────────────────────┘  │   plays runs again       │
                                          └──────────────────────────┘
@@ -58,12 +58,12 @@ A small, cheap Linux machine with Caddy as its web server ([Deploying](../../dep
 
 - **The website** at the domain itself: plain pages, a wiki written from the game's code, the boards ([The plain website](../../deploy/site.md)).
 - **The installers and the update feed** under `/download/`. Each release is a folder of its own, and a link called `dist` says which one is live, so going live or rolling back is one rename ([Releasing](../release.md#releases-on-the-server-and-rollback)).
-- **REPORT**: a small Node service that takes a report from the game's menu and files it in Linear ([REPORT](../report.md)).
+- **REPORT**: the live site's Cloudflare Pages Function (`functions/api/report.ts`) takes a report from the game's menu and files it as a GitHub Issue; the Node service (`server/main.ts`) does the same for self-host ([REPORT](../report.md)).
 - **The watchdog**: asks the dedicated server every 30 seconds whether it's alive and has its host power it back on when it isn't ([The watchdog](../../deploy/watchdog.md)). It's on the VPS because a machine can't notice its own death.
 
 ## Cloudflare
 
-Nothing of the project's own code runs there now. It does four jobs:
+Nothing of the project's own code runs there now but the REPORT Pages Function (`functions/api/report.ts`), which files players' reports as GitHub Issues. It does four jobs:
 
 - **In front of both servers**: DNS, TLS, caching the downloads, taking the brunt of floods. The servers accept web traffic only from Cloudflare.
 - **R2**, file storage in two private buckets **[online]**: the runs' input logs, waiting to be replayed, and the item tables with each build's simulation.

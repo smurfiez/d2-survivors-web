@@ -11,7 +11,7 @@ If you've never touched a live server of this game, read [the rules](#before-you
 | [Settings and secrets](../setup/README.md) | Every setting and key, what it does and where it goes |
 | [The VPS](../../deploy/README.md) | The website's server: Caddy, the downloads, the scripts that put a build there |
 | [Set up a server](set-up-a-server.md) | From an empty Linux server to a running online server and replay service |
-| [The report service](../../deploy/report.md) | The in-game REPORT form, filed as Linear issues |
+| [The report service](../../deploy/report.md) | The in-game REPORT form, filed as GitHub Issues by a Pages Function or the Node service |
 | [The plain website](../../deploy/site.md) | The wiki, the leaderboard and the download page |
 | [The beta app and the beta server](../../deploy/beta-app.md) | A second app and server where an update is tried first |
 | [A second replay computer](../../deploy/pc-replay/README.md) | A spare PC that helps check runs |
