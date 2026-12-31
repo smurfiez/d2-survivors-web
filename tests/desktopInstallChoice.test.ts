@@ -1,7 +1,7 @@
 // Which install the desktop app's setup works from when the computer has more than one (HOR-9513): Diablo II:
 // Resurrected before the classic game, whose files have no Warlock, but never over the install a player already has.
 import { describe, expect, it } from 'vitest';
-import type { InstallCheck } from '../desktop/api.ts';
+import type { InstallCheck } from '../src/setup/types.ts';
 import { chooseInstall } from '../desktop/installChoice.ts';
 import { linuxCandidates } from '../desktop/linuxInstalls.ts';
 

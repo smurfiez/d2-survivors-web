@@ -7,7 +7,7 @@ import { GAME_DATA } from '../../tools/game-tables.ts';
 import type { ErrorDetail } from '../../tools/read-retry.ts';
 import type { StepState } from '../../tools/schedule.ts';
 import { fromSemver } from '../../tools/version.ts';
-import type { InstallCheck } from '../api.ts';
+import type { InstallCheck } from './types.ts';
 import type { Line } from './page.ts';
 
 /** What the screen says for a kind of failure: the problem, then what to try. */

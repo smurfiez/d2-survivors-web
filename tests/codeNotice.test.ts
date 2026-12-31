@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { build } from 'esbuild';
 import { build as viteBuild } from 'vite';
 import { describe, expect, it } from 'vitest';
-import { setupBuild } from '../desktop/setupBuild.ts';
+import { setupBuild } from '../tools/setup-build.ts';
 import { footer } from '../src/site/pages.ts';
 import { buildCommit, releaseMark } from '../tools/provenance/notice.ts';
 import { CODE_BANNER, CODE_NOTICE, codeBanner } from '../tools/code-notice.ts';

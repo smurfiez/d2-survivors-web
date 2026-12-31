@@ -1,7 +1,6 @@
 // The wiki's Saves page (HOR-3883): what the save keeps and where, Softcore and Hardcore, one hero a class, a run saved
 // and CONTINUE, one tab at a time, SAVES' codes and files, the desktop app's save, and what happens when a save can't be
 // written or read. Every number comes from the game's code.
-import { GAP_MS } from '../../../desktop/persist.ts';
 import { EXPORT_EVERY, EXPORT_EVERY_ELSEWHERE, STEP_AFTER } from '../../game/keepSave.ts';
 import { MAX_CODE_LENGTH, MAX_RETIRED } from '../../game/meta.ts';
 import { HARDCORE_CLOSED_LINE, NO_CODES_LINE } from '../../game/modeSwitch.ts';
@@ -12,6 +11,9 @@ import { COPY_EVERY_MS, DAYS, RECENT } from '../../game/webCopy.ts';
 import { both } from '../data.ts';
 import type { Line } from '../text.ts';
 import type { Section, WrittenPage } from './types.ts';
+
+/** The longest an ordinary save write waits for disk: what an app ended uncleanly can lose at most. */
+export const GAP_MS = 3000;
 
 const n = (x: number) => x.toLocaleString('en-US');
 const pct = (x: number) => `${Math.round(x * 100)}%`;
@@ -541,7 +543,6 @@ export const page: WrittenPage = {
     'src/game/audio.ts',
     'src/game/autoStats.ts',
     'src/game/gamepad.ts',
-    'desktop/persist.ts',
     'desktop/saveCopy.ts',
     'desktop/pageGone.ts',
   ],

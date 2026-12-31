@@ -1,5 +1,5 @@
 // Which of the Diablo II installs found on the computer the setup works from (HOR-9513), apart from Electron for tests.
-import type { InstallCheck } from './api.ts';
+import type { InstallCheck } from '../src/setup/types.ts';
 
 /**
  * The first of the `pinned` installs that checks out (D2S_INSTALL, then the one the app remembers: a player's install

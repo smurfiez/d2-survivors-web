@@ -2,7 +2,7 @@
 // differently. The website's own-files import re-extracts only those (canUpdateParts); the desktop app extracts every
 // part again once any is outdated (HOR-8391, tests/desktopUpdate.test.ts).
 import { describe, expect, test } from 'vitest';
-import { canUpdateParts, checkData, fingerprintsOf, forgetParts, frontEndCurrent, outdatedParts, partFingerprints, stampAfter, type PartInfo, type Stamp } from '../desktop/parts.ts';
+import { canUpdateParts, checkData, fingerprintsOf, forgetParts, frontEndCurrent, outdatedParts, partFingerprints, stampAfter, type PartInfo, type Stamp } from '../tools/extract/parts.ts';
 
 // The steps as tools/extract-all.ts has them: what reads what.
 const READS: Record<string, string[]> = { Missiles: ['Monsters'], 'Sounds and music': ['Monsters', 'Missiles'] };

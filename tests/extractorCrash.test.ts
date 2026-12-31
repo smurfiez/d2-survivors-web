@@ -7,8 +7,8 @@
 // lanes start only as many as the memory available has room for; a thread that dies anyway leaves the steps it hadn't
 // finished to run in order (extract-all.ts); and a process that dies starts again once, on those steps alone.
 import { describe, expect, test } from 'vitest';
-import { resumedStates, resumedTimings, resumePlan } from '../desktop/parts.ts';
-import { adviceFor, extractorStopped, failureReport } from '../desktop/setup/failure.ts';
+import { resumedStates, resumedTimings, resumePlan } from '../tools/extract/parts.ts';
+import { adviceFor, extractorStopped, failureReport } from '../src/setup/failure.ts';
 import type { Archives } from '../tools/archives.ts';
 import { BASE_BYTES, LANE_BYTES, laneCount, watchReads } from '../tools/lanes.ts';
 import type { StepState } from '../tools/schedule.ts';

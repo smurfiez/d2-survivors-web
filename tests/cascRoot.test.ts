@@ -9,7 +9,7 @@ import { describe, expect, test } from 'vitest';
 import { d2rLayout, openD2RCasc } from '../tools/casc/archives.ts';
 import { blobFileSource, syncHandleSource, type FileSource } from '../tools/casc/source.ts';
 import { parseBuildInfo, parseIndex, type Location } from '../tools/casc/storage.ts';
-import { adviceFor } from '../desktop/setup/failure.ts';
+import { adviceFor } from '../src/setup/failure.ts';
 import { buildFixture, type Fixture } from './cascFixture.ts';
 
 const sample = (n: number, seed: number) => Uint8Array.from({ length: n }, (_, i) => (i * 37 + seed * 11) & 255);

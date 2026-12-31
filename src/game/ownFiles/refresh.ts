@@ -6,7 +6,7 @@
 //   - no handle (Firefox and Safari keep none, or it was never kept) or the browser refused it: the folder is picked
 //     again, and the page says which one was picked last time.
 // Kept apart from the page so it can be tested in Node.
-import type { DataCheck } from '../../../desktop/parts.ts';
+import type { DataCheck } from '../../../tools/extract/parts.ts';
 
 /** The kept folder handle: none, or the browser's permission to read it (FileSystemHandle.queryPermission()). */
 export type KeptAccess = 'none' | 'granted' | 'prompt' | 'denied';
@@ -24,7 +24,7 @@ export type RefreshPlan =
   | { action: 'refresh'; how: 'silent' | 'click' | 'pick'; steps?: string[] };
 
 /**
- * `check`: what's stored (desktop/parts.ts checkData()). `choseOwn`: this browser played with its own files before
+ * `check`: what's stored (tools/extract/parts.ts checkData()). `choseOwn`: this browser played with its own files before
  * (choice.ts), so stored files that are all gone were there once. `access`: the kept handle's.
  */
 export function refreshPlan(check: DataCheck, choseOwn: boolean, access: KeptAccess): RefreshPlan {

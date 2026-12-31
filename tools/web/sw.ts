@@ -3,7 +3,7 @@
 // has, with no request to the site's d2/. Nothing else goes through it.
 //
 //   - The game's pages get the stored files once they're whole and this build's (the stamp's parts all current, as
-//     desktop/parts.ts checks the desktop app's), and the player plays with them (the stamp's `enabled`). A file not
+//     tools/extract/parts.ts checks the desktop app's), and the player plays with them (the stamp's `enabled`). A file not
 //     stored is a 404 from here, never a request to the site: the website hosts no d2/ (HOR-497). Only while the
 //     stored files aren't in use (none, or switched off for the hosted files while the site's switch is on, site.ts)
 //     do d2/ requests go on to the network.
@@ -11,7 +11,7 @@
 //     that part is extracted, before the rest. It never reaches the hosted d2/.
 //
 // Byte ranges are served too, for the music an <audio> element streams.
-import { outdatedParts, fingerprintsOf, type PartsFile } from '../../desktop/parts.ts';
+import { outdatedParts, fingerprintsOf, type PartsFile } from '../../tools/extract/parts.ts';
 import type { OwnStamp } from './protocol.ts';
 import { contentType, rangeOf } from './serve.ts';
 import { FILES, previewRoot, STAMP, Storage, type DirectoryHandle } from './storage.ts';

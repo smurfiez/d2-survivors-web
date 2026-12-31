@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test, vi } from 'vitest';
-import { NOTICE } from '../desktop/setup/d2look.ts';
+import { NOTICE } from '../src/setup/d2look.ts';
 import { COPYRIGHT, FOOTER, titleScreen, type Context } from '../src/game/frontend/screens.ts';
 import type { View } from '../src/game/frontend/surface.ts';
 import ko from '../src/game/lang/ko.json';
@@ -137,7 +137,7 @@ describe("the game's trademark screen", () => {
 
 describe("the desktop app's setup screen", () => {
   test("says the game's notice and copyright, word for word, in its HTML and in D2's look", () => {
-    const legal = /<p class="legal">([\s\S]*?)<\/p>/.exec(read('desktop/setup/index.html'))![1];
+    const legal = /<p class="legal">([\s\S]*?)<\/p>/.exec(read('src/setup/index.html'))![1];
     expect(legal.split('<br />')).toEqual([FOOTER, COPYRIGHT]);
     expect(NOTICE).toBe(`${FOOTER}\n${COPYRIGHT}`);
   });

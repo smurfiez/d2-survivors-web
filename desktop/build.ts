@@ -17,7 +17,7 @@ import { join } from 'node:path';
 import { build } from 'esbuild';
 import { codeBanner } from '../tools/code-notice.ts';
 import { extractParts } from '../tools/extract-parts.ts';
-import { setupBuild } from './setupBuild.ts';
+import { setupBuild } from '../tools/setup-build.ts';
 import { buildCommit, markHtml, releaseMark } from '../tools/provenance/notice.ts';
 
 const root = join(import.meta.dirname, '..');

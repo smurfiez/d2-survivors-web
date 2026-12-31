@@ -4,7 +4,7 @@
 // STAGING), so a re-extraction needs as much room as the first.
 import { statfsSync } from 'node:fs';
 import type { InstallKind } from '../tools/install.ts';
-import type { ErrorDetail } from './api.ts';
+import type { ErrorDetail } from '../src/setup/types.ts';
 
 const MB = 1024 * 1024;
 

@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { transformSync } from 'esbuild';
 import { expect, test } from 'vitest';
-import { canUpdateParts, checkData } from '../desktop/parts.ts';
+import { canUpdateParts, checkData } from '../tools/extract/parts.ts';
 import { refreshPlan } from '../src/game/ownFiles/refresh.ts';
 
 const ROOT = join(import.meta.dirname, '..');

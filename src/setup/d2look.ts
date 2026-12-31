@@ -3,11 +3,11 @@
 // D2's bitmap fonts, D2's stone buttons, the options slider's frame as the progress bar with the pentagrams spinning
 // beside it, and the title music. It draws with the game's own front end (src/game/frontend): its 800×600 Surface,
 // letterboxed at 4:3 and scaled with nearest-neighbour, its Buttons and its subtitle.
-import { addAudio, playMusic } from '../../src/game/audio.ts';
-import type { FrontendManifest } from '../../src/game/frontend/manifest.ts';
-import { drawSubtitle } from '../../src/game/frontend/subtitle.ts';
-import { Button, buttonKeys, HEIGHT, Surface, WIDTH, type Screen } from '../../src/game/frontend/surface.ts';
-import { loadUi, type Rgb } from '../../src/game/ui.ts';
+import { addAudio, playMusic } from '../game/audio.ts';
+import type { FrontendManifest } from '../game/frontend/manifest.ts';
+import { drawSubtitle } from '../game/frontend/subtitle.ts';
+import { Button, buttonKeys, HEIGHT, Surface, WIDTH, type Screen } from '../game/frontend/surface.ts';
+import { loadUi, type Rgb } from '../game/ui.ts';
 import type { Line, Look, Page } from './page.ts';
 
 /** The title music, a little under the game's level: setup is a wait, not a show. */

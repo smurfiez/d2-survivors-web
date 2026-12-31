@@ -6,7 +6,7 @@
 // outdated parts (canUpdateParts). The pure part of that, kept apart from Electron so it can be tested; and where an
 // extractor that died starts again (HOR-1897).
 import { createHash } from 'node:crypto';
-import type { StepState } from '../tools/schedule.ts';
+import type { StepState } from '../schedule.ts';
 
 /** A part as the build describes it to the app. */
 export interface PartInfo {

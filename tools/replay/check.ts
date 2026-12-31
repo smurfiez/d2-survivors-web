@@ -47,7 +47,7 @@
  *     [--only ...,betapack]               the beta's own sim pack (HOR-8709): the server holding none for the page's game
  *       [--betapack-class sorceress]      data (as the beta held none for its testers' extractions), a start refused
  *       [--betapack-seconds 120]          `no_simulation` has the game send its own (the desktop app's builder,
- *                                         desktop/betaPack.ts) and ask again: the server keeps it, the run starts and
+ *                                         tools/replay/betaPack.ts) and ask again: the server keeps it, the run starts and
  *                                         is proven by its replay on it; sent again it's held, never replaced; a pack
  *                                         naming other data is refused. Run it on its own (--only betapack)
  *     [--only ...,siegedoor]              a run of The Siege whose log takes a portal it never had: refused by its replay
@@ -160,7 +160,7 @@ import { clock, pace } from '../harness/headless/env.ts';
 import { realWaits } from '../stage/realWaits.ts';
 import { encodeBundle, makeBuild, makePack } from './bundle.ts';
 import { packHasWarlock } from '../../src/game/simPack.ts';
-import { packAt, packBytes } from '../../desktop/betaPack.ts';
+import { packAt, packBytes } from './betaPack.ts';
 import { call as net, json } from './net.ts';
 import { firstField, readTrace } from './trace.ts';
 import { BATCH_TICKS_MOST, TICKS_A_SECOND } from '../../online/src/runLimits.ts';
@@ -2396,7 +2396,7 @@ if (only.includes('betapack')) {
   // HOR-8709: the beta's testers extract with batch/next's extractor, whose game data hash no pack on the beta server
   // had, so every run start was refused `no_simulation`. Here the server holds no pack for the page's data (dropped,
   // its 10-minute memory of one passed); the page's transport sends one as the beta app's main process builds it
-  // (desktop/betaPack.ts, from this checkout's public/d2), so the game's own withTicket sends it where the start is refused
+  // (tools/replay/betaPack.ts, from this checkout's public/d2), so the game's own withTicket sends it where the start is refused
   // and asks again. The server keeps it, the run starts, and its replay is played on the pack sent.
   const hero = opt('betapack-class', 'sorceress');
   const seconds = Number(opt('betapack-seconds', '120'));

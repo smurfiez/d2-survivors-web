@@ -4,9 +4,9 @@
 // It runs the extraction's steps (tools/extract-all.ts STEPS) side by side in lanes (lane.ts, Web Workers of their
 // own), handing them out as tools/lanes.ts does under Node: the longest way to the end first (schedule.ts), the
 // manifests a step reads passed on as soon as they're shared. It stores everything they write (storage.ts), and
-// stamps the stored files with each part's fingerprint as desktop/parts.ts does for the desktop app's data folder,
+// stamps the stored files with each part's fingerprint as tools/extract/parts.ts does for the desktop app's data folder,
 // so a later build re-extracts only the parts it extracts differently.
-import { checkData, fingerprintsOf, forgetParts, frontEndCurrent, HOLLOW_BELOW, stampAfter, wholeManifest, type PartsFile } from '../../desktop/parts.ts';
+import { checkData, fingerprintsOf, forgetParts, frontEndCurrent, HOLLOW_BELOW, stampAfter, wholeManifest, type PartsFile } from '../../tools/extract/parts.ts';
 import { nextStep, type Plan, type StepState } from '../schedule.ts';
 import { FILES, previewRoot, STAMP, Storage, type DirectoryHandle } from './storage.ts';
 import { errorText, laneUrl, type FromImport, type FromLane, type OwnStamp, type Picked, type ToImport, type ToLane } from './protocol.ts';
@@ -57,7 +57,7 @@ async function handle(message: ToImport) {
   }
 }
 
-/** What's stored: the stamp, and whether it holds all this build needs (desktop/parts.ts checkData()). */
+/** What's stored: the stamp, and whether it holds all this build needs (tools/extract/parts.ts checkData()). */
 async function status(storage: Storage): Promise<FromImport> {
   const stamp = await storage.readJson<OwnStamp>(STAMP);
   const folder = await storage.folder(FILES);

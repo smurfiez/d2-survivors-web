@@ -3,7 +3,7 @@
 // stored files and the folder handle it kept (src/game/ownFiles/refresh.ts): re-extract on its own, after one click,
 // or show the setup.
 import { describe, expect, test } from 'vitest';
-import { checkData, fingerprintsOf, launchPlan, partFingerprints, stampAfter, type PartInfo, type Stamp } from '../desktop/parts.ts';
+import { checkData, fingerprintsOf, launchPlan, partFingerprints, stampAfter, type PartInfo, type Stamp } from '../tools/extract/parts.ts';
 import { refreshPlan, type KeptAccess } from '../src/game/ownFiles/refresh.ts';
 
 const NAMES = ['Units', 'Items', 'Monsters', 'Missiles', 'Interface', 'Title and menus'];

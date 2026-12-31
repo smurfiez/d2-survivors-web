@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, test, vi } from 'vitest';
-import { adviceFor } from '../desktop/setup/failure.ts';
+import { adviceFor } from '../src/setup/failure.ts';
 import { DamagedFileError } from '../tools/archives.ts';
 import { openInstall } from '../tools/install.ts';
 import { readOrSkip } from '../tools/lib.ts';

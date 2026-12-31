@@ -22,7 +22,7 @@ import { basename } from 'node:path';
 import { app, ipcMain, session, shell, type IpcMainInvokeEvent, type WebContents } from 'electron';
 import { autoUpdater, type AppUpdater } from 'electron-updater';
 import { GenericProvider } from 'electron-updater/out/providers/GenericProvider';
-import type { UpdateState, UpdateStatus } from './api.ts';
+import type { UpdateState, UpdateStatus } from '../src/setup/types.ts';
 import { elevatePath, nsisInstall, restartToUpdate, spawnDetached, type NsisInstaller, type RestartUpdater } from './restart.ts';
 import { MANUAL_AFTER, manualPage, type UpdateAttempt } from './updateAttempt.ts';
 import { UpdateWatchdog, WATCH_MS, type WatchedUpdater } from './updateWatchdog.ts';

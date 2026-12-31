@@ -27,22 +27,21 @@ import { CLASSIC_MPQS } from '../tools/install-check.ts';
 import { describeInstall, findInstallDir, installKind, unopenedArchive } from '../tools/install.ts';
 import { errorDetail } from '../tools/read-retry.ts';
 import { fromSemver } from '../tools/version.ts';
-import type { DesktopFacts, ErrorDetail, InstallCheck, Progress, SetupReason, SetupState, StepState } from './api.ts';
+import type { DesktopFacts, ErrorDetail, InstallCheck, Progress, SetupReason, SetupState, StepState } from '../src/setup/types.ts';
 import { angleSwitch, DEFAULT as DEFAULT_ANGLE, describeAngle, fallBack, startSetting, type AngleFallback, type FeatureStatus } from './angle.ts';
 import { blocklistStep, describeBlocklist, ignoresBlocklist, SWITCH as BLOCKLIST_SWITCH, type BlocklistSetting } from './gpuBlocklist.ts';
-import { checkData, extractionPlan, fingerprintsOf, frontEndCurrent, launchPlan, resumedStates, resumedTimings, resumePlan, stampAfter, wholeManifest, type DataCheck, type PartsFile, type Stamp } from './parts.ts';
+import { checkData, extractionPlan, fingerprintsOf, frontEndCurrent, launchPlan, resumedStates, resumedTimings, resumePlan, stampAfter, wholeManifest, type DataCheck, type PartsFile, type Stamp } from '../tools/extract/parts.ts';
 import { chooseInstall } from './installChoice.ts';
 import { linuxCandidates, prefixDrives } from './linuxInstalls.ts';
 import { PageCrashes } from './pageGone.ts';
 import { debugSwitch, devToolsAllowed, ownDataFolder } from './devTools.ts';
 import { permissionAllowed } from './permissions.ts';
-import { SavePersister } from './persist.ts';
 import { rememberFullScreen, startsFullScreen } from './fullScreen.ts';
 import { followThrottling } from './throttling.ts';
 import { SaveCopy } from './saveCopy.ts';
 import { GraveFile } from './graves.ts';
 import { FONT_EXTENSIONS, FONT_WORDS, FontRefused, forgetFont, keepFont, menuLang, readKeptFont, type KeptFont } from './playerFont.ts';
-import { DRIVE_CODES, DRIVE_UNREADABLE, extractorStopped, otherDiablo } from './setup/failure.ts';
+import { DRIVE_CODES, DRIVE_UNREADABLE, extractorStopped, otherDiablo } from '../src/setup/failure.ts';
 import { extractionBytes, roomFor } from './space.ts';
 import { errorSummary, takeOverErrors } from './mainErrors.ts';
 import { isRetired, nodeRecoverIo, OpenReads, recoverData, removeTree, removeTreeRetrying, swapIn } from './swap.ts';
@@ -218,10 +217,22 @@ app.on('will-quit', () => {
 // The save's copy outside Chromium goes with it (HOR-2418, saveCopy.ts): the page sends the save it wrote, and reads the
 // copy back when localStorage comes up with none.
 const saveCopy = new SaveCopy(join(USER, 'save'));
-const persister = new SavePersister(() => {
-  saveCopy.write();
-  if (app.isReady()) session.defaultSession.flushStorageData();
-});
+let lastFlush = -Infinity;
+let flushTimer: ReturnType<typeof setTimeout> | null = null;
+const persister = {
+  now() {
+    if (flushTimer !== null) clearTimeout(flushTimer);
+    flushTimer = null;
+    lastFlush = Date.now();
+    saveCopy.write();
+    if (app.isReady()) session.defaultSession.flushStorageData();
+  },
+  request(urgent: boolean) {
+    const wait = lastFlush + 3000 - Date.now();
+    if (urgent || wait <= 0) this.now();
+    else if (flushTimer === null) flushTimer = setTimeout(() => persister.now(), wait);
+  },
+};
 ipcMain.on('app:persist', (event, urgent: unknown, text: unknown) => {
   if (!event.senderFrame?.url.startsWith('app://game/')) return;
   if (typeof text === 'string') saveCopy.hold(text);

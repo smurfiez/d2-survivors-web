@@ -6,15 +6,15 @@
 //
 // Each step of the way is a Page (page.ts). Until D2's art is on the machine the ember look draws it, from our own
 // art only; from then on the D2 look, on the title backdrop under the burning logo.
-import { addAudio } from '../../src/game/audio.ts';
-import { startLanguage } from '../../src/game/lang/index.ts';
-import { markOrigin } from '../../src/provenance.ts';
+import { addAudio } from '../game/audio.ts';
+import { startLanguage } from '../game/lang/index.ts';
+import { markOrigin } from '../provenance.ts';
 import { progressFraction, runningCaption } from '../../tools/schedule.ts';
-import type { DesktopApi, ErrorDetail, InstallCheck, SetupReason, SetupState, StepState } from '../api.ts';
+import type { DesktopApi, ErrorDetail, InstallCheck, SetupReason, SetupState, StepState } from './types.ts';
 import { loadD2Look } from './d2look.ts';
 import { EmberLook } from './ember.ts';
 import { failureDetails, failureLines, failureReport, ownReportKey, REPORT_LABELS, reportsOnItsOwn, SENT_ON_ITS_OWN } from './failure.ts';
-import { language } from '../../src/game/lang/index.ts';
+import { language } from '../game/lang/index.ts';
 import type { Line, Look, Page } from './page.ts';
 import './setup.css';
 

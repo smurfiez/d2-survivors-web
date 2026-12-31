@@ -2,7 +2,7 @@
 // additions: the updater's (desktop/updates.ts), for the status line in the corner, the main menu's update notice and
 // the Options' UPDATES line; and what the main process knows for COPY DIAGNOSTICS (HOR-466).
 import { contextBridge, ipcRenderer } from 'electron';
-import type { AppApi, DesktopApi, Progress, UpdateApi, UpdateStatus } from './api.ts';
+import type { AppApi, DesktopApi, Progress, UpdateApi, UpdateStatus } from '../src/setup/types.ts';
 
 // The beta app's (HOR-8709, identity.ts): defined by desktop/build.ts for the main process and this preload.
 declare const __D2S_BETA__: boolean | undefined;

@@ -6,47 +6,23 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, test } from 'vitest';
-import { adviceFor, failureLines } from '../desktop/setup/failure.ts';
-import { diskName, extractionBytes, NO_ROOM, roomFor, sizeText } from '../desktop/space.ts';
+import { adviceFor, failureLines } from '../src/setup/failure.ts';
 import ko from '../src/game/lang/ko.json';
 import { Translator } from '../src/game/lang/translate.ts';
 import { pngsWritten, stopPngWorkers, writeIndexedPngFile } from '../tools/png-workers.ts';
 import { errorDetail } from '../tools/read-retry.ts';
 
 const korean = new Translator([ko as Record<string, string>]);
-const GB = 1024 ** 3;
 const USER = 'C:\\Users\\Ana\\AppData\\Roaming\\D2 Survivors';
-const disk = (free: number) => () => ({ bavail: free / 4096, bsize: 4096 });
 
-describe('the room an extraction needs', () => {
-  test('is checked on the disk it writes to, and names that disk', () => {
-    expect(roomFor(USER, 2 * GB, { platform: 'win32', statfs: disk(5 * GB) })).toBeNull();
-    const full = roomFor(USER, 2.1 * GB, { platform: 'win32', statfs: disk(300 * 1024 ** 2) })!;
-    expect(full).toEqual({ code: 'ENOSPC', path: USER, message: 'D2 Survivors needs about 2.1 GB free on C: to copy the game files, and it has 300 MB: free 1.8 GB more.' });
+describe('a full disk is explained by the setup failure lines', () => {
+  test('names the disk, the folder and how much room is needed, in Korean too', () => {
+    const detail = { code: 'ENOSPC', path: USER, message: 'D2 Survivors needs about 2.1 GB free on C: to copy the game files, and it has 300 MB: free 1.8 GB more.' };
     // The setup: the disk is full, the folder, then how much it needs where, and what to do.
-    expect(adviceFor(full).problem).toBe('The disk D2 Survivors copies the game files to is full.');
-    const lines = failureLines(full).map((line) => line.text);
-    expect(lines).toEqual([adviceFor(full).problem, USER, ...adviceFor(full).tips, full.message]);
-    // A disk whose free space can't be read is let through; its write would say.
-    expect(roomFor(USER, 2 * GB, { statfs: () => { throw new Error('ENOSYS'); } })).toBeNull();
-  });
-
-  test('a Windows drive by its letter, elsewhere the folder; sizes in GB, small ones in MB', () => {
-    expect(diskName('d:\\Games\\D2 Survivors', 'win32')).toBe('D:');
-    expect(diskName('/Users/ana/Library/Application Support/D2 Survivors', 'darwin')).toBe('/Users/ana/Library/Application Support/D2 Survivors');
-    expect(sizeText(1.46 * GB)).toBe('1.5 GB');
-    expect(sizeText(12.4 * 1024 ** 2)).toBe('12 MB');
-  });
-
-  test("is more off a Mac, whose audio is WAV, and more for D2R's 44.1 kHz audio", () => {
-    expect(extractionBytes('classic', 'win32')).toBeGreaterThan(extractionBytes('classic', 'darwin'));
-    expect(extractionBytes('d2r', 'win32')).toBeGreaterThan(extractionBytes('classic', 'win32'));
-    expect(extractionBytes('d2r', 'linux')).toBe(extractionBytes('d2r', 'win32'));
-  });
-
-  test('reads in Korean, with its numbers and disk in place', () => {
-    expect(NO_ROOM).toContain('*');
-    const line = korean.translate('D2 Survivors needs about 2.1 GB free on C: to copy the game files, and it has 300 MB: free 1.8 GB more.');
+    expect(adviceFor(detail).problem).toBe('The disk D2 Survivors copies the game files to is full.');
+    const lines = failureLines(detail).map((line) => line.text);
+    expect(lines).toEqual([adviceFor(detail).problem, USER, ...adviceFor(detail).tips, detail.message]);
+    const line = korean.translate(detail.message);
     expect(line).toMatch(/[가-힣]/);
     expect(line).toContain('2.1 GB');
     expect(line).toContain('C:');

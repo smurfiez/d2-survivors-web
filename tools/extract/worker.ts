@@ -9,9 +9,9 @@
 // same file also runs as the threads of the steps run side by side (tools/lanes.ts) and of the PNG workers
 // (tools/png-workers.ts), whose own code only runs there.
 import { isMainThread } from 'node:worker_threads';
-import { audioEncoder } from '../tools/encode.ts';
-import { extractAll, FRONT_END_STEPS, STEPS } from '../tools/extract-all.ts';
-import { errorDetail } from '../tools/read-retry.ts';
+import { audioEncoder } from '../encode.ts';
+import { extractAll, FRONT_END_STEPS, STEPS } from '../extract-all.ts';
+import { errorDetail } from '../read-retry.ts';
 
 const port = process.parentPort;
 const [mode, installDir, out, ...names] = process.argv.slice(2);

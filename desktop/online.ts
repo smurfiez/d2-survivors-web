@@ -27,7 +27,7 @@ import { randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
-import { packAt, packBytes } from './betaPack.ts';
+import { packAt, packBytes } from '../tools/replay/betaPack.ts';
 import { devToolsAllowed } from './devTools.ts';
 import { IDENTITY, type AppIdentity } from './identity.ts';
 

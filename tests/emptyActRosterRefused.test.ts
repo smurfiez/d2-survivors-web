@@ -8,7 +8,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, expect, test } from 'vitest';
-import { adviceFor, GAME_DATA_PROBLEM } from '../desktop/setup/failure.ts';
+import { adviceFor, GAME_DATA_PROBLEM } from '../src/setup/failure.ts';
 import { extractMonsters } from '../tools/extract-monsters.ts';
 import { GAME_DATA, GameDataError } from '../tools/game-tables.ts';
 import { createContext } from '../tools/lib.ts';

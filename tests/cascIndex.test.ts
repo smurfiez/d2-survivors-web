@@ -5,7 +5,7 @@
 // with its .idx files rewritten here.
 import { createHash } from 'node:crypto';
 import { describe, expect, test } from 'vitest';
-import { adviceFor } from '../desktop/setup/failure.ts';
+import { adviceFor } from '../src/setup/failure.ts';
 import type { FileSource } from '../tools/casc/source.ts';
 import { md5 as md5Ts } from '../tools/casc/md5.ts';
 import { checkBlte, indexFiles, openCasc, parseShmem, toHex } from '../tools/casc/storage.ts';

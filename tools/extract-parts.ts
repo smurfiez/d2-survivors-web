@@ -1,4 +1,4 @@
-// The extraction's parts and their fingerprints (HOR-219, desktop/parts.ts), measured from the code each one runs.
+// The extraction's parts and their fingerprints (HOR-219, tools/extract/parts.ts), measured from the code each one runs.
 // The desktop app's build (desktop/build.ts) ships them in extract-parts.json, and the website's own-files import
 // builds them into its workers (HOR-491, tools/web/build.ts), so either re-extracts only the parts a new build
 // extracts differently. Build-time only: it bundles with esbuild.
@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { build, type Plugin } from 'esbuild';
-import { partFingerprints, type PartsFile } from '../desktop/parts.ts';
+import { partFingerprints, type PartsFile } from './extract/parts.ts';
 import { ACTS } from '../src/game/acts/index.ts';
 import { actStretches, farmStretch } from '../src/game/terrain.ts';
 import { FRONT_END_STEPS, STEPS } from './extract-all.ts';

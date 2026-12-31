@@ -9,7 +9,7 @@ import { open, readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { gzip } from 'node:zlib';
-import { packOf, type PackFile, type SimPack } from '../src/game/simPack.ts';
+import { packOf, type PackFile, type SimPack } from '../../src/game/simPack.ts';
 
 /** Every file under `dir` (files alone, as makePack's walk takes them), each by its path under the first `dir`, '/' between folders. */
 async function* filesUnder(dir: string, at = ''): AsyncGenerator<PackFile> {

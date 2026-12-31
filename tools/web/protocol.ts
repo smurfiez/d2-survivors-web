@@ -1,13 +1,13 @@
 // What the own-files import's page, its import worker and the extraction's lanes say to each other (HOR-491):
 //   page (src/game/ownFiles) ⇄ import worker (import-worker.ts): status, extract, progress, done
 //   import worker ⇄ lanes (lane.ts): one step at a time, as tools/lanes.ts hands steps to its threads
-import type { DataCheck, Stamp } from '../../desktop/parts.ts';
+import type { DataCheck, Stamp } from '../../tools/extract/parts.ts';
 import type { StepState } from '../schedule.ts';
 
 /** A file of the install the player picked: its path under the folder, and the File. */
 export type Picked = [path: string, file: File];
 
-/** The stamp of the stored files (desktop/parts.ts's, with what the website adds). */
+/** The stamp of the stored files (tools/extract/parts.ts's, with what the website adds). */
 export interface OwnStamp extends Stamp {
   /** When the extraction finished, how long it took (seconds), and how much it stored (bytes). */
   at?: string;

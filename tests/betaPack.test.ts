@@ -1,5 +1,5 @@
-// The beta's own sim pack (HOR-8709): what the beta app's main process (desktop/betaPack.ts) and a /next/ page on its own
-// files (src/game/online/betaPack.ts ownPack) build from an extraction is exactly the pack tools/replay/bundle.ts makePack
+// The beta's own sim pack (HOR-8709): what tools/replay/betaPack.ts and a /next/ page on its own files
+// (src/game/online/betaPack.ts ownPack) build from an extraction is exactly the pack tools/replay/bundle.ts makePack
 // builds from it, the one the replay box unpacks (format.ts), named by the same game data hash the page works out; and
 // the game sends it only where it has a way to.
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -7,9 +7,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { afterAll, describe, expect, test } from 'vitest';
-import { packAt, packBytes } from '../desktop/betaPack.ts';
+import { packAt, packBytes } from '../tools/replay/betaPack.ts';
 import { decodeBundle, FORMAT } from '../tools/replay/format.ts';
-import { OnlineClient, desktopTransport, type Answer, type Transport } from '../src/game/online/api.ts';
+import { OnlineClient, type Answer, type Transport } from '../src/game/online/api.ts';
 import { ownPack, packSender, sendBetaPack } from '../src/game/online/betaPack.ts';
 import { packHash, packProblem, PACK_FORMAT } from '../src/game/simPack.ts';
 import type { DirectoryHandle, FileHandle } from '../tools/web/storage.ts';
@@ -127,17 +127,5 @@ describe('the game sends it where it has a way to', () => {
     const page: Transport = { call: async () => ({ status: 200, body: {} }), sendBytes: async () => ({ status: 200, body: {} }) };
     expect(packSender(page, { getDirectory: async () => opfs(dir) })).toBeNull();
     expect(await sendBetaPack(new OnlineClient(transport(null)), 'x')).toBeNull();
-  });
-
-  test("the desktop page's transport offers it where the app's preload does, the beta app's alone", () => {
-    const g = globalThis as { d2app?: unknown };
-    try {
-      g.d2app = { online: async () => ({ status: 200, body: '{}' }) };
-      expect(desktopTransport('https://api-staging.d2s.smurfiez.com', 'dev')?.sendPack).toBeUndefined();
-      g.d2app = { online: async () => ({ status: 200, body: '{}' }), betaPack: async () => ({ status: 200, body: '{"stored":true}' }) };
-      expect(desktopTransport('https://api-staging.d2s.smurfiez.com', 'dev')?.sendPack).toBeTypeOf('function');
-    } finally {
-      delete g.d2app;
-    }
   });
 });

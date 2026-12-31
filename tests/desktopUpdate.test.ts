@@ -9,7 +9,7 @@
 import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
-import { checkData, extractionPlan, fingerprintsOf, launchPlan, stampAfter, type PartInfo, type Stamp } from '../desktop/parts.ts';
+import { checkData, extractionPlan, fingerprintsOf, launchPlan, stampAfter, type PartInfo, type Stamp } from '../tools/extract/parts.ts';
 import { removeTree, swapIn } from '../desktop/swap.ts';
 import { STEPS } from '../tools/extract-all.ts';
 import { removeTempDir, tempDir } from '../tools/tempDir.ts';

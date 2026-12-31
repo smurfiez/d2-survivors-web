@@ -1,6 +1,6 @@
 // What the setup screen and the main process say to each other (through preload.ts's window.d2desktop).
-import type { ErrorDetail } from '../tools/read-retry.ts';
-import type { StepState } from '../tools/schedule.ts';
+import type { ErrorDetail } from '../../tools/read-retry.ts';
+import type { StepState } from '../../tools/schedule.ts';
 
 export type { ErrorDetail, StepState };
 

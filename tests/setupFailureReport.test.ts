@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { adviceFor, failureLines, failureReport, installShape, ownReportKey, REPORT_LABELS, reportsOnItsOwn, SENT_ON_ITS_OWN, STOPPED_AT, anonymous } from '../desktop/setup/failure.ts';
+import { adviceFor, failureLines, failureReport, installShape, ownReportKey, REPORT_LABELS, reportsOnItsOwn, SENT_ON_ITS_OWN, STOPPED_AT, anonymous } from '../src/setup/failure.ts';
 import { validateReport } from '../server/report.ts';
 import ko from '../src/game/lang/ko.json';
 import { Translator } from '../src/game/lang/translate.ts';

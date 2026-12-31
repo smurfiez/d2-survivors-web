@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { MessageChannel } from 'node:worker_threads';
 import { describe, expect, test } from 'vitest';
-import { adviceFor, FAILURE_TEXT, failureDetails, failureLines } from '../desktop/setup/failure.ts';
+import { adviceFor, FAILURE_TEXT, failureDetails, failureLines } from '../src/setup/failure.ts';
 import ko from '../src/game/lang/ko.json';
 import { Translator } from '../src/game/lang/translate.ts';
 import type { ByteSource, FileSource } from '../tools/casc/source.ts';

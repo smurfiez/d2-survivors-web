@@ -5,7 +5,7 @@
 import { join } from 'node:path';
 import { build } from 'esbuild';
 import { describe, expect, it } from 'vitest';
-import { setupBuild } from '../desktop/setupBuild.ts';
+import { setupBuild } from '../tools/setup-build.ts';
 import { buildLabel } from '../tools/page-stamps.ts';
 
 const root = join(import.meta.dirname, '..');
