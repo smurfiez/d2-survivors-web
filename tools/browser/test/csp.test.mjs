@@ -150,12 +150,8 @@ test("gameCsp derives API and websocket origins from apiBase", () => {
 });
 
 test("Pages _headers keeps COOP/COEP only on setup routes and the extract worker", () => {
-  const isolated = new Set([
-    "/setup.html",
-    "/setup",
-    "/setup/*",
-    "/shim/extract/extractor.worker.js",
-  ]);
+  const isolated = new Set(["/setup.html", "/setup", "/setup/*"]);
+  const workerEntry = "/shim/extract/extractor.worker.js";
   // WebKit needs COEP + CORP on the worker's imported modules and its fetched
   // extractor bundle too; COEP alone does not isolate a document without COOP.
   const workerGraph = new Set([
@@ -166,7 +162,7 @@ test("Pages _headers keeps COOP/COEP only on setup routes and the extract worker
     "/shim/vendor/*",
     "/extract-worker.cjs",
   ]);
-  for (const route of [...isolated, ...workerGraph]) {
+  for (const route of [...isolated, workerEntry, ...workerGraph]) {
     assert.ok(headerBlocks.has(route), `${route} block present`);
   }
   for (const route of isolated) {
@@ -174,13 +170,16 @@ test("Pages _headers keeps COOP/COEP only on setup routes and the extract worker
     assert.equal(h["cross-origin-opener-policy"], "same-origin");
     assert.equal(h["cross-origin-embedder-policy"], "require-corp");
   }
+  const workerHeaders = headerBlocks.get(workerEntry);
+  assert.equal(workerHeaders["cross-origin-opener-policy"], "same-origin");
+  assert.equal(workerHeaders["cross-origin-embedder-policy"], undefined, "COEP comes once from /shim/extract/*");
   for (const route of workerGraph) {
     const h = headerBlocks.get(route);
     assert.equal(h["cross-origin-opener-policy"], undefined, `no COOP on ${route}`);
     assert.equal(h["cross-origin-embedder-policy"], "require-corp");
   }
   for (const [route, h] of headerBlocks) {
-    if (isolated.has(route) || workerGraph.has(route)) continue;
+    if (isolated.has(route) || route === workerEntry || workerGraph.has(route)) continue;
     assert.equal(h["cross-origin-opener-policy"], undefined, `no COOP on ${route}`);
     assert.equal(h["cross-origin-embedder-policy"], undefined, `no COEP on ${route}`);
   }
@@ -189,6 +188,54 @@ test("Pages _headers keeps COOP/COEP only on setup routes and the extract worker
   assert.match(headerBlocks.get("/play/*")["cache-control"], /no-cache/);
   assert.match(headerBlocks.get("/shim/*")["cache-control"], /no-cache/);
   assert.match(headerBlocks.get("/assets/*")["cache-control"], /immutable/);
+});
+
+test("Pages _headers sends each isolation header once per route", () => {
+  function matches(pattern, pathname) {
+    if (pattern === pathname) return true;
+    if (!pattern.includes("*")) return false;
+    const source = pattern
+      .split("*")
+      .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&"))
+      .join(".*");
+    return new RegExp(`^${source}$`).test(pathname);
+  }
+  function valuesFor(pathname, name) {
+    const values = [];
+    for (const [pattern, block] of headerBlocks) {
+      if (matches(pattern, pathname) && Object.hasOwn(block, name)) values.push(block[name]);
+    }
+    return values;
+  }
+  const routes = [
+    "/setup",
+    "/setup.html",
+    "/setup/setup.js",
+    "/shim/extract/extractor.worker.js",
+    "/shim/extract/protocol.js",
+    "/shim/extract/setup-deps.js",
+    "/shim/index.js",
+    "/shim/node/path.js",
+    "/shim/opfs.js",
+    "/shim/audio-aac.js",
+    "/shim/vendor/mp4-muxer.js",
+    "/extract-worker.cjs",
+    "/play/index.html",
+    "/",
+  ];
+  for (const route of routes) {
+    for (const name of ["cross-origin-embedder-policy", "cross-origin-opener-policy"]) {
+      const values = valuesFor(route, name);
+      assert.ok(
+        values.length <= 1,
+        `${route} ${name} must be set by at most one matching block (got ${JSON.stringify(values)})`,
+      );
+    }
+  }
+  // Cloudflare sends every matching block's headers; two COEP lines make
+  // Chrome block the module worker with coep-frame-resource-needs-coep-header.
+  assert.deepEqual(valuesFor("/shim/extract/extractor.worker.js", "cross-origin-embedder-policy"), ["require-corp"]);
+  assert.deepEqual(valuesFor("/shim/extract/extractor.worker.js", "cross-origin-opener-policy"), ["same-origin"]);
 });
 
 test("Pages _headers keeps microphone=() globally and allows microphone=(self) on sync routes", () => {

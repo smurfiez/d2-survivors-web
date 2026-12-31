@@ -6,7 +6,13 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import vm from "node:vm";
-import { buildWeb, DEFAULTS, REPO_ROOT, STOCK_API } from "../lib/build-web.mjs";
+import {
+  assertUniqueSingletonHeaders,
+  buildWeb,
+  DEFAULTS,
+  REPO_ROOT,
+  STOCK_API,
+} from "../lib/build-web.mjs";
 import { toLatestYmlVersion } from "../lib/changelog.mjs";
 
 const API = "https://d2s-api.example.com";
@@ -1334,6 +1340,41 @@ test("invalid changelog build ID fails buildWeb loudly", (t) => {
   assert.throws(() => buildWeb(optionsFor(fx)), /YYYYMMDD\.N/);
 });
 
+test("Pages _headers duplicates from two matching blocks fail the build", () => {
+  const headers = [
+    "/*",
+    "  Cross-Origin-Embedder-Policy: require-corp",
+    "",
+    "/shim/extract/extractor.worker.js",
+    "  Cross-Origin-Embedder-Policy: require-corp",
+    "",
+  ].join("\n");
+  assert.throws(
+    () => assertUniqueSingletonHeaders(headers),
+    /cross-origin-embedder-policy 2 times for \/shim\/extract\/extractor\.worker\.js/,
+  );
+  assert.throws(
+    () =>
+      assertUniqueSingletonHeaders(
+        ["/shim/*", "  Content-Security-Policy: default-src 'self'", "", "/shim/*", "  Content-Security-Policy: default-src 'self'", ""].join("\n"),
+      ),
+    /content-security-policy 2 times/,
+  );
+});
+
+test("Pages _headers detach lets a narrower block replace a global header", () => {
+  const headers = [
+    "/*",
+    "  Permissions-Policy: camera=(), microphone=()",
+    "",
+    "/shim/sync.html",
+    "  ! Permissions-Policy",
+    "  Permissions-Policy: camera=(), microphone=(self)",
+    "",
+  ].join("\n");
+  assert.doesNotThrow(() => assertUniqueSingletonHeaders(headers));
+});
+
 test("deploy assets: Pages headers, deploy script and Linux notes", () => {
   const pagesDir = DEFAULTS.pagesDir;
   const headers = fs.readFileSync(path.join(pagesDir, "_headers"), "utf8");
@@ -1349,13 +1390,22 @@ test("deploy assets: Pages headers, deploy script and Linux notes", () => {
       blocks.get(current)[line.slice(0, idx).trim().toLowerCase()] = line.slice(idx + 1).trim();
     }
   }
-  const isolatedPaths = ["/setup.html", "/setup", "/setup/*", "/shim/extract/extractor.worker.js"];
+  const isolatedPaths = ["/setup.html", "/setup", "/setup/*"];
   for (const setupPath of isolatedPaths) {
     const h = blocks.get(setupPath);
     assert.ok(h, `${setupPath} block present`);
     assert.equal(h["cross-origin-opener-policy"], "same-origin");
     assert.equal(h["cross-origin-embedder-policy"], "require-corp");
   }
+  const workerEntryPath = "/shim/extract/extractor.worker.js";
+  const workerEntry = blocks.get(workerEntryPath);
+  assert.ok(workerEntry, `${workerEntryPath} block present`);
+  assert.equal(workerEntry["cross-origin-opener-policy"], "same-origin");
+  assert.equal(
+    workerEntry["cross-origin-embedder-policy"],
+    undefined,
+    "worker entry COEP comes once from /shim/extract/*",
+  );
   const noStorePaths = [
     "/",
     "/index.html",
@@ -1408,6 +1458,10 @@ test("deploy assets: Pages headers, deploy script and Linux notes", () => {
   }
   for (const [routePath, h] of blocks) {
     if (isolatedPaths.includes(routePath)) continue;
+    if (routePath === workerEntryPath) {
+      assert.equal(h["cross-origin-embedder-policy"], undefined, "COEP for the worker entry comes once from /shim/extract/*");
+      continue;
+    }
     assert.equal(h["cross-origin-opener-policy"], undefined, `COOP only on setup (${routePath})`);
     if (workerGraphPaths.includes(routePath)) continue;
     assert.equal(h["cross-origin-embedder-policy"], undefined, `COEP only on setup and its worker graph (${routePath})`);

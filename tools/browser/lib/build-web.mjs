@@ -526,9 +526,113 @@ function parseHeaderBlocks(text) {
   return blocks;
 }
 
+// Cloudflare Pages emits every matching _headers block in order and sends all
+// of their headers; duplicates are not merged. Chrome rejects a module worker
+// whose response repeats COEP (coep-frame-resource-needs-coep-header), which
+// surfaced as "extraction worker failed". Reject duplicate singleton headers
+// at build time before Wrangler sees the tree.
+const SINGLETON_HEADERS = new Set([
+  "content-security-policy",
+  "cross-origin-embedder-policy",
+  "cross-origin-opener-policy",
+  "cross-origin-resource-policy",
+  "permissions-policy",
+  "referrer-policy",
+  "x-content-type-options",
+  "x-frame-options",
+]);
+
+function parseHeaderRules(text) {
+  const rules = [];
+  let current = null;
+  for (const line of text.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    if (!/^\s/.test(line)) {
+      current = { pattern: trimmed, detached: new Set(), headers: [] };
+      rules.push(current);
+      continue;
+    }
+    if (!current) continue;
+    if (trimmed.startsWith("!")) {
+      current.detached.add(trimmed.slice(1).trim().toLowerCase());
+      continue;
+    }
+    const colon = line.indexOf(":");
+    if (colon === -1) continue;
+    current.headers.push([
+      line.slice(0, colon).trim().toLowerCase(),
+      line.slice(colon + 1).trim(),
+    ]);
+  }
+  return rules;
+}
+
+function compileHeaderPattern(pattern) {
+  const star = pattern.indexOf("*");
+  if (star === -1) return { exact: pattern };
+  if (star !== pattern.length - 1) {
+    throw new Error(
+      `build-web: Pages _headers pattern ${pattern} has a wildcard before the last character`,
+    );
+  }
+  return { prefix: pattern.slice(0, -1) };
+}
+
+function matchHeaderPattern(rule, pathname) {
+  return rule.exact !== undefined
+    ? pathname === rule.exact
+    : pathname.startsWith(rule.prefix);
+}
+
+function headerOverlapWitness(a, b) {
+  if (a.exact !== undefined && b.exact !== undefined) {
+    return a.exact === b.exact ? a.exact : null;
+  }
+  if (a.exact !== undefined) return matchHeaderPattern(b, a.exact) ? a.exact : null;
+  if (b.exact !== undefined) return matchHeaderPattern(a, b.exact) ? b.exact : null;
+  if (a.prefix.startsWith(b.prefix)) return `${a.prefix}__probe`;
+  if (b.prefix.startsWith(a.prefix)) return `${b.prefix}__probe`;
+  return null;
+}
+
+export function assertUniqueSingletonHeaders(text) {
+  const rules = parseHeaderRules(text).map((rule) => ({
+    ...rule,
+    ...compileHeaderPattern(rule.pattern),
+  }));
+  const witnesses = new Set();
+  for (let i = 0; i < rules.length; i++) {
+    for (let j = i; j < rules.length; j++) {
+      const witness = headerOverlapWitness(rules[i], rules[j]);
+      if (witness !== null) witnesses.add(witness);
+    }
+  }
+  for (const pathname of witnesses) {
+    const emitted = new Map();
+    for (const rule of rules) {
+      if (!matchHeaderPattern(rule, pathname)) continue;
+      for (const name of rule.detached) emitted.delete(name);
+      for (const [name, value] of rule.headers) {
+        if (!SINGLETON_HEADERS.has(name)) continue;
+        if (!emitted.has(name)) emitted.set(name, []);
+        emitted.get(name).push(value);
+      }
+    }
+    for (const [name, values] of emitted) {
+      if (values.length > 1) {
+        throw new Error(
+          `build-web: Pages _headers sends ${name} ${values.length} times for ${pathname} (${values.join(" | ")}); Cloudflare sends every matching block and duplicate isolation headers fail in the browser`,
+        );
+      }
+    }
+  }
+}
+
 function assertHeaders(headersPath) {
   requireFile(headersPath, "Pages _headers");
   const text = fs.readFileSync(headersPath, "utf8");
+  assertUniqueSingletonHeaders(text);
   const blocks = parseHeaderBlocks(text);
   const syncPolicy = blocks.get("/shim/sync.html")?.["permissions-policy"] ?? "";
   if (!/microphone=\(self\)/.test(syncPolicy)) {
