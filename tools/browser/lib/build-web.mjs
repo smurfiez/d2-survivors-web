@@ -26,12 +26,8 @@ import {
   transformGameAsset,
   missingGamePatches,
   hasRelativeSetupLink,
-  transformSiteAsset,
-  replaceKofiLinks,
-  replaceKofiAssetLinks,
 } from "./transform.mjs";
 import { hardenSetupCsp } from "./csp.mjs";
-import { validateChangelog, patchNotesHtml, stampLatestYml } from "./changelog.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = path.resolve(HERE, "../../..");
@@ -58,12 +54,9 @@ export const DEFAULTS = Object.freeze({
   replayLockPath: path.join(REPO_ROOT, "replay.lock.json"),
   replayWorker: path.join(REPO_ROOT, "../d2-replay/dist/browser-worker.js"),
   pagesDir: path.join(REPO_ROOT, "tools/browser/deploy/pages"),
-  siteDir: path.join(REPO_ROOT, "tools/browser/site"),
   changelogPath: path.join(REPO_ROOT, "public/changelog.json"),
-  koLangPath: path.join(REPO_ROOT, "src/game/lang/ko.json"),
 });
 
-const SITE_DOCS = ["faq", "privacy", "legal"];
 const SITE_FORBIDDEN = ["/cdn-cgi/", "cloudflareinsights", "email-decode"];
 // The landing page owns "/", so legacy /?sync=<code> links are forwarded to
 // /play/ where boot.js routes them to the sync page before the setup gate.
@@ -76,6 +69,16 @@ function injectRootSyncForward(html) {
   }
   const at = head.index + head[0].length;
   return `${html.slice(0, at)}\n    ${ROOT_SYNC_FORWARD}${html.slice(at)}`;
+}
+
+const SITE_AUTH_TAG = '<script type="module" src="/shim/site-auth.js"></script>';
+function injectSiteAuth(html) {
+  if (html.includes(SITE_AUTH_TAG)) return html;
+  const head = html.indexOf("</head>");
+  if (head === -1) {
+    throw new Error("build-web: site page has no </head> for site-auth.js");
+  }
+  return `${html.slice(0, head)}${SITE_AUTH_TAG}\n    ${html.slice(head)}`;
 }
 
 const jsString = (value) => JSON.stringify(String(value ?? "")).replace(/</g, "\\u003c");
@@ -823,65 +826,12 @@ function writeAssetNotFoundPages(outputDir) {
   }
 }
 
-// Copy a site directory into the output tree without overwriting game files.
-function copyTreeNoOverwrite(srcDir, destDir) {
-  fs.mkdirSync(destDir, { recursive: true });
-  for (const entry of sortedEntries(srcDir)) {
-    const src = path.join(srcDir, entry.name);
-    const dest = path.join(destDir, entry.name);
-    if (entry.isDirectory()) {
-      copyTreeNoOverwrite(src, dest);
-    } else if (entry.isFile()) {
-      if (fs.existsSync(dest)) {
-        throw new Error(`build-web: site file collides with an existing game file: ${dest}`);
-      }
-      fs.copyFileSync(src, dest);
-    } else {
-      throw new Error(`build-web: unsupported file type in site tree: ${src}`);
-    }
-  }
-}
-
 function assertCleanSiteHtml(file, html) {
   for (const needle of SITE_FORBIDDEN) {
     if (html.includes(needle)) {
       throw new Error(`build-web: site page still contains ${needle} (Cloudflare leftovers): ${file}`);
     }
   }
-}
-
-// Compose a doc page (FAQ, privacy, legal): keep the cleaned archived page's
-// title, description, body attributes and <main>, and wrap them in the game
-// build's wiki shell (head assets, symbols, header, footer) so asset hashes
-// always match the current build.
-function composeDocPage(name, docHtml, wikiHtml) {
-  const docMain = docHtml.match(/<main\b[^>]*>[\s\S]*?<\/main>/);
-  const docBody = docHtml.match(/<body\b[^>]*>/);
-  const docTitle = docHtml.match(/<title>[\s\S]*?<\/title>/);
-  const docDesc = docHtml.match(/<meta\s+name="description"\s+content="([^"]*)"\s*\/?>/);
-  if (!docMain || !docBody || !docTitle || !docDesc) {
-    throw new Error(`build-web: site doc ${name} is missing its main, title, description or body tag`);
-  }
-  const mainIdx = wikiHtml.indexOf("<main");
-  const mainClose = wikiHtml.indexOf("</main>");
-  if (mainIdx === -1 || mainClose === -1) {
-    throw new Error("build-web: wiki shell changed - <main> not found in wiki/index.html");
-  }
-  let before = wikiHtml.slice(0, mainIdx);
-  if (!/<body\b[^>]*>/.test(before) || !/<header class="site-bar"/.test(before)) {
-    throw new Error("build-web: wiki shell changed - header or body not found in wiki/index.html");
-  }
-  before = before.replace(/<body\b[^>]*>/, () => docBody[0]);
-  before = before.replace(/<title>[\s\S]*?<\/title>/, () => docTitle[0]);
-  before = before.replace(
-    /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/,
-    () => `<meta name="description" content="${docDesc[1]}" />`,
-  );
-  before = before.replace(/\s+aria-current="page"/g, "");
-  if (name === "faq") {
-    before = before.replace(/(<a\b[^>]*\bhref="\.\.\/faq\/")/, (_match) => `${_match} aria-current="page"`);
-  }
-  return before + docMain[0] + wikiHtml.slice(mainClose + "</main>".length);
 }
 
 // Text files that may reference fingerprinted asset basenames.
@@ -958,11 +908,9 @@ function resolveOption(value, fallback) {
  *   replayWorker?: string,
  *   verifyLock?: boolean,
  *   pagesDir?: string,
- *   siteDir?: string,
  *   changelogPath?: string,
- *   koLangPath?: string,
  * }} [options]
- * @returns {{output: string, apiBase: string, build: string, lockId: string | null, webRev: string, rewrittenAssets: number, rewrittenSiteAssets: number}}
+ * @returns {{output: string, apiBase: string, build: string, lockId: string | null, webRev: string, rewrittenAssets: number, fingerprintedAssets: number}}
  */
 export function buildWeb(options = {}) {
   const input = resolveOption(options.input, DEFAULTS.input);
@@ -978,9 +926,7 @@ export function buildWeb(options = {}) {
   const replayWorker = resolveOption(options.replayWorker, DEFAULTS.replayWorker);
   const shouldVerifyReplay = options.verifyLock !== false;
   const pagesDir = resolveOption(options.pagesDir, DEFAULTS.pagesDir);
-  const siteDir = resolveOption(options.siteDir, DEFAULTS.siteDir);
   const changelogPath = resolveOption(options.changelogPath, DEFAULTS.changelogPath);
-  const koLangPath = resolveOption(options.koLangPath, DEFAULTS.koLangPath);
 
   let inputStat;
   try {
@@ -1025,35 +971,19 @@ export function buildWeb(options = {}) {
   }
   const headersSrc = path.join(pagesDir, "_headers");
   assertHeaders(headersSrc);
-  requireDir(siteDir, "site directory");
-  requireFile(path.join(siteDir, "index.html"), "site index.html");
-  requireFile(path.join(siteDir, "leaderboards/index.html"), "site leaderboards/index.html");
-  requireFile(path.join(siteDir, "patch-notes/index.html"), "site patch-notes/index.html");
-  requireFile(path.join(siteDir, "claim/index.html"), "site claim/index.html");
-  requireDir(path.join(siteDir, "assets"), "site assets directory");
-  for (const name of SITE_DOCS) {
-    requireFile(path.join(siteDir, "docs", `${name}.html`), `site docs/${name}.html`);
+  for (const rel of [
+    "index.html",
+    "leaderboards/index.html",
+    "patch-notes/index.html",
+    "claim/index.html",
+    "faq/index.html",
+    "privacy/index.html",
+    "legal/index.html",
+    "wiki/index.html",
+  ]) {
+    requireFile(path.join(input, rel), `site ${rel}`);
   }
   requireFile(changelogPath, "public/changelog.json");
-  let changelogEntries;
-  try {
-    const parsed = JSON.parse(fs.readFileSync(changelogPath, "utf8"));
-    changelogEntries = validateChangelog(parsed, changelogPath);
-  } catch (err) {
-    throw new Error(`build-web: ${err?.message ?? err}`);
-  }
-  let koMap = {};
-  if (fs.existsSync(koLangPath)) {
-    try {
-      const parsed = JSON.parse(fs.readFileSync(koLangPath, "utf8"));
-      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-        throw new Error("expected a JSON object");
-      }
-      koMap = parsed;
-    } catch (err) {
-      throw new Error(`build-web: invalid ko.json ${koLangPath}: ${err?.message ?? err}`);
-    }
-  }
 
   // Clean recreate: deterministic output with no stale files from older builds.
   fs.rmSync(output, { recursive: true, force: true });
@@ -1090,7 +1020,6 @@ export function buildWeb(options = {}) {
       next = rewriteApiBase(next, apiBase);
       rewrittenAssets += 1;
     }
-    next = replaceKofiAssetLinks(path.basename(file), next);
     if (next !== source) {
       fs.writeFileSync(file, next);
       changedAssets.push(file);
@@ -1110,92 +1039,34 @@ export function buildWeb(options = {}) {
     }
   }
 
-  // 2b. Vendored official site pages and assets: the landing page, leaderboard,
-  // patch notes, and the doc pages (FAQ, privacy, legal) composed into the
-  // game build's wiki shell. Copied after the game asset pass so the stock API
-  // rewrite never touches the site bundles (transformSiteAsset handles them).
-  const wikiIndexSrc = path.join(output, "wiki/index.html");
-  requireFile(wikiIndexSrc, "wiki/index.html (for the site doc shell)");
-  const wikiHtml = fs.readFileSync(wikiIndexSrc, "utf8");
-  const siteHtmlFiles = [];
-  const writeSiteHtml = (file, html) => {
-    assertCleanSiteHtml(file, html);
-    fs.writeFileSync(file, html);
-    siteHtmlFiles.push(file);
-  };
-  writeSiteHtml(
-    path.join(output, "index.html"),
-    injectRootSyncForward(fs.readFileSync(path.join(siteDir, "index.html"), "utf8")),
-  );
-  const copySiteTree = fromSource ? copyTree : copyTreeNoOverwrite;
-  for (const dir of ["leaderboards", "patch-notes", "claim"]) {
-    copySiteTree(path.join(siteDir, dir), path.join(output, dir));
-  }
-  const patchNotesPath = path.join(output, "patch-notes/index.html");
+  // 2b. Site pages: Vite builds the whole site into the input tree; build-web
+  // injects the runtime config and the site-auth script into every page whose
+  // bar carries #d2s-site-auth, and keeps legacy /?sync= forwarded to /play/.
   fs.writeFileSync(
-    patchNotesPath,
-    patchNotesHtml(fs.readFileSync(patchNotesPath, "utf8"), changelogEntries, koMap),
+    path.join(output, "index.html"),
+    injectRootSyncForward(fs.readFileSync(path.join(output, "index.html"), "utf8")),
   );
-  const copiedSiteAssets = [];
-  const siteAssetsDir = path.join(siteDir, "assets");
-  for (const file of walkFiles(siteAssetsDir)) {
-    const rel = path.relative(siteAssetsDir, file);
-    const dest = path.join(output, "assets", rel);
-    if (fs.existsSync(dest)) {
-      throw new Error(`build-web: site asset collides with a game asset: assets/${rel.split(path.sep).join("/")}`);
-    }
-    fs.mkdirSync(path.dirname(dest), { recursive: true });
-    fs.copyFileSync(file, dest);
-    copiedSiteAssets.push(dest);
+  const sitePages = [
+    "index.html",
+    "leaderboards/index.html",
+    "patch-notes/index.html",
+    "claim/index.html",
+    "faq/index.html",
+    "privacy/index.html",
+    "legal/index.html",
+  ];
+  for (const file of walkFiles(path.join(output, "wiki"))) {
+    const rel = path.relative(output, file).split(path.sep).join("/");
+    if (rel.endsWith(".html")) sitePages.push(rel);
   }
-  if (fs.existsSync(path.join(siteDir, "download"))) {
-    copySiteTree(path.join(siteDir, "download"), path.join(output, "download"));
-  }
-  const latestYmlPath = path.join(output, "download/latest.yml");
-  if (fs.existsSync(latestYmlPath)) {
-    const stamped = stampLatestYml(
-      fs.readFileSync(latestYmlPath, "utf8"),
-      changelogEntries[0].build,
-    );
-    fs.writeFileSync(latestYmlPath, stamped);
-  }
-  for (const name of SITE_DOCS) {
-    const docHtml = fs.readFileSync(path.join(siteDir, "docs", `${name}.html`), "utf8");
-    assertCleanSiteHtml(path.join(siteDir, "docs", `${name}.html`), docHtml);
-    fs.mkdirSync(path.join(output, name), { recursive: true });
-    writeSiteHtml(path.join(output, name, "index.html"), composeDocPage(name, docHtml, wikiHtml));
-  }
-  for (const file of [
-    path.join(output, "leaderboards/index.html"),
-    path.join(output, "patch-notes/index.html"),
-    path.join(output, "claim/index.html"),
-  ]) {
-    assertCleanSiteHtml(file, fs.readFileSync(file, "utf8"));
-    siteHtmlFiles.push(file);
-  }
-  for (const file of siteHtmlFiles) {
-    const html = injectRuntimeConfig(fs.readFileSync(file, "utf8"), apiBase, signalUrl, build, lockId);
+  if (fs.existsSync(path.join(output, "play/setup.html"))) sitePages.push("play/setup.html");
+  for (const rel of sitePages) {
+    const file = path.join(output, rel);
+    let html = fs.readFileSync(file, "utf8");
+    html = injectRuntimeConfig(html, apiBase, signalUrl, build, lockId);
+    html = injectSiteAuth(html);
     assertCleanSiteHtml(file, html);
     fs.writeFileSync(file, html);
-  }
-  let rewrittenSiteAssets = 0;
-  for (const file of copiedSiteAssets) {
-    if (!file.endsWith(".js")) continue;
-    const source = fs.readFileSync(file, "utf8");
-    const next = transformSiteAsset(path.basename(file), source);
-    if (next !== source) {
-      fs.writeFileSync(file, next);
-      changedAssets.push(file);
-      rewrittenSiteAssets += 1;
-    }
-  }
-  // Remove Ko-fi links from the copied game wiki shell across every HTML page
-  // (including the doc pages composed from it) and replace them with Reddit.
-  for (const file of walkFiles(output)) {
-    if (!file.endsWith(".html")) continue;
-    const html = fs.readFileSync(file, "utf8");
-    const next = replaceKofiLinks(html);
-    if (next !== html) fs.writeFileSync(file, next);
   }
 
   // 3. Play page: module -> /boot.js, fork build id, runtime config.
@@ -1232,6 +1103,7 @@ export function buildWeb(options = {}) {
     build,
     lockId,
   );
+  setupHtml = injectSiteAuth(setupHtml);
   setupHtml = injectExtractionMeta(setupHtml, extractorTag, extractorParts);
   fs.writeFileSync(path.join(output, "setup.html"), setupHtml);
   // Pages clean URLs serve /setup from setup.html and /setup/ from setup/index.html;
@@ -1283,7 +1155,7 @@ export function buildWeb(options = {}) {
   // 9. Safety assertions over the final tree.
   assertOutputSafety(output);
 
-  return { output, apiBase, build, lockId, webRev, rewrittenAssets, rewrittenSiteAssets, fingerprintedAssets };
+  return { output, apiBase, build, lockId, webRev, rewrittenAssets, fingerprintedAssets };
 }
 
 function parseArgs(argv) {
@@ -1322,7 +1194,7 @@ function main() {
   console.log(
     `build-web: wrote ${path.relative(process.cwd(), result.output) || result.output} ` +
       `(build ${result.build}, webRev ${result.webRev}, api ${result.apiBase || "same-origin"}, ` +
-      `rewrote ${result.rewrittenAssets} asset(s), ${result.rewrittenSiteAssets} site asset(s), ` +
+      `rewrote ${result.rewrittenAssets} asset(s), ` +
       `fingerprinted ${result.fingerprintedAssets} asset(s))`,
   );
 }

@@ -72,7 +72,6 @@ const opts = {
   kitDir: pickDir([kitDir]),
   shimDir: path.join(repoRoot, "tools/browser/shim"),
   libDir: path.join(repoRoot, "tools/browser/lib"),
-  siteDir: path.join(repoRoot, "tools/browser/site"),
   extractWorker: fs.existsSync(extractWorkerPath) ? extractWorkerPath : null,
 };
 

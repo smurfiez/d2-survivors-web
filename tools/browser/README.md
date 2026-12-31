@@ -68,6 +68,7 @@ Routes (mirrored by the static Pages build's paths):
 ```
 GET /                  -> play/index.html
 GET /play/*            -> web/play/* (index.html transformed, see below)
+GET /claim             -> web/claim/index.html (runtime config injected)
 GET /assets/* /download/* /wiki/* -> as in web/
 GET /setup.html        -> work/dist/setup/index.html (transformed)
 GET /setup/*           -> work/dist/setup/*   (COOP/COEP only here)
@@ -151,19 +152,20 @@ node tools/browser/lib/build-web.mjs --api-base <url> --build <id> \
   complete static tree: `shim/**` plus root `boot.js`/`sw.js`,
   `setup/**` plus transformed `setup.html`, `extract-worker.cjs`, `kit/**`, and
   the Pages `_headers`/`_redirects` files at the output root.
-- Copies the vendored official site tree (`tools/browser/site`, `--site` not
-  exposed; `siteDir` option for tests) into the output: the landing page
-  `index.html`, `leaderboards/index.html`, `patch-notes/index.html`, their
-  hashed CSS/JS/fonts/item-words assets, and `download/latest.yml`. The FAQ,
-  privacy and legal pages are composed from the cleaned archived sources under
-  `site/docs/` (`title`, description, body attributes and `<main>`) into the
-  current game build's `wiki/index.html` shell, so their asset hashes always
-  match the build; the FAQ nav link gets `aria-current="page"`. Site HTML is
-  rejected if it still contains Cloudflare leftovers (`/cdn-cgi/`,
-  `cloudflareinsights`, `email-decode`). The home and leaderboard bundles get
-  the runtime config injected before `</head>` and their stock API expression
-  rewritten to `` `${window.__d2ApiBase || origin}/v1/lb` `` via
-  `transformSiteAsset` (anchor-checked; `/v1/lb` then uses `--api-base`).
+- The whole public site is built by Vite into the input tree (`index.html`,
+  `leaderboards/index.html`, `patch-notes/index.html`, `claim/index.html`,
+  `faq/`, `privacy/`, `legal/`, `wiki/**` and `play/setup.html`) from
+  `src/landing/` and `src/wiki/`. Vite renders `/patch-notes/` from
+  `public/changelog.json` + `src/game/lang/ko.json` and emits
+  `assets/item-words-<hash>.json` for the leaderboard (`src/landing/siteBuild.ts`).
+  `build-web` injects the runtime config and
+  `<script type="module" src="/shim/site-auth.js"></script>` before `</head>`
+  on every site page (plus `setup.html`/`setup/index.html`), keeps the
+  legacy `/?sync=` forward on `index.html`, and leaves the rest of the HTML
+  and site assets untouched (the Vite bundles read `window.__d2ApiBase`
+  directly). Site HTML is rejected if it still contains Cloudflare leftovers
+  (`/cdn-cgi/`, `cloudflareinsights`, `email-decode`). There is no vendored
+  site tree and no `/download/latest.yml`.
 - Runtime config: `window.__d2ApiBase = <api-base>; window.__d2SignalUrl =
   <wss://<api-host>/ws-signal>` when `--api-base` is set. When it is empty,
   both are `""` and the game assets are left unmodified; `sync.js` derives the
@@ -200,10 +202,10 @@ Patch notes live in `public/changelog.json` (single source of truth, newest
 first). Build IDs must be `YYYYMMDD.N` — the in-game NEWS screen silently drops
 anything else. Validate with `node tools/browser/lib/changelog.mjs check`; print
 today's next ID with `node tools/browser/lib/changelog.mjs next`. `build-web.mjs`
-copies `public/changelog.json` to `/changelog.json`, renders
-`/patch-notes/index.html` with `src/game/lang/ko.json` translations, and stamps
-the newest entry's build into `download/latest.yml`. `serve.mjs` serves
-`public/changelog.json` at `/changelog.json` in local dev.
+copies `public/changelog.json` to `/changelog.json`; Vite renders
+`/patch-notes/index.html` from it with `src/game/lang/ko.json` translations at
+build time. `serve.mjs` serves `public/changelog.json` at `/changelog.json` in
+local dev.
 
 ## Deploy: Pages + Linux split
 
@@ -236,10 +238,9 @@ Two deployables, no game files on either server:
    It also sets `no-cache` on `/play/*`, `/shim/*`, `/boot.js`, `/sw.js`,
    `/extract-worker.cjs`, `/kit/*` and manifests, and immutable caching for
    hashed `/assets/*` and font subsets. `_redirects` keeps `/` as the landing
-   page (the copied official site), keeps `/play /play/ 302`, sends the old
-   `/play/setup.html` link to `/setup` (301), and redirects the official
-   installers to `https://d2survivors.lol/download/` (`download/latest.yml` is
-   vendored so the landing page's version label reads it same-origin).
+   page (the Vite-built site), keeps `/play /play/ 302`, sends the old
+   `/play/setup.html` link to `/setup` (301), and redirects the old
+   installer paths to GitHub Releases.
    Requires Wrangler auth (`npx wrangler login`); production deploys run
    `env -u CLOUDFLARE_API_TOKEN tools/browser/deploy/pages/deploy.sh` so a stale
    token in the shell cannot override OAuth.

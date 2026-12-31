@@ -21,7 +21,7 @@ The fork now builds directly from the upstream **TypeScript source** imported at
 ### Upstream TypeScript source, built with Vite
 
 - `src/`, `tools/`, `play/`, `tests/` and `vite.config.ts` hold the upstream TypeScript source. The game runs in the browser (or inside the Electrobun CEF shell) through Vite's production build; `node tools/browser/lib/build-src.mjs` produces the source-built web tree (`work/dist/web`), setup screen (`work/dist/setup`), extractor worker (`work/dist/extract-worker.cjs`) and replay kit (`work/dist/kit`). `npm run setup:assets` builds the setup screen, extractor worker and part fingerprints into `work/dist/` on their own.
-- `node tools/browser/lib/build-web.mjs` assembles the deployable static site (`work/build/web`) from those source-built outputs plus the fork shim, Pages headers and site pages. No extracted desktop bundle or de-minified tree is used.
+- `node tools/browser/lib/build-web.mjs` assembles the deployable static site (`work/build/web`) from those source-built outputs (the Vite build includes the whole public site, from `src/landing/` and `src/wiki/`) plus the fork shim and Pages headers. No extracted desktop bundle, vendored site tree or de-minified tree is used.
 - The shipped game bundle is no longer patched at serve time; fork UI changes (PLAY ON MOBILE, hidden HELP CHECK RUNS, root-relative `/setup.html` links, hidden EMAIL/PASSKEY sign-in, Electrobun sign-in bridge, Reddit links and framara credit) live in the TypeScript source.
 
 ### Browser runtime shim, extraction and OPFS

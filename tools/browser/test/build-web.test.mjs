@@ -13,7 +13,6 @@ import {
   REPO_ROOT,
   STOCK_API,
 } from "../lib/build-web.mjs";
-import { toLatestYmlVersion } from "../lib/changelog.mjs";
 
 const API = "https://d2s-api.example.com";
 const BUILD = "20261222.1-fork.1";
@@ -109,60 +108,72 @@ const OTHER_ASSET = 'export const other = "no-api";\n';
 const DEEP_ASSET = 'export const deep = "https://api.d2survivors.lol";\n';
 const PNG_BYTES = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0xff, 0x10]);
 
-const SITE_HOME_API =
-  'var C=globalThis.location?.hostname==="d2survivors.lol"?"https://api.d2survivors.lol/v1/lb":`${globalThis.location?.origin??""}/v1/lb`;\n';
-const SITE_LEADERBOARD_API =
-  'var Ut=globalThis.location?.hostname==="d2survivors.lol"?"https://api.d2survivors.lol/v1/lb":`${globalThis.location?.origin??""}/v1/lb`,D="hc-";\n';
-const SITE_NOTES_JS = "export const notes = 1;\n";
+const SITE_HOME_JS = 'export const tiers = (window.__d2ApiBase || location.origin) + "/tiers";\n';
+const SITE_HOME_CSS = "body.site{}\n";
 
 const SITE_INDEX_HTML =
   '<!doctype html>\n<html lang="en"><head>\n<meta charset="UTF-8" />\n<title>Home</title>\n' +
-  '<link rel="stylesheet" href="assets/home-Test123.css" />\n' +
-  '<script type="module" src="assets/home-Test123.js"></script>\n</head>\n' +
+  '<link rel="stylesheet" href="./assets/home-Home123.css" />\n' +
+  '<script type="module" crossorigin src="./assets/home-Home123.js"></script>\n</head>\n' +
   '<body class="site"><main><h1>Home page</h1></main></body></html>\n';
 
 const SITE_LEADERBOARDS_HTML =
   '<!doctype html>\n<html lang="en"><head>\n<title>Leaderboard</title>\n' +
-  '<link rel="stylesheet" href="../assets/leaderboard-Test123.css" />\n' +
-  '<script type="module" src="../assets/leaderboard-Test123.js"></script>\n</head>\n' +
-  '<body class="site"><main class="page lb"><div id="boards"></div></main></body></html>\n';
+  '<link rel="stylesheet" href="../assets/leaderboard-Lb123.css" />\n' +
+  '<script type="module" crossorigin src="../assets/leaderboard-Lb123.js"></script>\n</head>\n' +
+  '<body class="site"><main class="page lb"><div id="boards" data-words="../assets/item-words-abcdef12.json"></div></main></body></html>\n';
 
 const SITE_PATCH_NOTES_HTML =
   '<!doctype html>\n<html lang="en"><head>\n<title>Patch notes</title>\n' +
-  '<link rel="stylesheet" href="../assets/notes-Test123.css" />\n' +
-  '<script type="module" src="../assets/notes-Test123.js"></script>\n</head>\n' +
-  '<body class="site"><main class="page notes"><div class="note-list"></div></main></body></html>\n';
+  '<link rel="stylesheet" href="../assets/notes-Notes123.css" />\n' +
+  '<script type="module" crossorigin src="../assets/notes-Notes123.js"></script>\n</head>\n' +
+  '<body class="site"><main class="page notes"><div class="note-list">' +
+  '<article class="slab note" id="v20261222.1"><h2>20261222.1</h2></article></div></main></body></html>\n';
 
 const SITE_CLAIM_HTML =
   '<!doctype html>\n<html lang="en"><head>\n<title>Claim</title>\n' +
-  '<link rel="stylesheet" href="../assets/notes-Test123.css" />\n' +
-  '<script type="module" src="../assets/notes-Test123.js"></script>\n' +
-  '<script type="module" src="/shim/site-auth.js"></script>\n' +
+  '<link rel="stylesheet" href="../assets/claim-Claim123.css" />\n' +
+  '<script type="module" crossorigin src="../assets/claim-Claim123.js"></script>\n' +
   '<script type="module" src="/shim/claim.js"></script>\n</head>\n' +
   '<body class="site"><main class="page"><div id="claim-flow"></div></main></body></html>\n';
 
-const SITE_DOC = (title, desc, en, ko, body) =>
-  '<!doctype html>\n<html lang="en">\n  <head>\n' +
-  `    <title>${title}</title>\n` +
-  `    <meta name="description" content="${desc}" />\n` +
-  '    <link rel="stylesheet" crossorigin href="../assets/site-Old.css">\n' +
-  '  </head>\n' +
-  `  <body class="site doc-page" data-title-en="${en}" data-title-ko="${ko}">\n` +
-  `    <main class="doc"><p>${body}</p></main>\n` +
-  '  </body>\n</html>\n';
+const SITE_FAQ_HTML =
+  '<!doctype html>\n<html lang="en"><head>\n<title>FAQ · Test</title>\n' +
+  '<meta name="description" content="Questions about the test game" />\n' +
+  '<script type="module" crossorigin src="../assets/doc-Doc123.js"></script>\n</head>\n' +
+  '<body class="site doc-page"><header class="site-bar"></header><main class="doc"><p>faq body</p></main>' +
+  '<footer class="site-footer"></footer></body></html>\n';
+
+const SITE_PRIVACY_HTML =
+  '<!doctype html>\n<html lang="en"><head>\n<title>Privacy · Test</title>\n' +
+  '<meta name="description" content="What the test keeps" />\n' +
+  '<script type="module" crossorigin src="../assets/doc-Doc123.js"></script>\n</head>\n' +
+  '<body class="site doc-page"><main class="doc"><p>privacy body</p></main></body></html>\n';
+
+const SITE_LEGAL_HTML =
+  '<!doctype html>\n<html lang="en"><head>\n<title>Legal · Test</title>\n' +
+  '<meta name="description" content="Who runs the test" />\n' +
+  '<script type="module" crossorigin src="../assets/doc-Doc123.js"></script>\n</head>\n' +
+  '<body class="site doc-page"><main class="doc"><p>legal body</p></main></body></html>\n';
 
 const WIKI_SHELL =
   '<!doctype html>\n<html lang="en">\n  <head>\n    <title>D2 Survivors</title>\n' +
   '    <meta name="description" content="wiki" />\n' +
-  '    <script type="module" crossorigin src="../assets/wiki-Shell.js"></script>\n' +
-  '    <link rel="stylesheet" crossorigin href="../assets/wiki-Shell.css">\n  </head>\n' +
-  '  <body class="site doc-page wiki" data-title-en="Wiki · D2 Survivors" data-title-ko="위키 · D2 Survivors">\n' +
-  '    <header class="site-bar"><div class="site-bar-in"><nav class="site-pages">' +
-  '<a class="site-page" href="../wiki/" aria-current="page" data-t="navWiki">Wiki</a>' +
-  '<a class="site-page" href="../leaderboards/" data-t="navBoards">Ladder</a>' +
-  '<a class="site-page" href="../faq/" data-t="navFaq">FAQ</a></nav></div></header>\n' +
+  '    <script type="module" crossorigin src="../assets/wiki-Wiki123.js"></script>\n' +
+  '    <link rel="stylesheet" crossorigin href="../assets/wiki-Wiki123.css">\n  </head>\n' +
+  '  <body class="site doc-page wiki"><header class="site-bar"></header>\n' +
   '    <main class="doc wiki-main"><p>wiki</p></main>\n' +
-  '    <footer class="site-footer"><p>footer</p></footer>\n  </body>\n</html>\n';
+  '    <footer class="site-footer"></footer>\n  </body>\n</html>\n';
+
+const WIKI_NESTED =
+  '<!doctype html>\n<html lang="en"><head>\n<title>Getting started · D2 Survivors</title>\n' +
+  '<script type="module" crossorigin src="../../assets/wiki-Wiki123.js"></script>\n</head>\n' +
+  '<body class="site doc-page wiki"><main class="doc wiki-main"><p>nested wiki</p></main></body></html>\n';
+
+const PLAY_SETUP_HTML =
+  '<!doctype html>\n<html lang="en"><head>\n<title>D2 Survivors</title>\n' +
+  '<script type="module" crossorigin src="../assets/setup-Setup123.js"></script>\n</head>\n' +
+  '<body class="landing-look"><header class="site-bar"></header><main><p>setup</p></main></body></html>\n';
 
 function makeFixture(t) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "d2s-build-web-"));
@@ -177,9 +188,7 @@ function makeFixture(t) {
     replayWorker: path.join(tmp, "replay-worker.js"),
     replayLockPath: path.join(tmp, "replay.lock.json"),
     pages: path.join(tmp, "pages"),
-    site: path.join(tmp, "site"),
     changelogPath: path.join(tmp, "changelog.json"),
-    koLangPath: path.join(tmp, "ko.json"),
     output: path.join(tmp, "out/web"),
   };
   write(path.join(fx.web, "play/index.html"), PLAY_ORIGINAL);
@@ -194,7 +203,29 @@ function makeFixture(t) {
   fs.writeFileSync(path.join(fx.web, "assets/logo.png"), PNG_BYTES);
   write(path.join(fx.web, "download/readme.txt"), "download tree\n");
   write(path.join(fx.web, "wiki/index.html"), WIKI_SHELL);
+  write(path.join(fx.web, "wiki/getting-started/index.html"), WIKI_NESTED);
   write(path.join(fx.web, "wiki/search.json"), "[]\n");
+  write(path.join(fx.web, "index.html"), SITE_INDEX_HTML);
+  write(path.join(fx.web, "leaderboards/index.html"), SITE_LEADERBOARDS_HTML);
+  write(path.join(fx.web, "patch-notes/index.html"), SITE_PATCH_NOTES_HTML);
+  write(path.join(fx.web, "claim/index.html"), SITE_CLAIM_HTML);
+  write(path.join(fx.web, "faq/index.html"), SITE_FAQ_HTML);
+  write(path.join(fx.web, "privacy/index.html"), SITE_PRIVACY_HTML);
+  write(path.join(fx.web, "legal/index.html"), SITE_LEGAL_HTML);
+  write(path.join(fx.web, "play/setup.html"), PLAY_SETUP_HTML);
+  write(path.join(fx.web, "assets/home-Home123.js"), SITE_HOME_JS);
+  write(path.join(fx.web, "assets/home-Home123.css"), SITE_HOME_CSS);
+  write(path.join(fx.web, "assets/leaderboard-Lb123.js"), "export const lb = 1;\n");
+  write(path.join(fx.web, "assets/leaderboard-Lb123.css"), SITE_HOME_CSS);
+  write(path.join(fx.web, "assets/notes-Notes123.js"), "export const notes = 1;\n");
+  write(path.join(fx.web, "assets/notes-Notes123.css"), SITE_HOME_CSS);
+  write(path.join(fx.web, "assets/claim-Claim123.js"), "export const claim = 1;\n");
+  write(path.join(fx.web, "assets/claim-Claim123.css"), SITE_HOME_CSS);
+  write(path.join(fx.web, "assets/doc-Doc123.js"), "export const doc = 1;\n");
+  write(path.join(fx.web, "assets/wiki-Wiki123.js"), "export const wiki = 1;\n");
+  write(path.join(fx.web, "assets/wiki-Wiki123.css"), SITE_HOME_CSS);
+  write(path.join(fx.web, "assets/setup-Setup123.js"), "export const setupPage = 1;\n");
+  write(path.join(fx.web, "assets/item-words-abcdef12.json"), '{"uniques":[]}\n');
 
   write(path.join(fx.setup, "index.html"), SETUP_ORIGINAL);
   write(path.join(fx.setup, "setup.css"), "body{}\n");
@@ -268,29 +299,6 @@ function makeFixture(t) {
   );
   write(path.join(fx.pages, "_redirects"), "/ /play/ 302\n");
 
-  // Vendored official site tree: home, leaderboard, patch notes, doc sources
-  // and their hashed assets/fonts.
-  write(path.join(fx.site, "index.html"), SITE_INDEX_HTML);
-  write(path.join(fx.site, "leaderboards/index.html"), SITE_LEADERBOARDS_HTML);
-  write(path.join(fx.site, "patch-notes/index.html"), SITE_PATCH_NOTES_HTML);
-  write(path.join(fx.site, "claim/index.html"), SITE_CLAIM_HTML);
-  write(path.join(fx.site, "docs/faq.html"), SITE_DOC(
-    "FAQ · Test", "Questions about the test game", "FAQ · Test", "자주 묻는 질문 · Test", "faq body",
-  ));
-  write(path.join(fx.site, "docs/privacy.html"), SITE_DOC(
-    "Privacy · Test", "What the test keeps", "Privacy · Test", "개인정보 · Test", "privacy body",
-  ));
-  write(path.join(fx.site, "docs/legal.html"), SITE_DOC(
-    "Legal · Test", "Who runs the test", "Legal · Test", "법적 고지 · Test", "legal body",
-  ));
-  write(path.join(fx.site, "assets/home-Test123.css"), "body{}\n");
-  write(path.join(fx.site, "assets/home-Test123.js"), SITE_HOME_API);
-  write(path.join(fx.site, "assets/leaderboard-Test123.css"), "body{}\n");
-  write(path.join(fx.site, "assets/leaderboard-Test123.js"), SITE_LEADERBOARD_API);
-  write(path.join(fx.site, "assets/notes-Test123.css"), "body{}\n");
-  write(path.join(fx.site, "assets/notes-Test123.js"), SITE_NOTES_JS);
-  write(path.join(fx.site, "assets/fonts/font-Test.woff2"), PNG_BYTES);
-  write(path.join(fx.site, "download/latest.yml"), "version: 2026.1222.1\n");
   write(
     fx.changelogPath,
     `${JSON.stringify(
@@ -305,7 +313,6 @@ function makeFixture(t) {
       2,
     )}\n`,
   );
-  write(fx.koLangPath, "{}\n");
   return fx;
 }
 
@@ -319,9 +326,7 @@ function optionsFor(fx, extra = {}) {
     replayWorker: fx.replayWorker,
     replayLockPath: fx.replayLockPath,
     pagesDir: fx.pages,
-    siteDir: fx.site,
     changelogPath: fx.changelogPath,
-    koLangPath: fx.koLangPath,
     apiBase: API,
     build: BUILD,
     ...extra,
@@ -439,7 +444,6 @@ test("builds a complete Pages tree with all transforms", (t) => {
   assert.equal(result.apiBase, API);
   assert.equal(result.build, BUILD);
   assert.equal(result.rewrittenAssets, 2);
-  assert.equal(result.rewrittenSiteAssets, 2);
   assert.equal(result.lockId, fx.lock.lockId);
   assert.match(result.webRev, /^[0-9a-f]{10}$/);
   assert.equal(fs.existsSync(path.join(fx.output, "stale.txt")), false);
@@ -523,6 +527,11 @@ test("builds a complete Pages tree with all transforms", (t) => {
   assert.match(setup, /window\.__d2Build = "20261222\.1-fork\.1";/);
   assert.ok(setup.includes('href="/shim/sync.html"'));
   assert.ok(setup.indexOf('href="/shim/sync.html"') < setup.indexOf('<p class="legal"'));
+  assert.equal(
+    setup.match(/<script type="module" src="\/shim\/site-auth\.js(?:\?v=[0-9a-f]{8})?"><\/script>/g)?.length ?? 0,
+    1,
+  );
+  assert.ok(setup.indexOf("/shim/site-auth.js") < setup.indexOf("</head>"));
   const bootstrap =
     `<script type="module">import { initSetup } from "/shim/index.js?v=${tag}"; await initSetup();</script>`;
   assert.equal(setup.split(bootstrap).length - 1, 1);
@@ -569,66 +578,58 @@ test("builds a complete Pages tree with all transforms", (t) => {
   assert.ok(yConfig !== -1 && yHead !== -1 && yScript !== -1 && yQr !== -1);
   assert.ok(yConfig < yHead && yConfig < yScript && yConfig < yQr);
 
-  // Site pages: home, leaderboard, patch notes and docs composed in the wiki
-  // shell; runtime config injected before </head>; site bundles use it as
-  // their API base; vendored assets, fonts and latest.yml are copied.
-  const siteConfig =
-    `<script>window.__d2ApiBase = "${API}"; window.__d2SignalUrl = "wss://${API_HOST}/ws-signal"; window.__d2Build = "${BUILD}"; window.__d2LockId = "${fx.lock.lockId}";</script>`;
+  // Site pages come from the Vite input tree: build-web adds only runtime
+  // config and the site-auth script before </head> and keeps the rest verbatim.
+  const siteConfigTag =
+    `<script>window.__d2ApiBase = "${API}"; window.__d2SignalUrl = "wss://${API_HOST}/ws-signal"; ` +
+    `window.__d2Build = "${BUILD}"; window.__d2LockId = "${fx.lock.lockId}";</script>\n    `;
+  const siteAuthTag = '<script type="module" src="/shim/site-auth.js"></script>\n    ';
+  const injectSite = (html) => {
+    const at = html.indexOf("</head>");
+    return html.slice(0, at) + siteConfigTag + siteAuthTag + html.slice(at);
+  };
+  const homeSync =
+    '<script>if (new URLSearchParams(location.search).has("sync")) location.replace("/play/" + location.search + location.hash);</script>';
   const homeHtml = read(fx.output, "index.html");
+  assert.equal(homeHtml, injectSite(SITE_INDEX_HTML.replace("<head>", `<head>\n    ${homeSync}`)));
   assert.ok(homeHtml.includes("<h1>Home page</h1>"));
-  assert.ok(homeHtml.includes('location.replace("/play/" + location.search + location.hash)'));
-  assert.ok(homeHtml.includes(siteConfig));
-  assert.ok(homeHtml.indexOf(siteConfig) < homeHtml.indexOf("</head>"));
-  for (const page of ["leaderboards/index.html", "patch-notes/index.html", "claim/index.html"]) {
-    const html = read(fx.output, page);
-    assert.ok(html.includes(siteConfig), page);
-    assert.ok(html.indexOf(siteConfig) < html.indexOf("</head>"), page);
+  assert.ok(homeHtml.includes('src="./assets/home-Home123.js"'));
+  for (const [page, source] of [
+    ["leaderboards/index.html", SITE_LEADERBOARDS_HTML],
+    ["patch-notes/index.html", SITE_PATCH_NOTES_HTML],
+    ["claim/index.html", SITE_CLAIM_HTML],
+    ["faq/index.html", SITE_FAQ_HTML],
+    ["privacy/index.html", SITE_PRIVACY_HTML],
+    ["legal/index.html", SITE_LEGAL_HTML],
+    ["wiki/index.html", WIKI_SHELL],
+    ["wiki/getting-started/index.html", WIKI_NESTED],
+    ["play/setup.html", PLAY_SETUP_HTML],
+  ]) {
+    assert.equal(read(fx.output, page), injectSite(source), page);
   }
   const claimHtml = read(fx.output, "claim/index.html");
   assert.ok(claimHtml.includes("window.__d2ApiBase"));
   assert.ok(claimHtml.includes("window.__d2Build"));
   assert.ok(claimHtml.includes("window.__d2LockId"));
-
+  assert.ok(claimHtml.includes('src="/shim/claim.js"'));
+  const leaderboardsHtml = read(fx.output, "leaderboards/index.html");
+  assert.ok(leaderboardsHtml.includes('data-words="../assets/item-words-abcdef12.json"'));
+  assert.ok(read(fx.output, "patch-notes/index.html").includes('id="v20261222.1"'));
   const faq = read(fx.output, "faq/index.html");
   assert.ok(faq.includes("<title>FAQ · Test</title>"));
   assert.ok(faq.includes('<meta name="description" content="Questions about the test game" />'));
-  assert.ok(faq.includes('<body class="site doc-page" data-title-en="FAQ · Test" data-title-ko="자주 묻는 질문 · Test">'));
-  assert.ok(faq.includes('<script type="module" crossorigin src="../assets/wiki-Shell.js"></script>'));
-  assert.ok(faq.includes('href="../assets/wiki-Shell.css"'));
-  assert.equal(faq.includes("aria-current=\"page\" data-t=\"navWiki\""), false);
-  assert.ok(faq.includes('href="../faq/" aria-current="page" data-t="navFaq"'));
   assert.ok(faq.includes('<main class="doc"><p>faq body</p></main>'));
-  assert.ok(faq.includes('<footer class="site-footer"><p>footer</p></footer>'));
-  assert.ok(faq.includes(siteConfig));
   assert.equal(faq.includes("site-Old.css"), false);
 
-  const privacy = read(fx.output, "privacy/index.html");
-  assert.ok(privacy.includes("<title>Privacy · Test</title>"));
-  assert.ok(privacy.includes('<main class="doc"><p>privacy body</p></main>'));
-  assert.equal(privacy.includes('aria-current="page"'), false);
-  const legal = read(fx.output, "legal/index.html");
-  assert.ok(legal.includes("<title>Legal · Test</title>"));
-  assert.ok(legal.includes('<main class="doc"><p>legal body</p></main>'));
-
-  assert.ok(homeHtml.includes(`src="${fingerprinted(fx.output, "assets/home-Test123")}"`));
-  assert.ok(read(fx.output, "leaderboards/index.html").includes(`src="../${fingerprinted(fx.output, "assets/leaderboard-Test123")}"`));
-  const homeJs = readAsset(fx.output, "assets/home-Test123");
-  assert.equal(homeJs.includes("hostname===\"d2survivors.lol\""), false);
-  assert.equal(homeJs.includes(STOCK_API), false);
-  assert.ok(homeJs.includes('globalThis.__d2ApiBase'));
-  assert.ok(homeJs.includes('/v1/lb'));
-  const leaderboardJs = readAsset(fx.output, "assets/leaderboard-Test123");
-  assert.equal(leaderboardJs.includes("hostname===\"d2survivors.lol\""), false);
-  assert.ok(leaderboardJs.includes('globalThis.__d2ApiBase'));
-  assert.ok(leaderboardJs.includes(',D="hc-";'));
-  assert.equal(read(fx.output, "assets/notes-Test123.js"), SITE_NOTES_JS);
-  assert.equal(read(fx.output, "assets/home-Test123.css"), "body{}\n");
-  assert.deepEqual(fs.readFileSync(path.join(fx.output, "assets/fonts/font-Test.woff2")), PNG_BYTES);
-  // Site files never overwrite the game tree.
+  // Vite site assets are already fork code: not rewritten and not fingerprinted.
+  assert.equal(read(fx.output, "assets/home-Home123.js"), SITE_HOME_JS);
+  assert.equal(read(fx.output, "assets/home-Home123.css"), SITE_HOME_CSS);
+  assert.equal(read(fx.output, "assets/leaderboard-Lb123.js"), "export const lb = 1;\n");
+  assert.equal(read(fx.output, "assets/item-words-abcdef12.json"), '{"uniques":[]}\n');
+  assert.equal(fs.existsSync(path.join(fx.output, "assets/home-Home123.0000000000.js")), false);
+  // No vendored site copy and no latest.yml.
   assert.equal(read(fx.output, "download/readme.txt"), "download tree\n");
-  assert.equal(read(fx.output, "download/latest.yml"), "version: 2026.1222.1\n");
-  // Input site tree itself is never modified.
-  assert.equal(read(fx.site, "assets/home-Test123.js"), SITE_HOME_API);
+  assert.equal(fs.existsSync(path.join(fx.output, "download/latest.yml")), false);
 
   // Pages files and deterministic build metadata.
   assert.equal(
@@ -828,11 +829,11 @@ test("empty api base leaves assets and signal URL unset for runtime derivation",
   const result = buildWeb(optionsFor(fx, { apiBase: "", build: "build-empty" }));
   assert.equal(result.apiBase, "");
   assert.equal(result.rewrittenAssets, 0);
-  assert.equal(result.rewrittenSiteAssets, 2);
   assert.equal(read(fx.output, "assets/site-Xyz789.js"), STOCK_ASSET);
   assert.equal(read(fx.output, "assets/nested/deep-Test.js"), DEEP_ASSET);
-  // The site bundles still use the runtime config, which is empty here.
-  assert.ok(readAsset(fx.output, "assets/home-Test123").includes('globalThis.__d2ApiBase || (globalThis.location?.origin ?? "")'));
+  // The site bundles read the runtime config directly and stay byte-identical.
+  assert.equal(read(fx.output, "assets/home-Home123.js"), SITE_HOME_JS);
+  assert.ok(read(fx.output, "assets/home-Home123.js").includes("window.__d2ApiBase"));
   const lockPart = ` window.__d2LockId = "${lock.lockId}";`;
   const play = read(fx.output, "play/index.html");
   assert.ok(
@@ -889,12 +890,9 @@ test("stock api base keeps assets unchanged and derives the stock signal URL", (
   const result = buildWeb(optionsFor(fx, { apiBase: `${STOCK_API}/`, build: "build-stock" }));
   assert.equal(result.apiBase, STOCK_API);
   assert.equal(result.rewrittenAssets, 2);
-  assert.equal(result.rewrittenSiteAssets, 2);
   assert.equal(read(fx.output, "assets/site-Xyz789.js"), STOCK_ASSET);
   assert.equal(read(fx.output, "assets/nested/deep-Test.js"), DEEP_ASSET);
-  const homeJs = readAsset(fx.output, "assets/home-Test123");
-  assert.equal(homeJs.includes(STOCK_API), false);
-  assert.ok(homeJs.includes("globalThis.__d2ApiBase"));
+  assert.equal(read(fx.output, "assets/home-Home123.js"), SITE_HOME_JS);
   const play = read(fx.output, "play/index.html");
   assert.ok(
     play.includes(
@@ -918,35 +916,36 @@ test("changed assets get content-fingerprint names and all references are rewrit
   const screens = names(/^screens-Scn123\.[0-9a-f]{10}\.js$/);
   const gameUi = names(/^Game-Ui456\.[0-9a-f]{10}\.js$/);
   const site = names(/^site-Xyz789\.[0-9a-f]{10}\.js$/);
-  const deep = names(/^home-Test123\.[0-9a-f]{10}\.js$/);
-  const board = names(/^leaderboard-Test123\.[0-9a-f]{10}\.js$/);
   assert.equal(gameEntry.length, 1);
   assert.equal(screens.length, 1);
   assert.equal(gameUi.length, 1);
   assert.equal(site.length, 1);
-  assert.equal(deep.length, 1);
-  assert.equal(board.length, 1);
 
   // One shared fingerprint suffix for every changed asset in a build.
   const suffix = gameEntry[0].match(/\.([0-9a-f]{10})\.js$/)[1];
-  for (const name of [...gameEntry, ...screens, ...gameUi, ...site, ...deep, ...board]) {
+  for (const name of [...gameEntry, ...screens, ...gameUi, ...site]) {
     assert.ok(name.endsWith(`.${suffix}.js`), name);
   }
+  const deep = fs
+    .readdirSync(path.join(fx.output, "assets/nested"))
+    .filter((n) => /^deep-Test\.[0-9a-f]{10}\.js$/.test(n));
+  assert.equal(deep.length, 1);
+  assert.ok(deep[0].endsWith(`.${suffix}.js`), deep[0]);
   for (const old of [
     "game-AbC123.js",
     "screens-Scn123.js",
     "Game-Ui456.js",
     "site-Xyz789.js",
-    "home-Test123.js",
-    "leaderboard-Test123.js",
+    "nested/deep-Test.js",
   ]) {
     assert.equal(fs.existsSync(path.join(fx.output, "assets", old)), false, old);
   }
-  // Unchanged assets keep their original names.
+  // Unchanged assets (game and Vite site bundles alike) keep their original names.
   assert.equal(fs.existsSync(path.join(fx.output, "assets/other-NoApi.js")), true);
-  assert.equal(fs.existsSync(path.join(fx.output, "assets/nested/deep-Test.bbbbbbbbbb.js")), false);
-  assert.equal(fs.existsSync(path.join(fx.output, "assets/notes-Test123.js")), true);
-  assert.equal(fs.existsSync(path.join(fx.output, "assets/home-Test123.css")), true);
+  assert.equal(fs.existsSync(path.join(fx.output, "assets/home-Home123.js")), true);
+  assert.equal(fs.existsSync(path.join(fx.output, "assets/leaderboard-Lb123.js")), true);
+  assert.equal(fs.existsSync(path.join(fx.output, "assets/notes-Notes123.js")), true);
+  assert.equal(fs.existsSync(path.join(fx.output, "assets/home-Home123.css")), true);
 
   // HTML, entry chunks and imports point at the fingerprinted files.
   const play = read(fx.output, "play/index.html");
@@ -956,8 +955,8 @@ test("changed assets get content-fingerprint names and all references are rewrit
   assert.ok(gameSrc.includes(`./${screens[0]}`));
   assert.ok(gameSrc.includes("new URL(`/setup.html`, location.origin)"));
   assert.equal(gameSrc.includes("screens-Scn123.js"), false);
-  assert.ok(read(fx.output, "index.html").includes(`src="assets/${deep[0]}"`));
-  assert.ok(read(fx.output, "leaderboards/index.html").includes(`src="../assets/${board[0]}"`));
+  assert.ok(read(fx.output, "index.html").includes('src="./assets/home-Home123.js"'));
+  assert.ok(read(fx.output, "leaderboards/index.html").includes('src="../assets/leaderboard-Lb123.js"'));
   assert.ok(read(fx.output, `assets/${screens[0]}`).includes("PLAY ON MOBILE"));
   assert.ok(read(fx.output, `assets/${gameUi[0]}`).includes("from=play"));
 });
@@ -1026,40 +1025,29 @@ test("fails loudly when required game UI transforms are missing or anchors moved
   assert.throws(() => buildWeb(optionsFor(corrupted)), /PLAY ON MOBILE|game build changed/);
 });
 
-test("fails loudly when the site tree or its anchors are missing", (t) => {
-  const missingSite = makeFixture(t);
-  fs.rmSync(path.join(missingSite.site, "index.html"));
-  assert.throws(() => buildWeb(optionsFor(missingSite)), /missing site index\.html/);
+test("fails loudly when a Vite site page is missing or has a Cloudflare leftover", (t) => {
+  const missingHome = makeFixture(t);
+  fs.rmSync(path.join(missingHome.web, "index.html"));
+  assert.throws(() => buildWeb(optionsFor(missingHome)), /missing site index\.html/);
 
-  const missingDir = makeFixture(t);
-  fs.rmSync(missingDir.site, { recursive: true, force: true });
-  assert.throws(() => buildWeb(optionsFor(missingDir)), /missing site directory/);
+  const missingClaim = makeFixture(t);
+  fs.rmSync(path.join(missingClaim.web, "claim/index.html"));
+  assert.throws(() => buildWeb(optionsFor(missingClaim)), /missing site claim\/index\.html/);
 
-  const missingAnchor = makeFixture(t);
-  write(path.join(missingAnchor.site, "assets/leaderboard-Test123.js"), "export const x = 1;\n");
-  assert.throws(() => buildWeb(optionsFor(missingAnchor)), /API anchor not found - site asset changed/);
+  const missingWiki = makeFixture(t);
+  fs.rmSync(path.join(missingWiki.web, "wiki/index.html"));
+  assert.throws(() => buildWeb(optionsFor(missingWiki)), /missing site wiki\/index\.html/);
 
   const dirty = makeFixture(t);
   write(
-    path.join(dirty.site, "index.html"),
+    path.join(dirty.web, "index.html"),
     SITE_INDEX_HTML.replace("</body>", '<script src="/cdn-cgi/scripts/x/email-decode.min.js"></script></body>'),
   );
   assert.throws(() => buildWeb(optionsFor(dirty)), /Cloudflare leftovers/);
 
-  const badDoc = makeFixture(t);
-  write(
-    path.join(badDoc.site, "docs/faq.html"),
-    '<!doctype html><html><head><title>x</title></head><body class="site doc-page"><p>no main</p></body></html>',
-  );
-  assert.throws(() => buildWeb(optionsFor(badDoc)), /missing its main, title, description or body tag/);
-
-  const collision = makeFixture(t);
-  write(path.join(collision.site, "assets/logo.png"), PNG_BYTES);
-  assert.throws(() => buildWeb(optionsFor(collision)), /site asset collides with a game asset: assets\/logo\.png/);
-
-  const noShell = makeFixture(t);
-  write(path.join(noShell.web, "wiki/index.html"), "<!doctype html><html><body>no main</body></html>");
-  assert.throws(() => buildWeb(optionsFor(noShell)), /wiki shell changed - <main> not found/);
+  const noHead = makeFixture(t);
+  write(path.join(noHead.web, "faq/index.html"), "<!doctype html><html><body>no head</body></html>");
+  assert.throws(() => buildWeb(optionsFor(noHead)), /runtime config anchor not found/);
 });
 
 test("fails loudly when an unhandled asset still has a relative setup link", (t) => {
@@ -1305,7 +1293,7 @@ test("webRev is deterministic across builds and changes with shim or game asset 
   assert.notEqual(assetResult.webRev, a.webRev);
 });
 
-test("webRev stays identical when only changelog.json changes", (t) => {
+test("webRev and the Vite pages stay identical when only changelog.json changes", (t) => {
   const fx = makeFixture(t);
   const outA = path.join(fx.tmp, "out-cl-a");
   const a = buildWeb(optionsFor(fx, { output: outA }));
@@ -1316,67 +1304,41 @@ test("webRev stays identical when only changelog.json changes", (t) => {
   const b = buildWeb(optionsFor(fx, { output: outB }));
   assert.equal(b.webRev, a.webRev);
   assert.notEqual(read(outA, "changelog.json"), read(outB, "changelog.json"));
-  assert.notEqual(
+  assert.equal(
     read(outA, "patch-notes/index.html"),
     read(outB, "patch-notes/index.html"),
   );
 });
 
-test("buildWeb copies public/changelog.json, renders patch notes and stamps latest.yml", (t) => {
+test("buildWeb copies public/changelog.json and leaves Vite-rendered patch notes untouched", (t) => {
   const fx = makeFixture(t);
   write(
     path.join(fx.web, "changelog.json"),
     '[{"build":"20260101.1","date":"2026-01-01","lines":[{"kind":"new","text":"stale"}]}]\n',
   );
-  const entries = [
-    {
-      build: "20261229.1",
-      date: "2026-12-29",
-      lines: [
-        { kind: "new", text: "Fresh <new> &amp;" },
-        { kind: "fix", text: "Fixed line" },
-      ],
-    },
-    {
-      build: "20261222.1",
-      date: "2026-12-22",
-      lines: [{ kind: "fix", text: "Older fixture fix" }],
-    },
-  ];
-  write(fx.changelogPath, `${JSON.stringify(entries, null, 2)}\n`);
-  write(fx.koLangPath, '{"Fixed line":"고친 줄"}\n');
-
-  buildWeb(optionsFor(fx));
-
-  assert.equal(read(fx.output, "changelog.json"), fs.readFileSync(fx.changelogPath, "utf8"));
-  assert.equal(read(fx.output, "changelog.json").includes("stale"), false);
-  const notes = read(fx.output, "patch-notes/index.html");
-  assert.ok(notes.includes('id="v20261229.1"'));
-  assert.ok(notes.includes('id="v20261222.1"'));
-  assert.ok(notes.includes("Fresh &lt;new&gt; &amp;amp;"));
-  assert.ok(notes.includes('<span data-in="ko" lang="ko">고친 줄</span>'));
-  assert.equal(notes.includes('id="v20260101.1"'), false);
-  assert.equal(read(fx.output, "download/latest.yml"), `version: ${toLatestYmlVersion("20261229.1")}\n`);
-  assert.equal(read(fx.output, "download/latest.yml"), "version: 2026.1229.1\n");
-});
-
-test("invalid changelog build ID fails buildWeb loudly", (t) => {
-  const fx = makeFixture(t);
   write(
     fx.changelogPath,
     `${JSON.stringify(
       [
         {
-          build: "20261224.1-fork.2",
-          date: "2026-12-24",
-          lines: [{ kind: "new", text: "Bad build" }],
+          build: "20261229.1",
+          date: "2026-12-29",
+          lines: [{ kind: "new", text: "Fresh release" }],
         },
       ],
       null,
       2,
     )}\n`,
   );
-  assert.throws(() => buildWeb(optionsFor(fx)), /YYYYMMDD\.N/);
+
+  buildWeb(optionsFor(fx));
+
+  assert.equal(read(fx.output, "changelog.json"), fs.readFileSync(fx.changelogPath, "utf8"));
+  assert.equal(read(fx.output, "changelog.json").includes("stale"), false);
+  const notes = read(fx.output, "patch-notes/index.html");
+  assert.ok(notes.includes('id="v20261222.1"'));
+  assert.equal(notes.includes('id="v20261229.1"'), false);
+  assert.equal(fs.existsSync(path.join(fx.output, "download/latest.yml")), false);
 });
 
 test("Pages _headers duplicates from two matching blocks fail the build", () => {
@@ -1546,84 +1508,6 @@ test("deploy assets: Pages headers, deploy script and Linux notes", () => {
   assert.match(linuxNotes, /D2S_WEB_ORIGINS/);
   assert.match(linuxNotes, /\/ws-signal/);
   assert.match(linuxNotes, /\/v1\/files\/attest/);
-});
-
-test("vendored site tree has the official pages, assets, fonts and clean markup", () => {
-  const site = DEFAULTS.siteDir;
-  for (const rel of [
-    "index.html",
-    "leaderboards/index.html",
-    "patch-notes/index.html",
-    "claim/index.html",
-    "docs/faq.html",
-    "docs/privacy.html",
-    "docs/legal.html",
-    "assets/home-RROY2I7S.css",
-    "assets/leaderboard-KEXKWLQL.css",
-    "assets/notes-EV4SWQPN.css",
-    "assets/home-ZOO2476P.js",
-    "assets/leaderboard-2MU7KK55.js",
-    "assets/notes-7LWXJDMA.js",
-    "assets/item-words-ebcff90e.json",
-    "download/latest.yml",
-    "assets/fonts/eb-garamond-latin-400-normal-Y34LPGEO.woff2",
-    "assets/fonts/metamorphous-latin-400-normal-MOIPM6WX.woff2",
-  ]) {
-    assert.ok(fs.statSync(path.join(site, rel)).isFile(), rel);
-  }
-  const htmlFiles = [
-    "index.html",
-    "leaderboards/index.html",
-    "patch-notes/index.html",
-    "claim/index.html",
-    "docs/faq.html",
-    "docs/privacy.html",
-    "docs/legal.html",
-  ];
-  for (const file of htmlFiles) {
-    const text = fs.readFileSync(path.join(site, file), "utf8");
-    for (const bad of ["/cdn-cgi/", "cloudflareinsights", "email-decode", "[email"]) {
-      assert.equal(text.includes(bad), false, `${file} contains ${bad}`);
-    }
-    assert.ok(text.includes("mailto:hello@d2survivors.lol"), file);
-  }
-  assert.ok(fs.readFileSync(path.join(site, "assets/home-ZOO2476P.js"), "utf8").includes('hostname==="d2survivors.lol"'));
-  assert.ok(fs.readFileSync(path.join(site, "assets/leaderboard-2MU7KK55.js"), "utf8").includes('hostname==="d2survivors.lol"'));
-  for (const css of ["assets/home-RROY2I7S.css", "assets/leaderboard-KEXKWLQL.css", "assets/notes-EV4SWQPN.css"]) {
-    const text = fs.readFileSync(path.join(site, css), "utf8");
-    for (const m of text.matchAll(/url\(\.\/(fonts\/[^)"]+)\)/g)) {
-      assert.ok(fs.statSync(path.join(site, "assets", m[1])).isFile(), `${css} -> ${m[1]}`);
-    }
-  }
-  const home = fs.readFileSync(path.join(site, "index.html"), "utf8");
-  assert.ok(home.includes('href="assets/home-RROY2I7S.css"'));
-  assert.ok(home.includes('src="assets/home-ZOO2476P.js"'));
-  assert.ok(home.includes('href="wiki/"'));
-  assert.ok(home.includes('href="leaderboards/"'));
-  assert.ok(home.includes('href="patch-notes/?v=2"'));
-  const releaseBase = "https://github.com/smurfiez/d2-survivors-web/releases/latest/download";
-  for (const asset of [
-    "win-x64-D2Survivors-Setup.zip",
-    "macos-arm64-D2Survivors.dmg",
-    "macos-x64-D2Survivors.dmg",
-    "linux-x64-D2Survivors-Setup.tar.gz",
-  ]) {
-    assert.ok(home.includes(`href="${releaseBase}/${asset}"`), asset);
-  }
-  assert.ok(home.includes('href="https://github.com/smurfiez/d2-survivors-web/releases/latest"'));
-  assert.ok(home.includes('href="/play/"'));
-  assert.ok(home.includes('href="https://www.reddit.com/r/diablo2survivors/"'));
-  for (const file of htmlFiles) {
-    const text = fs.readFileSync(path.join(site, file), "utf8");
-    assert.equal(/ko-fi\.com/i.test(text), false, `${file} links to Ko-fi`);
-  }
-  const leaderboards = fs.readFileSync(path.join(site, "leaderboards/index.html"), "utf8");
-  assert.ok(leaderboards.includes('data-words="../assets/item-words-ebcff90e.json"'));
-  const notes = fs.readFileSync(path.join(site, "patch-notes/index.html"), "utf8");
-  assert.ok(notes.includes('id="v20261224.1"'));
-  assert.ok(notes.includes('src="../assets/notes-7LWXJDMA.js"'));
-  const latest = fs.readFileSync(path.join(site, "download/latest.yml"), "utf8");
-  assert.match(latest, /^version: 2026\.1224\.1$/m);
 });
 
 test("deploy.sh resolves the repo root and invokes build-web and wrangler from it", (t) => {

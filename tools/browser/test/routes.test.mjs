@@ -15,6 +15,9 @@ mkdirSync(path.join(webDir, "assets"), { recursive: true });
 mkdirSync(kitDir, { recursive: true });
 writeFileSync(path.join(webDir, "play/index.html"), "");
 writeFileSync(path.join(webDir, "assets/game-BY9nUTq1.js"), "");
+mkdirSync(path.join(webDir, "claim"), { recursive: true });
+writeFileSync(path.join(webDir, "claim/index.html"), "<!doctype html><title>claim</title>");
+writeFileSync(path.join(webDir, "assets/notes-EV4SWQPN.css"), "body{}");
 writeFileSync(path.join(kitDir, "kit.json"), "{}");
 const shimDir = path.resolve("tools/browser/shim");
 const libDir = path.resolve("tools/browser/lib");
@@ -82,21 +85,18 @@ test("maps /shim/* under shimDir and /boot.js /sw.js directly", () => {
   if (sync) assert.equal(sync.file, path.join(shimDir, "sync.html"));
 });
 
-test("serves /claim pages from siteDir and falls back to site assets", () => {
-  const siteDir = path.resolve("tools/browser/site");
-  assert.equal(resolveRoute("/claim", { webDir }), null);
-  assert.equal(resolveRoute("/claim/", { webDir }), null);
+test("serves /claim and site assets from webDir", () => {
   for (const pathname of ["/claim", "/claim/"]) {
-    const route = resolveRoute(pathname, { webDir, siteDir });
+    const route = resolveRoute(pathname, { webDir });
     assert.ok(route, pathname);
-    assert.equal(route.file, path.join(siteDir, "claim/index.html"));
+    assert.equal(route.file, path.join(webDir, "claim/index.html"));
     assert.equal(route.type, "text/html; charset=utf-8");
   }
-  const siteAsset = resolveRoute("/assets/notes-EV4SWQPN.css", { webDir, siteDir });
+  const siteAsset = resolveRoute("/assets/notes-EV4SWQPN.css", { webDir });
   assert.ok(siteAsset);
-  assert.equal(siteAsset.file, path.join(siteDir, "assets/notes-EV4SWQPN.css"));
+  assert.equal(siteAsset.file, path.join(webDir, "assets/notes-EV4SWQPN.css"));
   assert.equal(siteAsset.type, "text/css; charset=utf-8");
-  assert.equal(resolveRoute("/assets/notes-EV4SWQPN.css", { webDir }), null);
+  assert.equal(resolveRoute("/claim", { webDir: path.join(tmp, "empty") }), null);
 });
 
 test("serves /extract-worker.cjs with a JS content type", () => {

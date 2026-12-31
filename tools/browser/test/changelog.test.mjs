@@ -7,10 +7,7 @@ import {
   CHANGELOG_BUILD_RE,
   ISO_DATE_RE,
   validateChangelog,
-  toLatestYmlVersion,
-  stampLatestYml,
   renderNoteListHtml,
-  patchNotesHtml,
   nextChangelogBuild,
 } from "../lib/changelog.mjs";
 
@@ -81,18 +78,6 @@ test("validateChangelog rejects invalid builds, duplicates, bad order, empty lin
   );
 });
 
-test("toLatestYmlVersion maps YYYYMMDD.N to YYYY.MMDD.N", () => {
-  assert.equal(toLatestYmlVersion("20261229.1"), "2026.1229.1");
-  assert.equal(toLatestYmlVersion("20261224.12"), "2026.1224.12");
-  assert.throws(() => toLatestYmlVersion("20261224.1-fork.2"), /YYYYMMDD\.N/);
-});
-
-test("stampLatestYml replaces the version line and fails loudly when missing", () => {
-  const yml = "version: 2026.1224.1\nfiles:\n  - url: x\n";
-  assert.equal(stampLatestYml(yml, "20261229.1"), "version: 2026.1229.1\nfiles:\n  - url: x\n");
-  assert.throws(() => stampLatestYml("files:\n  - url: x\n", "20261229.1"), /version: line/);
-});
-
 test("renderNoteListHtml renders up to ten open entries with new/fix groups and escaped text", () => {
   const entries = [
     entry("20261224.1", "2026-12-24", [
@@ -133,19 +118,6 @@ test("renderNoteListHtml mirrors the quiet game-name wording of the site pages",
   ]);
   assert.ok(html.includes("the original and the remaster"));
   assert.equal(html.includes("Diablo II"), false);
-});
-
-test("patchNotesHtml replaces the note-list anchor and throws when missing", () => {
-  const template =
-    '<!doctype html><html><body><main class="page notes"><div class="note-list"></div>\n    </main></body></html>';
-  const html = patchNotesHtml(template, [entry("20261224.1", "2026-12-24")]);
-  assert.ok(html.includes('id="v20261224.1"'));
-  assert.ok(html.includes("</div>\n    </main>"));
-  assert.equal(html.includes('<div class="note-list"></div>'), false);
-  assert.throws(
-    () => patchNotesHtml("<html><body><main></main></body></html>", [entry("20261224.1", "2026-12-24")]),
-    /missing the <div class="note-list">/,
-  );
 });
 
 test("nextChangelogBuild uses today's local YYYYMMDD and bumps that day's count", () => {

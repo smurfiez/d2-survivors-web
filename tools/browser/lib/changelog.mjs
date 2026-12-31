@@ -1,4 +1,4 @@
-// Changelog validation, latest.yml version stamping and static patch-notes
+// Changelog validation and static patch-notes
 // rendering shared by build-web.mjs and its CLI. Pure ESM, zero dependencies.
 import fs from "node:fs";
 import path from "node:path";
@@ -82,25 +82,6 @@ export function validateChangelog(entries, sourceLabel = "changelog.json") {
     previousParsed = parsed;
   }
   return entries;
-}
-
-export function toLatestYmlVersion(build) {
-  const match = typeof build === "string" ? CHANGELOG_BUILD_RE.exec(build) : null;
-  if (!match) {
-    throw new Error(
-      `invalid changelog build ID ${JSON.stringify(build)}: expected YYYYMMDD.N (e.g. 20261229.1)`,
-    );
-  }
-  const digits = match[1];
-  return `${digits.slice(0, 4)}.${digits.slice(4, 8)}.${match[2]}`;
-}
-
-export function stampLatestYml(ymlText, build) {
-  const version = toLatestYmlVersion(build);
-  if (!/^version:\s*.*$/m.test(ymlText)) {
-    throw new Error("latest.yml is missing a version: line");
-  }
-  return ymlText.replace(/^version:\s*.*$/m, `version: ${version}`);
 }
 
 const esc = (text) =>
@@ -222,18 +203,6 @@ export function renderNoteListHtml(entries, koMap = {}) {
             : ""
         }
       </div>`;
-}
-
-const NOTE_LIST_RE = /<div class="note-list">[\s\S]*?<\/div>\s*<\/main>/;
-
-export function patchNotesHtml(templateHtml, entries, koMap = {}) {
-  if (!NOTE_LIST_RE.test(templateHtml)) {
-    throw new Error(
-      'patch-notes template is missing the <div class="note-list"> ... </main> anchor',
-    );
-  }
-  const rendered = renderNoteListHtml(entries, koMap);
-  return templateHtml.replace(NOTE_LIST_RE, () => `${rendered}\n    </main>`);
 }
 
 export function nextChangelogBuild(entries, now = new Date()) {

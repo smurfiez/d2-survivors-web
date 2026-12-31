@@ -164,7 +164,7 @@ function shell(s: Shell) {
     <link rel="icon" type="image/png" sizes="32x32" href="${up}favicon-32.png" />
     <link rel="icon" type="image/png" sizes="48x48" href="${up}favicon-48.png" />
     <link rel="apple-touch-icon" href="${up}apple-touch-icon.png" />
-    <meta name="theme-color" content="#060403" />
+    <meta name="theme-color" content="#11151b" />
     <script type="module" src="/src/wiki/wiki.ts"></script>
   </head>
   <body class="site doc-page wiki" data-title-en="${esc(titleEn)}" data-title-ko="${esc(titleKo)}">

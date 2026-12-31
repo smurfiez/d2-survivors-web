@@ -39,32 +39,20 @@ export function safeJoin(base, rel) {
 
 /**
  * @param {string} pathname URL pathname
- * @param {{webDir: string, dataDir?: string|null, kitDir?: string|null, shimDir?: string|null, libDir?: string|null, siteDir?: string|null}} opts
+ * @param {{webDir: string, dataDir?: string|null, kitDir?: string|null, shimDir?: string|null, libDir?: string|null}} opts
  *   `dataDir` is accepted for backwards compatibility but ignored: /d2/* is
  *   served only by the service worker from the active OPFS generation.
  * @returns {{file: string, type: string} | null}
  */
 export function resolveRoute(pathname, opts) {
-  const { webDir, kitDir = null, shimDir = null, libDir = null, siteDir = null } = opts;
+  const { webDir, kitDir = null, shimDir = null, libDir = null } = opts;
   let rel = null;
   let base = webDir;
 
   if (pathname === "/") return { file: path.join(webDir, "play/index.html"), type: "text/html; charset=utf-8" };
 
-  if (pathname === "/claim" || pathname === "/claim/") {
-    if (!siteDir) return null;
-    const claimFile = safeJoin(siteDir, "claim/index.html");
-    if (!claimFile) return null;
-    try {
-      return fs.statSync(claimFile).isFile()
-        ? { file: claimFile, type: contentType(claimFile) }
-        : null;
-    } catch {
-      return null;
-    }
-  }
-
-  if (pathname === "/play" || pathname === "/play/") rel = "play/index.html";
+  if (pathname === "/claim" || pathname === "/claim/") rel = "claim/index.html";
+  else if (pathname === "/play" || pathname === "/play/") rel = "play/index.html";
   else if (pathname.startsWith("/play/")) rel = pathname.slice(1);
   else if (pathname.startsWith("/assets/")) rel = pathname.slice(1);
   else if (pathname.startsWith("/download/") || pathname.startsWith("/wiki/")) rel = pathname.slice(1);
@@ -91,26 +79,18 @@ export function resolveRoute(pathname, opts) {
     rel = pathname.slice(1);
   }
 
-  const candidates = [];
   const full = safeJoin(base, rel);
-  if (full) candidates.push(full);
-  if (pathname.startsWith("/assets/") && siteDir) {
-    const siteFull = safeJoin(siteDir, pathname.slice(1));
-    if (siteFull) candidates.push(siteFull);
-  }
-  for (const candidate of candidates) {
-    try {
-      const stat = fs.statSync(candidate);
-      if (stat.isDirectory()) {
-        const index = path.join(candidate, "index.html");
-        if (!fs.existsSync(index)) continue;
-        return { file: index, type: contentType(index) };
-      }
-      if (!stat.isFile()) continue;
-      return { file: candidate, type: contentType(candidate) };
-    } catch {
-      // Try the next candidate (site asset fallback).
+  if (!full) return null;
+  try {
+    const stat = fs.statSync(full);
+    if (stat.isDirectory()) {
+      const index = path.join(full, "index.html");
+      if (!fs.existsSync(index)) return null;
+      return { file: index, type: contentType(index) };
     }
+    if (!stat.isFile()) return null;
+    return { file: full, type: contentType(full) };
+  } catch {
+    return null;
   }
-  return null;
 }
