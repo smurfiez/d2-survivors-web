@@ -8,7 +8,9 @@ import {
   audioManifestEntry,
   audioManifestFile,
   createAudioSeam,
+  createDirectFileSource,
   createMusicFilteredWriter,
+  createSyncFs,
   filterAudioManifest,
   isMusicOutputPath,
   resolveGeneration,
@@ -438,4 +440,57 @@ test("generation output: uses provided gen, allocates via newGeneration otherwis
   assert.equal(root.files.has(`d2/${gen}/sounds/foo.m4a`), true);
   assert.equal(root.files.has(`d2/${gen}/music/act1.m4a`), false);
   assert.equal(root.files.has("d2/active.json"), false);
+});
+
+test("direct File source serves install reads without SharedArrayBuffer", () => {
+  const data = new TextEncoder().encode("hello world");
+  const fakeFile = (bytes) => ({
+    size: bytes.length,
+    slice(start = 0, end = bytes.length) {
+      const s = Math.max(0, Math.min(Number(start) || 0, bytes.length));
+      const e = Math.max(s, Math.min(Number(end) || bytes.length, bytes.length));
+      return { bytes: bytes.slice(s, e) };
+    },
+  });
+  const previous = globalThis.FileReaderSync;
+  globalThis.FileReaderSync = class {
+    readAsArrayBuffer(blob) {
+      return blob.bytes.buffer.slice(blob.bytes.byteOffset, blob.bytes.byteOffset + blob.bytes.byteLength);
+    }
+  };
+  try {
+    const source = createDirectFileSource([
+      ["dir/a.txt", fakeFile(data)],
+      ["top.bin", fakeFile(new Uint8Array([9, 8, 7]))],
+    ]);
+    assert.equal(source.exists("dir/a.txt"), true);
+    assert.equal(source.exists("dir"), true);
+    assert.equal(source.exists("missing"), false);
+    assert.equal(dec.decode(source.read("dir/a.txt", 0, 5)), "hello");
+    assert.equal(dec.decode(source.read("dir/a.txt", 6, 10)), "world");
+    assert.equal(source.stat("top.bin").size, 3);
+    assert.deepEqual(source.readdir(""), ["dir", "top.bin"]);
+    assert.deepEqual(source.readdir("dir"), ["a.txt"]);
+    assert.throws(() => source.read("missing", 0, 1), /ENOENT/);
+    assert.throws(() => source.read("dir", 0, 1), /EISDIR/);
+
+    const writer = { writeFile() {}, mkdir() {} };
+    const { fs } = createSyncFs(undefined, writer, null, [["dir/a.txt", fakeFile(data)]]);
+    assert.equal(dec.decode(fs.readFileSync("/in/dir/a.txt")), "hello world");
+    assert.equal(fs.existsSync("/in/dir"), true);
+    assert.equal(fs.existsSync("/in/none"), false);
+    assert.deepEqual(fs.readdirSync("/in/dir"), ["a.txt"]);
+    assert.equal(fs.statSync("/in/dir/a.txt").size, 11);
+    const fd = fs.openSync("/in/dir/a.txt", "r");
+    const buf = new Uint8Array(5);
+    assert.equal(fs.readSync(fd, buf, 0, 5, 6), 5);
+    assert.equal(dec.decode(buf), "world");
+    fs.closeSync(fd);
+    assert.throws(() => fs.openSync("/in/dir", "r"), /EISDIR/);
+    assert.throws(() => fs.readFileSync("/in/dir"), /EISDIR/);
+    assert.throws(() => fs.readFileSync("/in/missing.txt"), /ENOENT/);
+  } finally {
+    if (previous === undefined) delete globalThis.FileReaderSync;
+    else globalThis.FileReaderSync = previous;
+  }
 });

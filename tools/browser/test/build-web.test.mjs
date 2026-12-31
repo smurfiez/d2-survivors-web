@@ -1393,11 +1393,26 @@ test("deploy assets: Pages headers, deploy script and Linux notes", () => {
       `${claimPath} CSP matches /leaderboards/*`,
     );
   }
+  const workerGraphPaths = [
+    "/shim/extract/*",
+    "/shim/node/*",
+    "/shim/opfs.js",
+    "/shim/audio-aac.js",
+    "/shim/vendor/*",
+    "/extract-worker.cjs",
+  ];
+  for (const routePath of workerGraphPaths) {
+    const h = blocks.get(routePath);
+    assert.ok(h, `${routePath} block present`);
+    assert.equal(h["cross-origin-embedder-policy"], "require-corp", `COEP on setup worker graph (${routePath})`);
+  }
   for (const [routePath, h] of blocks) {
     if (isolatedPaths.includes(routePath)) continue;
     assert.equal(h["cross-origin-opener-policy"], undefined, `COOP only on setup (${routePath})`);
-    assert.equal(h["cross-origin-embedder-policy"], undefined, `COEP only on setup (${routePath})`);
+    if (workerGraphPaths.includes(routePath)) continue;
+    assert.equal(h["cross-origin-embedder-policy"], undefined, `COEP only on setup and its worker graph (${routePath})`);
   }
+  assert.equal(blocks.get("/*")["cross-origin-resource-policy"], "same-origin");
 
   const deploySh = path.join(pagesDir, "deploy.sh");
   const stat = fs.statSync(deploySh);

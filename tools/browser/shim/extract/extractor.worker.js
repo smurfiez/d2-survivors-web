@@ -647,14 +647,117 @@ function toBytesOrString(data, options) {
   throw new TypeError(`writeFileSync: unsupported data (encoding ${options?.encoding ?? "none"})`);
 }
 
-function createSyncFs(sab, writer, rootHandle) {
-  const view = createView(sab);
-  const maxPayload = view.u8.length - HEADER_BYTES;
-  if (maxPayload < 1) throw new RangeError("extract broker shared buffer is too small");
+/**
+ * Synchronous install-file source over picked File/Blob entries, read in this
+ * worker with FileReaderSync. Used when SharedArrayBuffer is unavailable, so
+ * no broker or cross-origin isolation is needed.
+ */
+export function createDirectFileSource(entries) {
+  const files = new Map();
+  const dirs = new Set([""]);
+  for (const entry of Array.from(entries ?? [])) {
+    if (!entry) continue;
+    const [rawPath, file] = entry;
+    const parts = String(rawPath ?? "")
+      .replace(/\\/g, "/")
+      .split("/")
+      .filter((part) => part !== "" && part !== "." && part !== "..");
+    if (!parts.length || !file) continue;
+    const key = parts.join("/");
+    files.set(key, file);
+    let cur = "";
+    for (let i = 0; i < parts.length - 1; i++) {
+      cur = cur ? `${cur}/${parts[i]}` : parts[i];
+      dirs.add(cur);
+    }
+  }
+
+  let reader = null;
+  function fileReader() {
+    if (!reader) {
+      const Ctor = globalThis.FileReaderSync;
+      if (typeof Ctor !== "function") throw new Error("extractor: FileReaderSync is not available in this worker");
+      reader = new Ctor();
+    }
+    return reader;
+  }
+
+  function children(rel) {
+    if (!dirs.has(rel)) throw fsError("ENOENT", "readdir", rel);
+    const prefix = rel ? `${rel}/` : "";
+    const names = new Set();
+    for (const key of files.keys()) {
+      if (!key.startsWith(prefix)) continue;
+      const rest = key.slice(prefix.length);
+      if (rest && !rest.includes("/")) names.add(rest);
+    }
+    for (const dir of dirs) {
+      if (!dir || !dir.startsWith(prefix)) continue;
+      const rest = dir.slice(prefix.length);
+      if (rest && !rest.includes("/")) names.add(rest);
+    }
+    return [...names].sort();
+  }
+
+  return {
+    isFile(rel) {
+      return files.has(rel);
+    },
+    isDirectory(rel) {
+      return dirs.has(rel);
+    },
+    exists(rel) {
+      return files.has(rel) || dirs.has(rel);
+    },
+    stat(rel) {
+      if (files.has(rel)) {
+        return {
+          size: Number(files.get(rel).size) || 0,
+          isFile: () => true,
+          isDirectory: () => false,
+          isSymbolicLink: () => false,
+        };
+      }
+      if (dirs.has(rel)) {
+        return {
+          size: 0,
+          isFile: () => false,
+          isDirectory: () => true,
+          isSymbolicLink: () => false,
+        };
+      }
+      throw fsError("ENOENT", "stat", rel);
+    },
+    readdir(rel) {
+      return children(rel);
+    },
+    read(rel, offset, length) {
+      if (!files.has(rel)) {
+        if (dirs.has(rel)) throw fsError("EISDIR", "read", rel);
+        throw fsError("ENOENT", "read", rel);
+      }
+      const file = files.get(rel);
+      const size = Number(file.size) || 0;
+      const start = Math.max(0, Number.isFinite(offset) ? Math.trunc(offset) : 0);
+      const want = Math.max(0, Number.isFinite(length) ? Math.trunc(length) : 0);
+      const end = Math.min(size, start + want);
+      if (end <= start) return new Uint8Array(0);
+      const blob = file.slice(start, end);
+      return new Uint8Array(fileReader().readAsArrayBuffer(blob));
+    },
+  };
+}
+
+export function createSyncFs(sab, writer, rootHandle, directEntries = null) {
+  const direct = Array.isArray(directEntries) ? createDirectFileSource(directEntries) : null;
+  const view = direct ? null : createView(sab);
+  const maxPayload = view ? view.u8.length - HEADER_BYTES : 0;
+  if (!direct && maxPayload < 1) throw new RangeError("extract broker shared buffer is too small");
 
   const opName = (op) => (op === READ ? "read" : op === STAT ? "stat" : "readdir");
 
   function broker(op, path, offset = 0, length = 0) {
+    if (direct) throw new Error("extract: broker request in direct mode");
     encodeRequest(view, { op, path, offset, length });
     Atomics.notify(view.i32, 0, 1);
     const deadline = Date.now() + 120000;
@@ -706,6 +809,7 @@ function createSyncFs(sab, writer, rootHandle) {
   }
 
   function inputStat(path) {
+    if (direct) return direct.stat(inputRel(path));
     const stat = parseStat(broker(STAT, brokerPath(path)));
     return {
       size: stat.size,
@@ -716,6 +820,20 @@ function createSyncFs(sab, writer, rootHandle) {
   }
 
   function inputReaddir(path, withFileTypes) {
+    if (direct) {
+      const rel = inputRel(path);
+      const names = direct.readdir(rel);
+      if (!withFileTypes) return names;
+      return names.map((name) => {
+        const child = rel ? `${rel}/${name}` : name;
+        return {
+          name,
+          isFile: () => direct.isFile(child),
+          isDirectory: () => direct.isDirectory(child),
+          isSymbolicLink: () => false,
+        };
+      });
+    }
     const names = parseReaddir(broker(READDIR, brokerPath(path)));
     if (!withFileTypes) return names;
     const base = brokerPath(path);
@@ -745,6 +863,7 @@ function createSyncFs(sab, writer, rootHandle) {
 
   function inputRead(path, offset, length) {
     if (length <= 0) return new Uint8Array(0);
+    if (direct) return direct.read(inputRel(path), offset, length);
     const out = new Uint8Array(length);
     let got = 0;
     while (got < length) {
@@ -908,6 +1027,7 @@ function createSyncFs(sab, writer, rootHandle) {
       return { kind: "out", path: file, bytes, size: sizes.get(rel) ?? bytes.length, offset: 0 };
     }
     const st = inputStat(file);
+    if (typeof st.isDirectory === "function" && st.isDirectory()) throw fsError("EISDIR", "open", file);
     return { kind: "in", path: file, size: st.size, offset: 0 };
   }
 
@@ -926,6 +1046,7 @@ function createSyncFs(sab, writer, rootHandle) {
         bytes = stored;
       } else {
         const st = inputStat(file);
+        if (typeof st.isDirectory === "function" && st.isDirectory()) throw fsError("EISDIR", "read", file);
         bytes = inputRead(file, 0, st.size);
       }
       return decodeText(bytes, options);
@@ -962,6 +1083,7 @@ function createSyncFs(sab, writer, rootHandle) {
     existsSync(file) {
       const where = route(file);
       if (where.kind === "out") return files.has(where.rel) || dirs.has(where.rel);
+      if (direct) return direct.exists(inputRel(file));
       try {
         parseStat(broker(STAT, brokerPath(file)));
         return true;
@@ -1276,10 +1398,10 @@ function createHostPort(doneInfo = {}) {
   return port;
 }
 
-function createSyncRuntime({ sab, rootHandle, gen, includeMusic, format }) {
+function createSyncRuntime({ sab, directEntries = null, rootHandle, gen, includeMusic, format }) {
   const opfsWriter = createOpfsWriter(rootHandle, gen);
   const writer = createMusicFilteredWriter(opfsWriter, includeMusic);
-  const createFs = createSyncFs(sab, writer, rootHandle);
+  const createFs = createSyncFs(sab, writer, rootHandle, directEntries);
   const fs = includeMusic ? createFs.fs : audioManifestFilteredFs(createFs.fs);
   const { flushWrites } = createFs;
   const audioSeam = createAudioSeam({
@@ -1320,7 +1442,10 @@ async function runExtractor(message) {
     options.shared ??
     options.buffer ??
     options.sharedBuffer;
-  if (!sab) throw new Error("extractor: start message is missing the broker SharedArrayBuffer");
+  const directEntries = Array.isArray(message.files) ? message.files : null;
+  if (!sab && !directEntries) {
+    throw new Error("extractor: start message is missing the broker SharedArrayBuffer");
+  }
 
   // Probe before extraction: the runtime must both encode and decode the
   // codec, otherwise its audio files would be silent on playback. Pick AAC
@@ -1336,6 +1461,7 @@ async function runExtractor(message) {
   const gen = await resolveGeneration(rootHandle, message.gen ?? options.gen);
   const { fs, flushWrites, audioSeam } = createSyncRuntime({
     sab,
+    directEntries,
     rootHandle,
     gen,
     includeMusic,
@@ -1352,7 +1478,7 @@ async function runExtractor(message) {
   });
   port._setOnDone(flushWrites);
 
-  const useWorkers = options.workers !== false && typeof globalThis.Worker === "function";
+  const useWorkers = Boolean(sab) && options.workers !== false && typeof globalThis.Worker === "function";
   const lanes = Math.min(4, Math.max(1, Math.round(Number(options.lanes) || 4)));
   const env = {
     D2_AUDIO: audioExtension(format),

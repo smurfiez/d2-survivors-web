@@ -683,6 +683,90 @@ test("extract runs the module worker, forwards progress, hashes and activates on
   assert.equal(result.active.gen, "g-1");
 });
 
+test("extract without SharedArrayBuffer sends picked files and runs the worker single-threaded", async () => {
+  const root = makeOpfsRoot().root;
+  const harness = createFakeWorkerHarness(({ message, emit }) => {
+    if (message.type !== "start") return;
+    void (async () => {
+      const writer = createOpfsWriter(root, message.gen);
+      await writer.writeFile("items.json", enc.encode("{}"));
+      emit({ type: "done", count: 1, gen: message.gen, audio: "wav", includeMusic: true });
+    })().catch((err) => emit({ type: "error", message: String(err) }));
+  });
+  const files = ALL_CLASSIC_MPQS.map((name) => fileLike(`Diablo II/${name}`, new Uint8Array([1, 2, 3])));
+  const deps = createSetupDeps({
+    build: "b-direct",
+    root,
+    gen: "g-direct",
+    source: { kind: "input", dir: "Diablo II", names: ALL_CLASSIC_MPQS, files },
+    direct: true,
+    createWorker: harness.createWorker,
+  });
+  const result = await deps.extract("Diablo II");
+  assert.equal(harness.instances.length, 1);
+  const start = harness.instances[0].posted[0];
+  assert.equal("sab" in start, false);
+  assert.deepEqual(start.options, {
+    gen: "g-direct",
+    includeMusic: true,
+    compression: "fast",
+    workers: false,
+    lanes: 0,
+  });
+  assert.deepEqual(start.files.map(([name]) => name), ALL_CLASSIC_MPQS);
+  assert.equal(start.files[0][1].webkitRelativePath, "Diablo II/d2data.mpq");
+  assert.equal(result.gen, "g-direct");
+  assert.equal((await readActive(root)).gen, "g-direct");
+});
+
+test("extract without SharedArrayBuffer collects files by walking the picked directory handle", async () => {
+  const files = new Map([
+    ["Data/data/data.001", new Uint8Array([7, 8, 9])],
+    ["d2data.mpq", new Uint8Array([1])],
+  ]);
+  const dirs = new Set(["", "Data", "Data/data"]);
+  const handle = handleWithName(fakeDirHandle({ files, dirs }), "Diablo II Resurrected Infernal Edition");
+  const root = makeOpfsRoot().root;
+  const harness = createFakeWorkerHarness(({ message, emit }) => {
+    if (message.type !== "start") return;
+    void (async () => {
+      const writer = createOpfsWriter(root, message.gen);
+      await writer.writeFile("items.json", enc.encode("{}"));
+      emit({ type: "done", count: 1, gen: message.gen, audio: "wav", includeMusic: true });
+    })().catch((err) => emit({ type: "error", message: String(err) }));
+  });
+  const deps = createSetupDeps({
+    build: "b-handle",
+    root,
+    gen: "g-handle",
+    source: { kind: "dir", dir: handle.name, names: ["Data", "d2data.mpq"], handle },
+    direct: true,
+    createWorker: harness.createWorker,
+  });
+  await deps.extract(handle.name);
+  const start = harness.instances[0].posted[0];
+  assert.equal("sab" in start, false);
+  assert.equal(start.options.workers, false);
+  assert.deepEqual(
+    start.files.map(([name]) => name).sort(),
+    ["Data/data/data.001", "d2data.mpq"],
+  );
+  assert.equal(typeof start.files[0][1].size, "number");
+});
+
+test("extract without SharedArrayBuffer names the browser limit when no files can be read", async () => {
+  const harness = createFakeWorkerHarness(() => {});
+  const deps = createSetupDeps({
+    root: makeOpfsRoot().root,
+    gen: "g-none",
+    source: fakeSource(),
+    direct: true,
+    createWorker: harness.createWorker,
+  });
+  await assert.rejects(() => deps.extract("Diablo II"), /SharedArrayBuffer is not available/);
+  assert.equal(harness.instances.length, 0);
+});
+
 test("extract allocates a generation when deps.gen is absent", async () => {
   const root = makeOpfsRoot().root;
   const harness = createFakeWorkerHarness(({ message, emit }) => {

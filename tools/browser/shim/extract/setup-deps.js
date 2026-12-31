@@ -170,6 +170,62 @@ function sourceFromInput(files) {
   };
 }
 
+/** Input files as [path under the picked root, File], matching openFromInput's stripped top folder. */
+function directInputEntries(files) {
+  const parsed = [];
+  for (const file of Array.from(files ?? [])) {
+    if (!file) continue;
+    const raw = String(file.webkitRelativePath || file.name || "");
+    const parts = raw
+      .replace(/\\/g, "/")
+      .split("/")
+      .filter((part) => part !== "" && part !== ".");
+    if (parts.length) parsed.push({ file, parts });
+  }
+  if (!parsed.length) return [];
+  const top = parsed[0].parts[0];
+  const strip = parsed.every((entry) => entry.parts.length > 1 && entry.parts[0] === top) ? 1 : 0;
+  return parsed
+    .map((entry) => [entry.parts.slice(strip).join("/"), entry.file])
+    .filter(([path]) => path.length > 0);
+}
+
+/** Walks a picked directory handle and collects every file; used when SharedArrayBuffer is unavailable. */
+async function directHandleEntries(handle) {
+  const out = [];
+  async function children(dir) {
+    const list = [];
+    if (typeof dir.entries === "function") {
+      for await (const [name, child] of dir.entries()) list.push([String(name), child]);
+    } else if (typeof dir.values === "function") {
+      for await (const child of dir.values()) list.push([String(child?.name ?? ""), child]);
+    } else if (typeof dir[Symbol.asyncIterator] === "function") {
+      for await (const [name, child] of dir) list.push([String(name), child]);
+    }
+    return list;
+  }
+  async function walk(dir, prefix) {
+    for (const [name, child] of await children(dir)) {
+      if (!name) continue;
+      const rel = prefix ? `${prefix}/${name}` : name;
+      const isDir = child?.kind === "directory" || typeof child?.getDirectoryHandle === "function";
+      if (isDir) await walk(child, rel);
+      else if (typeof child?.getFile === "function") out.push([rel, await child.getFile()]);
+    }
+  }
+  await walk(handle, "");
+  return out;
+}
+
+async function collectDirectEntries(source) {
+  if (source.kind === "input") return directInputEntries(source.files);
+  if (source.handle && typeof source.handle.getDirectoryHandle === "function") {
+    return await directHandleEntries(source.handle);
+  }
+  if (Array.isArray(source.files)) return directInputEntries(source.files);
+  return null;
+}
+
 async function normalizeSource(src) {
   if (!src || typeof src !== "object") return null;
   if (typeof src.getDirectoryHandle === "function") {
@@ -800,19 +856,38 @@ export function createSetupDeps(deps = {}) {
     const compression = deps.compression ?? deps.options?.compression ?? "fast";
     const laneOptions = resolveExtractionParallelism(deps);
     const sabSize = deps.sabSize ?? DEFAULT_SAB_SIZE;
-    let sab;
-    if (deps.sab) sab = deps.sab;
-    else if (typeof deps.createSab === "function") sab = deps.createSab(sabSize);
-    else sab = new SharedArrayBuffer(sabSize);
-    const view = createView(sab);
-    Atomics.store(view.i32, 0, STATE_IDLE);
+    // Browsers that disable or block SharedArrayBuffer (privacy modes, embedded
+    // views, old releases) still extract from the picked files: the worker then
+    // reads them itself with FileReaderSync, single-threaded, with no broker.
+    const canShare =
+      Boolean(deps.sab) ||
+      typeof deps.createSab === "function" ||
+      typeof globalThis.SharedArrayBuffer === "function";
+    const direct = deps.direct === true || !canShare;
+    let sab = null;
+    let directEntries = null;
     const brokers = new Set();
-    function openBroker(brokerSab) {
-      const loop = startBrokerLoop(createView(brokerSab), source.dirSource);
-      brokers.add(loop);
-      return loop;
+    let openBroker = null;
+    if (direct) {
+      directEntries = await collectDirectEntries(source);
+      if (!directEntries) {
+        throw new Error(
+          "SharedArrayBuffer is not available in this browser, and this folder cannot be read without it. Open the setup page in desktop Chrome, Edge, Firefox or Safari, or use the desktop app.",
+        );
+      }
+    } else {
+      if (deps.sab) sab = deps.sab;
+      else if (typeof deps.createSab === "function") sab = deps.createSab(sabSize);
+      else sab = new SharedArrayBuffer(sabSize);
+      const view = createView(sab);
+      Atomics.store(view.i32, 0, STATE_IDLE);
+      openBroker = (brokerSab) => {
+        const loop = startBrokerLoop(createView(brokerSab), source.dirSource);
+        brokers.add(loop);
+        return loop;
+      };
+      openBroker(sab);
     }
-    openBroker(sab);
     const startedAt = now();
 
     let worker;
@@ -870,6 +945,10 @@ export function createSetupDeps(deps = {}) {
       const handleMessage = async (raw) => {
         if (cancelled || settled || !raw || typeof raw !== "object") return;
         if (raw.type === "broker-open") {
+          if (!openBroker) {
+            rejectOnce(new Error("setup-deps: direct extraction worker requested a broker"));
+            return;
+          }
           if (!raw.sab) {
             rejectOnce(new Error("setup-deps: broker-open message is missing sab"));
             return;
@@ -967,14 +1046,18 @@ export function createSetupDeps(deps = {}) {
       }
 
       try {
-        worker.postMessage({
+        const message = {
           type: "start",
           source: source.kind === "input" ? "input" : "dir",
           names,
-          sab,
           gen,
-          options: { gen, includeMusic, compression, ...laneOptions },
-        });
+          options: direct
+            ? { gen, includeMusic, compression, workers: false, lanes: 0 }
+            : { gen, includeMusic, compression, ...laneOptions },
+        };
+        if (direct) message.files = directEntries;
+        else message.sab = sab;
+        worker.postMessage(message);
       } catch (err) {
         rejectOnce(err);
       }

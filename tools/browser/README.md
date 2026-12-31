@@ -218,8 +218,17 @@ Two deployables, no game files on either server:
    `tools/browser/deploy/pages/_headers` sets COOP/COEP on `/setup.html`,
    `/setup/*` and the exact setup extractor worker script
    `/shim/extract/extractor.worker.js` (Chrome blocks a module worker under
-   COEP unless the worker response itself carries COEP; imported shim modules
-   stay unisolated). Never `/play/*`; the setup page needs SharedArrayBuffer.
+   COEP unless the worker response itself carries COEP). Never `/play/*`; the
+   setup page needs SharedArrayBuffer. The worker's imported module graph and
+   `/extract-worker.cjs` also carry COEP, with a global
+   `Cross-Origin-Resource-Policy: same-origin`, because WebKit blocks those
+   imports under COEP without it; a COEP header on a script response does not
+   isolate pages that load the same script unisolated. When a browser has no
+   `SharedArrayBuffer` at all (privacy modes, embedded views, old releases),
+   setup-deps collects the picked files (`source.files` or a directory-handle
+   walk) and the worker reads them directly with `FileReaderSync`,
+   single-threaded, with no broker or isolation; the normal fast path still
+   uses the SharedArrayBuffer broker and lanes.
    It also sets `no-cache` on `/play/*`, `/shim/*`, `/boot.js`, `/sw.js`,
    `/extract-worker.cjs`, `/kit/*` and manifests, and immutable caching for
    hashed `/assets/*` and font subsets. `_redirects` keeps `/` as the landing

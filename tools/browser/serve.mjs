@@ -290,6 +290,9 @@ async function handleReplayFixture(req, res, pathname) {
 
 const server = http.createServer(async (req, res) => {
   try {
+    // WebKit blocks a cross-origin isolated worker's module imports (and its
+    // fetch of extract-worker.cjs) unless every response opts in with CORP.
+    res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
     const url = new URL(req.url, `http://${req.headers.host ?? "127.0.0.1"}`);
     const pathname = decodeURIComponent(url.pathname);
 

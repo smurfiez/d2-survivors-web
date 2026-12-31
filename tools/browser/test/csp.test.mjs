@@ -156,17 +156,35 @@ test("Pages _headers keeps COOP/COEP only on setup routes and the extract worker
     "/setup/*",
     "/shim/extract/extractor.worker.js",
   ]);
+  // WebKit needs COEP + CORP on the worker's imported modules and its fetched
+  // extractor bundle too; COEP alone does not isolate a document without COOP.
+  const workerGraph = new Set([
+    "/shim/extract/*",
+    "/shim/node/*",
+    "/shim/opfs.js",
+    "/shim/audio-aac.js",
+    "/shim/vendor/*",
+    "/extract-worker.cjs",
+  ]);
+  for (const route of [...isolated, ...workerGraph]) {
+    assert.ok(headerBlocks.has(route), `${route} block present`);
+  }
   for (const route of isolated) {
     const h = headerBlocks.get(route);
-    assert.ok(h, `${route} block present`);
     assert.equal(h["cross-origin-opener-policy"], "same-origin");
     assert.equal(h["cross-origin-embedder-policy"], "require-corp");
   }
+  for (const route of workerGraph) {
+    const h = headerBlocks.get(route);
+    assert.equal(h["cross-origin-opener-policy"], undefined, `no COOP on ${route}`);
+    assert.equal(h["cross-origin-embedder-policy"], "require-corp");
+  }
   for (const [route, h] of headerBlocks) {
-    if (isolated.has(route)) continue;
+    if (isolated.has(route) || workerGraph.has(route)) continue;
     assert.equal(h["cross-origin-opener-policy"], undefined, `no COOP on ${route}`);
     assert.equal(h["cross-origin-embedder-policy"], undefined, `no COEP on ${route}`);
   }
+  assert.equal(headerBlocks.get("/*")["cross-origin-resource-policy"], "same-origin");
   for (const route of GAME_ROUTES) assert.ok(headerBlocks.has(route), `${route} block present`);
   assert.match(headerBlocks.get("/play/*")["cache-control"], /no-cache/);
   assert.match(headerBlocks.get("/shim/*")["cache-control"], /no-cache/);
