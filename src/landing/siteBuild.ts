@@ -62,3 +62,20 @@ export function itemWordsAsset(): Plugin {
     },
   };
 }
+
+/** The claim page's raw /shim/claim.js script: external, so Vite never bundles it. */
+export function claimScript(): Plugin {
+  return {
+    name: 'claim-script',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, { filename }) {
+        if (!filename.replaceAll('\\', '/').endsWith('claim/index.html')) return html;
+        if (html.includes('/shim/claim.js')) return html;
+        const idx = html.indexOf('</head>');
+        const tag = '<script type="module" src="/shim/claim.js"></script>\n    ';
+        return idx === -1 ? tag + html : html.slice(0, idx) + tag + html.slice(idx);
+      },
+    },
+  };
+}
