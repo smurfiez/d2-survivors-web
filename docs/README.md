@@ -99,7 +99,7 @@ Two kinds of doc live in this repo, and they're kept differently. **Living docs*
 | [Working without the game files](cloud.md) | What works in a fresh clone, headless Chrome, the balance harness in Node, D2's tables |
 | [Provenance](reference/provenance.md) | The ownership notice in every build |
 | [Deploying](../deploy/README.md) | The deploy scripts and the server |
-| [REPORT's server](../deploy/report.md) and [REPORT](report.md) | The in-game bug report and the server that files it in Linear |
+| [REPORT's server](../deploy/report.md) and [REPORT](report.md) | The in-game bug report and the Pages Function or Node service that files it in GitHub Issues |
 | [The online server's deploys](../deploy/online.md) | Staging and live: their resources and secrets, the smoke, the replays' places, the alerts (their Cloudflare Workers deleted 19 Dec 2026, HOR-9552) |
 | [The online server on your own box](../deploy/selfhost.md) | How it runs there under Miniflare: each binding's stand-in, the capacity measured, the shards, the update script and its rollback, the backups |
 | [The watchdog](../deploy/watchdog.md) | `deploy/watchdog.sh` (HOR-9386): the VPS checks the server's box every 30 s and, after 5 min of silence outside a planned hold, presses its power button through Hetzner Robot; setting it up, pausing it, testing it |

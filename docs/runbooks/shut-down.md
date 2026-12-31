@@ -155,7 +155,7 @@ In this order, so nothing points at something that is gone:
 3. **Cancel the server box,** and any snapshot, volume or address billed apart from it.
 4. **The website.** The leaderboard page reads the live server, so take it down or replace it. The run links' service stops with `systemctl disable --now d2s-site-preview` on the VPS.
 5. **The downloads and the update feed.** Keep them for as long as you offer the offline game. To take them down with the whole site, use [docs/takedown.md](../takedown.md). An app that finds no feed shows nothing and plays on.
-6. **REPORT:** `systemctl disable --now d2s-report` on the VPS once nobody reads the reports, then delete its Linear key.
+6. **REPORT:** `systemctl disable --now d2s-report` on the VPS once nobody reads the reports, delete its `GITHUB_REPORT_TOKEN`, and delete the `d2s` Pages secret too.
 7. **The webhooks** in Discord, and `D2_DISCORD_WEBHOOK` and `D2_WATCHDOG_WEBHOOK` in `.env.deploy`.
 8. **Payments:** close the tips page, or say on it that nothing runs on it any more.
 9. **The secrets, last.** Revoke every key at its service, then delete `.env.deploy` and every env file. `ADDRESS_KEY` goes with the last copy of the data.
