@@ -61,12 +61,14 @@ online-closing floor notice, Ko-fi, and every byte of their CSS/JS/HTML/SVG.
 
 - No visual change to the game (`/play/`). The setup page (`/play/setup.html`) keeps its
   brown-gold body look (`src/landing/setup-look.css` pins its own variables); only its shared
-  site bar/footer switch to the new chrome. The upstream Electron build (`desktop/`,
-  `D2_DESKTOP=1`) bundles the same wiki and shared chrome, so its wiki picks up the new look
-  automatically — no separate old-chrome path is kept. In desktop builds (the existing
-  `D2_DESKTOP` check in `chrome.ts`) the bar drops the website-only entries that do not exist
-  inside the app (Play, Patch notes, Download, Sign in/Claim) and keeps Wiki, Leaderboard, FAQ,
-  Discord, Reddit and the language switch.
+  site bar/footer switch to the new chrome. There is no desktop-build variant of the chrome:
+  the fork's one desktop app is the Electrobun shell (`tools/electrobun/`), which loads the
+  deployed site; the companion design `2027-01-01-desktop-app-cleanup-design.md` removes the
+  old upstream desktop build.
+
+  Assumption: `docs/superpowers/specs/2027-01-01-desktop-app-cleanup-design.md` lands first;
+  this design is written on its moved paths (`src/setup/`, `tools/extract/`,
+  `work/dist/setup/`, no `/download/latest.yml`).
 - The legacy upstream VPS plain-site toolchain (`src/site/`, `tools/site/`, `deploy/site.sh`,
   `tests/plainSite.test.ts`, `tests/siteBundle.test.ts`) is not the fork's live site and stays
   untouched.
@@ -189,24 +191,24 @@ online-closing floor notice, Ko-fi, and every byte of their CSS/JS/HTML/SVG.
 - Remove `siteDir` (default, option, validation, doc comment) and everything that copies or
   composes the vendored tree: root `index.html` overwrite, `leaderboards`/`patch-notes`/`claim`
   copy, `assets` copy, `composeDocPage`, `SITE_DOCS`.
-- Keep `/download/latest.yml`: move its source file from `tools/browser/site/download/latest.yml`
-  to `public/download/latest.yml` (Vite copies `public/` into the build) and keep
-  `stampLatestYml` over `output/download/latest.yml`. It is still the Electron app's update feed
-  (`desktop/updates.ts`, `desktop/identity.ts` → `https://d2s.smurfiez.com/download/latest.yml`)
-  and `deploy/feeds.ts` reads it; dropping it would break both. Tests still assert the stamped
-  file.
+- Retire `/download/latest.yml`: its only source is the vendored site tree being deleted, and
+  the old desktop updater that read it is removed under the companion cleanup design. Electrobun
+  ships through GitHub Releases; legacy `/download/*` redirects keep pointing there.
+  `stampLatestYml`/`toLatestYmlVersion` and their tests go with it.
 - Remove site-page transforms no longer needed: `transformSiteAsset` call/loop (Vite bundles read
   `window.__d2ApiBase` directly), `replaceKofiLinks` / `replaceKofiAssetLinks` once output is
-  verified Ko-fi-free (the fork's wiki render has none), `patchNotesHtml` usage; keep
-  `validateChangelog` only where still needed (or let the site plugin own it).
+  verified Ko-fi-free (the fork's wiki render has none), `patchNotesHtml` usage,
+  `stampLatestYml`; keep `validateChangelog` only where still needed (or let the site plugin own
+  it).
 - Site runtime injection over the Vite output tree: insert the runtime config tag before
   `</head>` and `<script type="module" src="/shim/site-auth.js"></script>` into every site page
   (`index.html`, `leaderboards/`, `patch-notes/`, `claim/`, `faq/`, `privacy/`, `legal/`,
   `wiki/**/index.html`, and the built setup page — every page whose bar carries
-  `#d2s-site-auth`), keeping `injectRootSyncForward` for `index.html`. The setup page's
-  COOP/COEP headers must not block the auth fetch: verify one signed-in and one signed-out load
-  of the built setup page; if the API call is blocked under its headers, hide the auth link on
-  setup instead. `play/index.html` and `shim/*` keep their existing paths.
+  `#d2s-site-auth`), keeping `injectRootSyncForward` for `index.html`. The setup page is built
+  from `src/setup/` (moved under the companion cleanup design) into
+  `work/dist/setup/`; its COOP/COEP headers must not block the auth fetch: verify one signed-in
+  and one signed-out load of the built setup page; if the API call is blocked under its headers,
+  hide the auth link on setup instead. `play/index.html` and `shim/*` keep their existing paths.
 - Delete `tools/browser/site/` from the repo.
 - `tools/browser/lib/routes.mjs` + `serve.mjs`: drop `siteDir`; `/claim` and site assets resolve
   from `webDir` (Vite output). Dev harness serves the built `work/dist/web`.
