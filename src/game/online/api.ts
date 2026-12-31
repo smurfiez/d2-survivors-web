@@ -370,7 +370,7 @@ export async function requestWsOfferSeed(opts: { runId?: string; tick: number; t
 function claimedSummary(save: unknown, initial: unknown, cls: string) {
   let xp = 0;
   let startXp = 0;
-  let level = 1;
+  let level = 0;
   let startLevel = 0;
   try {
     const growth = heroGrowth(save, cls);

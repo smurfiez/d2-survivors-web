@@ -1,5 +1,15 @@
 [
   {
+    "build": "20261231.4",
+    "date": "2026-12-31",
+    "at": "2026-12-31T12:00:00.000Z",
+    "lines": [
+      { "kind": "fix", "text": "Replays now auto-open end-of-act chests, grow the end pile, and keep unit-circle movement in sync" },
+      { "kind": "fix", "text": "Overlapping pause and replay-verified stop time no longer double-counts against the pause budget" },
+      { "kind": "fix", "text": "Online run summaries accept mid-run level peaks and default missing level deltas to 0" }
+    ]
+  },
+  {
     "build": "20261231.3",
     "date": "2026-12-31",
     "at": "2026-12-31T10:30:00.000Z",

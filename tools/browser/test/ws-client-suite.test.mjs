@@ -66,6 +66,18 @@ test("ws run client sends pause start/end and attaches silent tamper signals", a
   } finally { delete globalThis.__d2DiagTamper; }
 });
 
+test("ws run client defaults claimedSummary level to 0 when no level delta is supplied", async () => {
+  const sent = [];
+  const transport = {
+    async request(msg) { sent.push(msg); return { v: 1, type: "auth_ok" }; },
+    async send(msg) { sent.push(msg); },
+  };
+  const client = createWsRunClient(transport);
+  await client.finishRun("quit", {}, { runId: "r2" });
+  const finished = sent.find((m) => m.type === "run_finish");
+  assert.equal(finished.claimedSummary.level, 0);
+});
+
 test("ws run client keeps offer seq on failure and advances only on success", async () => {
   const sent = [];
   let failOffer = true;
