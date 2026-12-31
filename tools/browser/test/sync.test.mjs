@@ -999,7 +999,7 @@ function freePort() {
 }
 
 test("serve.mjs injects runtime config into /shim/sync.html before its scripts", async () => {
-  const hasWeb = ["work/dist/web", "work/deminified/web"].some((rel) =>
+  const hasWeb = ["work/deminified/web"].some((rel) =>
     fs.existsSync(path.resolve(here, "../../..", rel)),
   );
   if (!hasWeb) return;

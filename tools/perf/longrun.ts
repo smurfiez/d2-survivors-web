@@ -6,7 +6,7 @@
  *     [--from-act N] [--to-act N] [--size 1280x800@1] [--measure 6] [--seed 7] [--json out.json] [--dist dir]
  *     [--port 20200] [--site-port 20290] [--init '<js run before the game loads>'] [--profile] [--shots]
  *     [--throttle 4] [--weak 40] [--checkpoint god|kite] [--query 'difficulty=hell&t=1080&slots=10']
- *     [--target chrome|app] [--app-exe <exe>] [--data <folder>] [--headed] [--fullscreen] [--no-sync]
+ *     [--headed] [--fullscreen] [--no-sync]
  *
  * It builds the game as `npm run perf` does (the dev build's window.game hook; public/d2 served in place, serve.ts) and
  * drives one muted headless Chrome on the GPU. The hero is played by the balance harness's driver
@@ -44,12 +44,9 @@
  * `--from-act 5 --continue 2`, a Normal Act V hero played on into Nightmare and Hell, its slots 8/8 then 10/10.
  *
  * On Windows (HOR-727) each sample's `procMB` also has each process type's dedicated and shared GPU memory and its 3D
- * engine's load (`gpu-process.gpuDedicated`, Task Manager's columns), and the private bytes are Windows'. `--target app
- * --data <D2S_USER_DATA>` plays the desktop app instead of Chrome: this checkout's (`npm run desktop:build` first) or,
- * with `--app-exe <path>`, an installed one, the very build players run (its game found over CDP: electron.ts
- * exposeGame). `--headed` gives
- * Chrome a real window (the app always has one), `--fullscreen` takes the page full screen as F11 does, and
- * `--no-sync` leaves out the readPixels after each frame of a sample's last 2 s.
+ * engine's load (`gpu-process.gpuDedicated`, Task Manager's columns), and the private bytes are Windows'. `--headed`
+ * gives Chrome a real window, `--fullscreen` takes the page full screen as F11 does, and `--no-sync` leaves out the
+ * readPixels after each frame of a sample's last 2 s.
  *
  * A soak (HOR-525: FPS falls over a long session, even paused): `--mode real --query speed=3 --continue 1 --every 20
  * --pause 5` plays a fresh Normal on into Nightmare at three times the pace, every frame drawn, then holds it behind
@@ -62,7 +59,6 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { execFileSync, type ChildProcess } from 'node:child_process';
 import { build } from 'vite';
 import { launch, sleep, type Cdp } from '../video/browser.ts';
-import { exposeGame, launchApp } from './electron.ts';
 import { serveSite } from './serve.ts';
 import { buildFor } from '../harness/builds.ts';
 import { checkpointRoots, findCheckpoint, restoreInPage, sourceStamp } from '../harness/checkpoints.ts';
@@ -123,20 +119,10 @@ const weak = Number(opt('weak', '0'));
 const [, sw, sh, sdpr] = /^(\d+)x(\d+)@([\d.]+)$/.exec(opt('size', '1280x800@1'))!;
 const size = { width: Number(sw), height: Number(sh), dpr: Number(sdpr) };
 /**
- * Where it plays (HOR-727): `chrome` (the website, served by serve.ts), or `app`, the desktop app on its data folder
- * (`--data`, a D2S_USER_DATA with d2/ extracted): this checkout's (desktop/dist, `npm run desktop:build` first) or an
- * installed one (`--app-exe`, the build players run). The app's page is a release build, which sets no window.game
- * (?smoke only on a local server, HOR-8105), so electron.ts exposeGame finds it over the DevTools protocol.
+ * A real window instead of headless Chrome: a player's present path, the compositor and the display's refresh, which a
+ * headless Chrome skips. `--size` is then the window's, at the display's own scale.
  */
-const target = opt('target', 'chrome') as 'chrome' | 'app';
-const appExe = opt('app-exe', '');
-const appData = opt('data', '');
-if (target === 'app' && !appData) throw new Error('--target app needs --data <folder> (a D2S_USER_DATA with d2/ extracted)');
-/**
- * A real window instead of headless Chrome (always, for the app): a player's present path, the compositor and the
- * display's refresh, which a headless Chrome skips. `--size` is then the window's, at the display's own scale.
- */
-const headed = target === 'app' || args.includes('--headed');
+const headed = args.includes('--headed');
 /** Full screen through the page's own Fullscreen API (as F11 does in the app): the HOR-666 report. */
 const fullscreen = args.includes('--fullscreen');
 
@@ -454,7 +440,7 @@ $out | ConvertTo-Json -Compress`;
 
 /**
  * Each of Chrome's processes under `root` by type (browser, gpu-process, renderer, utility), MB: macOS's
- * phys_footprint, which counts what the GPU holds in unified memory (desktop.ts's way), else RSS. The GPU process's is
+ * phys_footprint, which counts what the GPU holds in unified memory, else RSS. The GPU process's is
  * what COPY DIAGNOSTICS' `desktop:` line calls GPU (HOR-525's reports: 1.6 and 3.3 GB).
  */
 function processMemory(root: number) {
@@ -600,13 +586,8 @@ const census = `(() => {
 })()`;
 
 const gameQuery = `class=${cls}&god${firstQuery(cls)}&checkpoints${query ? `&${query}` : ''}`;
-const site = target === 'chrome' ? await serveSite({ dist: await buildSite(), d2: join(ROOT, 'public', 'd2'), port: sitePort, caddyfile: join(ROOT, 'deploy', 'Caddyfile.d2survivors') }) : null;
-const browser: { proc: ChildProcess; cdp: Cdp; close(): Promise<void> } = site
-  ? await launch({ port, width: size.width, height: size.height, scale: size.dpr, gpu: !args.includes('--swiftshader'), args: [...site.chromeArgs, '--enable-precise-memory-info', ...(process.env.LONGRUN_CHROME_ARGS ?? '').split(' ').filter(Boolean)], name: 'longrun', headed })
-  : await (async () => {
-      const app = await launchApp({ userData: appData, port, query: gameQuery, binary: appExe || undefined, args: ['--enable-precise-memory-info', ...(process.env.LONGRUN_CHROME_ARGS ?? '').split(' ').filter(Boolean)] });
-      return { proc: app.proc, cdp: await app.page(/^app:\/\/game\//), close: () => app.close() };
-    })();
+const site = await serveSite({ dist: await buildSite(), d2: join(ROOT, 'public', 'd2'), port: sitePort, caddyfile: join(ROOT, 'deploy', 'Caddyfile.d2survivors') });
+const browser: { proc: ChildProcess; cdp: Cdp; close(): Promise<void> } = await launch({ port, width: size.width, height: size.height, scale: size.dpr, gpu: !args.includes('--swiftshader'), args: [...site.chromeArgs, '--enable-precise-memory-info', ...(process.env.LONGRUN_CHROME_ARGS ?? '').split(' ').filter(Boolean)], name: 'longrun', headed });
 const { cdp } = browser;
 /** The page's console errors and uncaught exceptions, by message (HOR-525: the reports' 'addressModeU' error). */
 const pageErrors = new Map<string, number>();
@@ -725,16 +706,13 @@ try {
   await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: `(${seededRandom.toString()})(${seed})` });
   await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: `(${counters.toString()})()` });
   if (init) await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: init });
-  // The app has loaded its page with the query already (D2S_QUERY): again, now that the scripts above go first.
-  if (site) await cdp.send('Page.navigate', { url: `${site.game}?${gameQuery}` });
-  else await cdp.send('Page.reload', {});
-  if (!site) await exposeGame(cdp);
+  await cdp.send('Page.navigate', { url: `${site.game}?${gameQuery}` });
   await until(`window.game?.state === 'playing' && game.world?.monsters?.settled`);
   if (fullscreen) {
     await cdp.send('Runtime.evaluate', { expression: `document.documentElement.requestFullscreen()`, userGesture: true, awaitPromise: true });
     await sleep(1500);
   }
-  console.error(`playing in ${target}${appExe ? ` (${appExe})` : ''}, ${await evaluate(`innerWidth + 'x' + innerHeight + ' @' + devicePixelRatio + ', canvas ' + game.app.canvas.width + 'x' + game.app.canvas.height + (document.fullscreenElement ? ', full screen' : '') + ', ' + (() => { const gl = game.app.renderer.gl; const i = gl.getExtension('WEBGL_debug_renderer_info'); return i ? gl.getParameter(i.UNMASKED_RENDERER_WEBGL) : '?'; })()`)}`);
+  console.error(`playing in chrome, ${await evaluate(`innerWidth + 'x' + innerHeight + ' @' + devicePixelRatio + ', canvas ' + game.app.canvas.width + 'x' + game.app.canvas.height + (document.fullscreenElement ? ', full screen' : '') + ', ' + (() => { const gl = game.app.renderer.gl; const i = gl.getExtension('WEBGL_debug_renderer_info'); return i ? gl.getParameter(i.UNMASKED_RENDERER_WEBGL) : '?'; })()`)}`);
   if (fromAct > 1) {
     const root = ROOT;
     const from = findCheckpoint(checkpointRoots(root), { cls, build: pick, mode: opt('checkpoint', 'god') as 'god' | 'kite', difficulty: 'normal', run: 1, act: fromAct }, sourceStamp(root));

@@ -6,14 +6,12 @@
  *   node tools/perf/software.ts [--size 2048x1152@2] [--res auto,1.38,0.521p] [--scenes calm,fight] [--seconds 10]
  *     [--settle 8] [--runs 1] [--monsters 120] [--shots <folder>] [--profile <file.cpuprofile>] [--json out.json]
  *     [--dist dir] [--port 19700] [--query '&noshadows'] [--throttle 1] [--uncapped]
- *     [--map] [--electron]
+ *     [--map]
  *
  * `--res` lists what each pass holds the resolution at (?res=); `auto` leaves it to renderScale.ts, and a `p` after it
  * (0.521p) scales the canvas up by whole pixels, not smoothly. `--throttle 4` slows the page's own thread (DevTools' CPU
  * throttling) to stand in for an older processor; `--uncapped` draws past 60 frames a second, so a frame's gap is all
- * its cost. `--map` puts the corner map up. `--electron` plays it in the desktop app's own Electron (web-shell.cjs, a
- * window on this screen); give it one scene and one resolution a launch: a second load in its window has stalled, on
- * the old build too.
+ * its cost. `--map` puts the corner map up.
  *
  * The scenes are `calm` (Act I, a minute in, a dozen monsters) and `fight` (Act V, `--monsters` closing in on a late
  * Sorceress). Reported for each: the frame rate at the median and the slowest 5% of the gaps between frames (as COPY
@@ -22,11 +20,10 @@
  * already built is played as it is. The machine's other work shows in the times: compare passes of one run.
  */
 import { join } from 'node:path';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { build } from 'vite';
 import { launch, sleep, type Cdp } from '../video/browser.ts';
-import { launchApp } from './electron.ts';
 import { serveSite } from './serve.ts';
 
 const ROOT = join(import.meta.dirname, '..', '..');
@@ -64,21 +61,9 @@ const SEED = `(() => { let s = 7; Math.random = () => { s = (s + 0x6d2b79f5) >>>
 const site = await serveSite({ dist, d2: join(ROOT, 'public', 'd2'), port: port + 1, caddyfile: join(ROOT, 'deploy', 'Caddyfile.d2survivors') });
 // No GPU at all, as Chromium leaves such a Mac: compositing in software, and no WebGL or WebGPU for the page.
 const NO_GPU = ['--disable-gpu', '--disable-3d-apis', '--disable-features=WebGPU', ...(args.includes('--uncapped') ? ['--disable-frame-rate-limit', '--disable-gpu-vsync'] : [])];
-let cdp: Cdp;
-let close: () => Promise<void>;
-if (args.includes('--electron')) {
-  const userData = mkdtempSync(join(tmpdir(), 'd2s-software-'));
-  const app = await launchApp({ userData, port, entry: join(import.meta.dirname, 'web-shell.cjs'), env: { D2S_URL: 'about:blank' }, args: NO_GPU });
-  cdp = await app.page(/^about:blank/);
-  close = async () => {
-    await app.close();
-    rmSync(userData, { recursive: true, force: true });
-  };
-} else {
-  const browser = await launch({ port, width: size.width, height: size.height, scale: 1, gpu: false, args: [...site.chromeArgs, ...NO_GPU], name: 'software' });
-  ({ cdp } = browser);
-  close = () => browser.close();
-}
+const browser = await launch({ port, width: size.width, height: size.height, scale: 1, gpu: false, args: [...site.chromeArgs, ...NO_GPU], name: 'software' });
+const { cdp } = browser;
+const close = () => browser.close();
 const evaluate = <T = any>(expression: string) => cdp.evaluate<T>(expression);
 async function until(expression: string, timeout = 60_000) {
   const t0 = Date.now();

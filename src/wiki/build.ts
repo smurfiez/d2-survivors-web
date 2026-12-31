@@ -19,9 +19,8 @@ export function wikiInputs(root: string, label: string): Record<string, string> 
 /**
  * The wiki as a Vite plugin: its pages added to the build's inputs, written for a dev server as it starts, and the
  * search index and the wiki's sitemap emitted into the build beside the pages (the dev server serves the checkout's own).
- * `desktop`: the desktop app's build (HOR-8613), which has no use for the sitemap, a search engine's.
  */
-export function wiki(root: string, label: string, desktop = false): Plugin {
+export function wiki(root: string, label: string): Plugin {
   return {
     name: 'wiki',
     config(_config, { command }) {
@@ -31,7 +30,7 @@ export function wiki(root: string, label: string, desktop = false): Plugin {
       if (server.httpServer) wikiInputs(root, label);
     },
     generateBundle() {
-      for (const name of desktop ? ['search.json'] : ['search.json', 'sitemap.xml']) {
+      for (const name of ['search.json', 'sitemap.xml']) {
         const file = `${root}wiki/${name}`;
         if (existsSync(file)) this.emitFile({ type: 'asset', fileName: `wiki/${name}`, source: readFileSync(file, 'utf8') });
       }

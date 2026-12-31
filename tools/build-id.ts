@@ -1,13 +1,11 @@
 // Build numbers: the day and that day's count, 20261014.1, 20261014.2, … each a git tag (build/20261014.1) on the
-// commit it was built from, so the website, the .dmg and the Windows installer made from one commit share one number.
+// commit it was built from, so the website and the desktop shell made from one commit share one number.
 //   node tools/build-id.ts          the current commit's build number, or "dev" when it has none
 //   node tools/build-id.ts --tag    tags the current commit with the next number (a clean tree only), unless it has one;
 //                                   --tag --note "text" adds it to the tag's message (deploy.sh: a skipped smoke gate)
-//   node tools/build-id.ts --semver the app version for electron-builder: 2026.1014.1 (Windows caps each part at 65535)
 //   node tools/build-id.ts --next   the number the next deploy gives this commit (its own, or the day's next): the
 //                                   build a public/changelog.json entry is for (HOR-378)
 import { execFileSync } from 'node:child_process';
-import { semver } from './version.ts';
 import { fileURLToPath } from 'node:url';
 
 export { fromSemver, semver } from './version.ts';
@@ -51,7 +49,6 @@ if (process.argv[1] && import.meta.filename === process.argv[1]) {
   const flag = process.argv[2];
   const note = process.argv.indexOf('--note');
   if (flag === '--tag') console.log(ensureId(note > 0 ? process.argv[note + 1] : undefined));
-  else if (flag === '--semver') console.log(semver(currentId() ?? ''));
   else if (flag === '--next') console.log(currentId() ?? nextId(today(), git('tag', '--list', `${PREFIX}*`).split('\n')));
   else console.log(currentId() ?? 'dev');
 }

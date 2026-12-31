@@ -1,10 +1,9 @@
-// Browser implementation of the Electron `d2desktop` preload bridge (setup page).
+// Browser implementation of the `d2desktop` bridge (setup page).
 //
-// Method list comes from extracted/desktop/dist/preload.cjs; setup/state and the
-// setup:* handlers live in extracted/desktop/dist/main.cjs and are served by
-// injected deps (createSetupDeps in Task 19). Every invoke-shaped method
-// answers a Promise, as ipcRenderer.invoke does; extract(dir) hands the
-// extraction worker the progress listener registered through onProgress.
+// The setup page talks to this bridge through window.d2desktop, served by
+// injected deps (createSetupDeps). Every invoke-shaped method answers a Promise;
+// extract(dir) hands the extraction worker the progress listener registered
+// through onProgress.
 
 export function installDesktopBridge(target, deps) {
   let progressListener = null;

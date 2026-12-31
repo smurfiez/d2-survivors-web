@@ -5,17 +5,12 @@
  * that player's window (1282×962 at 1.25), and records what each kit puts in the world, the frames, the GPU process's
  * memory and the game's own COPY DIAGNOSTICS.
  *
- * `--target app` plays an installed desktop app instead (`--exe`, a release build, its game found over the DevTools
- * protocol: electron.ts exposeGame), on a data folder of its own (`--data`, which needs the app's extracted d2/ and
- * desktop.json), with D2S_ANGLE set to `--angle`.
- *
- *   node tools/perf/fireKit.ts --kit fire|wind [--target chrome|app] [--url http://localhost:5274] [--exe <path>]
- *     [--data <folder>] [--seconds 120] [--angle d3d11|d3d11on12] [--terror 40] [--act 5] [--power 1] [--json out.json]
+ *   node tools/perf/fireKit.ts --kit fire|wind [--url http://localhost:5274] [--seconds 120]
+ *     [--angle d3d11|d3d11on12] [--terror 40] [--act 5] [--power 1] [--json out.json]
  */
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { launch, sleep, type Cdp } from '../video/browser.ts';
-import { exposeGame, launchApp } from './electron.ts';
 
 const args = process.argv.slice(2);
 const opt = (name: string, fallback: string) => {
@@ -37,54 +32,26 @@ const KITS: Record<string, Record<string, number>> = {
 const skills = KITS[kit];
 if (!skills) throw new Error(`--kit fire or wind, not ${kit}`);
 
-const target = opt('target', 'chrome');
 const query = `class=druid&terror=${opt('terror', '40')}&act=${opt('act', '5')}&god&first=oakSage&slots=10&power=${opt('power', '1')}`;
-let cdp: Cdp;
-let pid: number;
-let close: () => Promise<void>;
-if (target === 'app') {
-  // A packaged app takes remote debugging only on a data folder of its own (HOR-9450, desktop/devTools.ts).
-  if (!opt('data', '')) throw new Error('--target app needs --data <a fresh folder>: a packaged app quits on remote debugging on its own folder');
-  const app = await launchApp({
-    userData: opt('data', ''),
-    port,
-    binary: opt('exe', `${process.env.LOCALAPPDATA}\\Programs\\D2 Survivors\\D2 Survivors.exe`),
-    query,
-    env: { D2S_ANGLE: angle },
-    args: ['--force-device-scale-factor=1.25'],
-  });
-  cdp = await app.page(/^app:\/\/game\//);
-  await exposeGame(cdp);
-  // The player's window: 1282×962 CSS pixels at 1.25 (the app opens its own size; a page target may not reach the window).
-  try {
-    const { windowId } = await cdp.send('Browser.getWindowForTarget');
-    await cdp.send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'normal', width: 1282, height: 962 } });
-  } catch (error) {
-    console.warn(`Kept the app's own window size: ${(error as Error).message}`);
-  }
-  pid = app.proc.pid!;
-  close = () => app.close();
-} else {
-  process.env.CHROME_PATH ??= 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
-  const browser = await launch({
-    port,
-    width: 1282,
-    height: 962,
-    scale: 1.25,
-    gpu: true,
-    headed: true,
-    name: 'firekit',
-    args: [`--use-angle=${angle}`, '--force-device-scale-factor=1.25'],
-  });
-  cdp = browser.cdp;
-  pid = browser.proc.pid!;
-  close = () => browser.close();
-  await cdp.send('Page.navigate', { url: `${base}/play/?${query}` });
-}
+process.env.CHROME_PATH ??= 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+const browser = await launch({
+  port,
+  width: 1282,
+  height: 962,
+  scale: 1.25,
+  gpu: true,
+  headed: true,
+  name: 'firekit',
+  args: [`--use-angle=${angle}`, '--force-device-scale-factor=1.25'],
+});
+const cdp: Cdp = browser.cdp;
+const pid = browser.proc.pid!;
+const close = () => browser.close();
+await cdp.send('Page.navigate', { url: `${base}/play/?${query}` });
 
 /**
  * The GPU process's memory as Windows counts it: private bytes, and the GPU's dedicated and shared memory it holds. Its
- * parent is the browser process this started, so another Chrome or another copy of the app isn't taken for it.
+ * parent is the browser process this started, so another Chrome isn't taken for it.
  */
 function gpuProcess() {
   const script = `

@@ -1,7 +1,7 @@
 /**
- * The replay kit (HOR-8447): what the desktop app carries to replay other players' runs on its own build, as the box
- * replays them, with no Vite, no TypeScript and no node_modules at run time. desktop/build.ts makes it into
- * desktop/dist/replay-kit, which electron-builder puts beside the app (its resources' replay-kit/).
+ * The replay kit (HOR-8447): what the desktop shell carries to replay other players' runs on its own build, as the box
+ * replays them, with no Vite, no TypeScript and no node_modules at run time. It is built standalone into a folder
+ * beside the site and handed out by the server (kitPack.ts).
  *
  *   modules.json.gz   every game module the replay loads, as Vite's `fetchModule` answers it with the box's own defines
  *                     for this build (modules.ts `cachedLoader`: `__BUILD__`, and DEV false for a release): walked from
@@ -9,7 +9,7 @@
  *                     imports. Read by kitLoader.ts, which never asks for more.
  *   pixi.mjs          Pixi, one file (its index and its renderers' registration, as the loader imports both)
  *   tools/replay/worker.mjs   kitWorker.ts with play.ts, the headless page and kitLoader.ts, one file (worker.cjs,
- *                     its CommonJS door, is what the app forks)
+ *                     its CommonJS door, is what the shell forks)
  *   tools/replay/sim.json     the commit, as a build's simulation says it (play.ts simulationCommit)
  *   public/           the site's own small files a replay reads (bundle.ts makeBuild's), beside which the app puts the
  *                     player's extraction as d2/
@@ -19,7 +19,7 @@
  * build's own replay, the box's code for it, and from a build before the kit (20261120.1) with the player's hooks put in
  * (kitHooks.ts). Players' apps fetch such kits from the server (kitPack.ts) to replay that build's runs.
  *
- *   node tools/replay/kit.ts <out dir> [--build <id>] [--root <checkout>]     (desktop/build.ts calls makeKit)
+ *   node tools/replay/kit.ts <out dir> [--build <id>] [--root <checkout>]
  */
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -163,7 +163,7 @@ async function kitFrom(out: string, build: string, root: string, commitOf: strin
     ],
     logOverride: { 'empty-import-meta': 'silent' },
   });
-  // A CommonJS door to it, for a utility process of any Electron (an ES module entry is newer than some).
+  // A CommonJS door to it, for a utility process (an ES module entry is newer than some).
   writeFileSync(join(out, 'tools', 'replay', 'worker.cjs'), "'use strict';\nimport(require('node:url').pathToFileURL(require('node:path').join(__dirname, 'worker.mjs')).href);\n");
   let commit = 'unknown';
   try {

@@ -1672,9 +1672,11 @@ test("deploy.sh resolves the repo root and invokes build-web and wrangler from i
   );
   assert.equal(res.status, 0, res.stderr);
   const nodeLog = readLog(path.join(capture, "node.log"));
-  assert.equal(nodeLog.length, 1);
+  assert.equal(nodeLog.length, 2);
   assert.equal(nodeLog[0].cwd, REPO_ROOT);
-  assert.deepEqual(nodeLog[0].args, [
+  assert.deepEqual(nodeLog[0].args, ["tools/browser/lib/build-setup-assets.mjs"]);
+  assert.equal(nodeLog[1].cwd, REPO_ROOT);
+  assert.deepEqual(nodeLog[1].args, [
     "tools/browser/lib/build-web.mjs",
     "--from-source",
     "--input",
@@ -1748,9 +1750,11 @@ test("deploy.sh resolves the repo root and invokes build-web and wrangler from i
   );
   assert.equal(deminified.status, 0, deminified.stderr);
   const deminifiedNodeLog = readLog(path.join(deminifiedCapture, "node.log"));
-  assert.equal(deminifiedNodeLog.length, 1);
+  assert.equal(deminifiedNodeLog.length, 2);
   assert.equal(deminifiedNodeLog[0].cwd, REPO_ROOT);
-  assert.deepEqual(deminifiedNodeLog[0].args, [
+  assert.deepEqual(deminifiedNodeLog[0].args, ["tools/browser/lib/build-setup-assets.mjs"]);
+  assert.equal(deminifiedNodeLog[1].cwd, REPO_ROOT);
+  assert.deepEqual(deminifiedNodeLog[1].args, [
     "tools/browser/lib/build-web.mjs",
     "--api-base",
     API,
@@ -1813,9 +1817,11 @@ test("deploy.sh defaults --api-base, --project-name and --build with zero flags"
   const res = spawnSync("bash", [deploySh], { encoding: "utf8", env });
   assert.equal(res.status, 0, res.stderr);
   const nodeLog = readLog(path.join(capture, "node.log"));
-  assert.equal(nodeLog.length, 1);
+  assert.equal(nodeLog.length, 2);
   assert.equal(nodeLog[0].cwd, REPO_ROOT);
-  assert.deepEqual(nodeLog[0].args, [
+  assert.deepEqual(nodeLog[0].args, ["tools/browser/lib/build-setup-assets.mjs"]);
+  assert.equal(nodeLog[1].cwd, REPO_ROOT);
+  assert.deepEqual(nodeLog[1].args, [
     "tools/browser/lib/build-web.mjs",
     "--from-source",
     "--input",

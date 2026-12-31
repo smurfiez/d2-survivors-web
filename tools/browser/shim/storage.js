@@ -1,6 +1,6 @@
 // Synchronous mirror over an async key/value backend.
 //
-// The Electron game reads saves synchronously (saveCopy/saveCopies/graves).
+// The game reads saves synchronously (saveCopy/saveCopies/graves).
 // createMirror loads everything once at boot, then serves reads from an
 // in-memory Map and coalesces writes per key into debounced backend puts.
 const FLUSH_DELAY_MS = 250;

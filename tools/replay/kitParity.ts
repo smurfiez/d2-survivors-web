@@ -1,14 +1,14 @@
 /**
- * The desktop app's replays against the box's (HOR-8447): each kept job played by the box's own worker (worker.ts,
+ * The desktop shell's replays against the box's (HOR-8447): each kept job played by the box's own worker (worker.ts,
  * build "dev", from Vite's transforms as the service's processes play it) and by the replay kit's worker (kit.ts,
- * kitWorker.ts: the sealed modules, no Vite) under Electron's own Node, the app's runtime, on the same sim pack. Each
+ * kitWorker.ts: the sealed modules, no Vite) under Node, on the same sim pack. Each
  * job twice: as the box gets it, and as a player's app gets it (playerReplays.ts forPlayer: a blind batch, a hidden
  * tick, the checksums named there). Every verdict must be the same on both (compare.ts verdictsDiffer: every act, the
  * parting, items, gold, experience, what she reached, the end; and for a player's job each checksum named), and each
  * blind checksum the one the run sent. Its last line is `PARITY {...}`: the jobs, the replayed minutes, and the app's
  * CPU seconds a replayed minute. Exits 1 unless every job agrees.
  *
- *   node tools/replay/kitParity.ts <kit dir> <job.json | folder of *-job.json>... [--electron <binary>] [--json out] [--any-data] [--hold]
+ *   node tools/replay/kitParity.ts <kit dir> <job.json | folder of *-job.json>... [--json out] [--any-data] [--hold]
  *     [--box-root <checkout>]
  *
  * The kit must be made for build "dev" (`node tools/replay/kit.ts <dir> --build dev`), as the box plays a kept job.
@@ -38,11 +38,10 @@ const opt = (name: string) => {
   const i = argv.indexOf(`--${name}`);
   return i >= 0 ? argv[i + 1] : null;
 };
-const valued = new Set(['electron', 'json', 'box-root']);
+const valued = new Set(['json', 'box-root']);
 const positional = argv.filter((a, i) => !a.startsWith('--') && !(i > 0 && argv[i - 1].startsWith('--') && valued.has(argv[i - 1].slice(2))));
 const [kit, ...paths] = positional;
-if (!kit || !paths.length) throw new Error('node tools/replay/kitParity.ts <kit dir> <jobs...> [--electron <binary>] [--json out]');
-const electron = opt('electron');
+if (!kit || !paths.length) throw new Error('node tools/replay/kitParity.ts <kit dir> <jobs...> [--json out]');
 
 const files = paths.flatMap((p) => (statSync(p).isDirectory() ? readdirSync(p).filter((f) => f.endsWith('-job.json')).sort().map((f) => join(p, f)) : [p]));
 const jobs = files.map((f) => JSON.parse(readFileSync(f, 'utf8')) as ReplayJob);
@@ -60,7 +59,7 @@ const env = { ...process.env, D2S_REPLAY_ANY_BUILD: '1', D2S_D2_DIR: join(dir, '
 const kitBuild = (JSON.parse(readFileSync(join(kit, 'kit.json'), 'utf8')) as { build: string }).build;
 const boxRoot = opt('box-root');
 // Another build's box reads its own small files beside the pack's d2/ (service.ts publicFor), its env.ts from before
-// D2S_D2_DIR: they're copied into the unpacked pack, nothing linked; the app's kit reads its own (desktop/replays.ts).
+// D2S_D2_DIR: they're copied into the unpacked pack, nothing linked; the kit reads its own.
 if (boxRoot) for (const path of smallPublic(boxRoot)) mkdirSync(dirname(join(dir, 'pack', path)), { recursive: true }), copyFileSync(join(boxRoot, 'public', path), join(dir, 'pack', path));
 const publicDir = boxRoot ? join(dir, 'pack') : join(root, 'public');
 const kitPublic = boxRoot ? join(kit, 'public') : publicDir;
@@ -88,17 +87,17 @@ async function onBox(job: ReplayJob): Promise<ReplayVerdict> {
 }
 
 /**
- * `--hold`: the app's replay held three times as it plays, 2 s each (desktop/replays.ts holds it so while the player's
- * frames slow, kitWorker.ts): its verdict must come out the same, only later.
+ * `--hold`: the kit's replay held three times as it plays, 2 s each (kitWorker.ts): its verdict must come out the same,
+ * only later.
  */
 const holding = argv.includes('--hold');
 /** The real seconds the kit's replays were held, all told. */
 let heldSeconds = 0;
 
-/** The kit's worker on one job, under Electron's Node where given: its verdict, and its wall seconds. */
+/** The kit's worker on one job under Node: its verdict, and its wall seconds. */
 async function onKit(job: ReplayJob): Promise<ReplayVerdict & { wall?: number }> {
   const started = Date.now();
-  const child = spawn(electron ?? process.execPath, [join(kit, 'tools/replay/worker.mjs')], { cwd: kit, env: { ...env, ...(electron && { ELECTRON_RUN_AS_NODE: '1' }) }, stdio: ['pipe', 'pipe', 'inherit'] });
+  const child = spawn(process.execPath, [join(kit, 'tools/replay/worker.mjs')], { cwd: kit, env, stdio: ['pipe', 'pipe', 'inherit'] });
   const lines = createInterface({ input: child.stdout! });
   child.stdin!.write(`${JSON.stringify({ job, publicDir: kitPublic })}\n`);
   const timers: NodeJS.Timeout[] = [];
@@ -150,7 +149,7 @@ for (const job of jobs) {
 }
 // A blind checksum is the run's only where the replay got there: a job the box refused parts before it, on both.
 const ok = rows.every((r) => !r.plain.length && !r.player.length && (r.blind || r.parted !== null || r.player[0] === 'no blind batch fits'));
-const summary = { build: kitBuild, jobs: rows.length, minutes: Math.round(minutes * 10) / 10, held: holding ? heldSeconds : null, same: rows.filter((r) => !r.plain.length && !r.player.length).length, proven: rows.filter((r) => r.parted === null).length, appCpuAMinute: minutes ? Math.round((kitCpu / minutes) * 100) / 100 : null, runtime: electron ? 'electron' : 'node', ok };
+const summary = { build: kitBuild, jobs: rows.length, minutes: Math.round(minutes * 10) / 10, held: holding ? heldSeconds : null, same: rows.filter((r) => !r.plain.length && !r.player.length).length, proven: rows.filter((r) => r.parted === null).length, appCpuAMinute: minutes ? Math.round((kitCpu / minutes) * 100) / 100 : null, ok };
 if (opt('json')) writeFileSync(opt('json')!, JSON.stringify({ rows, summary }, null, 1));
 console.log(`PARITY ${JSON.stringify(summary)}`);
 process.exit(ok ? 0 : 1);

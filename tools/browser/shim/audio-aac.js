@@ -3,7 +3,7 @@
 // .wav fallback path. The extractor picks the first codec the same runtime can
 // both encode and decode: AAC-LC (mp4a.40.2), then Opus (also in MP4), then
 // PCM .wav. Chromium/CEF cannot decode AAC, so it gets Opus instead of a
-// multi-gigabyte WAV. No Node/Electron audio tools (afconvert/ffmpeg) are used.
+// multi-gigabyte WAV. No Node or native audio tools (afconvert/ffmpeg) are used.
 
 import { ArrayBufferTarget, Muxer } from "./vendor/mp4-muxer.js";
 

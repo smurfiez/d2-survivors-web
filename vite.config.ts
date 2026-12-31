@@ -61,8 +61,8 @@ function d2Files(root: string) {
  * The website's build puts every public/d2 folder's hash, and the folders with WebP twins, into index.html (HOR-196):
  * d2url.ts adds the hash to each d2/ URL, and the server lets browsers keep a file under its hash for good
  * (deploy/Caddyfile.d2survivors). index.html itself is always revalidated, so a deploy with re-extracted files hands
- * out new URLs for just the folders that changed. D2_HASHES=off leaves them out: the desktop app (desktop/build.ts)
- * serves the player's own extraction, not this one.
+ * out new URLs for just the folders that changed. D2_HASHES=off leaves them out: a build serving the player's own
+ * extraction, not this one.
  *
  * It also writes d2/files.json beside them: every file under d2/ with its size in bytes, `{ files: [[path, size], …] }`
  * in path order, which tools/fetch-d2.ts mirrors into a checkout without Diablo II (a cloud session's, HOR-225). It
@@ -117,7 +117,7 @@ function d2Hashes(): Plugin {
  * The website's own-files import (HOR-491, tools/web/build.ts): the service worker that serves the player's stored
  * files at d2/ (sw.js) and the workers that extract them (import/worker.js, import/lane.js, with import/parts.json),
  * bundled with esbuild beside the site. The dev server builds them on the first request, and again after a change
- * under tools/ or desktop/parts.ts. D2_IMPORT=off leaves them out: the desktop app (desktop/build.ts) extracts its own.
+ * under tools/ or tools/extract/parts.ts. D2_IMPORT=off leaves them out: an alternative build extracts its own.
  */
 function ownFiles(): Plugin {
   type Built = { files: Record<string, Uint8Array> };
@@ -130,7 +130,7 @@ function ownFiles(): Plugin {
     configureServer(server) {
       if (off) return;
       server.watcher.on('change', (file: string) => {
-        if (file.startsWith(`${ROOT}tools/`) || file.startsWith(`${ROOT}desktop/parts.ts`) || file.startsWith(`${ROOT}src/d2/`)) dev = null;
+        if (file.startsWith(`${ROOT}tools/`) || file.startsWith(`${ROOT}src/d2/`)) dev = null;
       });
       server.middlewares.use((req, res, next) => {
         const path = (req.url ?? '').split('?')[0].replace(/^\//, '');
@@ -202,12 +202,10 @@ async function recolorsFor(d2: string, monstersHash: string): Promise<RecolorTab
  * (faq/, privacy/, legal/), the leaderboards (leaderboards/, HOR-2716), the wiki (wiki/, HOR-3881), and at play/ the game (play/index.html) and the setup that brings the player's own files
  * in (play/setup.html, HOR-491), with d2/, the fonts, changelog.json, sw.js, import/ and download/ at the root beside
  * them, where play/ reaches them as ../. Every page but the game's wears the site's header bar and footer
- * (src/landing/chrome.ts). The desktop app (desktop/build.ts, D2_DESKTOP=1) builds the game's page and the wiki's
- * (HOR-8613) alone: it opens play/index.html itself, and wiki/ in a window of its own.
+ * (src/landing/chrome.ts). The desktop shell loads this same deployed site.
  */
-const desktop = process.env.D2_DESKTOP === '1';
 // Which build a page is running (tools/page-stamps.ts buildLabel: "<id> ·<commit>"), shown on the main menu and the pause
-// screen, and the other stamps the front end reads (pageDefines), which the desktop app's setup screen gets too (HOR-9151).
+// screen, and the other stamps the front end reads (pageDefines), which the setup screen gets too (HOR-9151).
 const build = buildLabel(ROOT);
 /**
  * Whether this build plays PLAY ONLINE on live's server (src/game/online/config.ts onlineApi, HOR-7540): the release's
@@ -246,8 +244,7 @@ function checksRelease(): string | undefined {
  * minutes (src/game/frontend/webBuild.ts) to hear that another is live, and the latest balance release, before which a
  * tab's Terror runs no longer count (HOR-3851), and the release from which they need its build to rank (`checks`,
  * HOR-5971). `online`: PLAY ONLINE on, on live's server (HOR-7540), which deploy/deploy.sh reads off the live site to
- * ask for opening day by name the first time. Caddy never lets it be cached. Not in the desktop app's, whose updater
- * looks for builds itself.
+ * ask for opening day by name the first time. Caddy never lets it be cached.
  */
 function buildFile(): Plugin {
   return {
@@ -256,14 +253,18 @@ function buildFile(): Plugin {
     generateBundle() {
       const balance = balanceRelease();
       const checks = checksRelease();
-      if (!desktop) this.emitFile({ type: 'asset', fileName: 'build.json', source: `${JSON.stringify({ build, ...(balance && { balance }), ...(checks && { checks }), ...(onlineLive && { online: true }) })}\n` });
+      this.emitFile({ type: 'asset', fileName: 'build.json', source: `${JSON.stringify({ build, ...(balance && { balance }), ...(checks && { checks }), ...(onlineLive && { online: true }) })}\n` });
     },
   };
 }
 const pages: Record<string, string> = {
-  ...(!desktop && { landing: `${ROOT}index.html` }),
+  landing: `${ROOT}index.html`,
   game: `${ROOT}play/index.html`,
-  ...(!desktop && { setup: `${ROOT}play/setup.html`, faq: `${ROOT}faq/index.html`, privacy: `${ROOT}privacy/index.html`, legal: `${ROOT}legal/index.html`, leaderboards: `${ROOT}leaderboards/index.html` }),
+  setup: `${ROOT}play/setup.html`,
+  faq: `${ROOT}faq/index.html`,
+  privacy: `${ROOT}privacy/index.html`,
+  legal: `${ROOT}legal/index.html`,
+  leaderboards: `${ROOT}leaderboards/index.html`,
 };
 
 export default defineConfig({
@@ -271,10 +272,9 @@ export default defineConfig({
   base: './',
   define: pageDefines(ROOT, build),
   // The wiki (HOR-3881): its pages written from the game's code into wiki/ and added to the build's pages
-  // (src/wiki/build.ts). The desktop app's build has them too (HOR-8613), its main menu's WIKI opening them in a window
-  // of their own; not the tests' (Vitest loads this config too).
+  // (src/wiki/build.ts); not in the tests' (Vitest loads this config too).
   // provenance (HOR-9404, tools/provenance/notice.ts): the pages' marks, and the ownership notice on styles.
-  plugins: [siteChrome(ROOT), d2Hashes(), ownFiles(), landingArt(), buildFile(), ...(!process.env.VITEST ? [wiki(ROOT, build, desktop)] : []), provenance(ROOT)],
+  plugins: [siteChrome(ROOT), d2Hashes(), ownFiles(), landingArt(), buildFile(), ...(!process.env.VITEST ? [wiki(ROOT, build)] : []), provenance(ROOT)],
   // postBanner: after minification and before a chunk is named, so the ownership notice stays at the top of every chunk
   // and one name is one content (tools/code-notice.ts).
   build: { rollupOptions: { input: pages, output: { postBanner: CODE_BANNER } } },

@@ -1,8 +1,7 @@
-// The licence notice on the code we ship: at the top of every script the desktop app's page (vite.config.ts), its main
-// process, preload, extractor and setup screen (desktop/build.ts, desktop/setupBuild.ts) and the website
+// The licence notice on the code we ship: at the top of every script the game page (vite.config.ts), the extractor
+// and setup screen (tools/setup-build.ts, tools/browser/lib/build-setup-assets.mjs) and the website
 // (tools/site/build.ts) are built into, where a minifier drops ordinary comments. LICENSE.txt opens with the same words
-// and holds the licence whole; the app carries it (desktop/electron-builder.json), and the website's footer names it
-// (src/site/pages.ts). It speaks for the project's own code alone, never for Diablo II's content or the libraries
+// and holds the licence whole, and the website's footer names it (src/site/pages.ts). It speaks for the project's own code alone, never for Diablo II's content or the libraries
 // bundled beside it. tests/codeNotice.test.ts keeps them the same.
 import { PROJECT_MARK } from '../src/provenance.ts';
 

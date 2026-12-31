@@ -1,9 +1,8 @@
-// Browser implementation of the Electron `d2app` preload bridge.
+// Browser implementation of the `d2app` bridge.
 //
-// Method list comes from extracted/desktop/dist/preload.cjs; return shapes
-// follow the `app:*` handlers in extracted/desktop/dist/main.cjs. Sync-shaped
-// methods (saveCopy/saveCopies/graves/systemLocale) answer from the in-memory
-// mirror created by createMirror() so the game can read a save synchronously.
+// Sync-shaped methods (saveCopy/saveCopies/graves/systemLocale) answer from
+// the in-memory mirror created by createMirror() so the game can read a save
+// synchronously.
 
 const MAX_REPORT_BODY = 1_500_000;
 

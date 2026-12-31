@@ -1,13 +1,12 @@
 /**
- * The desktop app's replay of another player's run (HOR-8447): one job, its verdict, and the process ends, so a page's
+ * The desktop shell's replay of another player's run (HOR-8447): one job, its verdict, and the process ends, so a page's
  * leftovers never pile up. The replay is the box's own (tools/replay/play.ts on the box's headless page, drawless as
  * the box's worker.ts plays it), its game modules from the replay kit (tools/replay/kitLoader.ts), on the player's own
  * extraction. Bundled into the kit as tools/replay/worker.mjs (kit.ts), so `../..` from it is the kit.
  *
- * Under the app it's an Electron utility process (desktop/replays.ts): a message in ({ job, publicDir, d2Dir, due }), a message out
+ * Under the shell it runs as a utility process: a message in ({ job, publicDir, d2Dir, due }), a message out
  * ({ verdict }), and `{ hold: true | false }` while it plays: held, the page's clock stands still (env.ts holdClock) and
- * nothing of the replay moves, so the player's own frames get the core back. Under plain Node (ELECTRON_RUN_AS_NODE, a
- * measure or a check) lines on stdin and a line out.
+ * nothing of the replay moves, so the player's own frames get the core back. Under plain Node lines on stdin and a line out.
  * It asks the system for its lowest priority itself, so the player's game and other apps always come first.
  */
 import { readFileSync } from 'node:fs';
@@ -25,7 +24,7 @@ const root = fileURLToPath(new URL('../..', import.meta.url));
 try {
   setPriority(constants.priority.PRIORITY_LOW);
 } catch {
-  // Not allowed here: the app set it from outside as it started us.
+  // Not allowed here: the launcher may set it from outside as it started us.
 }
 // The game's own console noise isn't the app's log: a replay that can't run says why in its verdict.
 const quiet = () => {};

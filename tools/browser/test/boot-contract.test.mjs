@@ -10,7 +10,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "../../..");
 
 function gameAssetDir() {
-  for (const rel of ["work/dist/web/assets", "work/deminified/web/assets"]) {
+  for (const rel of ["work/deminified/web/assets"]) {
     const dir = path.join(repoRoot, rel);
     if (fs.existsSync(dir)) return dir;
   }

@@ -90,7 +90,7 @@ const site = startLang((lang) => {
 void fetch('download/latest.yml', { cache: 'no-cache' })
   .then((r) => (r.ok ? r.text() : ''))
   .then((feed) => {
-    // electron-builder's version, 2026.1125.1, is the release 20261125.1.
+    // the release build's version, 2026.1125.1, is the release 20261125.1.
     const version = /^version:\s*(\d{4})\.(\d{4})\.(\d+)\s*$/m.exec(feed);
     if (!version) return;
     document.getElementById('version-number')!.textContent = `${version[1]}${version[2]}.${version[3]}`;
