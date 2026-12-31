@@ -26,11 +26,11 @@ import {
   outcome,
   outcomeLines,
   OUTCOME_VERBS,
+  OFF_SELLING_HINT,
   PER_ITEM_HINT,
   PER_ITEM_NAME,
   perItem,
   PRESET_ASK,
-  presetName,
   readLootFilter,
   RULE_NAMES,
   TWIN_CHOICE_TAP,
@@ -42,6 +42,7 @@ import {
   type LootRule,
   type Outcome,
 } from '../src/game/lootFilter.ts';
+import { BUILTIN_LOOT_PROFILES, activeLootProfile } from '../src/game/lootProfiles.ts';
 
 const KINDS: Exclude<GearType, 'essence'>[] = ['weapon', 'shield', 'quiver', 'head', 'body', 'gloves', 'belt', 'boots', 'ring', 'amulet', 'charm', 'jewel'];
 const item = (rarity: ItemRarity, type: Exclude<GearType, 'essence'>, chased = false): Item => ({
@@ -224,7 +225,9 @@ function stubSurface(width = 800) {
       drawn.push(text);
       return { width: text.length * 8, height: 16 };
     },
-    printFit: () => {},
+    printFit: (_g: unknown, text: string) => {
+      drawn.push(text);
+    },
     picture: () => {},
     color: (name: string) => name,
     target: (label: string, x: number, y: number, w: number, h: number) => targets.push({ label, x, y, width: w, height: h }),
@@ -234,9 +237,71 @@ function stubSurface(width = 800) {
   return { surface, g, targets, drawn };
 }
 
-async function panel(start: LootFilter, width = 800) {
+async function screenModule() {
   vi.stubGlobal('window', globalThis);
-  const { lootFilterScreen } = await import('../src/game/frontend/lootFilterScreen.ts');
+  return import('../src/game/frontend/lootFilterScreen.ts');
+}
+
+async function wrappingPanel(start: LootFilter) {
+  const { lootFilterScreen } = await screenModule();
+  const view = { portrait: true, x: 250, y: -24.5, width: 300, height: 649, scale: 1.3, top: 11.5, bottom: 518.5 };
+  const metrics = { font8: { cw: 4, lh: 8 }, font16: { cw: 8, lh: 16 }, font30: { cw: 12, lh: 30 } } as const;
+  const make = (text: string, style: { font?: string; maxWidth?: number; color?: string } = {}) => {
+    const m = metrics[(style.font ?? 'font16') as keyof typeof metrics] ?? metrics.font16;
+    const lines = style.maxWidth ? Math.max(1, Math.ceil((text.length * m.cw) / style.maxWidth)) : 1;
+    return { text, width: Math.min(text.length * m.cw, style.maxWidth ?? Infinity), height: lines * m.lh, color: style.color };
+  };
+  const drawn: { text: string; x: number; y: number; width: number; height: number }[] = [];
+  const targets: { label: string; x: number; y: number; width: number; height: number }[] = [];
+  const surface = {
+    view,
+    text: (text: string, style?: { font?: string; maxWidth?: number; color?: string }) => make(text, style ?? {}),
+    printFit: (g: CanvasRenderingContext2D, text: string, x: number, y: number, style: { font?: string; maxWidth?: number; color?: string }, maxWidth: number) => {
+      const c = make(text, style);
+      const sc = Math.min(1, maxWidth / Math.max(1, c.width));
+      const w = c.width * sc;
+      const h = c.height * sc;
+      g.drawImage(c as unknown as CanvasImageSource, Math.round(x - w / 2), Math.round(y), w, h);
+      return h;
+    },
+    picture: () => {},
+    color: (name: string) => name,
+    target: (label: string, x: number, y: number, w: number, h: number) => targets.push({ label, x, y, width: w, height: h }),
+    show: vi.fn(),
+  };
+  const g = {
+    drawImage: (img: { text: string; width: number; height: number }, x: number, y: number, w?: number, h?: number) => {
+      drawn.push({ text: img.text, x, y, width: w ?? img.width, height: h ?? img.height });
+    },
+    fillRect: () => {},
+    fillStyle: '',
+  } as unknown as CanvasRenderingContext2D;
+  let filter = start;
+  const back = vi.fn();
+  const c = { surface, manifest: {}, lootFilter: { get: () => filter, set: (next: LootFilter) => (filter = next) } } as unknown as Context;
+  const screen = lootFilterScreen(c, back, true);
+  const draw = () => {
+    targets.length = 0;
+    drawn.length = 0;
+    screen.draw(g, 0);
+  };
+  draw();
+  const at = (label: string) => {
+    const t = targets.find((t) => t.label === label);
+    if (!t) throw new Error(`no ${label} in ${targets.map((t) => t.label).join(', ')}`);
+    return [t.x + t.width / 2, t.y + t.height / 2] as const;
+  };
+  const click = (label: string) => {
+    screen.pointerMove!(...at(label), 0);
+    draw();
+    screen.pointerDown!(...at(label), 0);
+    draw();
+  };
+  return { screen, view, targets, drawn, draw, filter: () => filter, back, click, at };
+}
+
+async function panel(start: LootFilter, width = 800) {
+  const { lootFilterScreen } = await screenModule();
   const { surface, g, targets, drawn } = stubSurface(width);
   let filter = start;
   const back = vi.fn();
@@ -268,15 +333,50 @@ async function panel(start: LootFilter, width = 800) {
 }
 
 describe('the panel (A, C, D)', () => {
-  test('the main page: the rarities, the collection with PER ITEM, NOT FOR MY CLASS, BY KIND, charms, jewels, the Codex; the gear kinds on page 2', async () => {
+  test('the main page: summary, priority line, grouped sections and the gear kinds on page 2', async () => {
+    const { HOW_NAME, DROPS_HEADING, UNIQUES_HEADING, OVERRIDES_HEADING, PRIORITY_LINE } = await screenModule();
     const p = await panel({});
     const lines = p.targets.filter((t) => !t.label.includes(': ')).map((t) => t.label);
-    expect(lines).toEqual(['PRESET', 'MAGIC ITEMS', 'RARE ITEMS', 'IN MY COLLECTION', 'ETHEREAL UNIQUES', 'RUNEWORDS', 'ETHEREAL RUNEWORDS', PER_ITEM_NAME, 'NOT FOR MY CLASS', BY_KIND_NAME, 'CHARMS', 'JEWELS', 'CHASED JEWELS', 'HORADRIC CODEX', 'AFFIX & ROLL RULES', 'PROFILES & SHARE', 'PREVIOUS MENU']);
+    expect(lines).toEqual([
+      'PROFILES & SHARE',
+      HOW_NAME,
+      'MAGIC ITEMS',
+      'RARE ITEMS',
+      'NOT FOR MY CLASS',
+      'CHARMS',
+      'JEWELS',
+      BY_KIND_NAME,
+      'HORADRIC CODEX',
+      'IN MY COLLECTION',
+      'ETHEREAL UNIQUES',
+      'RUNEWORDS',
+      'ETHEREAL RUNEWORDS',
+      PER_ITEM_NAME,
+      'CHASED JEWELS',
+      'AFFIX & ROLL RULES',
+      'PREVIOUS MENU',
+    ]);
+    expect(p.drawn).toContain('OFF: Picks up everything, as D2 does');
+    expect(p.drawn).toContain(PRIORITY_LINE);
+    for (const heading of [DROPS_HEADING, UNIQUES_HEADING, OVERRIDES_HEADING]) {
+      expect(p.drawn).toContain(heading);
+      expect(p.targets.some((t) => t.label === heading)).toBe(false);
+    }
+    // Summary, headings and title are not targets: a press there changes nothing.
+    p.screen.pointerDown!(400, 5, 0);
+    p.draw();
+    expect(p.filter()).toEqual({});
+    const cod = p.targets.find((t) => t.label === 'HORADRIC CODEX')!;
+    const collection = p.targets.find((t) => t.label === 'IN MY COLLECTION')!;
+    p.screen.pointerDown!(400, (cod.y + cod.height + collection.y) / 2, 0);
+    p.draw();
+    expect(p.filter()).toEqual({});
     p.click(BY_KIND_NAME);
     expect(p.targets.filter((t) => !t.label.includes(': ')).map((t) => t.label)).toEqual([...KIND_PAGE.map((rule) => RULE_NAMES[rule]), 'PREVIOUS MENU']);
-    // Esc on page 2 goes back to page 1, BY KIND chosen; another Esc leaves.
+    // Esc on page 2 goes back to page 1, BY KIND chosen (its hint is the live sentence); another Esc leaves.
     p.key('Escape');
     expect(p.back).not.toHaveBeenCalled();
+    expect(p.drawn).toContain(BY_KIND_HINT);
     expect(p.targets.some((t) => t.label === BY_KIND_NAME)).toBe(true);
     p.key('Enter');
     expect(p.targets.some((t) => t.label === 'GLOVES')).toBe(true);
@@ -284,6 +384,32 @@ describe('the panel (A, C, D)', () => {
     expect(p.targets.some((t) => t.label === 'MAGIC ITEMS')).toBe(true);
     p.key('Escape');
     expect(p.back).toHaveBeenCalledTimes(1);
+  });
+
+  test('keys skip headings and pages, and Esc returns to the main-page opener', async () => {
+    const { HOW_NAME, PRIORITY_ROWS, DECIDES_HINT } = await screenModule();
+    const p = await panel({});
+    p.key('ArrowDown');
+    expect(p.drawn).toContain(DECIDES_HINT);
+    // Enter on HOW IT DECIDES opens the priority page, and Esc returns to it chosen on the main page.
+    p.key('Enter');
+    expect(p.targets.filter((t) => !t.label.includes(': ')).map((t) => t.label)).toEqual([...PRIORITY_ROWS.map((row) => row.label), 'PREVIOUS MENU']);
+    p.key('Escape');
+    expect(p.back).not.toHaveBeenCalled();
+    expect(p.drawn).toContain(DECIDES_HINT);
+    expect(p.targets.some((t) => t.label === HOW_NAME)).toBe(true);
+    // First row opens the profile picker and Esc returns to it chosen: Enter opens it again.
+    const q = await panel({});
+    q.key('Enter');
+    expect(q.targets.some((t) => t.label === 'HIDE MAGIC')).toBe(true);
+    q.key('Escape');
+    expect(q.back).not.toHaveBeenCalled();
+    expect(q.targets.some((t) => t.label === 'MAGIC ITEMS')).toBe(true);
+    q.key('Enter');
+    expect(q.targets.some((t) => t.label === 'HIDE MAGIC')).toBe(true);
+    q.key('Escape');
+    q.key('Escape');
+    expect(q.back).toHaveBeenCalledTimes(1);
   });
 
   test('the chosen line shows every action as a word, and a click on one sets it; the keys still step either way', async () => {
@@ -304,8 +430,9 @@ describe('the panel (A, C, D)', () => {
     p.draw();
     p.click('ETHEREAL UNIQUES: ON');
     expect(p.filter()).toEqual({ collected: 'better', ethOnly: { collected: true } });
-    // The keys: down to MAGIC ITEMS from PRESET, either way through its actions.
+    // The keys: down past HOW IT DECIDES to MAGIC ITEMS, either way through its actions.
     const k = await panel({});
+    k.key('ArrowDown');
     k.key('ArrowDown');
     k.key('ArrowRight');
     expect(k.filter()).toEqual({ magic: 'keep' });
@@ -326,6 +453,7 @@ describe('the panel (A, C, D)', () => {
   });
 
   test("on a narrow view (a phone held upright) the chosen line's words wrap under it, each still a press of its own", async () => {
+    const { DROPS_HEADING, UNIQUES_HEADING, OVERRIDES_HEADING, PRIORITY_LINE } = await screenModule();
     const p = await panel({}, 390);
     p.screen.pointerMove!(...p.at('IN MY COLLECTION'), 0);
     p.draw();
@@ -333,16 +461,61 @@ describe('the panel (A, C, D)', () => {
     expect(words).toHaveLength(6);
     expect(new Set(words.map((w) => w.y)).size).toBeGreaterThan(1);
     for (const w of words) expect(w.x + w.width).toBeLessThanOrEqual(390 + 8);
+    for (const t of p.targets) {
+      expect(t.y, t.label).toBeGreaterThanOrEqual(0);
+      expect(t.y + t.height, t.label).toBeLessThanOrEqual(548);
+    }
+    for (const text of [DROPS_HEADING, UNIQUES_HEADING, OVERRIDES_HEADING, PRIORITY_LINE]) expect(p.drawn).toContain(text);
     p.click('IN MY COLLECTION: BETTER ONLY');
     expect(p.filter()).toEqual({ collected: 'better' });
   });
 
-  test('the live sentence for the chosen line, and only the never-touched footnote under it', async () => {
+  test('on a narrow portrait phone over a run, wrapped text fits inside the view with no overlap, and summary/headings take no press', async () => {
+    const { PRIORITY_LINE, DROPS_HEADING, UNIQUES_HEADING, OVERRIDES_HEADING } = await screenModule();
+    const terror = BUILTIN_LOOT_PROFILES.find((profile) => profile.name === 'Terror Farm')!;
+    const start: LootFilter = { ...terror.filter, keepAll: ['Shako'], sellAll: ['Gnasher'] };
+    const p = await wrappingPanel(start);
+    const { view } = p;
+    expect(p.drawn.some((block) => block.text === `Terror Farm: ${terror.hint}`)).toBe(true);
+    expect(p.drawn.some((block) => block.text === PRIORITY_LINE)).toBe(true);
+    for (const heading of [DROPS_HEADING, UNIQUES_HEADING, OVERRIDES_HEADING]) expect(p.drawn.some((block) => block.text === heading)).toBe(true);
+    for (const block of p.drawn) {
+      expect(block.y, block.text).toBeGreaterThanOrEqual(view.top - 0.5);
+      expect(block.y + block.height, block.text).toBeLessThanOrEqual(view.bottom + 0.5);
+      expect(block.x, block.text).toBeGreaterThanOrEqual(view.x - 0.5);
+      expect(block.x + block.width, block.text).toBeLessThanOrEqual(view.x + view.width + 0.5);
+    }
+    for (let i = 0; i < p.drawn.length; i++) {
+      for (let j = i + 1; j < p.drawn.length; j++) {
+        const a = p.drawn[i];
+        const b = p.drawn[j];
+        const overlapX = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+        const overlapY = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+        expect(overlapX > 0.5 && overlapY > 0.5, `${a.text} overlaps ${b.text}`).toBe(false);
+      }
+    }
+    for (const block of p.drawn.filter((block) => [DROPS_HEADING, UNIQUES_HEADING, OVERRIDES_HEADING].includes(block.text) || block.text === PRIORITY_LINE || block.text.startsWith('Terror Farm: '))) {
+      p.screen.pointerDown!(block.x + block.width / 2, block.y + block.height / 2, 0);
+      expect(p.filter()).toEqual(start);
+    }
+    p.draw();
+    expect(p.targets.some((t) => t.label === 'PROFILES & SHARE')).toBe(true);
+    expect(p.targets.some((t) => t.label === 'PREVIOUS MENU')).toBe(true);
+    p.screen.pointerMove!(...p.at('IN MY COLLECTION'), 0);
+    p.draw();
+    const words = p.targets.filter((t) => t.label.startsWith('IN MY COLLECTION: '));
+    expect(words).toHaveLength(6);
+    p.click('IN MY COLLECTION: BETTER ONLY');
+    expect(p.filter().collected).toBe('better');
+  });
+
+  test('the live sentence for the chosen line, with the always-on priority line and the never-touched footnote', async () => {
+    const { PRIORITY_LINE } = await screenModule();
     const p = await panel({ magic: 'sell', charm: 'pick' });
     p.screen.pointerMove!(...p.at('CHARMS'), 0);
     p.draw();
+    expect(p.drawn).toContain(PRIORITY_LINE);
     expect(p.drawn).toContain('Magic charms: sold by the MAGIC ITEMS line');
-    expect(p.drawn.some((text) => text.startsWith('KEEP wins over'))).toBe(false);
     expect(p.drawn.some((text) => text.startsWith('Never hides or sells'))).toBe(true);
   });
 
@@ -361,28 +534,51 @@ describe('the panel (A, C, D)', () => {
     expect(none.drawn).toContain('NONE');
   });
 
-  test('PRESET from CUSTOM needs a second press, which replaces every line; from a preset one press steps on', async () => {
+  test('the unified picker: ACTIVE matches, CUSTOM asks twice, moving away cancels, a known profile loads in one press', async () => {
+    const { ACTIVE_NAME } = await screenModule();
     const custom: LootFilter = { magic: 'sell', gloves: 'keep' };
     const p = await panel(custom);
-    p.click('PRESET');
+    expect(p.drawn).toContain('CUSTOM: You set each line below');
+    p.click('PROFILES & SHARE');
+    for (const name of ['OFF', 'HIDE MAGIC', 'SELL MAGIC', 'SELL MAGIC AND RARE', 'MY CLASS ONLY', 'RARES FOR MY CLASS', 'Leveling', 'Terror Farm', 'Siege']) {
+      expect(p.targets.some((t) => t.label === name), name).toBe(true);
+    }
+    p.click('HIDE MAGIC');
     expect(p.filter()).toEqual(custom);
     expect(p.drawn).toContain(PRESET_ASK.click);
-    p.screen.pointerDown!(...p.at('PRESET'), 0);
+    p.screen.pointerDown!(...p.at('HIDE MAGIC'), 0);
     p.draw();
-    expect(presetName(p.filter())).not.toBe('CUSTOM');
-    // Moving off it takes the question back.
+    expect(p.filter()).toEqual({ magic: 'hide' });
+    expect(activeLootProfile(p.filter())?.name).toBe('HIDE MAGIC');
+    expect(p.drawn).toContain(ACTIVE_NAME);
+    expect(p.drawn).toContain('LOAD');
+    p.click('PREVIOUS MENU');
+    expect(p.drawn).toContain('HIDE MAGIC: Leaves magic items except charms and jewels on the floor, unnamed');
+    expect(p.drawn.some((text) => text.startsWith('CUSTOM:'))).toBe(false);
+    // Moving off the asked row takes the question back and asks on the next row.
     const q = await panel(custom);
-    q.click('PRESET');
+    q.click('PROFILES & SHARE');
+    q.click('HIDE MAGIC');
+    expect(q.drawn).toContain(PRESET_ASK.click);
     q.key('ArrowDown');
-    q.key('ArrowUp');
     q.key('Enter');
     expect(q.filter()).toEqual(custom);
+    expect(q.drawn).toContain(PRESET_ASK.click);
     q.key('Enter');
-    expect(presetName(q.filter())).not.toBe('CUSTOM');
-    // From OFF, one press: nothing of the player's to lose.
+    expect(activeLootProfile(q.filter())?.name).toBe('SELL MAGIC');
+    // From a known profile one press loads a different ready profile.
     const off = await panel({});
-    off.key('Enter');
-    expect(presetName(off.filter())).toBe('HIDE MAGIC');
+    off.click('PROFILES & SHARE');
+    off.click('Leveling');
+    expect(activeLootProfile(off.filter())?.name).toBe('Leveling');
+    expect(off.filter().ethUpgrade).toBe(true);
+  });
+
+  test('OFF with Uniques-tab SELL marks says so in the summary and profile hint', async () => {
+    const p = await panel({ sellAll: ['Shako'] });
+    expect(p.drawn).toContain(`OFF: ${OFF_SELLING_HINT}`);
+    p.click('PROFILES & SHARE');
+    expect(p.drawn).toContain(OFF_SELLING_HINT);
   });
 
   test("a finger: the first tap on a line with words only shows them; one without words acts at once, as before", async () => {
@@ -414,10 +610,29 @@ describe('the panel (A, C, D)', () => {
 });
 
 describe('texts', () => {
-  test('every new string reads in Korean, Simplified and Traditional Chinese, the live sentences whole', () => {
+  test('priority copy qualifies quest items and SELL-card exceptions', async () => {
+    const { PRIORITY_ROWS } = await screenModule();
+    expect(PRIORITY_ROWS[0].text).toContain('quest items other than the Horadric Codex and the Standard of Heroes');
+    expect(PRIORITY_ROWS[2].text).toContain("kept twins, except Annihilus, Hellfire Torch and Gheed's Fortune");
+  });
+
+  test('every new string reads in Korean, Simplified and Traditional Chinese, the live sentences whole', async () => {
+    vi.stubGlobal('window', globalThis);
+    const { HOW_NAME, ACTIVE_NAME, DROPS_HEADING, UNIQUES_HEADING, OVERRIDES_HEADING, READY_HEADING, SAVED_HEADING, SHARE_HEADING, DECIDES_HINT, PRIORITY_LINE, PRIORITY_ROWS } = await screenModule();
     const shako = makeUnique(uniqueList().find((u) => u.name === 'Harlequin Crest')!, 60, 80);
     const marked = withTwinChoice(withTwinChoice({ collected: 'better', magic: 'sell', charm: 'pick' }, shako, 'keep'), { rarity: 'unique', name: 'The Gnasher' }, 'sell');
     const english = [
+      HOW_NAME,
+      ACTIVE_NAME,
+      DROPS_HEADING,
+      UNIQUES_HEADING,
+      OVERRIDES_HEADING,
+      READY_HEADING,
+      SAVED_HEADING,
+      SHARE_HEADING,
+      DECIDES_HINT,
+      PRIORITY_LINE,
+      ...PRIORITY_ROWS.flatMap((row) => [row.label, row.text]),
       BY_KIND_NAME,
       BY_KIND_HINT,
       PER_ITEM_NAME,

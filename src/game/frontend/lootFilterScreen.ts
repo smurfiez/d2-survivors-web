@@ -1,20 +1,17 @@
-// The LOOT FILTER's panel (HOR-1641, lootFilter.ts), from GAME OPTIONS and from the Esc menu over a run, as HOR-9429
-// laid it out: a PRESET line stepping through the ready-made filters, then one line a rule, each with an action, IN MY
-// COLLECTION and RUNEWORDS each with an ethereal switch under it (HOR-6684, HOR-6787), PER ITEM (the Uniques tab's
-// cards at KEEP and SELL, read only), BY KIND (the gear kinds' lines, WEAPONS to AMULETS, on a page of their own),
-// CHARMS, JEWELS with CHASED JEWELS (HOR-9009), the Codex's, AFFIX & ROLL RULES (QoL #13: the eight curated affix
-// rules, ROLL QUALITY and ETHEREAL UPGRADE on their own page), PROFILES & SHARE (QoL #13: built-in profiles, four saved
-// slots and D2SF1 filter codes on their own page), and PREVIOUS MENU. The chosen line shows every action it has as words,
-// the one set in its colour and the rest grey, as D2 greys what isn't picked (the Uniques tab's All, Kept, Missing); a
-// click or tap on a word sets it. Under the lines one live sentence (lootFilter.ts outcome) says what the chosen line's
-// items really get and which line wins, red where it takes what the player probably meant to keep, then what the filter
-// never touches.
+// The LOOT FILTER's panel (HOR-1641, lootFilter.ts), from GAME OPTIONS and from the Esc menu over a run. The main page
+// opens with the active profile summary and the conflict priority line, then grouped rows: PROFILE & SHARE and HOW IT
+// DECIDES, THEN WHAT HAPPENS TO DROPS, UNIQUES & RUNEWORDS and RULES THAT OVERRIDE, each heading display-only. HOW IT
+// DECIDES lists the priority stages in plain words. PROFILES & SHARE is one picker: the six ready-made presets, the
+// three built-ins, four saved slots, COPY/IMPORT and PREVIOUS MENU; BY KIND and AFFIX & ROLL RULES keep their own pages.
+// Each rule row shows its action words as before, and one live sentence (lootFilter.ts outcome) under the lines says what
+// the chosen line's items really get and which line wins, red where it takes what the player probably meant to keep, then
+// what the filter never touches.
 // Drawn in D2's font16 lines as CONTROLLER's (controllerScreen.ts), the chosen one gold, centred in the view on a
 // desktop, a phone held sideways and one upright alike; where the action words don't fit beside the names (a phone held
 // upright), they wrap, and the lines under them make room. A click or tap on a line chooses it, on the chosen one steps
 // it on; the arrows, the D-pad or the stick step either way, and Esc or the pad's back leaves (a subpage: back to main).
-// PRESET from CUSTOM asks first: a preset sets every line. The import overlay is plain DOM in D2's dark stone and bronze
-// bevel, matching saveTransfer.ts's boxes.
+// A ready profile selected from CUSTOM asks first: it replaces every line. The import overlay is plain DOM in D2's dark
+// stone and bronze bevel, matching saveTransfer.ts's boxes.
 import { play } from '../audio.ts';
 import { TOUCH } from '../config.ts';
 import { tr } from '../lang/index.ts';
@@ -30,25 +27,21 @@ import {
   chasesJewels,
   ETH_ONLY_NAMES,
   ETH_ONLY_STATES,
-  ETH_RULES,
   ethOnly,
   KIND_PAGE,
   kindsSet,
   lineActions,
-  LOOT_PRESETS,
-  LOOT_RULES,
   outcome,
   outcomeLines,
   PER_ITEM_HINT,
   PER_ITEM_NAME,
   perItem,
+  OFF_SELLING_HINT,
   PRESET_ASK,
   presetHint,
-  presetName,
   ROLL_MIN_OPTIONS,
   RULE_NAMES,
   ruleAction,
-  stepPreset,
   stepRule,
   toggleAffixRule,
   withAffixRule,
@@ -64,13 +57,13 @@ import {
   type LootRule,
 } from '../lootFilter.ts';
 import {
-  BUILTIN_LOOT_PROFILES,
   PROFILE_SLOTS,
+  READY_LOOT_PROFILES,
+  activeLootProfile,
   decodeFilter,
   encodeFilterChecked,
   loadLootProfiles,
   saveLootProfile,
-  type BuiltinLootProfile,
   type LootProfileSlot,
 } from '../lootProfiles.ts';
 import type { Context } from './screens.ts';
@@ -81,6 +74,18 @@ import { HEIGHT, WIDTH, type Screen, type View } from './surface.ts';
 export const AFFIXES_NAME = 'AFFIX & ROLL RULES';
 /** The main page's opener for PROFILES & SHARE (QoL #13). */
 export const PROFILES_NAME = 'PROFILES & SHARE';
+/** The main page's opener for HOW IT DECIDES. */
+export const HOW_NAME = 'HOW IT DECIDES';
+/** A ready profile's value while it matches the current filter. */
+export const ACTIVE_NAME = 'ACTIVE';
+/** The main page's display-only section headings. */
+export const DROPS_HEADING = 'WHAT HAPPENS TO DROPS';
+export const UNIQUES_HEADING = 'UNIQUES & RUNEWORDS';
+export const OVERRIDES_HEADING = 'RULES THAT OVERRIDE';
+/** The profile picker's display-only section headings. */
+export const READY_HEADING = 'READY-MADE PROFILES';
+export const SAVED_HEADING = 'YOUR PROFILES';
+export const SHARE_HEADING = 'SHARE';
 /** The affix page's roll-perfection line (QoL #13). */
 export const ROLL_QUALITY_NAME = 'ROLL QUALITY';
 /** The affix page's ethereal-upgrade switch (QoL #13). */
@@ -92,7 +97,15 @@ export const IMPORT_CODE_NAME = 'IMPORT FILTER CODE';
 export const LOAD_NAME = 'LOAD';
 export const SAVE_NAME = 'SAVE';
 const AFFIXES_HINT = 'Pick up chosen rolls, whatever your lines say';
-const PROFILES_HINT = 'Built-in profiles, your saved profiles and filter codes';
+export const DECIDES_HINT = 'Which rule wins and why';
+export const PRIORITY_LINE = 'KEEP wins over every other line. Otherwise the strictest wins: HIDDEN > HIDE AND SELL > SELL > PICK UP';
+export const PRIORITY_ROWS: readonly { label: string; text: string }[] = [
+  { label: '1 ALWAYS PICKED UP', text: "New uniques and sets, Annihilus, Hellfire Torch, Gheed's Fortune, quest items other than the Horadric Codex and the Standard of Heroes, essences, and your own drops are always picked up" },
+  { label: '2 FORCE PICKUP', text: 'Affix rules, chased jewels, ethereal-only twins, and Uniques-tab cards set to KEEP force a pickup' },
+  { label: '3 FORCE SALE', text: "Uniques-tab cards set to SELL sell that item's kept twins, except Annihilus, Hellfire Torch and Gheed's Fortune" },
+  { label: '4 UNIQUES & RUNEWORDS', text: 'IN MY COLLECTION decides uniques and sets alone; RUNEWORDS decides runewords alone' },
+  { label: '5 EVERYTHING ELSE', text: PRIORITY_LINE },
+];
 const ROLL_HINT = 'BETTER ONLY also keeps a twin at this roll or better';
 const ETH_UPGRADE_HINT = 'At BETTER ONLY, keeps an ethereal twin when the copy you kept is not ethereal';
 const COPY_HINT = 'Copies this filter as a D2SF1 code';
@@ -101,40 +114,50 @@ const IMPORTED_HINT = 'Filter imported';
 const PASTE_CODE_HINT = 'Paste a filter code here';
 const SLOT_HINT = 'LOAD uses this profile, SAVE keeps the current filter';
 
-/** A line: PRESET, a rule's, a rule's ethereal switch under it (HOR-6684), CHASED JEWELS, PER ITEM, BY KIND,
- * AFFIX & ROLL RULES, one affix rule, ROLL QUALITY, ETHEREAL UPGRADE, PROFILES & SHARE, a built-in profile, a saved
- * slot, COPY FILTER CODE, IMPORT FILTER CODE or PREVIOUS MENU. */
+/** A line: a rule's, a rule's ethereal switch under it (HOR-6684), CHASED JEWELS, PER ITEM, BY KIND, PROFILES & SHARE,
+ * HOW IT DECIDES, a ready profile, a saved slot, a priority stage, a display-only heading, COPY, IMPORT or PREVIOUS MENU. */
+type Priority = 1 | 2 | 3 | 4 | 5;
 type Row =
-  | { kind: 'preset' }
+  | { kind: 'profiles' }
+  | { kind: 'decides' }
+  | { kind: 'heading'; text: string }
+  | { kind: 'ready'; index: number }
+  | { kind: 'priority'; step: Priority }
   | { kind: 'rule'; rule: LootRule }
   | { kind: 'eth'; rule: EthRule }
   | { kind: 'chase' }
   | { kind: 'items' }
   | { kind: 'kinds' }
   | { kind: 'affixes' }
-  | { kind: 'profiles' }
   | { kind: 'affix'; rule: AffixRuleId }
   | { kind: 'roll' }
   | { kind: 'ethUpgrade' }
-  | { kind: 'builtin'; index: number }
   | { kind: 'slot'; slot: number }
   | { kind: 'copy' }
   | { kind: 'import' }
   | { kind: 'back' };
 
-/** The main page's lines (HOR-9429): the rarities, the collection's, PER ITEM, NOT FOR MY CLASS, BY KIND, the rest. */
+/** The main page's lines: the profile and priority openers, then the three grouped sections. */
 const MAIN_ROWS: readonly Row[] = [
-  { kind: 'preset' },
-  ...LOOT_RULES.filter((rule) => !KIND_PAGE.includes(rule)).flatMap((rule): Row[] => [
-    // NOT FOR MY CLASS's page-2 lines after it, as BY KIND.
-    { kind: 'rule', rule },
-    ...ETH_RULES.filter((line) => line === rule).map((line) => ({ kind: 'eth', rule: line }) as const),
-    ...(rule === 'runeword' ? [{ kind: 'items' } as const] : []),
-    ...(rule === 'other' ? [{ kind: 'kinds' } as const] : []),
-    ...(rule === 'jewel' ? [{ kind: 'chase' } as const] : []),
-  ]),
-  { kind: 'affixes' },
   { kind: 'profiles' },
+  { kind: 'decides' },
+  { kind: 'heading', text: DROPS_HEADING },
+  { kind: 'rule', rule: 'magic' },
+  { kind: 'rule', rule: 'rare' },
+  { kind: 'rule', rule: 'other' },
+  { kind: 'rule', rule: 'charm' },
+  { kind: 'rule', rule: 'jewel' },
+  { kind: 'kinds' },
+  { kind: 'rule', rule: 'codex' },
+  { kind: 'heading', text: UNIQUES_HEADING },
+  { kind: 'rule', rule: 'collected' },
+  { kind: 'eth', rule: 'collected' },
+  { kind: 'rule', rule: 'runeword' },
+  { kind: 'eth', rule: 'runeword' },
+  { kind: 'items' },
+  { kind: 'heading', text: OVERRIDES_HEADING },
+  { kind: 'chase' },
+  { kind: 'affixes' },
   { kind: 'back' },
 ];
 /** The kinds page (HOR-9429): the gear kinds' lines, and PREVIOUS MENU back to the main page. */
@@ -146,16 +169,24 @@ const AFFIX_ROWS: readonly Row[] = [
   { kind: 'ethUpgrade' },
   { kind: 'back' },
 ];
-/** The profiles page (QoL #13): the three built-ins, four saved slots, COPY, IMPORT and PREVIOUS MENU. */
+/** The unified picker: ready-made presets and built-ins, four saved slots, COPY, IMPORT and PREVIOUS MENU. */
 const PROFILE_ROWS: readonly Row[] = [
-  ...BUILTIN_LOOT_PROFILES.map((_, index) => ({ kind: 'builtin', index }) as const),
+  { kind: 'heading', text: READY_HEADING },
+  ...READY_LOOT_PROFILES.map((_, index) => ({ kind: 'ready', index }) as const),
+  { kind: 'heading', text: SAVED_HEADING },
   ...Array.from({ length: PROFILE_SLOTS }, (_, slot) => ({ kind: 'slot', slot }) as const),
+  { kind: 'heading', text: SHARE_HEADING },
   { kind: 'copy' },
   { kind: 'import' },
   { kind: 'back' },
 ];
+/** The priority page: the five stages and PREVIOUS MENU. */
+const DECIDES_ROWS: readonly Row[] = [
+  ...PRIORITY_ROWS.map((_, i) => ({ kind: 'priority', step: (i + 1) as Priority }) as const),
+  { kind: 'back' },
+];
 
-type Page = 'main' | 'kinds' | 'affixes' | 'profiles';
+type Page = 'main' | 'kinds' | 'affixes' | 'profiles' | 'decides';
 
 /** The steps between lines, as the view's height allows: CONTROLLER's 22 where it's short, up to 31, for a finger on a phone. */
 const STEP = { min: 18, max: 31 };
@@ -180,8 +211,10 @@ export function overRunBottom(v: View) {
   return v.portrait ? v.bottom : Math.min(v.bottom, isSidewaysPhone() ? sidewaysPanelTop() : PANEL_TOP);
 }
 
-/** A half line between PRESET and the rules, and between the rules and PREVIOUS MENU. */
+/** A half line before PREVIOUS MENU. */
 const GAP = 0.5;
+/** A display-only section heading takes this share of a row's height. */
+const HEADING_SPAN = 0.6;
 /** Between two action words on the chosen line. */
 const WORD_GAP = 14;
 
@@ -265,19 +298,22 @@ export function lootFilterScreen(c: Context, back: () => void, overRun: boolean)
   const { surface } = c;
   let page: Page = 'main';
   let chosen = 0;
-  /** PRESET pressed once from CUSTOM, asking before it replaces every line (HOR-9429): the way it would step. */
+  /** A ready profile pressed once from CUSTOM, asking before it replaces every line (HOR-9429). */
   let asking: number | null = null;
   /** COPY FILTER CODE's confirmation and IMPORT FILTER CODE's, shown until the page turns. */
   let copied = false;
   let imported = false;
   /** COPY FILTER CODE's refusal when the filter is too large for a code (QoL #13, MAX_FILTER_CODE_LENGTH). */
   let copyError: string | null = null;
-  /** Where each line was drawn last, for the pointer; and the chosen line's action words. */
-  let placed: { left: number; right: number; top: number; bottom: number }[] = [];
+  /** Where each selectable line was drawn last, for the pointer (null for a display-only heading); and the chosen line's words. */
+  let placed: ({ left: number; right: number; top: number; bottom: number } | null)[] = [];
   let words: { left: number; right: number; top: number; bottom: number; set: () => void }[] = [];
 
-  const rowsFor = (p: Page): readonly Row[] => (p === 'main' ? MAIN_ROWS : p === 'kinds' ? KIND_ROWS : p === 'affixes' ? AFFIX_ROWS : PROFILE_ROWS);
+  const rowsFor = (p: Page): readonly Row[] =>
+    p === 'main' ? MAIN_ROWS : p === 'kinds' ? KIND_ROWS : p === 'affixes' ? AFFIX_ROWS : p === 'profiles' ? PROFILE_ROWS : DECIDES_ROWS;
   const rows = () => rowsFor(page);
+  const selectable = (row: Row | undefined): row is Row => !!row && row.kind !== 'heading';
+  const firstSelectable = (list: readonly Row[]) => Math.max(0, list.findIndex(selectable));
   const filter = (): LootFilter => c.lootFilter?.get() ?? {};
   const set = (next: LootFilter) => {
     copyError = null;
@@ -296,8 +332,17 @@ export function lootFilterScreen(c: Context, back: () => void, overRun: boolean)
     imported = false;
     copyError = null;
     const list = rowsFor(to);
-    // Back on the main page, the opener that led here is chosen again; a subpage opens on its first line.
-    chosen = to === 'main' && from ? Math.max(0, list.findIndex((row) => row.kind === from)) : 0;
+    // Back on the main page, the opener that led here is chosen again; the picker opens on the active ready profile,
+    // and any other page on its first selectable line.
+    if (to === 'main' && from) {
+      chosen = Math.max(0, list.findIndex((row) => row.kind === from));
+    } else if (to === 'profiles') {
+      const active = activeLootProfile(filter());
+      const activeRow = active ? list.findIndex((row) => row.kind === 'ready' && READY_LOOT_PROFILES[row.index].name === active.name) : -1;
+      chosen = activeRow >= 0 ? activeRow : firstSelectable(list);
+    } else {
+      chosen = firstSelectable(list);
+    }
   };
   const leave = () => {
     if (page !== 'main') return turn('main', page);
@@ -306,8 +351,16 @@ export function lootFilterScreen(c: Context, back: () => void, overRun: boolean)
   };
   const label = (row: Row): string => {
     switch (row.kind) {
-      case 'preset':
-        return 'PRESET';
+      case 'profiles':
+        return PROFILES_NAME;
+      case 'decides':
+        return HOW_NAME;
+      case 'heading':
+        return row.text;
+      case 'ready':
+        return READY_LOOT_PROFILES[row.index].name;
+      case 'priority':
+        return PRIORITY_ROWS[row.step - 1].label;
       case 'rule':
         return RULE_NAMES[row.rule];
       case 'eth':
@@ -320,16 +373,12 @@ export function lootFilterScreen(c: Context, back: () => void, overRun: boolean)
         return BY_KIND_NAME;
       case 'affixes':
         return AFFIXES_NAME;
-      case 'profiles':
-        return PROFILES_NAME;
       case 'affix':
         return AFFIX_RULE_NAMES[row.rule];
       case 'roll':
         return ROLL_QUALITY_NAME;
       case 'ethUpgrade':
         return ETH_UPGRADE_NAME;
-      case 'builtin':
-        return BUILTIN_LOOT_PROFILES[row.index].name;
       case 'slot':
         return slotProfile(row.slot)?.name ?? `Profile ${row.slot + 1}`;
       case 'copy':
@@ -351,8 +400,14 @@ export function lootFilterScreen(c: Context, back: () => void, overRun: boolean)
   const value = (row: Row): string | null => {
     const now = filter();
     switch (row.kind) {
-      case 'preset':
-        return presetName(now);
+      case 'profiles':
+        return activeLootProfile(now)?.name ?? 'CUSTOM';
+      case 'decides':
+      case 'heading':
+      case 'priority':
+        return null;
+      case 'ready':
+        return activeLootProfile(now)?.name === READY_LOOT_PROFILES[row.index].name ? ACTIVE_NAME : LOAD_NAME;
       case 'rule':
         return ACTION_NAMES[ruleAction(now, row.rule)];
       case 'eth':
@@ -366,12 +421,8 @@ export function lootFilterScreen(c: Context, back: () => void, overRun: boolean)
         return kindsValue(now);
       case 'affixes':
         return ETH_ONLY_STATES[affixesOn(now) ? 'on' : 'off'];
-      case 'profiles':
-        return null;
       case 'roll':
         return now.rollMin !== undefined ? `${now.rollMin}%` : ETH_ONLY_STATES.off;
-      case 'builtin':
-        return LOAD_NAME;
       case 'slot':
         return slotProfile(row.slot) ? LOAD_NAME : 'EMPTY';
       case 'copy':
@@ -571,6 +622,8 @@ export function lootFilterScreen(c: Context, back: () => void, overRun: boolean)
   };
   const step = (row: Row, by: number) => {
     if (row.kind === 'back') return leave();
+    if (row.kind === 'heading' || row.kind === 'priority') return;
+    if (row.kind === 'decides') return turn('decides');
     if (row.kind === 'kinds') return turn('kinds');
     if (row.kind === 'affixes') return turn('affixes');
     if (row.kind === 'profiles') return turn('profiles');
@@ -583,13 +636,17 @@ export function lootFilterScreen(c: Context, back: () => void, overRun: boolean)
       play('click');
       return openImport();
     }
-    play('click');
-    if (row.kind === 'preset') {
-      // From CUSTOM, the first press asks and the second, the same way, replaces every line (HOR-9429).
-      if (presetName(filter()) === 'CUSTOM' && asking !== by) return void (asking = by);
+    if (row.kind === 'ready') {
+      play('click');
+      // From CUSTOM, the first press asks and the second on the same row replaces every line (HOR-9429).
+      if (activeLootProfile(filter()) === null && asking !== row.index) {
+        asking = row.index;
+        return;
+      }
       asking = null;
-      return set(stepPreset(filter(), by));
+      return set(loadProfileFilter(READY_LOOT_PROFILES[row.index].filter, filter()));
     }
+    play('click');
     if (row.kind === 'affix') return set(toggleAffixRule(filter(), row.rule));
     if (row.kind === 'roll') {
       const options: (number | null)[] = [null, ...ROLL_MIN_OPTIONS];
@@ -597,17 +654,15 @@ export function lootFilterScreen(c: Context, back: () => void, overRun: boolean)
       return set(withRollMin(filter(), options[(at + by + options.length) % options.length] as (typeof ROLL_MIN_OPTIONS)[number] | null));
     }
     if (row.kind === 'ethUpgrade') return set(withEthUpgrade(filter(), filter().ethUpgrade !== true));
-    if (row.kind === 'builtin') {
-      const profile: BuiltinLootProfile = BUILTIN_LOOT_PROFILES[row.index];
-      return set(loadProfileFilter(profile.filter, filter()));
-    }
     if (row.kind === 'slot') {
       const stored = slotProfile(row.slot);
       if (stored) return set(loadProfileFilter(stored.filter, filter()));
       return void saveLootProfile(row.slot, '', filter());
     }
-    // A switch has two settings, so either way flips it.
-    set(row.kind === 'eth' ? withEthOnly(filter(), row.rule, !ethOnly(filter(), row.rule)) : row.kind === 'chase' ? withChaseJewels(filter(), !chasesJewels(filter())) : stepRule(filter(), row.rule, by));
+    // A switch has two settings, so either way flips it; a rule steps through its actions.
+    if (row.kind === 'eth') return set(withEthOnly(filter(), row.rule, !ethOnly(filter(), row.rule)));
+    if (row.kind === 'chase') return set(withChaseJewels(filter(), !chasesJewels(filter())));
+    return set(stepRule(filter(), row.rule, by));
   };
   /** The chosen line's sentence, in the player's language; red where it warns. */
   const said = (row: Row): { text: string; red: boolean } => {
@@ -617,8 +672,19 @@ export function lootFilterScreen(c: Context, back: () => void, overRun: boolean)
         const o = outcome(now, row.rule);
         return { text: outcomeLines(o, tr).join(' '), red: o.warn };
       }
-      case 'preset':
-        return asking !== null ? { text: TOUCH ? PRESET_ASK.tap : PRESET_ASK.click, red: true } : { text: presetHint(now) ?? CUSTOM_HINT, red: false };
+      case 'profiles':
+        return { text: presetHint(now) ?? activeLootProfile(now)?.hint ?? CUSTOM_HINT, red: false };
+      case 'decides':
+        return { text: DECIDES_HINT, red: false };
+      case 'heading':
+        return { text: '', red: false };
+      case 'ready': {
+        const profile = READY_LOOT_PROFILES[row.index];
+        const hint = profile.name === 'OFF' && activeLootProfile(now)?.name === 'OFF' && now.sellAll?.length ? OFF_SELLING_HINT : profile.hint;
+        return asking === row.index ? { text: TOUCH ? PRESET_ASK.tap : PRESET_ASK.click, red: true } : { text: hint, red: false };
+      }
+      case 'priority':
+        return { text: PRIORITY_ROWS[row.step - 1].text, red: false };
       case 'eth':
         return { text: ETH_ONLY_HINT, red: false };
       case 'chase':
@@ -629,16 +695,12 @@ export function lootFilterScreen(c: Context, back: () => void, overRun: boolean)
         return { text: BY_KIND_HINT, red: false };
       case 'affixes':
         return { text: AFFIXES_HINT, red: false };
-      case 'profiles':
-        return { text: PROFILES_HINT, red: false };
       case 'affix':
         return { text: AFFIX_RULE_HINTS[row.rule], red: false };
       case 'roll':
         return { text: ROLL_HINT, red: false };
       case 'ethUpgrade':
         return { text: ETH_UPGRADE_HINT, red: false };
-      case 'builtin':
-        return { text: BUILTIN_LOOT_PROFILES[row.index].hint, red: false };
       case 'slot':
         return { text: SLOT_HINT, red: false };
       case 'copy':
@@ -650,7 +712,7 @@ export function lootFilterScreen(c: Context, back: () => void, overRun: boolean)
     }
   };
   const inside = (p: { left: number; right: number; top: number; bottom: number }, x: number, y: number) => x >= p.left && x < p.right && y >= p.top && y < p.bottom;
-  const rowAt = (x: number, y: number) => placed.findIndex((p) => inside(p, x, y));
+  const rowAt = (x: number, y: number) => placed.findIndex((p) => p !== null && inside(p, x, y));
 
   return {
     draw(g) {
@@ -667,25 +729,30 @@ export function lootFilterScreen(c: Context, back: () => void, overRun: boolean)
       const white = surface.color('white');
       // Under the lines, the chosen one's sentence and what the filter never touches, wrapped to the view (a phone held
       // upright wraps each to two or three rows). Room for the tallest any line of the page says, so the lines never
-      // move as the choice does.
+      // move as the choice does. A view too short for the normal fonts falls back to compact (font8 summary and sentence,
+      // tighter spacing, 16 px rows) so every row and hint still fits above the HUD.
       const now = said(lines[chosen]);
-      const sentence = wrapped(surface, v, now.text, { font: 'font16', color: now.red ? surface.color('red') : tan });
       const never = wrapped(surface, v, NEVER_HINT, { font: 'font8', color: grey });
-      const tallest = Math.max(sentence.height, ...lines.map((row) => wrapped(surface, v, said(row).text, { font: 'font16', color: tan }).height));
-      const hintRoom = 8 + tallest + 4 + never.height + 4;
+      const selectableLines = lines.filter((row) => row.kind !== 'heading');
+      // On the main page, the active profile and the priority order always show above the rows.
+      const current = filter();
+      const active = activeLootProfile(current);
+      const hint = presetHint(current) ?? active?.hint ?? CUSTOM_HINT;
+      const summaryText = `${active?.name ?? 'CUSTOM'}: ${hint}`;
       // One column, names right of the split and values left of it, shrunk together where the view is narrow (a phone
       // held upright): the widest name and the widest value fit either side.
       const width = (text: string) => surface.text(text, { font: 'font16' }).width;
-      const allRows = [...MAIN_ROWS, ...KIND_ROWS, ...AFFIX_ROWS, ...PROFILE_ROWS];
-      const widest = Math.max(...allRows.map((row) => width(label(row))));
+      const allRows = [...MAIN_ROWS, ...KIND_ROWS, ...AFFIX_ROWS, ...PROFILE_ROWS, ...DECIDES_ROWS];
+      const selectableRows = allRows.filter((row) => row.kind !== 'heading');
+      const widest = Math.max(...selectableRows.map((row) => width(label(row))));
       const values = [
-        ...LOOT_PRESETS.map((preset) => preset.name),
+        ...READY_LOOT_PROFILES.map((profile) => profile.name),
         'CUSTOM',
+        ACTIVE_NAME,
         ...Object.values(ACTION_NAMES),
         ...Object.values(ETH_ONLY_STATES),
         ...Object.values(AFFIX_RULE_NAMES),
         ...ROLL_MIN_OPTIONS.map((option) => `${option}%`),
-        ...BUILTIN_LOOT_PROFILES.map((profile) => profile.name),
         LOAD_NAME,
         SAVE_NAME,
         'EMPTY',
@@ -699,25 +766,26 @@ export function lootFilterScreen(c: Context, back: () => void, overRun: boolean)
       const longest = Math.max(...values.map(width));
       const scale = Math.min(1, (v.width - 32 - 16) / (widest + longest));
       // The widest row of action words (IN MY COLLECTION's six): beside the names where the view has the room, and the
-      // whole block centred on it; wrapped under itself where it hasn't.
+      // whole block centred on it; wrapped under itself across the view's full width where it hasn't.
       const rowWidth = (row: Row) => (choices(row) ?? []).reduce((sum, choice, i) => sum + (i ? WORD_GAP : 0) + width(choice.word), 0);
-      const widestRow = Math.max(...allRows.map(rowWidth));
+      const widestRow = Math.max(...selectableRows.map(rowWidth));
       const block = (widest + 16 + widestRow) * scale;
       const fits = block <= v.width - 32;
       const split = fits
         ? Math.round(v.x + (v.width - block) / 2 + widest * scale + 8)
         : Math.min(Math.max(WIDTH / 2, v.x + 16 + widest * scale + 8), v.x + v.width - 16 - longest * scale - 8);
       const right = v.x + v.width - 16;
-      /** The chosen line's words laid out from the split, wrapping where they reach the view's edge: each word's place and row. */
+      const wordLeft = fits ? split + 8 : v.x + 16;
+      /** The chosen line's words laid out from the split (or the view's left edge when wrapped under), each word's place and row. */
       const layout = (row: Row) => {
         const placedWords: { x: number; line: number }[] = [];
-        let x = split + 8;
+        let x = wordLeft;
         let line = 0;
         for (const choice of choices(row) ?? []) {
           const w = width(choice.word) * scale;
-          if (x > split + 8 && x + w > right) {
+          if (x > wordLeft && x + w > right) {
             line++;
-            x = split + 8;
+            x = wordLeft;
           }
           placedWords.push({ x, line });
           x += w + WORD_GAP * scale;
@@ -725,20 +793,50 @@ export function lootFilterScreen(c: Context, back: () => void, overRun: boolean)
         return { placedWords, rows: 1 + (placedWords.at(-1)?.line ?? 0) };
       };
       // Room for the most rows a chosen line's words take on this page, wherever it is.
-      const extra = Math.max(0, ...lines.map((row) => layout(row).rows - 1));
-      const room = bottom - v.top - 16 - TITLE_ROOM - hintRoom;
-      const ruled = lines.filter((row) => row.kind !== 'preset' && row.kind !== 'back').length;
-      // PRESET (the first page's), the rules, PREVIOUS MENU, the half lines between, and the chosen line's wrapped words.
-      const spans = (page === 'main' ? 1 + 2 * GAP : GAP) + ruled + 1 + extra;
-      const lineStep = Math.max(STEP.min, Math.min(STEP.max, Math.floor(room / spans)));
-      const height = TITLE_ROOM + spans * lineStep + hintRoom;
+      const extra = Math.max(0, ...selectableLines.map((row) => layout(row).rows - 1));
+      const backGap = lines.some((row) => row.kind === 'back') ? GAP : 0;
+      const measure = (compact: boolean) => {
+        const sentence = wrapped(surface, v, now.text, { font: compact ? 'font8' : 'font16', color: now.red ? surface.color('red') : tan });
+        const tallest = Math.max(
+          sentence.height,
+          ...selectableLines.map((row) => wrapped(surface, v, said(row).text, { font: compact ? 'font8' : 'font16', color: tan }).height),
+        );
+        const sentenceGap = compact ? 4 : 8;
+        const neverGap = compact ? 2 : 4;
+        const hintRoom = sentenceGap + tallest + neverGap + never.height + (compact ? 2 : 4);
+        const summary = page === 'main' ? wrapped(surface, v, summaryText, { font: compact ? 'font8' : 'font16', color: tan }) : null;
+        const priority = page === 'main' ? wrapped(surface, v, PRIORITY_LINE, { font: 'font8', color: grey }) : null;
+        const summaryGap = compact ? 2 : 4;
+        const summaryRoom = summary && priority ? summary.height + summaryGap + priority.height + (compact ? 4 : 8) : 0;
+        const headingSpan = compact ? 0.5 : HEADING_SPAN;
+        const titleRoom = compact ? 36 : TITLE_ROOM;
+        // Each row, a heading's smaller share, PREVIOUS MENU's half line, and the chosen line's wrapped words.
+        const spans = lines.reduce((sum, row) => sum + (row.kind === 'heading' ? headingSpan : 1), 0) + backGap + extra;
+        const room = bottom - v.top - 16 - titleRoom - hintRoom - summaryRoom;
+        const lineStep = Math.max(compact ? 16 : STEP.min, Math.min(STEP.max, Math.floor(room / spans)));
+        const height = titleRoom + summaryRoom + spans * lineStep + hintRoom;
+        return { sentence, tallest, sentenceGap, neverGap, hintRoom, summary, priority, summaryGap, summaryRoom, headingSpan, titleRoom, lineStep, height };
+      };
+      const normal = measure(false);
+      const compact = normal.height > bottom - v.top - 16;
+      const { sentence, tallest, sentenceGap, neverGap, summary, priority, summaryGap, summaryRoom, headingSpan, titleRoom, lineStep, height } = compact ? measure(true) : normal;
       const first = Math.round(Math.max(v.top + 8, (v.top + bottom) / 2 - height / 2));
       surface.printFit(g, 'LOOT FILTER', WIDTH / 2, first, { font: 'font30' }, v.width - 16);
-      // Each line's row, PRESET's half a line above the rules and PREVIOUS MENU's half a line under them, and the chosen
-      // line's wrapped words taking the rows under it.
-      let y = first + TITLE_ROOM;
+      if (summary && priority) {
+        g.drawImage(summary, Math.round(WIDTH / 2 - summary.width / 2), first + titleRoom);
+        g.drawImage(priority, Math.round(WIDTH / 2 - priority.width / 2), first + titleRoom + summary.height + summaryGap);
+      }
+      // Each line's row, headings at their smaller span, PREVIOUS MENU's half line above it, and the chosen line's
+      // wrapped words taking the rows under it.
+      let y = first + titleRoom + summaryRoom;
       words = [];
-      placed = lines.map((row, i) => {
+      placed = lines.map((row, i): { left: number; right: number; top: number; bottom: number } | null => {
+        if (row.kind === 'heading') {
+          const tall = headingSpan * lineStep;
+          surface.printFit(g, label(row), WIDTH / 2, y + Math.max(0, (tall - 8) / 2), { font: 'font8', color: tan }, v.width - 16);
+          y += tall;
+          return null;
+        }
         if (row.kind === 'back') y += GAP * lineStep;
         const top = y - (lineStep - 16) / 2;
         const lit = i === chosen;
@@ -789,7 +887,7 @@ export function lootFilterScreen(c: Context, back: () => void, overRun: boolean)
                   ? white
                   : row.kind === 'copy' && copied
                     ? gold
-                    : lit && row.kind === 'preset'
+                    : (row.kind === 'ready' && shown === ACTIVE_NAME) || (lit && row.kind === 'profiles')
                       ? gold
                       : white;
             const setting = surface.text(shown, { font: 'font16', color });
@@ -800,11 +898,10 @@ export function lootFilterScreen(c: Context, back: () => void, overRun: boolean)
           spot = { left: -Infinity, right: Infinity, top, bottom: top + tall };
         }
         y += tall;
-        if (row.kind === 'preset') y += GAP * lineStep;
         return spot;
       });
-      g.drawImage(sentence, Math.round(WIDTH / 2 - sentence.width / 2), y + 8);
-      g.drawImage(never, Math.round(WIDTH / 2 - never.width / 2), y + 12 + tallest);
+      g.drawImage(sentence, Math.round(WIDTH / 2 - sentence.width / 2), y + sentenceGap);
+      g.drawImage(never, Math.round(WIDTH / 2 - never.width / 2), y + sentenceGap + tallest + neverGap);
     },
     pointerMove(x, y) {
       const i = rowAt(x, y);
@@ -817,7 +914,7 @@ export function lootFilterScreen(c: Context, back: () => void, overRun: boolean)
       const i = rowAt(x, y);
       if (i < 0) return;
       // A line with words not yet chosen (a finger's first tap) is chosen, its words shown; the chosen one steps on, as
-      // before. One without words (PRESET, PER ITEM, BY KIND, PREVIOUS MENU) acts on the first tap, as it always did.
+      // before. One without words (PER ITEM, BY KIND, a profile, PREVIOUS MENU) acts on the first tap, as it always did.
       if (i !== chosen && TOUCH && choices(rows()[i])) return choose(i);
       choose(i);
       step(rows()[i], 1);
@@ -825,11 +922,18 @@ export function lootFilterScreen(c: Context, back: () => void, overRun: boolean)
     key(e) {
       const lines = rows();
       const row = lines[chosen];
-      // Left and right cycle only a line with settings to step through: never COPY, IMPORT, a profile, a slot or a
-      // subpage opener, so a stray arrow starts no action.
-      const cycles = row.kind === 'preset' || row.kind === 'rule' || row.kind === 'eth' || row.kind === 'chase' || row.kind === 'affix' || row.kind === 'roll' || row.kind === 'ethUpgrade';
-      if (e.code === 'ArrowDown' || e.code === 'KeyS') choose((chosen + 1) % lines.length);
-      else if (e.code === 'ArrowUp' || e.code === 'KeyW') choose((chosen + lines.length - 1) % lines.length);
+      const move = (dir: 1 | -1) => {
+        let i = chosen;
+        for (let n = 0; n < lines.length; n++) {
+          i = (i + dir + lines.length) % lines.length;
+          if (selectable(lines[i])) return choose(i);
+        }
+      };
+      // Left and right cycle only a line with settings to step through: never COPY, IMPORT, a profile, a slot,
+      // a heading or a subpage opener, so a stray arrow starts no action.
+      const cycles = row.kind === 'rule' || row.kind === 'eth' || row.kind === 'chase' || row.kind === 'affix' || row.kind === 'roll' || row.kind === 'ethUpgrade';
+      if (e.code === 'ArrowDown' || e.code === 'KeyS') move(1);
+      else if (e.code === 'ArrowUp' || e.code === 'KeyW') move(-1);
       else if ((e.code === 'ArrowLeft' || e.code === 'KeyA') && cycles) step(row, -1);
       else if ((e.code === 'ArrowRight' || e.code === 'KeyD') && cycles) step(row, 1);
       else if (e.code === 'Enter' || e.code === 'Space' || e.code === 'NumpadEnter') step(row, 1);

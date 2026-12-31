@@ -39,7 +39,9 @@ import {
   FILTER_CODE_PREFIX,
   MAX_FILTER_CODE_LENGTH,
   PROFILE_SLOTS,
+  READY_LOOT_PROFILES,
   STORAGE_KEY,
+  activeLootProfile,
   decodeFilter,
   deleteLootProfile,
   encodeFilter,
@@ -594,25 +596,22 @@ describe('the panel: profile marks, export limit, hint and arrows (QoL #13)', ()
     const huge: LootFilter = { keepAll: Array.from({ length: 2000 }, (_, i) => `Unique ${String(i).padStart(4, '0')} ${'x'.repeat(30)}`) };
     const p = await filterPanel(huge);
     p.click('PROFILES & SHARE');
-    for (let i = 0; i < 7; i++) p.key('ArrowDown');
-    p.key('Enter');
+    p.click('COPY FILTER CODE');
     expect(p.drawn).toContain(FILTER_CODE_ERRORS.tooLongExport);
   });
 
-  test('left and right cycle only rows with settings, never COPY, IMPORT, built-ins or slots', async () => {
+  test('left and right cycle only rows with settings, never COPY, IMPORT, ready profiles or slots', async () => {
     const writeText = vi.fn(() => Promise.resolve());
     vi.stubGlobal('navigator', { clipboard: { writeText } });
     saveLootProfile(0, 'Farm', { magic: 'sell' });
     const p = await filterPanel({ boots: 'sell' });
     p.click('PROFILES & SHARE');
-    // Built-in row (Leveling chosen): arrows do not load it.
+    // Ready row (OFF chosen): arrows do not load it.
     p.key('ArrowRight');
     p.key('ArrowLeft');
     expect(p.filter()).toEqual({ boots: 'sell' });
-    // Slot 0 (three rows down): arrows do not load it.
-    p.key('ArrowDown');
-    p.key('ArrowDown');
-    p.key('ArrowDown');
+    // Slot 0 (nine ready rows down): arrows do not load it.
+    for (let i = 0; i < 9; i++) p.key('ArrowDown');
     p.key('ArrowRight');
     p.key('ArrowLeft');
     expect(p.filter()).toEqual({ boots: 'sell' });
@@ -632,6 +631,36 @@ describe('the panel: profile marks, export limit, hint and arrows (QoL #13)', ()
     p.key('ArrowLeft');
     expect(createElement).not.toHaveBeenCalled();
     expect(() => p.draw()).not.toThrow();
+  });
+
+  test('the picker lists all nine ready profiles, marks the active one ACTIVE, and keeps Uniques-tab marks', async () => {
+    const terror = BUILTIN_LOOT_PROFILES.find((profile) => profile.name === 'Terror Farm')!;
+    const p = await filterPanel({ ...terror.filter, keepAll: ['Shako'], sellAll: ['Gnasher'] });
+    expect(p.drawn).toContain('Terror Farm');
+    p.click('PROFILES & SHARE');
+    for (const profile of [...LOOT_PRESETS, ...BUILTIN_LOOT_PROFILES]) {
+      expect(p.targets.some((t) => t.label === profile.name), profile.name).toBe(true);
+    }
+    expect(p.drawn).toContain('ACTIVE');
+    expect(p.drawn).toContain('LOAD');
+    p.click('Leveling');
+    expect(activeLootProfile(p.filter())?.name).toBe('Leveling');
+    expect(p.filter().keepAll).toEqual(['Shako']);
+    expect(p.filter().sellAll).toEqual(['Gnasher']);
+  });
+
+  test('HOW IT DECIDES lists the five priority stages, shows each sentence, and returns to the main page', async () => {
+    const { HOW_NAME, PRIORITY_ROWS } = await import('../src/game/frontend/lootFilterScreen.ts');
+    const p = await filterPanel({});
+    p.click(HOW_NAME);
+    expect(p.targets.filter((t) => !t.label.includes(': ')).map((t) => t.label)).toEqual([...PRIORITY_ROWS.map((row) => row.label), 'PREVIOUS MENU']);
+    for (const row of PRIORITY_ROWS) {
+      p.click(row.label);
+      expect(p.filter()).toEqual({});
+      expect(p.drawn).toContain(row.text);
+    }
+    p.click('PREVIOUS MENU');
+    expect(p.targets.some((t) => t.label === HOW_NAME)).toBe(true);
   });
 
   test('left and right still cycle a rule, affix rule, roll and eth upgrade', async () => {
@@ -660,6 +689,31 @@ describe('the panel: profile marks, export limit, hint and arrows (QoL #13)', ()
     expect(affix.filter().ethUpgrade).toBe(true);
     affix.key('ArrowLeft');
     expect(affix.filter().ethUpgrade).toBeUndefined();
+  });
+});
+
+describe('ready loot profiles and active matching', () => {
+  test('READY_LOOT_PROFILES is the six presets then the three built-ins, and each matches itself', () => {
+    expect(READY_LOOT_PROFILES.map((profile) => profile.name)).toEqual([
+      ...LOOT_PRESETS.map((profile) => profile.name),
+      ...BUILTIN_LOOT_PROFILES.map((profile) => profile.name),
+    ]);
+    for (const profile of READY_LOOT_PROFILES) {
+      expect(profile.hint.length, profile.name).toBeGreaterThan(0);
+      expect(activeLootProfile(profile.filter)?.name, profile.name).toBe(profile.name);
+    }
+  });
+
+  test('activeLootProfile ignores Uniques-tab KEEP/SELL marks and treats extra settings as CUSTOM', () => {
+    const leveling = BUILTIN_LOOT_PROFILES.find((profile) => profile.name === 'Leveling')!;
+    expect(activeLootProfile({ ...leveling.filter, keepAll: ['Shako'], sellAll: ['Gnasher'] })?.name).toBe('Leveling');
+    expect(activeLootProfile({ magic: 'sell', gloves: 'keep' })).toBeNull();
+    expect(activeLootProfile({ ...leveling.filter, affixRules: ['skills2'] })).toBeNull();
+    const { ethUpgrade: _ethUpgrade, ...withoutEthUpgrade } = leveling.filter;
+    expect(activeLootProfile(withoutEthUpgrade)).toBeNull();
+    expect(activeLootProfile({ ...leveling.filter, chaseJewels: false })).toBeNull();
+    expect(activeLootProfile({ ...leveling.filter, rollMin: 90 })).toBeNull();
+    expect(activeLootProfile({ ...leveling.filter, ethOnly: { collected: true } })).toBeNull();
   });
 });
 
