@@ -577,6 +577,42 @@ test("pickFolder returns null on cancel and falls back to webkitdirectory input"
   assert.equal(await seam.pickFolder(), custom);
 });
 
+test("pickFolder uses the webkitdirectory input on Windows browsers", async () => {
+  let pickerCalls = 0;
+  const files = inputFiles({ "readme.txt": "hi" });
+  const deps = createSetupDeps({
+    isWindows: true,
+    showDirectoryPicker: async () => {
+      pickerCalls += 1;
+      throw Object.assign(new Error("should not be called"), { name: "AbortError" });
+    },
+    pickInputFiles: async () => files,
+  });
+  const check = await deps.pickFolder();
+  assert.equal(pickerCalls, 0);
+  assert.equal(check.ok, true);
+  assert.equal(check.kind, "classic");
+
+  // Electrobun's preload owns the picker; keep using it rather than the file input.
+  const root = { files: new Map(), dirs: new Set([""]) };
+  for (const name of ALL_CLASSIC_MPQS) root.files.set(name, new Uint8Array(1));
+  const had = Object.prototype.hasOwnProperty.call(globalThis, "__d2sElectrobunReplay");
+  const previous = globalThis.__d2sElectrobunReplay;
+  globalThis.__d2sElectrobunReplay = { run() {} };
+  try {
+    const native = createSetupDeps({
+      showDirectoryPicker: async () => handleWithName(root, "Diablo II"),
+      pickInputFiles: async () => assert.fail("input fallback must not open under Electrobun"),
+    });
+    const picked = await native.pickFolder();
+    assert.equal(picked.ok, true);
+    assert.equal(picked.kind, "classic");
+  } finally {
+    if (had) globalThis.__d2sElectrobunReplay = previous;
+    else delete globalThis.__d2sElectrobunReplay;
+  }
+});
+
 test("extract runs the module worker, forwards progress, hashes and activates on done", async () => {
   const root = makeOpfsRoot().root;
   const harness = createFakeWorkerHarness(({ message, emit }) => {

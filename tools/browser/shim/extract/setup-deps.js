@@ -423,7 +423,7 @@ function unwrapWorkerMessage(event) {
  * workerUrl, source, pickFolder, showDirectoryPicker, pickInputFiles,
  * document, prepare, report, navigate, onProgress, sha256, now,
  * brokerIntervalMs, setInterval, clearInterval, apiBase, online, fetch,
- * getToken, token, installKind, workers, lanes, isMobile. On a successful
+ * getToken, token, installKind, workers, lanes, isMobile, isWindows, navigator. On a successful
  * local extraction done, the
  * generation is attested via postAttest() using deps.fetch, deps.apiBase
  * (falling back to globalThis.__d2ApiBase), the build from resolveBuild(),
@@ -567,6 +567,29 @@ export function createSetupDeps(deps = {}) {
     return result;
   }
 
+  /**
+   * Chromium's File System Access folder picker on Windows refuses folders that hold system-attribute files
+   * ("... can't open this folder because it contains system files"), which many game installs under Steam,
+   * Battle.net or a mod do. The webkitdirectory input has no such blocklist and reads the same folder.
+   * Electrobun's preload supplies its own native folder picker (no blocklist), and bridges file inputs to a
+   * file-only dialog, so it keeps showDirectoryPicker.
+   */
+  function isWindowsBrowser() {
+    if (typeof deps.isWindows === "boolean") return deps.isWindows;
+    const g = globalThis;
+    if (
+      typeof g.__electrobunSendToHost === "function" ||
+      g.__d2sElectrobunReplay ||
+      typeof g.__d2sElectrobunSignIn === "function" ||
+      g.__d2sShellUpdate
+    ) {
+      return false;
+    }
+    const nav = deps.navigator ?? g.navigator;
+    const hints = [nav?.userAgentData?.platform, nav?.platform, nav?.userAgent];
+    return hints.some((value) => typeof value === "string" && /win/i.test(value));
+  }
+
   async function pickFolder() {
     if (typeof deps.pickFolder === "function") {
       const result = await deps.pickFolder();
@@ -576,7 +599,7 @@ export function createSetupDeps(deps = {}) {
     }
 
     const picker = deps.showDirectoryPicker ?? globalThis.showDirectoryPicker;
-    if (typeof picker === "function") {
+    if (typeof picker === "function" && !isWindowsBrowser()) {
       let fallback = false;
       let handle = null;
       try {
