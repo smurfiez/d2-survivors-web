@@ -1,5 +1,7 @@
 # Make a release
 
+> **Fork note (unused upstream doc):** This fork does not use upstream's VPS/Electron scripts, `.env.deploy`, or `api.d2s.smurfiez.com`. For live fork deploys (Cloudflare Pages + `https://d2s-api.smurfiez.com`), use [tools/browser/README.md](../../tools/browser/README.md), [.opencode/skills/game-update/SKILL.md](../../.opencode/skills/game-update/SKILL.md), and `../d2-private-server/AGENTS.md`.
+
 An app other people can install. The short version first, then the full one with updates and online play. You don't need permission. **When the public can download it,** [let framara know](../../AUTHOR.md).
 
 <!-- covers:

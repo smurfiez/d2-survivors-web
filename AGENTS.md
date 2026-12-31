@@ -9,11 +9,11 @@ Read [README.md](README.md), [the docs' index](docs/README.md), then [the projec
 ## Hard rules
 
 - **Never commit Blizzard files or game data**: nothing from `public/d2/`, `extracted/`, `work/`, `data/`, `local/`, no MPQ, art, sound, font, table or game screenshot (`tests/noGameFiles.test.ts` catches most).
-- **Never commit a secret, server address, private path or player's data** (`tests/noSecrets.test.ts`); keys go in ignored `.env.deploy` or on the server. Never print a key's value.
+- **Never commit a secret, server address, private path or player's data** (`tests/noSecrets.test.ts`); keys go in ignored env files or on the server. Never print a key's value. The fork's Pages deploys use local Wrangler OAuth, not `.env.deploy`.
 - **Never copy Diablo II's code.** Ask "what does D2 do?" using its `.txt` tables first ([docs/working.md#what-d2-really-does](docs/working.md#what-d2-really-does)); write ours fresh.
-- **Never release, deploy or touch a live server on your own.** Only the operator starts a release in this session: no `tools/changelog.ts release`, `desktop:dist`, build tag or live `deploy/` script. Live scripts refuse without a terminal; do not work around that.
+- **Never release, deploy or touch a live server on your own.** Only the operator starts a release in this session: no `env -u CLOUDFLARE_API_TOKEN tools/browser/deploy/pages/deploy.sh`, `tools/changelog.ts release`, `desktop:dist`, build tag or live `deploy/` script. Live scripts refuse without a terminal; do not work around that.
 - **Docs change with the code, same commit** ([how](docs/README.md#how-the-docs-stay-alive)). Run `npm run docs:affected`, update the living docs it lists, and add a new source file's line to [docs/reference/code-map.md](docs/reference/code-map.md) (`tests/docs.test.ts` enforces it). Records (`docs/audits/`, `docs/balance/`, `docs/design/`, `docs/perf/`, `docs/history/`, `docs/plans/`) are never rewritten to match the code.
-- **Player-facing lines go in `changes/<ticket>.json`, never in `public/changelog.json`** ([schema and flags](docs/release.md#changelog-fragments)). Add Korean and Chinese (`ko`, `zh`, `zh-TW`) in `src/game/lang/`; coverage tests fail without them. A nerf only adds `"balance": true` on the owner's word.
+- **Fork player-facing lines go directly in `public/changelog.json`, not upstream `changes/<ticket>.json`** (numeric `YYYYMMDD.N`, validated with `node tools/browser/lib/changelog.mjs check`). Add Korean and Chinese (`ko`, `zh`, `zh-TW`) in `src/game/lang/`; coverage tests fail without them. Do not use upstream `tools/changelog.ts release`. A nerf only adds `"balance": true` on the owner's word.
 
 ## Checks and commands
 
@@ -32,14 +32,21 @@ Requires Node `>=22.18` (`.nvmrc` pins 22); `npm ci` at the root. All core tests
 - Source is the TypeScript in `src/`, `play/`, `desktop/`, `tools/`, `tests/`; there is no de-minified tree or extracted desktop bundle. `src/main.ts` boots the page, `src/game/Game.ts` runs the game.
 - **Browser-only runtime:** Node is only the dev harness, build/CI scripts, server and tests — never game logic. Play is gated on a local OPFS extraction of the player's own D2 files (`tools/browser/shim/`).
 - `desktop/` is the upstream Electron app and setup/extractor (`npx tsc -p desktop`); `tools/electrobun/` is the fork's CEF shell loading the deployed site, released via `electrobun/v*` tags — do not confuse the two.
-- `online/` holds the online Worker source and `online/test/` (types checked separately with `npx tsc -p online` / `-p online/test`; its tests also run in the root Vitest config). `deploy/` holds deploy configs/scripts.
+- `online/` holds the online Worker source and `online/test/` (types checked separately with `npx tsc -p online` / `-p online/test`; its tests also run in the root Vitest config). Root `deploy/` and `tools/selfhost/` are unused upstream legacy configs/scripts kept only for the Vitest suites; the fork's live web deploy lives in `tools/browser/deploy/pages/`.
 - `tools/browser/` holds the fork shim: OPFS extraction, service worker, P2P asset sync, replay worker/verification, `build-src`/`build-web`, dev harness and `node:test` suites.
 
 ## Versioning and cross-repo parity
 
 - **Numeric-only build IDs:** always `YYYYMMDD.N` (e.g. `20261224.2`, never a suffix) across `replay.lock.json`, `public/changelog.json`, `build.json` and the server's `D2S_BUILD`.
 - **Parity:** `replay.lock.json` (in this repo and `../d2-private-server`) and `public/changelog.json[0].build` must carry the exact same build ID. Update locks in `../d2-private-server` with `D2S_BUILD=<YYYYMMDD.N> bun run bin/sync-replay-lock.ts`, then verify with `bun run bin/check-repo-sync.ts`.
-- **Lockstep deploy:** whenever `replay.lock.json` (`lockId`) changes, deploy Cloudflare Pages (`tools/browser/deploy/pages/deploy.sh`) right after server cutover — `/ws-game` enforces an exact `lockId` match.
+- **Lockstep deploy:** whenever `replay.lock.json` (`lockId`) changes, deploy Cloudflare Pages (`tools/browser/deploy/pages/deploy.sh`) right after the `../d2-private-server` server cutover — `/ws-game` enforces an exact `lockId` match.
+
+## Fork deployment
+
+- **Unused upstream legacy:** root `deploy/` (`deploy/live-release.sh`, `deploy/downloads.sh`, `deploy/site.sh`), `tools/selfhost/update-live.sh`, `.env.deploy`, and `https://api.d2s.smurfiez.com` are upstream scripts and configs kept only for the Vitest suites — never use them for a live deploy.
+- **Live web deploy (Cloudflare Pages):** only the operator runs `env -u CLOUDFLARE_API_TOKEN tools/browser/deploy/pages/deploy.sh`. It defaults to `--from-source`, `--api-base https://d2s-api.smurfiez.com`, `--project-name d2s`, and `--build` from `replay.lock.json` (all overridable), authenticates with local Wrangler OAuth (no `.env.deploy`), builds `src/`, verifies `replay.lock.json`, and deploys to Pages branch `main`.
+- **Live API server:** `../d2-private-server` at `https://d2s-api.smurfiez.com`, running the Bun runtime (d2s-bun systemd unit, numeric `YYYYMMDD.N` builds). See `../d2-private-server/AGENTS.md` and `.opencode/skills/game-update/SKILL.md` for the web-only and lockstep server + Pages procedures and operator approval.
+- **Fork changelog:** entries go directly in `public/changelog.json` (numeric `YYYYMMDD.N`, validated with `node tools/browser/lib/changelog.mjs check`, with `ko`/`zh`/`zh-TW` in `src/game/lang/`), not upstream `changes/<ticket>.json` or `tools/changelog.ts release`.
 
 ## Care areas
 

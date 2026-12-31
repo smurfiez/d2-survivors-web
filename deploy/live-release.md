@@ -1,5 +1,7 @@
 # The live release's runbook
 
+> **Fork note (unused upstream doc):** This fork does not use upstream's VPS/Electron scripts, `.env.deploy`, or `api.d2s.smurfiez.com`. For live fork deploys (Cloudflare Pages + `https://d2s-api.smurfiez.com`), use [tools/browser/README.md](../tools/browser/README.md), [.opencode/skills/game-update/SKILL.md](../.opencode/skills/game-update/SKILL.md), and `../d2-private-server/AGENTS.md`.
+
 How a new build reaches the players: the desktop app's four installers (Mac for Apple silicon and for Intel, Windows, Linux), and the online server in the same go. One script runs the app's part, `deploy/live-release.sh`. It runs every check in order, says what each does and how long it takes, and stops at the first failure with the way back. Players meet one announced interruption of online play, about 5 minutes long. Then the app updates itself.
 
 <!-- covers:

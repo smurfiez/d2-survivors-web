@@ -35,7 +35,9 @@ function d2Files(root: string) {
       const file = `${dir}/${entry.name}`;
       // fonts/: Exocet from a D2R install (tools/extract-ui.ts), the player's own, never served (writeBundle drops it).
       if (!path && entry.name === 'fonts') continue;
-      if (entry.isDirectory()) walk(file, path ? `${path}/${entry.name}` : entry.name);
+      // public/d2 entries can be symlinks into the player's own extraction; Dirent.isDirectory() is false for symlinks.
+      if (entry.isSymbolicLink() && !existsSync(file)) continue;
+      if (entry.isDirectory() || (entry.isSymbolicLink() && statSync(file).isDirectory())) walk(file, path ? `${path}/${entry.name}` : entry.name);
       else if (entry.name !== '.DS_Store') {
         const bytes = readFileSync(file);
         hash.update(`${entry.name}\0${bytes.length}\0`).update(bytes);

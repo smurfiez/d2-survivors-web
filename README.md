@@ -81,7 +81,7 @@ node tools/browser/lib/build-src.mjs
 node tools/browser/lib/build-web.mjs --api-base https://d2s-api.smurfiez.com --build <id>
 ```
 
-`build-web.mjs` accepts `--input` / `--output`, defaults to the source-built `work/dist` outputs, and produces `work/build/web` (gitignored). Real deployments pass `--api-base` and `--build`.
+`build-web.mjs` accepts `--input` / `--output`, defaults to the source-built `work/dist` outputs, and produces `work/build/web` (gitignored). Real deployments pass `--api-base` and `--build`, or run `env -u CLOUDFLARE_API_TOKEN tools/browser/deploy/pages/deploy.sh`, which supplies the fork defaults.
 
 ### Dev harness
 
@@ -94,8 +94,9 @@ The harness serves the shim, setup UI, replay kit and source-built web output, p
 
 ### Deploy
 
-- **Static client — Cloudflare Pages.** Build then deploy with `tools/browser/deploy/pages/deploy.sh --api-base <url> --build <id> --project-name <name>`. The `_headers` and `_redirects` files come from `tools/browser/deploy/pages/`; COOP/COEP apply only to `/setup*` and the setup extractor worker, and microphone permission is allowed on the sync page.
-- **Dynamic server — Linux private server.** Auth, saves, runs, leaderboard, replay lease/verdict, attestation and `/ws-signal` live in the private server repository (sibling `d2-private-server` repo); it serves no game assets. Set `D2S_CORS_ORIGINS` and `D2S_WEB_ORIGINS` to the Pages origin plus local dev origins, and enable `D2S_ALLOW_DESKTOP_REDIRECT=1` for Electrobun loopback sign-in. See [`deploy/README.md`](deploy/README.md) and the server repository's docs.
+- **Static client — Cloudflare Pages (live fork deploy).** Only the operator runs `env -u CLOUDFLARE_API_TOKEN tools/browser/deploy/pages/deploy.sh` with zero flags. It defaults to `--from-source`, `--api-base https://d2s-api.smurfiez.com`, `--project-name d2s`, and `--build` from `replay.lock.json` (all overridable), authenticates with local Wrangler OAuth (no `.env.deploy`), builds from `src/`, and deploys `work/build/web` to Pages branch `main`. The `_headers` and `_redirects` files come from `tools/browser/deploy/pages/`; COOP/COEP apply only to `/setup*` and the setup extractor worker, and microphone permission is allowed on the sync page.
+- **Dynamic server — Linux private server (Bun).** Auth, saves, runs, leaderboard, replay lease/verdict, attestation and `/ws-signal` live in `../d2-private-server` at `https://d2s-api.smurfiez.com` (sibling `d2-private-server` repo); it serves no game assets. Set `D2S_CORS_ORIGINS` and `D2S_WEB_ORIGINS` to the Pages origin plus local dev origins, and enable `D2S_ALLOW_DESKTOP_REDIRECT=1` for Electrobun loopback sign-in. For live server and ops procedures see `../d2-private-server/AGENTS.md` and `.opencode/skills/game-update/SKILL.md`.
+- **Upstream legacy (unused):** root `deploy/` and `tools/selfhost/` scripts/configs, `.env.deploy`, and `https://api.d2s.smurfiez.com` are kept only for the Vitest suites — do not use them for deploys.
 - **Desktop shell — Electrobun GitHub Releases.** Build locally with `hutch run build` in `tools/electrobun` or release via tags `electrobun/v*` in `.github/workflows/electrobun-release.yml`. See [`tools/electrobun/README.md`](tools/electrobun/README.md).
 
 ## Layout
@@ -110,7 +111,7 @@ tools/leaderboard/    leaderboard snapshot tooling and tests
 reddit/               subreddit refresh tooling and docs
 tests/                upstream vitest suite (runs without game files)
 docs/                 upstream living docs and fork design records
-deploy/               upstream server deploy configs
+deploy/               unused upstream server deploy configs (legacy)
 work/, extracted/     local build output and local extraction (gitignored)
 ```
 

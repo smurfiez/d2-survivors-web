@@ -206,9 +206,10 @@ the newest entry's build into `download/latest.yml`. `serve.mjs` serves
 Two deployables, no game files on either server:
 
 1. **Cloudflare Pages (static client origin).** `deploy/pages/deploy.sh`
-   requires `--api-base` and `--project-name` (or env `API_BASE`,
-   `PROJECT_NAME`); `--build` (or env `BUILD`) defaults to `.build` in
-   `replay.lock.json`. It defaults to `--from-source` (`FROM_SOURCE=1`): runs
+   defaults `--api-base` to `https://d2s-api.smurfiez.com` and `--project-name`
+   to `d2s` (overridable via flags or env `API_BASE`, `PROJECT_NAME`);
+   `--build` (or env `BUILD`) defaults to `.build` in `replay.lock.json`. It
+   defaults to `--from-source` (`FROM_SOURCE=1`): runs
    `npx vite build --outDir work/dist/web`, then
    `build-web.mjs --from-source --input work/dist/web`, then
    `npx wrangler pages deploy work/build/web --project-name <name>`.
@@ -226,9 +227,12 @@ Two deployables, no game files on either server:
    `/play/setup.html` link to `/setup` (301), and redirects the official
    installers to `https://d2survivors.lol/download/` (`download/latest.yml` is
    vendored so the landing page's version label reads it same-origin).
-   Requires Wrangler auth (`npx wrangler login` or `CLOUDFLARE_API_TOKEN`).
+   Requires Wrangler auth (`npx wrangler login`); production deploys run
+   `env -u CLOUDFLARE_API_TOKEN tools/browser/deploy/pages/deploy.sh` so a stale
+   token in the shell cannot override OAuth.
 2. **Linux private server (dynamic).** See `deploy/linux/README.md` and
-   `~/games/d2-private-server/AGENTS.md`. It serves auth, saves, runs,
+   `../d2-private-server/AGENTS.md`. It runs on Bun as the `d2s-bun` systemd
+   unit at `https://d2s-api.smurfiez.com` and serves auth, saves, runs,
    leaderboard, replay lease/verdict, attestation/`/v1/files/attest` and the
    `/ws-signal` relay only - no game files, no archive routes. Set
    `D2S_CORS_ORIGINS` to the Pages origin and `D2S_WEB_ORIGINS` to the Pages
@@ -237,12 +241,14 @@ Two deployables, no game files on either server:
 
 Deploy steps:
 
-1. Server: update/restart `d2s` per its `AGENTS.md`, ensure env origins, remove
-   any leftover `/srv/d2/d2s/data/files`, run health smoke.
-2. Client: `tools/browser/deploy/pages/deploy.sh --api-base
-   https://d2s-api.smurfiez.com --build <id> --project-name <name>` (default
-   `--from-source` builds `src/` via Vite; pass `--deminified` only for a
-   legacy `work/deminified/web` deploy, which requires producing that tree
+1. Server: update/restart the Bun server per `../d2-private-server/AGENTS.md`,
+   ensure env origins, remove any leftover `/srv/d2/d2s/data/files`, run health
+   smoke.
+2. Client: `env -u CLOUDFLARE_API_TOKEN tools/browser/deploy/pages/deploy.sh`
+   with no flags uses `--from-source 1`, `--api-base
+   https://d2s-api.smurfiez.com`, `--project-name d2s`, and `--build` from
+   `replay.lock.json` (all overridable by flag or env; pass `--deminified` only
+   for a legacy `work/deminified/web` deploy, which requires producing that tree
    first).
 3. Verify Pages headers: `/setup` (and `/setup.html`) plus
    `/shim/extract/extractor.worker.js` are cross-origin isolated, `/play/` is

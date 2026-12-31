@@ -1,5 +1,7 @@
 # Deploying to the VPS
 
+> **Fork note (unused upstream doc):** This fork does not use upstream's VPS/Electron scripts, `.env.deploy`, or `api.d2s.smurfiez.com`. For live fork deploys (Cloudflare Pages + `https://d2s-api.smurfiez.com`), use [tools/browser/README.md](../tools/browser/README.md), [.opencode/skills/game-update/SKILL.md](../.opencode/skills/game-update/SKILL.md), and `../d2-private-server/AGENTS.md`.
+
 The VPS serves the website, the desktop app's downloads and its update feed, and a few small services. The online server has a box of its own ([selfhost.md](selfhost.md)). To find the page for what you're doing, start at [the runbooks](../docs/runbooks/README.md).
 
 This is a non-commercial fan project, and it comes down on request ([LEGAL.md](../LEGAL.md)).

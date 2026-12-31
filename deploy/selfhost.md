@@ -1,5 +1,7 @@
 # The online server on your own box (HOR-8536)
 
+> **Fork note (unused upstream doc):** This fork does not use upstream's VPS/Electron scripts, `.env.deploy`, or `api.d2s.smurfiez.com`. For live fork deploys (Cloudflare Pages + `https://d2s-api.smurfiez.com`), use [tools/browser/README.md](../tools/browser/README.md), [.opencode/skills/game-update/SKILL.md](../.opencode/skills/game-update/SKILL.md), and `../d2-private-server/AGENTS.md`.
+
 How the online server (`online/`, [docs/reference/online.md](../docs/reference/online.md)) runs on one Linux box, how to update it, and how to go back. To install it from nothing, follow [Set up a server](../docs/runbooks/set-up-a-server.md).
 
 The server was written for Cloudflare's Workers, Durable Objects and D1, and still runs the same code. The original project moved it to its own box in November 2026 to stop paying by the request ([what it cost](../docs/history/online-costs.md)). Nothing deploys to Workers any more (HOR-9552), and `online/wrangler.toml` has no live environment.
