@@ -1,14 +1,16 @@
-// The landing at the site's root (HOR-730, index.html): its first script sends old deep links on to the game at play/,
-// before anything is drawn; everyone else, returning players too, stays. Every line of its text has English and Korean.
+// The landing at the site's root (index.html): its first script sends old deep links on to the game at play/,
+// everyone else stays; every line has English and Korean; the classes, classes links and desktop downloads stay.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
+import { DOWNLOADS } from '../src/landing/downloads.ts';
+import { shapeDeepest } from '../src/landing/home.ts';
+import { DISCORD_INVITE, REDDIT_URL, SITE_TEXT } from '../src/landing/siteText.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const html = readFileSync(`${root}index.html`, 'utf8');
 const forward = /<script>([\s\S]*?)<\/script>/.exec(html)![1];
 
-/** Where the landing's first script sends a visit to `url` with `storage`, or null when it stays. */
 function sentTo(url: string, storage: Record<string, string> = {}) {
   const at = new URL(url, 'https://d2s.smurfiez.com/');
   let target: string | null = null;
@@ -45,26 +47,73 @@ describe('the landing sends only old deep links on to the game', () => {
 
   test('storage that throws only loses the save check', () => {
     const at = { search: '', hash: '', replace: () => {} };
-    const broken = {
-      getItem: () => {
-        throw new Error('blocked');
-      },
-    };
+    const broken = { getItem: () => { throw new Error('blocked'); } };
     expect(() => new Function('location', 'localStorage', 'URLSearchParams', forward)(at, broken, URLSearchParams)).not.toThrow();
   });
 });
 
 describe("the landing's text", () => {
-  const source = readFileSync(`${root}src/landing/landing.ts`, 'utf8');
+  const source = readFileSync(`${root}src/landing/home.ts`, 'utf8');
   const keys = [...html.matchAll(/data-t="(\w+)"/g)].map((m) => m[1]);
   const block = (lang: string) => new RegExp(`\\n  ${lang}: \\{([\\s\\S]*?)\\n  \\}`).exec(source)![1];
 
   test.each(['en', 'ko'])('every line has its %s', (lang) => {
     const table = block(lang);
-    for (const key of keys) expect(table, key).toMatch(new RegExp(`\\n    ${key}: `));
+    for (const key of new Set(keys)) {
+      if (key in SITE_TEXT[lang as 'en' | 'ko']) continue;
+      expect(table, key).toMatch(new RegExp(`\\n    ${key}: `));
+    }
   });
 
-  test('no tracker on the landing', () => {
+  test('every data-in block has its Korean sibling', () => {
+    expect([...html.matchAll(/data-in="en"/g)]).toHaveLength([...html.matchAll(/data-in="ko"/g)].length);
+  });
+
+  test('no tracker, no image, no Ko-fi on the landing', () => {
     expect(html).not.toMatch(/umami|analytics/i);
+    expect(html).not.toMatch(/<img\b/i);
+    expect(html).not.toMatch(/ko-fi/i);
+  });
+});
+
+describe('the landing content', () => {
+  test('Play in the browser is the primary action', () => {
+    expect(html).toMatch(/class="btn btn-primary" href="\.\/play\/"/);
+  });
+
+  test('desktop links match downloads.ts, with the Intel Mac and all releases', () => {
+    for (const url of Object.values(DOWNLOADS)) expect(html).toContain(`href="${url}"`);
+    expect(html).toContain('macos-x64-D2Survivors.dmg');
+    expect(html).toContain('https://github.com/smurfiez/d2-survivors-web/releases');
+  });
+
+  test('the run band, the eight class links, the deepest band and the two community cards are there', () => {
+    expect(html).toContain('id="how"');
+    expect(html).toContain('id="classes"');
+    expect(html).toContain('id="deepest"');
+    for (const cls of ['amazon', 'assassin', 'barbarian', 'druid', 'necromancer', 'paladin', 'sorceress', 'warlock']) {
+      expect(html).toContain(`wiki/skills/${cls}/`);
+    }
+    expect(html).toContain(DISCORD_INVITE);
+    expect(html).toContain(REDDIT_URL);
+  });
+});
+
+describe('the deepest clears shaping', () => {
+  test('sorts deepest first, one per hero, and drops duplicates', () => {
+    const shaped = shapeDeepest({
+      highest: 12,
+      tiers: [
+        { tier: 10, runs: 2, players: 1, best: { time: 300, name: 'Ana', class: 'amazon' } },
+        { tier: 12, runs: 1, players: 1, best: { time: 340, name: 'Bo', class: 'barbarian' } },
+        { tier: 11, runs: 1, players: 1, best: { time: 320, name: 'Ana', class: 'amazon' } },
+      ],
+    });
+    expect(shaped.map((r) => [r.tier, r.name, r.class])).toEqual([
+      [12, 'Bo', 'barbarian'],
+      [11, 'Ana', 'amazon'],
+    ]);
+    expect(shapeDeepest(null)).toEqual([]);
+    expect(shapeDeepest({ highest: 0, tiers: [] })).toEqual([]);
   });
 });

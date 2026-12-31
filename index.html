@@ -4,13 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>D2 Survivors: a free, unofficial Diablo II survivors-like in your browser</title>
-    <meta name="description" content="D2 Survivors is a free, unofficial Diablo II fan game in the survivors style: seven classes, skills that cast on their own, five acts, then Nightmare, Hell and the Terror tiers. In the browser or the desktop app, from your own D2 or D2R files." />
+    <meta name="description" content="D2 Survivors is a free, unofficial Diablo II fan game in the survivors style: eight classes, skills that cast on their own, five acts, then Nightmare, Hell and the Terror tiers. In the browser or the desktop app, from your own D2 or D2R files." />
     <!-- The canonical link, Open Graph, Twitter's card and the JSON-LD (src/landing/seo.ts, HOR-1121). -->
     <!--site:seo-->
-    <!-- The landing (HOR-730): what D2 Survivors is, and the ways in. The game itself is at play/ (play/index.html).
-         First, before anything is drawn: an old deep link (/?class=…, any query the game reads) goes straight on to the
-         game, the query and hash with them. Everyone else, returning players too, sees the landing (the user, 18 Oct);
-         its PLAY IN THE BROWSER meets the game's own setup at play/ (ownFiles/gate.ts). ?home stays here as well. -->
+    <!-- Old deep links (/?class=…, any query the game reads) go straight on to play/, query and hash with them. Everyone else sees this page; ?home stays here too. -->
     <script>
       (function () {
         try {
@@ -24,134 +21,230 @@
         } catch (e) {}
       })();
     </script>
-    <!-- The language before the text is drawn (src/landing/chrome.ts): the game's own setting, else the browser's. -->
+    <!-- The language before the text is drawn (src/landing/chrome.ts). -->
     <!--site:head-->
     <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png" />
     <link rel="icon" type="image/png" sizes="48x48" href="./favicon-48.png" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <link rel="manifest" href="./manifest.json" />
-    <meta name="theme-color" content="#060403" />
-    <script type="module" src="/src/landing/landing.ts"></script>
+    <meta name="theme-color" content="#11151b" />
+    <script type="module" src="/src/landing/home.ts"></script>
   </head>
-  <body class="site">
+  <body class="site home">
     <!--site:bar-->
-    <section class="hero">
-      <!-- No picture behind the title: firelight, smoke and embers (src/landing/fire.ts), the real shots below. -->
-      <canvas class="fire" aria-hidden="true"></canvas>
-
-      <div class="hero-body">
-        <img class="logo" src="/src/landing/logo.webp" width="120" height="120" alt="" />
-        <h1 class="title">D2 Survivors</h1>
-        <p class="tagline" data-t="tagline">Diablo II's world as a survivors-like. Free, on your own copy of the game.</p>
-
-        <div class="ctas">
-          <a class="cta cta-play" href="./play/">
-            <span class="cta-label" data-t="play">Play in the browser</span>
-            <span class="cta-sub" data-t="playSub">From your own D2 or D2R files</span>
-          </a>
-          <div class="cta-app-group">
-            <a class="cta cta-app" id="app" href="https://github.com/smurfiez/d2-survivors-web/releases/latest/download/win-x64-D2Survivors-Setup.zip" download>
-              <span class="cta-label" data-t="app">Get desktop app</span>
-              <span class="cta-sub" id="app-os">Windows</span>
-            </a>
-            <span class="cta-others">
-              <a class="cta-other" href="https://github.com/smurfiez/d2-survivors-web/releases/latest/download/macos-arm64-D2Survivors.dmg" download>Mac</a>
-              <a class="cta-other" href="https://github.com/smurfiez/d2-survivors-web/releases/latest/download/linux-x64-D2Survivors-Setup.tar.gz" download>Linux (beta)</a>
-            </span>
-          </div>
-        </div>
-        <p class="need"><span data-t="need">You need your own copy of Diablo II or Diablo II: Resurrected.</span> <a href="https://us.shop.battle.net/en-us/family/diablo-ii" rel="noopener" data-t="getD2">Get Diablo II</a></p>
-      </div>
-    </section>
-
     <main>
-      <section class="hooks" aria-label="What it is">
-        <article class="hook">
-          <button type="button" class="frame shot" data-full="./landing/levelup.webp" data-alt="levelup">
-            <img src="./landing/levelup-thumb.webp" width="720" height="405" loading="lazy" decoding="async" alt="" data-alt="levelup" />
-          </button>
-          <div class="hook-text">
-            <h2 data-t="hook1">Diablo II's classes, skills and loot</h2>
-            <p data-t="hook1Text">All seven heroes and their skill trees, Kashya's mercenaries, and D2's own items, from the first drop to uniques and set items.</p>
+      <section class="hero">
+        <div class="hero-in">
+          <div class="hero-copy">
+            <p class="eyebrow" data-in="en">Unofficial Diablo II fan game</p>
+            <p class="eyebrow" data-in="ko" lang="ko">비공식 디아블로 II 팬 게임</p>
+            <h1 class="hero-title">D2 Survivors</h1>
+            <p class="hero-lead" data-t="lead">Diablo II's world as a survivors-like. Free, on your own copy of the game.</p>
+            <div class="hero-actions">
+              <a class="btn btn-primary" href="./play/" data-t="play">Play in the browser</a>
+              <div class="hero-app">
+                <a class="btn" id="app" href="https://github.com/smurfiez/d2-survivors-web/releases/latest/download/win-x64-D2Survivors-Setup.zip" download>
+                  <span data-t="app">Get desktop app</span>
+                  <span id="app-os" data-t="osWindows">Windows</span>
+                </a>
+                <div class="also-for">
+                  <span data-t="alsoFor">Also for</span>
+                  <a data-os="windows" href="https://github.com/smurfiez/d2-survivors-web/releases/latest/download/win-x64-D2Survivors-Setup.zip" download>Windows</a>
+                  <a data-os="mac" href="https://github.com/smurfiez/d2-survivors-web/releases/latest/download/macos-arm64-D2Survivors.dmg" download>Mac (Apple silicon)</a>
+                  <a data-os="mac-intel" href="https://github.com/smurfiez/d2-survivors-web/releases/latest/download/macos-x64-D2Survivors.dmg" download>Mac (Intel)</a>
+                  <a data-os="linux" href="https://github.com/smurfiez/d2-survivors-web/releases/latest/download/linux-x64-D2Survivors-Setup.tar.gz" download>Linux (beta)</a>
+                  <a href="https://github.com/smurfiez/d2-survivors-web/releases" rel="noopener" data-t="allReleases">All releases</a>
+                </div>
+              </div>
+            </div>
+            <p class="hero-note" data-t="ownNote">You need your own copy of Diablo II or Diablo II: Resurrected. Your files stay on your device.</p>
           </div>
-        </article>
-        <article class="hook">
-          <button type="button" class="frame shot" data-full="./landing/horde.webp" data-alt="horde">
-            <img src="./landing/horde-thumb.webp" width="720" height="405" loading="lazy" decoding="async" alt="" data-alt="horde" />
-          </button>
-          <div class="hook-text">
-            <h2 data-t="hook2">A survivors-style horde</h2>
-            <p data-t="hook2Text">Your skills cast on their own. Walk, pick a card each level, and outlast the five acts, then Nightmare, Hell and the Terror tiers.</p>
+          <div class="hero-art" aria-hidden="true">
+            <svg class="hero-window" viewBox="0 0 320 430" role="presentation">
+              <defs>
+                <linearGradient id="stone-face" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stop-color="#2b3440" />
+                  <stop offset="0.55" stop-color="#1b222b" />
+                  <stop offset="1" stop-color="#11151b" />
+                </linearGradient>
+                <linearGradient id="glass-glow" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="#2a3644" />
+                  <stop offset="0.55" stop-color="#7b5f39" />
+                  <stop offset="1" stop-color="#f2d596" />
+                </linearGradient>
+                <radialGradient id="ember-glow" cx="0.5" cy="0.85" r="0.7">
+                  <stop offset="0" stop-color="#fff0cb" stop-opacity="0.95" />
+                  <stop offset="0.45" stop-color="#f2d596" stop-opacity="0.55" />
+                  <stop offset="1" stop-color="#e2604f" stop-opacity="0" />
+                </radialGradient>
+                <clipPath id="arch-clip">
+                  <path d="M74 398V174c0-48 38-88 86-88s86 40 86 88v224Z" />
+                </clipPath>
+              </defs>
+              <path d="M38 412V170C38 92 92 30 160 30s122 62 122 140v242Z" fill="url(#stone-face)" stroke="#3a4551" stroke-width="2" />
+              <path d="M52 400V174C52 104 100 48 160 48s108 56 108 126v226Z" fill="#0b1016" stroke="#232b35" stroke-width="2" />
+              <g clip-path="url(#arch-clip)">
+                <rect x="74" y="86" width="172" height="312" fill="url(#glass-glow)" />
+                <ellipse class="glass" cx="160" cy="340" rx="120" ry="150" fill="url(#ember-glow)" />
+                <g class="ember-line" stroke="#f2d596" stroke-opacity="0.4" stroke-width="1">
+                  <path d="M86 214h148M86 262h148M86 310h148" />
+                  <path d="M132 86v312M188 86v312" />
+                </g>
+                <g fill="#11151b" opacity="0.32">
+                  <path d="M78 398V300l16-18v116ZM104 398V266l14-16v148ZM132 398V238l12-20v180ZM164 398V232l14-18v184ZM194 398V260l14-16v154ZM224 398V304l14-18v112Z" />
+                </g>
+              </g>
+              <path d="M160 30v18M160 400v12" stroke="#3a4551" stroke-width="2" />
+              <path d="M38 170h14M268 170h14M38 398h14M268 398h14" stroke="#3a4551" stroke-width="2" />
+              <path d="M48 154c32-54 68-86 112-86s80 32 112 86" fill="none" stroke="#232b35" stroke-width="2" />
+              <path d="M70 398V174c0-41 31-75 76-86" fill="none" stroke="#4a5867" stroke-opacity="0.5" stroke-width="1" />
+              <path d="M250 398V174c0-41-31-75-76-86" fill="none" stroke="#07090d" stroke-opacity="0.65" stroke-width="1" />
+            </svg>
           </div>
-        </article>
-        <article class="hook">
-          <button type="button" class="frame shot" data-full="./landing/terror.webp" data-alt="terror">
-            <img src="./landing/terror-thumb.webp" width="720" height="405" loading="lazy" decoding="async" alt="" data-alt="terror" />
-          </button>
-          <div class="hook-text">
-            <h2 data-t="hook3">Terror tiers, Hardcore and the ladder</h2>
-            <p data-t="hook3Text">After Hell's Baal come the Terror tiers: one act each against the clock, each harder than the last. Hardcore gives a hero one life. The ladder ranks the fastest runs.</p>
-          </div>
-        </article>
-      </section>
-
-      <section class="gallery" aria-labelledby="gallery-heading">
-        <h2 id="gallery-heading" class="rule" data-t="gallery">From the runs</h2>
-        <div class="grid">
-          <button type="button" class="frame shot" data-full="./landing/chaos.webp" data-alt="chaos"><img src="./landing/chaos-thumb.webp" width="720" height="405" loading="lazy" decoding="async" alt="" data-alt="chaos" /></button>
-          <button type="button" class="frame shot" data-full="./landing/boss.webp" data-alt="boss"><img src="./landing/boss-thumb.webp" width="720" height="405" loading="lazy" decoding="async" alt="" data-alt="boss" /></button>
-          <button type="button" class="frame shot" data-full="./landing/loot.webp" data-alt="loot"><img src="./landing/loot-thumb.webp" width="720" height="405" loading="lazy" decoding="async" alt="" data-alt="loot" /></button>
-          <button type="button" class="frame shot" data-full="./landing/items.webp" data-alt="items"><img src="./landing/items-thumb.webp" width="720" height="405" loading="lazy" decoding="async" alt="" data-alt="items" /></button>
         </div>
       </section>
 
-      <section class="tablets">
-        <article class="tablet">
-          <h2 data-t="news">The latest build</h2>
-          <div id="news" class="news" aria-live="polite"></div>
-        </article>
-        <article class="tablet">
-          <h2 data-t="ownTitle">Your own files</h2>
-          <p class="soon" data-t="soon">D2 Survivors runs on your own Diablo II or Diablo II: Resurrected. The browser or the desktop app reads your install once and keeps what it needs.</p>
-          <a class="text-link" href="./play/setup.html" data-t="ownLink">Set up your files</a>
-        </article>
-      </section>
-
-      <section class="faq home-faq" aria-labelledby="faq-heading">
-        <h2 id="faq-heading" class="rule" data-t="faqTitle">Questions</h2>
-        <!--site:faq landing-->
-        <a class="text-link more" href="./faq/" data-t="faqMore">More questions</a>
-      </section>
-
-      <section class="band discord-band" aria-labelledby="discord-heading">
-        <svg class="discord-mark band-mark" aria-hidden="true"><use href="#i-discord" /></svg>
-        <div>
-          <h2 id="discord-heading" data-t="discordTitle">Join the Discord</h2>
-          <p data-t="discordText">Bug reports, ideas, and every build's changes as they land.</p>
+      <section class="band" id="how" aria-labelledby="how-title">
+        <div class="band-in">
+          <h2 class="home-h" id="how-title" data-t="howTitle">How a run goes</h2>
+          <p class="band-lead" data-t="howLead">Pick a hero, step into the act, and let your skills cast on their own while the horde closes in.</p>
+          <div class="run-grid">
+            <div class="run-copy">
+              <p data-in="en">Each act takes about six minutes. Every level-up offers three cards: a new skill, a stronger skill, or a passive that shapes the build. Gold, gear and the camp carry from run to run.</p>
+              <p data-in="ko" lang="ko">막 하나는 약 6분입니다. 레벨이 오를 때마다 카드 세 장이 열립니다. 새 기술, 더 강한 기술, 또는 빌드를 바꾸는 지속 효과 중에서 고르세요. 골드와 장비, 야영지는 판이 끝나도 이어집니다.</p>
+              <p data-in="en">Each act ends with its boss. Clear all five acts, then Nightmare, Hell and the Terror tiers: one act against the clock, each tier harder than the last.</p>
+              <p data-in="ko" lang="ko">막의 끝에는 우두머리가 기다립니다. 다섯 막을 모두 깨면 악몽, 지옥, 그리고 공포 영역 단계가 이어집니다. 단계마다 제한 시간 안에 막 하나를 깨야 하며 갈수록 어려워집니다.</p>
+              <p data-in="en">Hardcore gives a hero one life. The Ladder ranks the fastest proven clears, and the camp grows with your heroes.</p>
+              <p data-in="ko" lang="ko">하드코어 영웅의 목숨은 하나입니다. 래더는 검증된 가장 빠른 클리어의 순위를 매기고, 야영지는 영웅들과 함께 넓어집니다.</p>
+              <svg class="lancet-cards" viewBox="0 0 360 150" role="img" aria-label="Three level-up cards">
+                <title>Three level-up cards</title>
+                <g>
+                  <path d="M22 132V58c0-20 13-37 31-45 18 8 31 25 31 45v74Z" fill="#232b35" stroke="#3a4551" stroke-width="2" />
+                  <path d="M40 112V66c0-10 6-19 13-24 7 5 13 14 13 24v46Z" fill="#191f27" stroke="#f2d596" stroke-opacity="0.55" />
+                  <path d="M53 70v34M44 84h18" stroke="#f2d596" stroke-width="2" stroke-linecap="round" />
+                </g>
+                <g>
+                  <path d="M142 132V58c0-20 13-37 31-45 18 8 31 25 31 45v74Z" fill="#232b35" stroke="#3a4551" stroke-width="2" />
+                  <path d="M160 112V66c0-10 6-19 13-24 7 5 13 14 13 24v46Z" fill="#191f27" stroke="#e2604f" stroke-opacity="0.6" />
+                  <path d="M162 92c5-14 11-18 11-30 6 9 11 15 11 24 0 8-5 14-11 14s-11-3-11-8Z" fill="#e2604f" fill-opacity="0.7" />
+                </g>
+                <g>
+                  <path d="M262 132V58c0-20 13-37 31-45 18 8 31 25 31 45v74Z" fill="#232b35" stroke="#3a4551" stroke-width="2" />
+                  <path d="M280 112V66c0-10 6-19 13-24 7 5 13 14 13 24v46Z" fill="#191f27" stroke="#7db4f7" stroke-opacity="0.6" />
+                  <path d="M293 66l7 13 14 2-10 10 2 14-13-7-13 7 2-14-10-10 14-2Z" fill="#7db4f7" fill-opacity="0.6" />
+                </g>
+              </svg>
+            </div>
+            <div>
+              <ol class="acts">
+                <li><span class="act-num">I</span><span class="act-name" data-t="act1">Act I</span><span class="act-boss" data-t="boss1">Andariel</span></li>
+                <li><span class="act-num">II</span><span class="act-name" data-t="act2">Act II</span><span class="act-boss" data-t="boss2">Duriel</span></li>
+                <li><span class="act-num">III</span><span class="act-name" data-t="act3">Act III</span><span class="act-boss" data-t="boss3">Mephisto</span></li>
+                <li><span class="act-num">IV</span><span class="act-name" data-t="act4">Act IV</span><span class="act-boss" data-t="boss4">Diablo</span></li>
+                <li><span class="act-num">V</span><span class="act-name" data-t="act5">Act V</span><span class="act-boss" data-t="boss5">Baal</span></li>
+              </ol>
+              <p class="boss-key"><i aria-hidden="true"></i><span data-t="bossKey">Each act ends with its boss.</span></p>
+            </div>
+          </div>
         </div>
-        <a class="cta cta-discord" data-discord rel="noopener"><span class="cta-label" data-t="discordJoin">Join the server</span></a>
       </section>
 
-      <!-- The community band (landing.ts SHOW_COMMUNITY): builds, runs and help live on r/diablo2survivors. -->
-      <section class="band donate" hidden>
-        <div>
-          <h2 data-t="donateTitle">Join the community</h2>
-          <p data-t="donateText">Talk builds, share runs and ask questions with other players on r/diablo2survivors.</p>
+      <section class="band band-alt" id="classes" aria-labelledby="classes-title">
+        <div class="band-in">
+          <h2 class="home-h" id="classes-title" data-t="classesTitle">Eight classes</h2>
+          <p class="band-lead" data-t="classesLead">Seven from the original and the Warlock from Resurrected. Every class has its own skill trees, gear and play style.</p>
+          <div class="class-grid">
+            <a class="class-card c-amazon" href="./wiki/skills/amazon/">
+              <svg class="emblem" viewBox="0 0 44 56" aria-hidden="true"><path d="M22 3c11 11 17 24 17 34 0 8-7 14-17 16-10-2-17-8-17-16C5 27 11 14 22 3Z" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M22 15v28M14 29h16M16 20l12 18M28 20 16 38" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+              <h3 data-t="classAmazon">Amazon</h3>
+              <p data-t="tagAmazon">Spears, bows and javelins, striking from afar.</p>
+            </a>
+            <a class="class-card c-assassin" href="./wiki/skills/assassin/">
+              <svg class="emblem" viewBox="0 0 44 56" aria-hidden="true"><path d="M22 3c11 11 17 24 17 34 0 8-7 14-17 16-10-2-17-8-17-16C5 27 11 14 22 3Z" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M11 36 33 18M17 40l16-16M15 18l14 22" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+              <h3 data-t="classAssassin">Assassin</h3>
+              <p data-t="tagAssassin">Martial arts, traps and the shadows.</p>
+            </a>
+            <a class="class-card c-barbarian" href="./wiki/skills/barbarian/">
+              <svg class="emblem" viewBox="0 0 44 56" aria-hidden="true"><path d="M22 3c11 11 17 24 17 34 0 8-7 14-17 16-10-2-17-8-17-16C5 27 11 14 22 3Z" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M13 36h18M22 15v25M15 22h14" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>
+              <h3 data-t="classBarbarian">Barbarian</h3>
+              <p data-t="tagBarbarian">Two hands, a whirlwind and a war cry.</p>
+            </a>
+            <a class="class-card c-druid" href="./wiki/skills/druid/">
+              <svg class="emblem" viewBox="0 0 44 56" aria-hidden="true"><path d="M22 3c11 11 17 24 17 34 0 8-7 14-17 16-10-2-17-8-17-16C5 27 11 14 22 3Z" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M22 39V16M22 22l-8-7M22 27l8-8M22 32l-9-7M22 36l9-6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+              <h3 data-t="classDruid">Druid</h3>
+              <p data-t="tagDruid">Shapeshifting, storms and the wild.</p>
+            </a>
+            <a class="class-card c-necromancer" href="./wiki/skills/necromancer/">
+              <svg class="emblem" viewBox="0 0 44 56" aria-hidden="true"><path d="M22 3c11 11 17 24 17 34 0 8-7 14-17 16-10-2-17-8-17-16C5 27 11 14 22 3Z" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M14 34c0-8 3-13 8-13s8 5 8 13c-3-3-5-5-8-5s-5 2-8 5ZM16 40h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+              <h3 data-t="classNecromancer">Necromancer</h3>
+              <p data-t="tagNecromancer">Bones, curses and the risen dead.</p>
+            </a>
+            <a class="class-card c-paladin" href="./wiki/skills/paladin/">
+              <svg class="emblem" viewBox="0 0 44 56" aria-hidden="true"><path d="M22 3c11 11 17 24 17 34 0 8-7 14-17 16-10-2-17-8-17-16C5 27 11 14 22 3Z" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M22 15v25M12 24h20M15 31h14" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>
+              <h3 data-t="classPaladin">Paladin</h3>
+              <p data-t="tagPaladin">Auras, shields and holy might.</p>
+            </a>
+            <a class="class-card c-sorceress" href="./wiki/skills/sorceress/">
+              <svg class="emblem" viewBox="0 0 44 56" aria-hidden="true"><path d="M22 3c11 11 17 24 17 34 0 8-7 14-17 16-10-2-17-8-17-16C5 27 11 14 22 3Z" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M22 13v29M13 29l9-9 9 9M15 21l7-8 7 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+              <h3 data-t="classSorceress">Sorceress</h3>
+              <p data-t="tagSorceress">Fire, ice and lightning from afar.</p>
+            </a>
+            <a class="class-card c-warlock" href="./wiki/skills/warlock/">
+              <svg class="emblem" viewBox="0 0 44 56" aria-hidden="true"><path d="M22 3c11 11 17 24 17 34 0 8-7 14-17 16-10-2-17-8-17-16C5 27 11 14 22 3Z" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M22 13c7 7 10 13 10 19 0 5-4 9-10 11-6-2-10-6-10-11 0-6 3-12 10-19Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M22 24v15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+              <h3 data-t="classWarlock">Warlock</h3>
+              <p data-t="tagWarlock">Grimoires and bound demons, from Resurrected's files.</p>
+            </a>
+          </div>
         </div>
-        <a class="cta cta-reddit" href="https://www.reddit.com/r/diablo2survivors/" rel="noopener">
-          <svg class="reddit-mark" aria-hidden="true"><use href="#i-reddit" /></svg>
-          <span class="cta-label" data-t="donate">Join on Reddit</span>
-        </a>
+      </section>
+
+      <section class="band deepest" id="deepest" aria-labelledby="deepest-title">
+        <div class="band-in">
+          <h2 class="home-h" id="deepest-title" data-t="deepestTitle">The deepest clears</h2>
+          <p class="band-lead" data-t="deepestLead">Live from the online boards: the deepest Terror tier proven in Softcore, and the heroes who reached it.</p>
+          <div class="deepest-band" id="deepest-band">
+            <p class="deepest-placeholder" id="deepest-placeholder" data-t="deepestPlaceholder">The online boards are loading.</p>
+            <div class="deepest-grid" id="deepest-grid" hidden>
+              <div class="deepest-plaque">
+                <p class="deepest-label" data-t="deepestLabel">Deepest Softcore tier</p>
+                <b class="deepest-tier" id="deep-tier"></b>
+                <p class="deepest-by" id="deep-by"></p>
+              </div>
+              <div>
+                <p class="deepest-label" data-t="deepestHeroesLabel">The deepest heroes</p>
+                <ol class="deepest-list" id="deepest-list"></ol>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="band band-alt" id="download" aria-labelledby="need-title">
+        <div class="band-in">
+          <h2 class="home-h" id="need-title" data-t="needTitle">What you need</h2>
+          <div class="community-grid">
+            <article class="community-card">
+              <h3 data-in="en">Your own files</h3>
+              <h3 data-in="ko" lang="ko">직접 가진 게임 파일</h3>
+              <p data-in="en">D2 Survivors imports art, sound and data from your own Diablo II 1.14 or Diablo II: Resurrected install. Nothing is uploaded, and the files stay in your browser or app folder.</p>
+              <p data-in="ko" lang="ko">D2 Survivors는 직접 가진 디아블로 II 1.14 또는 디아블로 II: 레저렉션 설치 폴더에서 그래픽과 소리, 데이터를 읽습니다. 어디에도 업로드하지 않으며, 파일은 브라우저나 앱 폴더에 남습니다.</p>
+              <a class="text-link" href="./wiki/getting-started/" data-t="needLink">Getting started</a>
+            </article>
+            <article class="community-card">
+              <h3 data-t="discordTitle">Join the Discord</h3>
+              <p data-t="discordText">Bug reports, ideas, and every build's changes as they land.</p>
+              <a class="text-link" href="https://discord.gg/QPdAMTSeNu" rel="noopener" data-t="discordJoin">Join the server</a>
+            </article>
+            <article class="community-card">
+              <h3 data-t="redditTitle">r/diablo2survivors</h3>
+              <p data-t="redditText">Talk builds, share runs and ask questions with other players on Reddit.</p>
+              <a class="text-link" href="https://www.reddit.com/r/diablo2survivors/" rel="noopener" data-t="redditJoin">Join on Reddit</a>
+            </article>
+          </div>
+        </div>
       </section>
     </main>
 
     <!--site:footer-->
-
-    <dialog class="lightbox" aria-label="Screenshot">
-      <img alt="" />
-      <button type="button" class="lb-prev" aria-label="Previous">‹</button>
-      <button type="button" class="lb-next" aria-label="Next">›</button>
-      <button type="button" class="lb-close" aria-label="Close">×</button>
-    </dialog>
   </body>
 </html>

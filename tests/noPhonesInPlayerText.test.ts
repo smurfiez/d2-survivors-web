@@ -21,7 +21,7 @@ const PLAYER_TEXT = [
   'src/game/lang/zh-TW.json',
   ...files('src/wiki/pages', '.ts'),
   'src/landing/faq.ts',
-  'src/landing/landing.ts',
+  'src/landing/home.ts',
   'src/landing/siteText.ts',
   'index.html',
   'public/download/index.html',
