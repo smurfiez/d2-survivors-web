@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 import { siteChrome } from './src/landing/chrome.ts';
+import { siteNotes } from './src/landing/siteBuild.ts';
 import { wiki } from './src/wiki/build.ts';
 import { ONLINE_OPEN } from './src/game/online/opening.ts';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -265,6 +266,7 @@ const pages: Record<string, string> = {
   privacy: `${ROOT}privacy/index.html`,
   legal: `${ROOT}legal/index.html`,
   leaderboards: `${ROOT}leaderboards/index.html`,
+  'patch-notes': `${ROOT}patch-notes/index.html`,
 };
 
 export default defineConfig({
@@ -274,7 +276,7 @@ export default defineConfig({
   // The wiki (HOR-3881): its pages written from the game's code into wiki/ and added to the build's pages
   // (src/wiki/build.ts); not in the tests' (Vitest loads this config too).
   // provenance (HOR-9404, tools/provenance/notice.ts): the pages' marks, and the ownership notice on styles.
-  plugins: [siteChrome(ROOT), d2Hashes(), ownFiles(), landingArt(), buildFile(), ...(!process.env.VITEST ? [wiki(ROOT, build)] : []), provenance(ROOT)],
+  plugins: [siteChrome(ROOT), siteNotes(ROOT), d2Hashes(), ownFiles(), landingArt(), buildFile(), ...(!process.env.VITEST ? [wiki(ROOT, build)] : []), provenance(ROOT)],
   // postBanner: after minification and before a chunk is named, so the ownership notice stays at the top of every chunk
   // and one name is one content (tools/code-notice.ts).
   build: { rollupOptions: { input: pages, output: { postBanner: CODE_BANNER } } },
