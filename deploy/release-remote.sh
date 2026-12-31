@@ -4,10 +4,9 @@
 # tests/releaseLayout.test.ts runs it on a scratch folder. Under <site> (/home/deploy/d2s.smurfiez.com):
 #   dist -> releases/20261017.14   what Caddy serves, its root unchanged: a symlink, swapped in one rename, so a deploy
 #                                  or a rollback goes live all at once
-#   releases/<build>/              each deployed build whole: its page, assets, d2/ and download/ (the desktop app's
-#                                  installers and update feed as they were with that build). Unchanged files are hard
-#                                  links to the release before's, so a release costs only what it changed. The newest
-#                                  KEEP are kept, and the live one
+#   releases/<build>/              each deployed build whole: its page, assets and d2/. Unchanged files are hard links
+#                                  to the release before's, so a release costs only what it changed. The newest KEEP are
+#                                  kept, and the live one
 #   releases/<build>.partial/      a deploy's upload until it goes live
 #   next/                          the preview (deploy.sh --preview), served at /next/
 #   candidate/                     the candidate's page (deploy.sh --preview --to candidate, HOR-7872), at /candidate/
@@ -24,18 +23,6 @@
 #                                                                 pipeline's private beta): permissions and the log
 #   release-remote.sh [--dry-run] <site> takedown                 after an upload into takedown/: it goes live in place
 #                                                                 of the site, and the preview and the private mirror go
-#   release-remote.sh [--dry-run] <site> downloads <build>        after a downloads-only upload (deploy/downloads.sh) into
-#                                                                 <build>'s .partial: the packages of every other build
-#                                                                 out of its download/ (their blockmaps, its page and the
-#                                                                 rest stay); a dry run reads the live release's instead
-#   release-remote.sh [--dry-run] <site> staged <build>           reads only: <build>'s .partial is there, its three feeds
-#                                                                 naming the build (downloads.sh --swap asks before the
-#                                                                 hold, and again inside it, HOR-9080)
-#   release-remote.sh [--dry-run] <site> serves <build>           reads only: dist's three feeds name <build>
-#   release-remote.sh [--dry-run] <site> seed <live site> [build] a rehearsal's scratch site (downloads.sh
-#                                                                 --rehearsal-site; its folder made if missing) with no release: live's newest release
-#                                                                 before <build> (else its live one) hard-linked in, dist
-#                                                                 pointing at it
 # --dry-run says what it would do and changes nothing. While the takedown notice is live, no deploy or preview goes up
 # and a rollback must name its build: only a person puts the site back (docs/takedown.md).
 set -euo pipefail
@@ -51,11 +38,6 @@ case "$site" in
   */d2s.smurfiez.com) ;;
   *) [ -n "${D2_RELEASES_TEST:-}" ] || { echo "Refusing to work in $site (expected .../d2s.smurfiez.com)" >&2; exit 1; } ;;
 esac
-# A rehearsal's scratch site is made by its seed: the 5 Dec rehearsal's first run stopped here, its folder not made yet.
-if [ "$command" = seed ] && [ ! -d "$site" ]; then
-  if [ -n "$dry" ]; then echo "Dry run, nothing changed. Would make $site and seed it"; exit 0; fi
-  mkdir -p "$site"
-fi
 [ -d "$site" ] || { echo "No folder $site" >&2; exit 1; }
 cd "$site"
 
@@ -122,8 +104,8 @@ case "$command" in
     [ -L dist ] || [ ! -e dist ] || die "dist/ is still a plain folder: run deploy/migrate-releases.sh once first (docs/release.md)"
     not_taken_down deploy
     current=$(live)
-    # The same build deployed again starts from itself, any other from the live one: what rsync then leaves alone
-    # (download/'s installers when this deploy has none, older builds' blockmaps) is the release's to keep.
+    # The same build deployed again starts from itself, any other from the live one: what rsync then leaves alone is
+    # the release's to keep.
     from=
     if [ -d "releases/$build" ]; then from="releases/$build"; elif [ -n "$current" ] && [ -d "releases/$current" ]; then from="releases/$current"; fi
     act rm -rf "releases/$build.partial"
@@ -211,10 +193,9 @@ case "$command" in
 
   takedown)
     # The notice in place of the site (deploy/takedown.sh, docs/takedown.md): dist points at takedown/ instead of a
-    # release, in one rename, so every page, d2/, fonts-ko/ and download/ (the desktop app's installers and its update
-    # feed, each release's own) stop at once. The preview, the private mirror and the plain website (site/, HOR-8691,
-    # deploy/site.sh) go with them. The releases stay, unserved, so a person can put one back with deploy/rollback.sh
-    # <build>.
+    # release, in one rename, so every page, d2/ and fonts-ko/ stop at once. The preview, the private mirror and the
+    # plain website (site/, HOR-8691, deploy/site.sh) go with them. The releases stay, unserved, so a person can put
+    # one back with deploy/rollback.sh <build>.
     [ -L dist ] || [ ! -e dist ] || die "dist/ is still a plain folder (the old layout): run deploy/migrate-releases.sh first"
     [ -f takedown/index.html ] || [ -n "$dry" ] || die "No takedown/index.html: upload the notice first (deploy/takedown.sh)"
     perms takedown
@@ -227,83 +208,7 @@ case "$command" in
     outcome "Live: the takedown notice (was ${current:-none}). The releases are kept, unserved: deploy/rollback.sh <build> puts one back"
     ;;
 
-  downloads)
-    # A downloads-only release (deploy/downloads.sh, docs/release.md "Desktop-only releases"): staged from the live
-    # release, its download/ took this build's packages and feeds on top, without rsync's --delete. Here the other
-    # builds' packages (D2-Survivors-<build>-...) go, by name alone: their blockmaps stay (an installed app diffs
-    # against its own build's, HOR-396), and so do the stable installer names and anything that isn't a package.
-    build=${1:?build}
-    is_build "$build" || die "$build isn't a build number"
-    folder="releases/$build.partial/download"
-    if [ ! -d "$folder" ]; then
-      [ -n "$dry" ] || die "No upload for $build ($folder): stage and upload it first"
-      folder="dist/download"
-      say "No releases/$build.partial yet: what would go from the live release's download/"
-    fi
-    gone=0
-    for file in "$folder"/D2-Survivors-*; do
-      [ -f "$file" ] || continue
-      name=$(basename "$file")
-      [[ "$name" =~ ^D2-Survivors-[0-9]{8}\.[0-9]+- ]] || continue
-      case "$name" in *.blockmap | "D2-Survivors-$build-"*) continue ;; esac
-      say "Removing $name from download/"
-      act rm -f "$file"
-      gone=$((gone + 1))
-    done
-    outcome "download/ holds build $build's packages alone ($gone of other builds removed)"
-    ;;
-
-  staged)
-    # A downloads-only upload staged before the hold (deploy/downloads.sh --stage, HOR-9080): what --swap renames in.
-    # Reads only, a dry run the same.
-    build=${1:?build}
-    is_build "$build" || die "$build isn't a build number"
-    folder="releases/$build.partial/download"
-    [ -d "$folder" ] || die "Nothing staged for $build ($folder): deploy/downloads.sh --stage first"
-    version="${build:0:4}.$((10#${build:4:4})).${build#*.}"
-    for feed in latest-mac.yml latest.yml latest-linux.yml; do
-      grep -qE "^version: '?$version'?\$" "$folder/$feed" 2>/dev/null || die "$folder/$feed doesn't name $version (build $build): stage it again (deploy/downloads.sh --stage)"
-    done
-    say "Staged: releases/$build.partial, its three feeds naming $version; live is $(live)"
-    ;;
-
-  serves)
-    # What dist serves: its three feeds naming <build> (a rehearsal's check of what players would get, read on the server).
-    build=${1:?build}
-    is_build "$build" || die "$build isn't a build number"
-    version="${build:0:4}.$((10#${build:4:4})).${build#*.}"
-    for feed in latest-mac.yml latest.yml latest-linux.yml; do
-      grep -qE "^version: '?$version'?\$" "dist/download/$feed" 2>/dev/null || die "dist/download/$feed doesn't name $version (dist -> $(live))"
-    done
-    say "dist -> releases/$(live): its three feeds name $version"
-    ;;
-
-  seed)
-    # A rehearsal's scratch site (deploy/downloads.sh --rehearsal-site, HOR-9080), never live's: with no release yet, live's
-    # live release copied in by hard links, and dist pointing at it. Live's site is only read.
-    from=$(cd "${1:?the live site}" && pwd -P) || die "seed: no folder $1"
-    [ "$from" != "$(pwd -P)" ] || die "seed: $site is the live site itself"
-    if [ -L dist ]; then say "Rehearsal site: dist -> $(readlink dist)"; exit 0; fi
-    [ ! -e dist ] || die "seed: $site/dist isn't a release link"
-    # The newest of live's releases before the build rehearsed (else live's live one): the swap then moves dist, and its
-    # rollback has a release before to go back to.
-    before=${2:-}
-    cur=
-    if [ -n "$before" ]; then
-      is_build "$before" || die "$before isn't a build number"
-      cur=$( (cd "$from" && releases) | awk -v b="$before" -F. '{ split(b, p, "."); if ($1 < p[1] || ($1 == p[1] && $2 + 0 < p[2] + 0)) last = $0 } END { if (last) print "releases/" last }')
-      [ -n "$cur" ] || die "seed: $from has no release before $before"
-    else
-      cur=$(readlink "$from/dist" || true)
-    fi
-    case "$cur" in releases/[0-9]*) ;; *) die "seed: $from/dist isn't a release ($cur)" ;; esac
-    act mkdir -p releases
-    [ -d "$cur" ] || act rsync -a --link-dest="$from/$cur/" "$from/$cur/" "$cur/"
-    point "$cur"
-    say "Rehearsal site seeded from $from's $cur"
-    ;;
-
   *)
-    die "Unknown command $command (status, stage, activate, rollback, migrate, preview, takedown, downloads, staged, serves, seed)"
+    die "Unknown command $command (status, stage, activate, rollback, migrate, preview, takedown)"
     ;;
 esac

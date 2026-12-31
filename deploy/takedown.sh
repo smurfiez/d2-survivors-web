@@ -2,10 +2,9 @@
 # Takes D2 Survivors down in one command (HOR-1315): the server's part of the takedown runbook, docs/takedown.md, done
 # the way deploy.sh puts a release up. The one-page notice (deploy/takedown/index.html) goes up into takedown/ beside
 # the releases, at the address of each of the site's pages, and goes live in place of the site in one rename of the
-# dist link (deploy/release-remote.sh takedown). Every page, d2/, the Korean fonts and download/ stop with it: the
-# desktop app's installers and its update feed answer 404 from then on, so no app is offered a build, and an app
-# already installed shows nothing for it. The preview at /next/ and the private mirror are removed. The releases stay on
-# the server, unserved, so deploy/rollback.sh <build> can put the site back if that's ever allowed. Then Cloudflare's
+# dist link (deploy/release-remote.sh takedown). Every page, d2/ and the Korean fonts stop with it. The preview at
+# /next/ and the private mirror are removed. The releases stay on the server, unserved, so deploy/rollback.sh <build>
+# can put the site back if that's ever allowed. Then Cloudflare's
 # cache is purged (through its API with a token in .env.deploy, else by hand in the dashboard, which the script waits
 # for), and it checks what players get. The website's run previews, which Caddy serves apart from the site's folder, are
 # stopped and disabled with it (deploy/site.md).
@@ -81,9 +80,8 @@ if [ -z "$dry" ]; then
   trap 'rm -rf "$lock" ${stage:+"$stage"}' EXIT
 fi
 
-echo "This takes D2 Survivors down: $site_url becomes a one-page notice, and its installers, the desktop app's update"
-echo "feed, the preview at /next/, the private mirror and the run previews stop. The releases stay on"
-echo "$D2_DEPLOY_HOST, unserved."
+echo "This takes D2 Survivors down: $site_url becomes a one-page notice, and the preview at /next/, the private mirror"
+echo "and the run previews stop. The releases stay on $D2_DEPLOY_HOST, unserved."
 phrase='take down d2s.smurfiez.com'
 if [ -n "$dry" ]; then
   echo "  would ask: Type \"$phrase\" to go on"
@@ -158,7 +156,7 @@ step "5. What players get"
 problems=${stop_failed:-0}
 if [ -n "$dry" ]; then
   echo "  would check: /, /play/, /faq/, /legal/, /wiki/ and /download/ at $site_url show the notice"
-  echo "  would check: download/latest-mac.yml, latest.yml, latest-linux.yml, the .dmg, the .exe and the .AppImage, /next/ and d2/units.json serve no file"
+  echo "  would check: /next/ and d2/units.json serve no file"
 else
   for page in '' play/ faq/ legal/ wiki/ download/; do
     if curl -s "$site_url/$page?takedown=$RANDOM" | grep -qF "$marker"; then
@@ -168,9 +166,8 @@ else
       problems=$((problems + 1))
     fi
   done
-  # The update feed and the installers past any cache (Cloudflare never caches download/); d2/ as an edge would have
-  # kept it, with no query, so a copy left unpurged shows.
-  for path in download/latest-mac.yml download/latest.yml download/latest-linux.yml download/D2-Survivors-mac-arm64.dmg download/D2-Survivors-mac-x64.dmg download/D2-Survivors-Setup-win-x64.exe download/D2-Survivors-linux-x64.AppImage next/ d2/units.json; do
+  # Paths past any cache; d2/ as an edge would have kept it, with no query, so a copy left unpurged shows.
+  for path in next/ d2/units.json; do
     url="$site_url/$path"
     [ "$path" = d2/units.json ] || url="$url?takedown=$RANDOM"
     answer=$(curl -s -o /dev/null -w '%{http_code}' -r 0-0 "$url" || true)

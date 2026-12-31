@@ -44,7 +44,6 @@ describe('the desktop download for this machine', () => {
   });
 
   test('the installers are GitHub Releases assets, linked from the landing and download page', () => {
-    const deploy = readFileSync(`${root}deploy/deploy.sh`, 'utf8');
     const page = readFileSync(`${root}public/download/index.html`, 'utf8');
     const landing = readFileSync(`${root}index.html`, 'utf8');
     for (const url of Object.values(DOWNLOADS)) {
@@ -52,7 +51,5 @@ describe('the desktop download for this machine', () => {
       expect(page).toContain(`href="${url}"`);
       expect(landing).toContain(`href="${url}"`);
     }
-    // Each feed the apps update from, Linux's included, is uploaded and checked.
-    for (const feed of ['latest-mac.yml', 'latest.yml', 'latest-linux.yml']) expect(deploy).toContain(`release/${feed}`);
   });
 });

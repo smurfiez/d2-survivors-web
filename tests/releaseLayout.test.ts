@@ -55,7 +55,7 @@ const serverTest = test.skipIf(process.platform === 'win32' || !hasRsync);
 
 describe('the releases layout', () => {
   test('every deploy script parses', () => {
-    for (const name of ['deploy.sh', 'downloads.sh', 'rollback.sh', 'migrate-releases.sh', 'release-remote.sh', 'update-site.sh', 'takedown.sh']) {
+    for (const name of ['deploy.sh', 'rollback.sh', 'migrate-releases.sh', 'release-remote.sh', 'update-site.sh', 'takedown.sh']) {
       expect(() => execFileSync('bash', ['-n', fileURLToPath(new URL(`../deploy/${name}`, import.meta.url))], { stdio: 'pipe' }), name).not.toThrow();
     }
   });
@@ -64,7 +64,7 @@ describe('the releases layout', () => {
     write('dist/index.html', 'page 14');
     write('dist/assets/index-abc.js', 'const b="20261017.14 · 82066fb";');
     write('dist/d2/units.json', '{"big":true}');
-    write('dist/download/latest-mac.yml', 'version: 2026.1017.14');
+    write('dist/legacy/index.html', 'legacy page');
     expect(remote('status')).toMatch(/Old layout/);
     expect(() => remote('stage', '20261017.15')).toThrow(/migrate-releases\.sh/);
     expect(() => remote('rollback')).toThrow(/old layout/);
@@ -85,7 +85,7 @@ describe('the releases layout', () => {
     expect(remote('--dry-run', 'stage', '20261017.15')).toMatch(/would: rsync -a --link-dest/);
     expect(existsSync(join(site, 'releases/20261017.15.partial'))).toBe(false);
     remote('stage', '20261017.15');
-    expect(read('releases/20261017.15.partial/download/latest-mac.yml')).toBe('version: 2026.1017.14');
+    expect(read('releases/20261017.15.partial/legacy/index.html')).toBe('legacy page');
     expect(live()).toBe('releases/20261017.14');
     write('releases/20261017.15.partial/index.html', 'page 15');
     expect(remote('activate', '20261017.15', 'smoke skipped - the VPS was down')).toMatch(/Live: 20261017\.15 \(was 20261017\.14\)/);
@@ -145,12 +145,12 @@ describe('the releases layout', () => {
     expect(remote('--dry-run', 'takedown')).toMatch(/would: ln -s takedown[\s\S]*Removing next\/\n {2}would: rm -rf next[\s\S]*Removing mirror\/\n {2}would: rm -rf mirror[\s\S]*Removing site\/\n {2}would: rm -rf site/);
     expect(live()).toBe('releases/20261019.1');
     expect(existsSync(join(site, 'mirror/d2/units.json'))).toBe(true);
-    expect(read('dist/download/latest-mac.yml')).toBe('version: 2026.1017.14');
+    expect(read('dist/legacy/index.html')).toBe('legacy page');
     expect(remote('takedown')).toMatch(/Live: the takedown notice \(was 20261019\.1\)/);
     expect(live()).toBe('takedown');
     expect(read('dist/index.html')).toBe('the notice');
-    // The installers and the update feed were the release's own: none answers now.
-    expect(existsSync(join(site, 'dist/download/latest-mac.yml'))).toBe(false);
+    // The old release's pages and files stop with the notice.
+    expect(existsSync(join(site, 'dist/legacy/index.html'))).toBe(false);
     expect(existsSync(join(site, 'next'))).toBe(false);
     expect(existsSync(join(site, 'mirror'))).toBe(false);
     expect(existsSync(join(site, 'site'))).toBe(false);

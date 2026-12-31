@@ -10,8 +10,8 @@
 #                                          and writes nothing
 #   deploy/deploy.sh --skip-smoke "why"    emergencies only: no smoke gate, said in the output, the build's tag and the
 #                                          server's deploys.log
-#   deploy/deploy.sh --preview             this branch's build at d2s.smurfiez.com/next/, for the playtest; the live site,
-#                                          its download/ and the build tags untouched
+#   deploy/deploy.sh --preview             this branch's build at d2s.smurfiez.com/next/, for the playtest; the live site
+#                                          and the build tags untouched
 #   deploy/deploy.sh --preview --keep <dir>
 #                                          built and through its smoke gate now, kept whole in <dir>; nothing uploaded
 #                                          (deploy/beta.sh's first gate, HOR-7810: a build that fails, fails before
@@ -244,8 +244,8 @@ if [ -n "$preview" ]; then
   # page names, and the new pages never name one not up yet. -t keeps each file's build time, so the ones no preview of
   # the last two days built go, and a bundle this build shares with the one before is kept as this build's.
   rsync -rlptz --checksum --stats ${dry:+--dry-run} -e "${ssh[*]}" "$out/assets/" "$D2_DEPLOY_HOST:$site/$to/assets/"
-  # Then the rest. Never d2/ (a build kept from before drop_game_files may hold one), download/ (the live site's installers and
-  # update feed), nor assets/ (above).
+  # Then the rest. Never d2/ (a build kept from before drop_game_files may hold one), download/ (the live site's own),
+  # nor assets/ (above).
   rsync -rlpz --checksum --delete --exclude=/d2/ --exclude=/download/ --exclude=/assets/ --stats ${dry:+--dry-run} -e "${ssh[*]}" "$out/" "$D2_DEPLOY_HOST:$site/$to/"
   [ -n "$dry" ] || "${ssh[@]}" "$D2_DEPLOY_HOST" "find '$site/$to/assets' -type f -mtime +2 -delete"
   if [ "$to" = next ]; then remote preview "$label"; else remote preview "$label" "$to"; fi
@@ -277,7 +277,7 @@ build=$(node tools/build-id.ts --next)
 # The tickets' changelog lines (changes/*.json) fold into the build's entry, committed, before anything is built.
 if compgen -G 'changes/*.json' >/dev/null; then
   if [ "$tagged" != dev ]; then
-    echo "This commit is build $tagged already (desktop:dist tagged it?), but changes/ still has lines for it: fold them first (node tools/changelog.ts release --next --commit), then build the installers again" >&2
+    echo "This commit is build $tagged already (a build tag?), but changes/ still has lines for it: fold them first (node tools/changelog.ts release --next --commit), then deploy again" >&2
     exit 1
   fi
   if [ -n "$dry" ]; then node tools/changelog.ts release "$build" --dry-run; else node tools/changelog.ts release "$build" --commit; fi
@@ -319,98 +319,22 @@ if [ -n "$online" ]; then
   node online/tables.ts live ${dry:+--dry-run}
 fi
 
-# The desktop app's packages (npm run desktop:dist, desktop:dist:win and desktop:dist:linux, in the git-ignored
-# release/) go up under download/. The installers under fixed names, where the website's download buttons link them
-# (HOR-148, HOR-1602); the files the installed apps update from (HOR-186) under their own: latest-mac.yml and the .zip
-# it names for a Mac, latest.yml and the setup .exe it names for Windows, latest-linux.yml and the .AppImage it names
-# for Linux (an AppImage is the app itself, and updates itself in place). They hold no Blizzard file
-# (desktop/verify-package.ts). Without all three on this machine, built as this build (a trial build, desktop/dist.ts
-# --trial, is numbered .0), or with a .dmg that isn't notarized, the release keeps the live one's download/ (it starts
-# as its copy), so the update feed always matches what's live.
-keep=(--filter='protect download/')
-# The file a latest*.yml names (its path:), if it's in release/.
-named() { local file; file=$(sed -n 's/^path: *//p' "$1" 2>/dev/null | tr -d "'\"\r"); [ -n "$file" ] && [ -f "release/$file" ] && echo "$file"; }
-# The version a latest*.yml names.
-feed_version() { sed -n 's/^version: *//p' "$1" 2>/dev/null | tr -d "'\"\r"; }
-zip=$(named release/latest-mac.yml || true)
-exe=$(named release/latest.yml || true)
-appimage=$(named release/latest-linux.yml || true)
-# The Mac's feed names two apps, Apple silicon's and Intel's (HOR-8713): their .zips and .dmgs, each .dmg by its chip.
-mac_files=$(sed -n 's/^ *- url: *//p' release/latest-mac.yml 2>/dev/null | tr -d "'\"\r" || true)
-dmg=$(printf '%s\n' "$mac_files" | grep -- '-mac-arm64\.dmg$' || true)
-dmg_x64=$(printf '%s\n' "$mac_files" | grep -- '-mac-x64\.dmg$' || true)
-# This build as the app's version (tools/version.ts semver): 20261017.15 is 2026.1017.15.
-version="${build:0:4}.$((10#${build:4:4})).${build#*.}"
-if [ -z "$zip" ] || [ -z "$exe" ] || [ -z "$appimage" ] || [ -z "$dmg" ] || [ ! -f "release/$dmg" ] || [ -z "$dmg_x64" ] || [ ! -f "release/$dmg_x64" ]; then
-  echo "release/ lacks a Mac, Windows or Linux build with its latest*.yml (npm run desktop:dist, desktop:dist:win, desktop:dist:linux): keeping the live download/" >&2
-elif [ "$(feed_version release/latest-mac.yml) $(feed_version release/latest.yml) $(feed_version release/latest-linux.yml)" != "$version $version $version" ]; then
-  echo "release/'s packages aren't all build $build ($version): build them again from this commit. Keeping the live download/" >&2
-elif ! xcrun stapler validate -q "release/$dmg" || ! xcrun stapler validate -q "release/$dmg_x64"; then
-  echo "release/$dmg or $dmg_x64 isn't notarized (no stapled ticket): keeping the live download/" >&2
-else
-  mkdir -p dist/download
-  cp -c "release/$dmg" dist/download/D2-Survivors-mac-arm64.dmg
-  cp -c "release/$dmg_x64" dist/download/D2-Survivors-mac-x64.dmg
-  cp -c "release/$exe" dist/download/D2-Survivors-Setup-win-x64.exe
-  cp -c "release/$appimage" dist/download/D2-Survivors-linux-x64.AppImage
-  cp -c "release/$exe" "release/$appimage" release/latest-mac.yml release/latest.yml release/latest-linux.yml dist/download/
-  for file in $mac_files; do cp -c "release/$file" dist/download/; done
-  # Their blockmaps, for differential updates (HOR-396). An installed app diffs against its own build's blockmap, so
-  # older builds' stay on the server (about 260 KB a build). The AppImage carries its own inside it.
-  for map in "release/$exe.blockmap" $(for file in $mac_files; do echo "release/$file.blockmap"; done); do [ -f "$map" ] && cp -c "$map" dist/download/; done
-  keep=(--filter='protect download/*.blockmap')
-  installers=1
-fi
-
-# The desktop app's downloads and update feed, as players reach them (through Cloudflare, uncached for download/).
-site_url=${D2_SITE_URL:-https://d2s.smurfiez.com}
-downloads=(latest-mac.yml latest.yml latest-linux.yml D2-Survivors-mac-arm64.dmg D2-Survivors-mac-x64.dmg D2-Survivors-Setup-win-x64.exe D2-Survivors-linux-x64.AppImage)
-missing_downloads() {
-  local f
-  for f in "${downloads[@]}"; do
-    [ "$(curl -s -o /dev/null -w '%{http_code}' -r 0-0 "$site_url/download/$f?deploy=$RANDOM")" = 206 ] || echo "$f"
-  done
-}
-# A release keeps the live one's download/ when it brings none: with nothing live to keep, it would go out with no
-# installers and no update feed, and every desktop app would stop seeing updates (18 Oct: 20261018.7's feed and
-# installers were gone from the site after its deploy, and nobody saw it until the user's app found no update).
-if [ -z "${installers:-}" ] && [ -z "$preview" ] && [ -n "$(missing_downloads)" ]; then
-  echo "The live site is missing $(missing_downloads | tr '\n' ' ')and this deploy brings no installers: build them (npm run desktop:dist, desktop:dist:win, desktop:dist:linux) and deploy again" >&2
-  exit 1
-fi
-
 # --checksum: Vite writes every file anew, so only content tells what changed; an unchanged file stays the hard link to
 # the live release's, and costs no space (release-remote.sh). --delete takes out a d2/ that an old
 # release it starts from still had.
 if [ -n "$dry" ]; then
   remote status
   # Against what's live now, which a release starts as.
-  rsync -rlpz --checksum --delete ${keep[@]+"${keep[@]}"} --stats --dry-run -e "${ssh[*]}" dist/ "$D2_DEPLOY_HOST:$D2_DEPLOY_DIR/"
+  rsync -rlpz --checksum --delete --stats --dry-run -e "${ssh[*]}" dist/ "$D2_DEPLOY_HOST:$D2_DEPLOY_DIR/"
   echo "Dry run of build $build: nothing tagged, uploaded or changed"
   exit 0
 fi
 remote stage "$build"
-rsync -rlpz --checksum --delete ${keep[@]+"${keep[@]}"} --stats -e "${ssh[*]}" dist/ "$D2_DEPLOY_HOST:$site/releases/$build.partial/"
+rsync -rlpz --checksum --delete --stats -e "${ssh[*]}" dist/ "$D2_DEPLOY_HOST:$site/releases/$build.partial/"
 # The swap: the release goes live in one rename, and the oldest past five go.
 remote activate "$build" ${note:+"$note"}
 git push -q origin "refs/tags/build/$build"
 echo "Build $build is live on $D2_DEPLOY_HOST${note:+ ($note)}"
-# What players get: the six downloads answer, and each feed (Mac, Windows, Linux) names this build when it brought
-# installers.
-gone=$(missing_downloads)
-feed=
-for yml in latest-mac.yml latest.yml latest-linux.yml; do
-  feed+="$(curl -s "$site_url/download/$yml?deploy=$RANDOM" | sed -n 's/^version: *//p' | tr -d "'\"\r") "
-done
-feed=${feed% }
-want=$(node tools/build-id.ts --semver)
-if [ -n "$gone" ]; then
-  echo "WARNING: live but the site doesn't serve $(echo $gone): desktop apps can't update. Roll back (deploy/rollback.sh) or deploy with installers" >&2
-elif [ -n "${installers:-}" ] && [ "$feed" != "$want $want $want" ]; then
-  echo "WARNING: the update feeds (Mac, Windows, Linux) say $feed, not this build's $want" >&2
-else
-  echo "Downloads and update feeds: OK (Mac, Windows, Linux: $feed)"
-fi
 # Its changelog lines to the Discord server's #changelog (deploy/announce.ts): only once it's live, and only with
 # D2_DISCORD_WEBHOOK set in .env.deploy. A failed post never fails the deploy.
 D2_DISCORD_WEBHOOK="${D2_DISCORD_WEBHOOK:-}" node deploy/announce.ts "$build" || echo "announce: not posted" >&2

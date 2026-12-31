@@ -2,7 +2,7 @@
 
 If Blizzard Entertainment, or another rights holder, asks for the game to come down, it comes down within the hour, in the order below (HOR-1315). The legal page promises that a request to hello@d2s.smurfiez.com is handled promptly. This is a plan for doing it fast and cleanly. It is not legal advice.
 
-This is about the website, the downloads and the update feed on the VPS. The online server is a separate step ([below](#within-the-hour-in-order), step 4). For an end you planned yourself, use [Close online play](runbooks/shut-down.md).
+This is about the website and its downloads on the VPS. The online server is a separate step ([below](#within-the-hour-in-order), step 4). For an end you planned yourself, use [Close online play](runbooks/shut-down.md).
 
 <!-- covers:
   deploy/takedown.sh
@@ -28,16 +28,16 @@ Do these once, so the takedown itself is one command and a few clicks:
 1. **Read the request and note it.** Note who sent it, when, and what it names: the site, the desktop app, the game files, the name or the domain. If it plainly comes from the rights holder or someone acting for it, act now. That includes a law firm, or Cloudflare, GitHub or the VPS host forwarding a notice. Every step below can be undone in minutes, but a delay can't. Don't argue or ask for proof first, and don't delete anything beyond what's listed here.
 2. **The server: `deploy/takedown.sh`**, in the Terminal. It takes about two minutes, and you type `take down d2s.smurfiez.com` when it asks. It won't run beside a deploy on the same machine (`deploy/deploy.sh`'s lock): stop that one first. It:
    - uploads the one-page notice, `deploy/takedown/index.html`, in English and Korean, into `takedown/` beside the releases. The notice sits at every page's address: `/`, `/play/`, `/play/setup.html`, `/faq/`, `/privacy/`, `/legal/`, `/leaderboards/`, `/wiki/` and `/download/`; the wiki's other pages serve no file.
-   - swaps the `dist` link to it in one rename (`deploy/release-remote.sh takedown`), so every page, `d2/`, `fonts-ko/` and `download/` stop at once. The installers and the desktop app's update feeds (`latest-mac.yml`, `latest.yml`, `latest-linux.yml`) answer 404, so no app is offered a build. An installed app shows nothing for a failed check.
+   - swaps the `dist` link to it in one rename (`deploy/release-remote.sh takedown`), so every page, `d2/`, `fonts-ko/` and `download/` stop at once. An installed desktop shell shows nothing but the notice.
    - removes the preview (`next/`), the old `candidate/` and `mirror/` folders and the plain website (`site/`, [deploy/site.md](../deploy/site.md)), which `deploy/site.sh` builds again.
    - stops and disables the website's run previews (`systemctl disable --now d2s-site-preview`, [deploy/site.md](../deploy/site.md#run-links)). `/run/<id>` isn't the site's folder: Caddy passes it to the service, so the swap alone leaves it answering. Disabled, a reboot doesn't start it again. On a server without the service, the step says so and goes on.
    - adds `takedown (was <build>)` to `deploys.log`. The releases stay on the server, unserved.
    - purges Cloudflare's cache (step 3).
-   - checks what players get. `/`, `/play/`, `/faq/`, `/legal/`, `/wiki/` and `/download/` must show the notice. The feed, the installers, `/next/` and `d2/units.json` must serve no file. A miss is a warning, counted at the end.
+   - checks what players get. `/`, `/play/`, `/faq/`, `/legal/`, `/wiki/` and `/download/` must show the notice, and `/next/` and `d2/units.json` must serve no file. A miss is a warning, counted at the end.
    - lists the steps left by hand, below.
 
    From then on, `deploy/deploy.sh` and `deploy/deploy.sh --preview` refuse to run, and `deploy/rollback.sh` needs a build named. Nothing brings the site back by accident.
-3. **Cloudflare's cache.** With the token in `.env.deploy`, the script purges everything. Without it, the script waits while you purge in the dashboard: dash.cloudflare.com, `d2s.smurfiez.com`, Caching, Configuration, Purge Everything. The edge kept `/d2/` and `/assets/` for a month. It never cached the pages or `download/`.
+3. **Cloudflare's cache.** With the token in `.env.deploy`, the script purges everything. Without it, the script waits while you purge in the dashboard: dash.cloudflare.com, `d2s.smurfiez.com`, Caching, Configuration, Purge Everything. The edge kept `/d2/` and `/assets/` for a month. It never cached the pages.
 4. **The online server,** if you run one. The takedown doesn't touch it: it's on another box. Shut it with `npm run online:mod -- shut --env live --reason "takedown"`. The installed app then says that online play is closed. To end it for good, go on with [Close online play](runbooks/shut-down.md).
 5. **Anything else you published** that shows Diablo II's art, such as a skill chart page ([release.md](release.md#the-skill-chart)). Delete it.
 6. **Discord.**
@@ -50,7 +50,7 @@ Do these once, so the takedown itself is one command and a few clicks:
 
 ## What stays, and why
 
-- **Installed desktop apps** keep playing offline from their players' own files. Nothing reaches them but the update feed, and the feed is gone. Their REPORT still reaches the report service. To stop that too, run `ssh … systemctl disable --now d2s-report` ([deploy/report.md](../deploy/report.md)).
+- **Offline play with the player's own files** keeps working from the player's browser files; nothing reaches them from the server once it is down. REPORT still reaches the report service. To stop that too, run `ssh … systemctl disable --now d2s-report` ([deploy/report.md](../deploy/report.md)).
 - **The releases** stay on the server, unserved, so the site can be restored. If the rights holder asks for the files to be deleted too, delete the extracted game files in each release: `ssh … 'rm -rf /home/deploy/d2s.smurfiez.com/releases/*/d2'`. You can also delete all of `/home/deploy/d2s.smurfiez.com`, but then a restore is a fresh deploy.
 - **The domain and hello@d2s.smurfiez.com** stay, so the notice keeps answering. If the request names the domain or the project's name, that's the operator's decision, not part of the hour.
 - **Players' saves** stay in their browsers and apps. The notice page has no script and never touches them.
@@ -63,7 +63,7 @@ Do these once, so the takedown itself is one command and a few clicks:
 >
 > Hello,
 >
-> Thank you for your message of <date>. D2 Survivors, an unofficial and free fan project, has been taken down as you asked. Since <time and time zone>, d2s.smurfiez.com shows only a notice that it is no longer available. Its pages, its downloads and the desktop app's updates are no longer served, and the site's cache at our CDN has been purged. <Anything else you removed.>
+> Thank you for your message of <date>. D2 Survivors, an unofficial and free fan project, has been taken down as you asked. Since <time and time zone>, d2s.smurfiez.com shows only a notice that it is no longer available. Its pages and downloads are no longer served, and the site's cache at our CDN has been purged. <Anything else you removed.>
 >
 > D2 Survivors never sold anything and was never affiliated with Blizzard Entertainment. If you would like anything else removed or changed, please tell us and we will do it promptly.
 >
@@ -88,7 +88,7 @@ A suggestion, to post in your own words:
 Only when the operator decides, and on the terms agreed with the rights holder. Players already play from their own Diablo II files only (HOR-497).
 
 1. `deploy/rollback.sh --list` shows the releases kept and the last lines of `deploys.log`, including `takedown (was <build>)`.
-2. `deploy/rollback.sh <build>` puts that release back live in one rename, with its installers and update feed. `deploy/rollback.sh` with no build refuses while the notice is live. The hosted files stay off ([release.md](release.md#the-hosted-files-switch)).
+2. `deploy/rollback.sh <build>` puts that release back live in one rename. `deploy/rollback.sh` with no build refuses while the notice is live. The hosted files stay off ([release.md](release.md#the-hosted-files-switch)).
 3. Deploys and previews run as usual again. A deploy uploads no Diablo II files ([release.md](release.md#the-hosted-files-switch)).
 4. Cloudflare needs nothing: its cache fills again.
 5. The run previews: `ssh … systemctl enable --now d2s-site-preview` ([deploy/site.md](../deploy/site.md#run-links)).
