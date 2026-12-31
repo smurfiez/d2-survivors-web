@@ -1,4 +1,4 @@
-// POST /api/report (HOR-510): a player's report from the game's REPORT form, filed as a Linear issue for triage.
+// POST /api/report (HOR-510): a player's report from the game's REPORT form, filed as a GitHub issue for triage.
 // Open to the internet, so everything here assumes the worst of what comes in:
 //
 // - The body is capped as it streams (MAX_BODY), and must be JSON with exactly the fields below, each of its type,
@@ -9,12 +9,12 @@
 //   markdown, HTML, link, image or @mention in it ever renders (fenced); the title is one plain line.
 // - Each address may send RATE_LIMIT reports an hour, and all of them together GLOBAL_LIMIT, counted in memory under a
 //   salted hash of the address (the address itself is never kept, nor logged).
-// - Answers are fixed JSON codes: nothing the client sent is echoed back, and no Linear error is passed on.
-// - The Linear key comes from the environment (LINEAR_API_KEY) and is used only in the Authorization header of the
-//   requests to Linear: never logged, never answered.
+// - Answers are fixed JSON codes: nothing the client sent is echoed back, and no GitHub error is passed on.
+// - The GitHub token comes from the environment (GITHUB_REPORT_TOKEN) and is used only in the Authorization header of
+//   the requests to GitHub: never logged, never answered.
 //
-// This module is plain TypeScript over fetch and Web Crypto, so the tests drive it with a mocked Linear; main.ts puts it
-// behind node:http.
+// This module is plain TypeScript over fetch and Web Crypto, so the tests drive it with a mocked GitHub; main.ts puts
+// it behind node:http and functions/api/report.ts behind a Cloudflare Pages Function.
 
 export const REPORT_KINDS = ['bug', 'balance', 'idea'] as const;
 export type ReportKind = (typeof REPORT_KINDS)[number];
@@ -37,7 +37,7 @@ export const LIMITS = {
 
 /** The whole body: the screenshot's base64 (4/3 of its bytes) and room for the text and context. */
 export const MAX_BODY = Math.ceil((LIMITS.screenshot * 4) / 3) + 64_000;
-/** Reports an hour from one address, and from everyone together (Linear's quota, and triage's patience). */
+/** Reports an hour from one address, and from everyone together (triage's patience). */
 export const RATE_LIMIT = 5;
 export const GLOBAL_LIMIT = 60;
 const HOUR = 3600_000;
@@ -162,20 +162,18 @@ const KIND_NAMES: Record<ReportKind, string> = { bug: 'Bug', balance: 'Balance',
 
 /**
  * `text` as a fenced code block that nothing in it can close: a fence of backticks longer than its longest run of
- * them. Inside, Linear renders no markdown, HTML, link or mention. A line opening with +++ (the collapsible block's
- * fence) is moved a space in, so it can't close the block around it either.
+ * them. Inside, GitHub renders no markdown, HTML, link or mention.
  */
 export function fenced(text: string) {
   const longest = Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length));
   const fence = '`'.repeat(Math.max(3, longest + 1));
-  const body = text.replace(/^(\s*)\+\+\+/gm, '$1 +++');
-  return `${fence}text\n${body}\n${fence}`;
+  return `${fence}text\n${text}\n${fence}`;
 }
 
 /**
- * The issue's title: the kind and the text's first line, one plain line of at most 80 characters. Linear shows titles
- * as text, but they travel on (notifications, Slack), so @ < > and backticks are swapped for look-alikes that start no
- * mention, tag or code there.
+ * The issue's title: the kind and the text's first line, one plain line of at most 80 characters. GitHub shows titles
+ * as text, but they travel on (notifications, mail, Slack), so @ < > and backticks are swapped for look-alikes that
+ * start no mention, tag or code there.
  */
 export function issueTitle(report: Pick<ValidReport, 'kind' | 'text'>) {
   const first = report.text.split('\n').find((line) => line.trim()) ?? '';
@@ -208,9 +206,9 @@ export function issueBody(report: ValidReport, screenshotUrl: string | null, scr
   ];
   const context = CONTEXT_KEYS.filter((key) => report.context[key]);
   if (context.length) {
-    lines.push('', "+++ What's sent", '');
+    lines.push('', '<details>', "<summary>What's sent</summary>", '');
     for (const key of context) lines.push(`**${key}**`, '', fenced(report.context[key]!), '');
-    lines.push('+++');
+    lines.push('</details>');
   }
   if (screenshotUrl) lines.push('', `![Screenshot](${screenshotUrl})`);
   else if (screenshotFailed) lines.push('', '_The screenshot could not be uploaded._');
@@ -223,58 +221,56 @@ function fenceInline(text: string) {
   return `\`${text.replace(/`/g, '')}\``;
 }
 
-// ---- Linear ----
+// ---- GitHub ----
 
-export const LINEAR_API = 'https://api.linear.app/graphql';
+export const GITHUB_API = 'https://api.github.com';
 
-/** Where reports are filed: the D2 Survivors project of your Linear team, in Backlog, labelled Player report, and Beta too when it came from the preview at /next/. */
-export const LINEAR_DEFAULTS = {
-  teamId: '00000000-0000-4000-8000-000000000001',
-  projectId: '00000000-0000-4000-8000-000000000002',
-  stateId: '00000000-0000-4000-8000-000000000003',
-  labelId: '00000000-0000-4000-8000-000000000004',
-  betaLabelId: '00000000-0000-4000-8000-000000000005',
-};
+/** Where reports are filed: the D2 Survivors repository, with screenshots on their own branch. */
+export const GITHUB_DEFAULTS = { repo: 'smurfiez/d2-survivors-web', assetsBranch: 'report-assets' } as const;
 
 export interface ReportConfig {
-  /** The Linear API key (LINEAR_API_KEY). */
-  apiKey: string;
-  /** Linear's GraphQL endpoint; only a local http:// one may replace it, for testing. */
+  /** The GitHub token (GITHUB_REPORT_TOKEN). */
+  token: string;
+  /** The repository reports are filed in, owner/name. */
+  repo: string;
+  /** The branch screenshots are committed to (report-assets). */
+  assetsBranch: string;
+  /** GitHub's REST API; only a local http:// one may replace it, for testing. */
   apiUrl: string;
-  teamId: string;
-  projectId: string;
-  stateId: string;
-  labelId: string;
-  /** The label a report from the beta at /next/ gets beside labelId (HOR-7661). */
-  betaLabelId: string;
   /** Origins a browser may send from: the website's. The desktop app sends from its main process, with none. */
   origins: string[];
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+/** The label each report kind gets; `enhancement` is the repository's existing label for an idea. */
+export const KIND_LABELS: Record<ReportKind, { name: string; color: string }> = {
+  bug: { name: 'bug', color: 'd73a4a' },
+  balance: { name: 'balance', color: 'fbca04' },
+  idea: { name: 'enhancement', color: 'a2eeef' },
+};
+
+const REPO = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 
 /** The config from the environment; throws, naming the variable but never its value, when one is missing or wrong. */
 export function readConfig(env: Record<string, string | undefined>): ReportConfig {
-  const apiKey = env.LINEAR_API_KEY?.trim();
-  if (!apiKey) throw new Error('LINEAR_API_KEY is not set');
-  const apiUrl = env.REPORT_LINEAR_URL?.trim() || LINEAR_API;
-  if (apiUrl !== LINEAR_API) {
-    const url = new URL(apiUrl);
-    if (url.protocol !== 'http:' || !['127.0.0.1', 'localhost'].includes(url.hostname)) throw new Error('REPORT_LINEAR_URL must be a local http:// URL');
+  const token = env.GITHUB_REPORT_TOKEN?.trim();
+  if (!token) throw new Error('GITHUB_REPORT_TOKEN is not set');
+  const repo = env.GITHUB_REPORT_REPO?.trim() || GITHUB_DEFAULTS.repo;
+  if (!REPO.test(repo)) throw new Error('GITHUB_REPORT_REPO must be owner/repo');
+  const apiUrl = env.REPORT_GITHUB_API_URL?.trim() || GITHUB_API;
+  if (apiUrl !== GITHUB_API) {
+    let url: URL;
+    try {
+      url = new URL(apiUrl);
+    } catch {
+      throw new Error('REPORT_GITHUB_API_URL must be a local http:// URL');
+    }
+    if (url.protocol !== 'http:' || !['127.0.0.1', 'localhost'].includes(url.hostname)) throw new Error('REPORT_GITHUB_API_URL must be a local http:// URL');
   }
-  const id = (name: string, fallback: string) => {
-    const value = env[name]?.trim() || fallback;
-    if (!UUID.test(value)) throw new Error(`${name} must be a Linear UUID`);
-    return value;
-  };
   return {
-    apiKey,
+    token,
+    repo,
+    assetsBranch: GITHUB_DEFAULTS.assetsBranch,
     apiUrl,
-    teamId: id('REPORT_LINEAR_TEAM', LINEAR_DEFAULTS.teamId),
-    projectId: id('REPORT_LINEAR_PROJECT', LINEAR_DEFAULTS.projectId),
-    stateId: id('REPORT_LINEAR_STATE', LINEAR_DEFAULTS.stateId),
-    labelId: id('REPORT_LINEAR_LABEL', LINEAR_DEFAULTS.labelId),
-    betaLabelId: id('REPORT_LINEAR_BETA_LABEL', LINEAR_DEFAULTS.betaLabelId),
     origins: (env.REPORT_ORIGINS ?? 'https://d2s.smurfiez.com')
       .split(',')
       .map((o) => o.trim())
@@ -282,14 +278,8 @@ export function readConfig(env: Record<string, string | undefined>): ReportConfi
   };
 }
 
-const UPLOAD = `mutation ReportUpload($contentType: String!, $filename: String!, $size: Int!) {
-  fileUpload(contentType: $contentType, filename: $filename, size: $size) { success uploadFile { uploadUrl assetUrl headers { key value } } }
-}`;
-const CREATE = `mutation ReportCreate($input: IssueCreateInput!) { issueCreate(input: $input) { success issue { id } } }`;
-const ATTACH = `mutation ReportAttach($input: AttachmentCreateInput!) { attachmentCreate(input: $input) { success } }`;
-
-/** Linear's calls, each with its own timeout; values go in as GraphQL variables, never into the query text. */
-export class Linear {
+/** GitHub's REST calls, each with its own timeout; the token goes only in the Authorization header. */
+export class GitHub {
   private config: ReportConfig;
   private fetch: typeof fetch;
   constructor(config: ReportConfig, fetcher: typeof fetch) {
@@ -297,61 +287,69 @@ export class Linear {
     this.fetch = fetcher;
   }
 
-  private async graphql<T>(query: string, variables: Record<string, unknown>): Promise<T> {
-    const response = await this.fetch(this.config.apiUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: this.config.apiKey },
-      body: JSON.stringify({ query, variables }),
-      signal: AbortSignal.timeout(10_000),
+  private async call(method: string, path: string, body?: unknown, timeout = 10_000): Promise<Response> {
+    const headers: Record<string, string> = {
+      Authorization: `Bearer ${this.config.token}`,
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+    };
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    return this.fetch(`${this.config.apiUrl}/repos/${this.config.repo}${path}`, {
+      method,
+      headers,
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+      signal: AbortSignal.timeout(timeout),
     });
-    if (!response.ok) throw new LinearError(`HTTP ${response.status}`);
-    const json = (await response.json()) as { data?: T; errors?: unknown[] };
-    if (json.errors?.length || !json.data) throw new LinearError('GraphQL error');
-    return json.data;
   }
 
-  /** Whether `url` may be Linear's storage: https, or a local http:// one while Linear itself is a local test's. */
-  private storage(url: string) {
-    if (/^https:\/\//.test(url)) return true;
-    return this.config.apiUrl !== LINEAR_API && /^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(url);
+  /** Creates the label on first use; 422 means it already exists, which is fine. */
+  async ensureLabel(name: string, color: string): Promise<void> {
+    const response = await this.call('POST', '/labels', { name, color });
+    if (response.ok || response.status === 422) return;
+    throw new GitHubError(`HTTP ${response.status}`);
   }
 
-  /** Uploads the screenshot to Linear's storage; its URL for the issue. */
+  /** Creates the orphan assets branch from the default branch's head, if it isn't there yet. */
+  private async ensureBranch(): Promise<void> {
+    const { assetsBranch } = this.config;
+    const ref = await this.call('GET', `/git/ref/heads/${assetsBranch}`);
+    if (ref.ok) return;
+    if (ref.status !== 404) throw new GitHubError(`HTTP ${ref.status}`);
+    const main = await this.call('GET', '/git/ref/heads/main');
+    if (!main.ok) throw new GitHubError(`HTTP ${main.status}`);
+    const sha = ((await main.json()) as { object?: { sha?: string } }).object?.sha;
+    if (!sha) throw new GitHubError('missing main sha');
+    const created = await this.call('POST', '/git/refs', { ref: `refs/heads/${assetsBranch}`, sha });
+    if (!created.ok && created.status !== 422) throw new GitHubError(`HTTP ${created.status}`);
+  }
+
+  /** Commits the screenshot to the assets branch; its raw URL for the issue. */
   async upload(shot: NonNullable<ValidReport['screenshot']>): Promise<string> {
-    const filename = shot.type === 'image/webp' ? 'screenshot.webp' : 'screenshot.jpg';
-    const data = await this.graphql<{ fileUpload: { success: boolean; uploadFile: { uploadUrl: string; assetUrl: string; headers: { key: string; value: string }[] } | null } }>(UPLOAD, {
-      contentType: shot.type,
-      filename,
-      size: shot.bytes.length,
-    });
-    const file = data.fileUpload.uploadFile;
-    if (!data.fileUpload.success || !file || !this.storage(file.uploadUrl) || !this.storage(file.assetUrl)) throw new LinearError('upload refused');
-    const headers: Record<string, string> = { 'Content-Type': shot.type, 'Cache-Control': 'public, max-age=31536000' };
-    for (const { key, value } of file.headers) headers[key] = value;
-    const put = await this.fetch(file.uploadUrl, { method: 'PUT', headers, body: shot.bytes as Uint8Array<ArrayBuffer>, signal: AbortSignal.timeout(15_000) });
-    if (!put.ok) throw new LinearError(`upload HTTP ${put.status}`);
-    return file.assetUrl;
+    const { repo, assetsBranch } = this.config;
+    await this.ensureBranch();
+    const month = new Date().toISOString().slice(0, 7);
+    const path = `${assetsBranch}/${month}/${crypto.randomUUID()}.${shot.type === 'image/webp' ? 'webp' : 'jpg'}`;
+    const response = await this.call('PUT', `/contents/${path}`, { message: 'Add report screenshot', content: toBase64(shot.bytes), branch: assetsBranch }, 15_000);
+    if (!response.ok) throw new GitHubError(`HTTP ${response.status}`);
+    return `https://raw.githubusercontent.com/${repo}/${assetsBranch}/${path}`;
   }
 
-  /** Files the issue, labelled Beta too when `beta` (a report from the preview at /next/); its id. */
-  async create(title: string, description: string, beta = false): Promise<string> {
-    const { teamId, projectId, stateId, labelId, betaLabelId } = this.config;
-    const labelIds = beta ? [labelId, betaLabelId] : [labelId];
-    const data = await this.graphql<{ issueCreate: { success: boolean; issue: { id: string } | null } }>(CREATE, {
-      input: { teamId, projectId, stateId, labelIds, title, description },
-    });
-    if (!data.issueCreate.success || !data.issueCreate.issue) throw new LinearError('issue refused');
-    return data.issueCreate.issue.id;
-  }
-
-  /** The screenshot in the issue's attachments too, beside its picture in the body. */
-  async attach(issueId: string, url: string) {
-    await this.graphql(ATTACH, { input: { issueId, url, title: 'Screenshot' } });
+  /** Files the issue with its labels; its number. */
+  async create(title: string, body: string, labels: string[]): Promise<number> {
+    const response = await this.call('POST', '/issues', { title, body, labels });
+    if (!response.ok) throw new GitHubError(`HTTP ${response.status}`);
+    return ((await response.json()) as { number: number }).number;
   }
 }
 
-/** A failed call to Linear: its message is ours (a status, a stage), never Linear's text or anything of the key. */
-export class LinearError extends Error {}
+/** A failed call to GitHub: its message is ours (a status, a stage), never GitHub's text or anything of the token. */
+export class GitHubError extends Error {}
+
+function toBase64(bytes: Uint8Array) {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(binary);
+}
 
 // ---- The rate limit ----
 
@@ -391,7 +389,7 @@ export class RateLimit {
     return true;
   }
 
-  /** Counts a report about to go to Linear; false once everyone together has had the hour's share. */
+  /** Counts a report about to go to GitHub; false once everyone together has had the hour's share. */
   takeOverall(now: number) {
     this.all = this.all.filter((at) => now - at < HOUR);
     if (this.all.length >= this.overall) return false;
@@ -411,7 +409,7 @@ export interface ReportRequest {
   method: string;
   /** The path, without the query. */
   path: string;
-  /** The client's address (main.ts: Caddy's X-Forwarded-For, trusted only from loopback). */
+  /** The client's address (main.ts: Caddy's X-Forwarded-For, trusted only from loopback; Pages: CF-Connecting-IP). */
   address: string;
   headers: { contentType?: string; contentLength?: string; origin?: string; fetchSite?: string };
   body: AsyncIterable<Uint8Array>;
@@ -468,7 +466,7 @@ export async function readBody(body: AsyncIterable<Uint8Array>, max: number): Pr
 
 /** The endpoint: every request in, one fixed answer out. */
 export function reportHandler(config: ReportConfig, deps: HandlerDeps) {
-  const linear = new Linear(config, deps.fetch);
+  const github = new GitHub(config, deps.fetch);
   const limit = deps.limit ?? new RateLimit();
   return async (request: ReportRequest): Promise<ReportResponse> => {
     if (request.path !== PATH) return answer(404, 'not_found');
@@ -497,25 +495,26 @@ export function reportHandler(config: ReportConfig, deps: HandlerDeps) {
       let shotFailed = false;
       if (report.screenshot) {
         try {
-          shotUrl = await linear.upload(report.screenshot);
+          shotUrl = await github.upload(report.screenshot);
         } catch (error) {
           shotFailed = true;
           deps.log(`report: screenshot upload failed (${reason(error)})`);
         }
       }
-      const id = await linear.create(issueTitle(report), issueBody(report, shotUrl, shotFailed), fromPreview(report.build));
-      if (shotUrl) await linear.attach(id, shotUrl).catch((error) => deps.log(`report: attachment failed (${reason(error)})`));
+      const label = KIND_LABELS[report.kind];
+      await github.ensureLabel(label.name, label.color);
+      await github.create(issueTitle(report), issueBody(report, shotUrl, shotFailed), [label.name]);
       deps.log(`report: filed a ${report.kind} report (${report.platform}, ${report.lang})`);
       return answer(202, 'ok');
     } catch (error) {
-      deps.log(`report: Linear refused the issue (${reason(error)})`);
+      deps.log(`report: GitHub refused the issue (${reason(error)})`);
       return answer(502, 'upstream');
     }
   };
 }
 
-/** Why a call failed, in our own words only: a LinearError's stage, else the error's kind (TimeoutError, TypeError). */
+/** Why a call failed, in our own words only: a GitHubError's stage, else the error's kind (TimeoutError, TypeError). */
 function reason(error: unknown) {
-  if (error instanceof LinearError) return error.message;
+  if (error instanceof GitHubError) return error.message;
   return error instanceof Error ? error.name : 'unknown';
 }

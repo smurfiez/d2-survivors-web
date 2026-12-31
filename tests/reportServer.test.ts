@@ -1,6 +1,6 @@
-// POST /api/report (HOR-510, server/report.ts) against a mocked Linear: what a good report files, and everything the
+// POST /api/report (HOR-510, server/report.ts) against a mocked GitHub API: what a good report files, and everything the
 // open internet could send instead. Strict fields, the size caps, no markdown, HTML or mention reaching the issue, the
-// rate limit per address (kept hashed), fixed answers that echo nothing, and the key in no answer and no log line.
+// rate limit per address (kept hashed), fixed answers that echo nothing, and the token in no answer and no log line.
 import { describe, expect, test, vi } from 'vitest';
 import {
   cleanText,
@@ -8,8 +8,8 @@ import {
   GLOBAL_LIMIT,
   issueBody,
   issueTitle,
+  KIND_LABELS,
   LIMITS,
-  LINEAR_DEFAULTS,
   MAX_BODY,
   RATE_LIMIT,
   RateLimit,
@@ -20,8 +20,8 @@ import {
   type ValidReport,
 } from '../server/report.ts';
 
-const KEY = 'lin_api_SECRETSECRETSECRET0123456789';
-const config = readConfig({ LINEAR_API_KEY: KEY });
+const KEY = 'ghp_SECRETSECRET0123456789';
+const config = readConfig({ GITHUB_REPORT_TOKEN: KEY });
 
 /** A WebP's first bytes and some more: what the game's canvas.toBlob('image/webp') starts with. */
 function webp(size = 64) {
@@ -49,22 +49,37 @@ const good = () => ({
   screenshot: base64(webp()),
 });
 
-/** A Linear that answers each of the four calls, keeping what it was sent. */
-function mockLinear(overrides: { create?: () => Response; upload?: () => Response; put?: () => Response } = {}) {
-  const calls: { url: string; init: RequestInit; body: { query?: string; variables?: Record<string, any> } | null }[] = [];
-  const json = (data: unknown) => new Response(JSON.stringify({ data }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+interface GitHubOverride {
+  ref?: () => Response;
+  mainRef?: () => Response;
+  branchCreate?: () => Response;
+  put?: () => Response;
+  label?: () => Response;
+  create?: () => Response;
+}
+
+/** A GitHub API that answers each call the GitHub client makes, keeping what it was sent. */
+function mockGitHub(overrides: GitHubOverride = {}) {
+  const calls: { url: string; init: RequestInit; body: Record<string, any> | null }[] = [];
+  const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
+  let branchExists = false;
   const fetcher = vi.fn(async (url: string | URL | Request, init: RequestInit = {}) => {
+    const u = String(url);
+    const method = (init.method ?? 'GET').toUpperCase();
     const body = typeof init.body === 'string' ? JSON.parse(init.body) : null;
-    calls.push({ url: String(url), init, body });
-    if (String(url).startsWith('https://storage.example/')) return overrides.put?.() ?? new Response(null, { status: 200 });
-    const query: string = body?.query ?? '';
-    if (query.includes('fileUpload'))
-      return (
-        overrides.upload?.() ??
-        json({ fileUpload: { success: true, uploadFile: { uploadUrl: 'https://storage.example/put?sig=1', assetUrl: 'https://uploads.linear.app/shot.webp', headers: [{ key: 'x-goog-meta', value: '1' }] } } })
-      );
-    if (query.includes('issueCreate')) return overrides.create?.() ?? json({ issueCreate: { success: true, issue: { id: 'issue-1' } } });
-    if (query.includes('attachmentCreate')) return json({ attachmentCreate: { success: true } });
+    calls.push({ url: u, init, body });
+    if (u.endsWith('/git/ref/heads/report-assets')) {
+      if (overrides.ref) return overrides.ref();
+      return branchExists ? json({ ref: 'refs/heads/report-assets', object: { sha: 'assets-sha' } }) : json({ message: 'Not Found' }, 404);
+    }
+    if (u.endsWith('/git/ref/heads/main')) return overrides.mainRef?.() ?? json({ object: { sha: 'base-sha' } });
+    if (u.endsWith('/git/refs') && method === 'POST') {
+      branchExists = true;
+      return overrides.branchCreate?.() ?? json({ ref: body?.ref }, 201);
+    }
+    if (u.includes('/contents/') && method === 'PUT') return overrides.put?.() ?? json({}, 201);
+    if (u.endsWith('/labels') && method === 'POST') return overrides.label?.() ?? json({ name: body?.name }, 201);
+    if (u.endsWith('/issues') && method === 'POST') return overrides.create?.() ?? json({ number: 1 }, 201);
     return new Response('?', { status: 400 });
   });
   return { fetcher: fetcher as unknown as typeof fetch, calls, mock: fetcher };
@@ -86,63 +101,120 @@ function request(body: unknown, extra: Partial<ReportRequest> & { headers?: Repo
   };
 }
 
-function setup(linear = mockLinear(), now = { t: 1_000_000 }) {
+function setup(github = mockGitHub(), now = { t: 1_000_000 }) {
   const logs: string[] = [];
-  const handle = reportHandler(config, { fetch: linear.fetcher, now: () => now.t, log: (line) => logs.push(line) });
-  return { handle, logs, linear, now };
+  const handle = reportHandler(config, { fetch: github.fetcher, now: () => now.t, log: (line) => logs.push(line) });
+  return { handle, logs, github, now };
 }
 
 const FIXED_ANSWER = /^\{"(ok":true|error":"[a-z_]+")\}$/;
+const issueBodyOf = (github: ReturnType<typeof mockGitHub>) => github.calls.find((c) => c.url.endsWith('/issues'))!.body! as { title: string; body: string; labels: string[] };
+const RAW_URL = /https:\/\/raw\.githubusercontent\.com\/smurfiez\/d2-survivors-web\/report-assets\/report-assets\/\d{4}-\d{2}\/[0-9a-f-]{36}\.webp/;
 
 describe('a good report', () => {
-  test('is filed in Linear: the screenshot uploaded, the issue in Backlog with the label, the screenshot attached', async () => {
-    const { handle, linear, logs } = setup();
+  test('is filed in GitHub Issues: the screenshot uploaded to report-assets, the label ensured, the issue created', async () => {
+    const { handle, github, logs } = setup();
     const res = await handle(request(good()));
     expect(res.status).toBe(202);
     expect(res.body).toBe('{"ok":true}');
     expect(res.headers['Content-Type']).toMatch(/^application\/json/);
     expect(res.headers['X-Content-Type-Options']).toBe('nosniff');
+    expect(res.headers['Cache-Control']).toBe('no-store');
 
-    const [upload, put, create, attach] = linear.calls;
-    expect(upload.body?.variables).toEqual({ contentType: 'image/webp', filename: 'screenshot.webp', size: 64 });
-    expect(put.url).toBe('https://storage.example/put?sig=1');
-    expect((put.init.headers as Record<string, string>)['x-goog-meta']).toBe('1');
-    // The key goes only to Linear's API, as its Authorization header; never to the storage upload.
-    expect((upload.init.headers as Record<string, string>).Authorization).toBe(KEY);
-    expect(JSON.stringify(put.init.headers)).not.toContain(KEY);
+    // Every GitHub call carries the token only as its Authorization header.
+    for (const call of github.calls) expect((call.init.headers as Record<string, string>).Authorization).toBe(`Bearer ${KEY}`);
+    expect(github.calls.every((c) => c.init.signal instanceof AbortSignal)).toBe(true);
 
-    const input = create.body!.variables!.input;
-    expect(input).toMatchObject({ ...{ teamId: LINEAR_DEFAULTS.teamId, projectId: LINEAR_DEFAULTS.projectId, stateId: LINEAR_DEFAULTS.stateId }, labelIds: [LINEAR_DEFAULTS.labelId] });
-    expect(input.title).toBe("[Bug] Nature's Peace keeps growing my life");
-    expect(input.description).toContain('![Screenshot](https://uploads.linear.app/shot.webp)');
-    expect(input.description).toContain("+++ What's sent");
-    expect(input.description).toContain('- Contact: `@player_1`');
-    // Values travel as GraphQL variables: the query text is the same whatever the report says.
-    expect(create.body!.query).not.toContain('Nature');
-    expect(attach.body!.variables!.input).toEqual({ issueId: 'issue-1', url: 'https://uploads.linear.app/shot.webp', title: 'Screenshot' });
+    const label = github.calls.find((c) => c.url.endsWith('/labels'))!;
+    expect(label.body).toEqual({ name: 'bug', color: 'd73a4a' });
+
+    const put = github.calls.find((c) => c.url.includes('/contents/'))!;
+    expect(put.body).toMatchObject({ message: 'Add report screenshot', branch: 'report-assets' });
+    expect(typeof put.body!.content).toBe('string');
+
+    const issue = issueBodyOf(github);
+    expect(issue.title).toBe("[Bug] Nature's Peace keeps growing my life");
+    expect(issue.labels).toEqual(['bug']);
+    expect(issue.body).toContain('<details>');
+    expect(issue.body).toContain("<summary>What's sent</summary>");
+    expect(issue.body).toContain('</details>');
+    expect(issue.body).toContain('- Contact: `@player_1`');
+    const raw = issue.body.match(RAW_URL)?.[0];
+    expect(raw).toBeDefined();
+    expect(issue.body).toContain(`![Screenshot](${raw})`);
     expect(logs).toEqual(['report: filed a bug report (web, en)']);
   });
 
-  test('from the beta at /next/, it is labelled Beta beside Player report; a live one is not (HOR-7661)', async () => {
-    const beta = setup();
-    expect((await beta.handle(request({ ...good(), build: 'preview claude/online-into-batch ·2215f0dbf' }))).status).toBe(202);
-    const betaInput = beta.linear.calls.find((c) => c.body?.query?.includes('issueCreate'))!.body!.variables!.input;
-    expect(betaInput.labelIds).toEqual([LINEAR_DEFAULTS.labelId, LINEAR_DEFAULTS.betaLabelId]);
-    expect(betaInput.description).toContain('the beta at /next/');
-    const live = setup();
-    await live.handle(request(good()));
-    expect(live.linear.calls.find((c) => c.body?.query?.includes('issueCreate'))!.body!.variables!.input.labelIds).toEqual([LINEAR_DEFAULTS.labelId]);
+  test('the screenshot creates the report-assets branch on first upload; a second report does not create it again', async () => {
+    const github = mockGitHub();
+    const { handle } = setup(github);
+    expect((await handle(request(good()))).status).toBe(202);
+    const ref = github.calls.find((c) => c.url.endsWith('/git/refs'))!;
+    expect(ref.body).toEqual({ ref: 'refs/heads/report-assets', sha: 'base-sha' });
+    expect(github.calls.filter((c) => c.url.endsWith('/git/refs'))).toHaveLength(1);
+
+    expect((await handle(request(good(), { address: '203.0.113.8' }))).status).toBe(202);
+    expect(github.calls.filter((c) => c.url.endsWith('/git/refs'))).toHaveLength(1);
+    expect(github.calls.filter((c) => c.url.includes('/contents/'))).toHaveLength(2);
+  });
+
+  test('a balance report creates the balance label and labels the issue balance', async () => {
+    const { handle, github } = setup();
+    expect((await handle(request({ ...good(), kind: 'balance' }))).status).toBe(202);
+    expect(github.calls.find((c) => c.url.endsWith('/labels'))!.body).toEqual({ name: 'balance', color: 'fbca04' });
+    expect(issueBodyOf(github).labels).toEqual(['balance']);
+  });
+
+  test('an idea report creates the enhancement label and labels the issue enhancement', async () => {
+    const { handle, github } = setup();
+    expect((await handle(request({ ...good(), kind: 'idea' }))).status).toBe(202);
+    expect(github.calls.find((c) => c.url.endsWith('/labels'))!.body).toEqual({ name: 'enhancement', color: 'a2eeef' });
+    expect(issueBodyOf(github).labels).toEqual(['enhancement']);
+    expect(KIND_LABELS.idea).toEqual({ name: 'enhancement', color: 'a2eeef' });
+  });
+
+  test('an existing label (422) does not fail the report; the issue is still created', async () => {
+    const { handle, github, logs } = setup(mockGitHub({ label: () => new Response(JSON.stringify({ message: 'Validation Failed' }), { status: 422 }) }));
+    const res = await handle(request(good()));
+    expect(res.status).toBe(202);
+    expect(res.body).toBe('{"ok":true}');
+    expect(issueBodyOf(github).labels).toEqual(['bug']);
+    expect(logs).toEqual(['report: filed a bug report (web, en)']);
+  });
+
+  test('a branch ref create race (422) still uploads the screenshot and creates the issue', async () => {
+    const github = mockGitHub({ branchCreate: () => new Response(JSON.stringify({ message: 'Reference already exists' }), { status: 422 }) });
+    const { handle } = setup(github);
+    expect((await handle(request(good()))).status).toBe(202);
+    expect(github.calls.some((c) => c.url.includes('/contents/'))).toBe(true);
+    expect(issueBodyOf(github).body).toContain('![Screenshot]');
+  });
+
+  test('a missing main ref (500) still files the issue, saying the screenshot could not be uploaded', async () => {
+    const { handle, github, logs } = setup(mockGitHub({ mainRef: () => new Response('', { status: 500 }) }));
+    const res = await handle(request(good()));
+    expect(res.status).toBe(202);
+    expect(issueBodyOf(github).body).toContain('could not be uploaded');
+    expect(logs).toEqual(['report: screenshot upload failed (HTTP 500)', 'report: filed a bug report (web, en)']);
+  });
+
+  test('from the beta at /next/, the body says so and the issue gets only the kind label', async () => {
+    const { handle, github } = setup();
+    expect((await handle(request({ ...good(), build: 'preview claude/online-into-batch ·2215f0dbf' }))).status).toBe(202);
+    const issue = issueBodyOf(github);
+    expect(issue.labels).toEqual(['bug']);
+    expect(issue.body).toContain('the beta at /next/');
   });
 
   test('without a screenshot or a contact, and from the desktop app (no Origin)', async () => {
-    const { handle, linear } = setup();
+    const { handle, github } = setup();
     const { screenshot: _, contact: __, ...rest } = good();
     const res = await handle(request({ ...rest, platform: 'desktop' }, { headers: { contentType: 'application/json', origin: undefined, fetchSite: undefined } }));
     expect(res.status).toBe(202);
-    expect(linear.calls).toHaveLength(1);
-    const description: string = linear.calls[0].body!.variables!.input.description;
-    expect(description).toContain('- Contact: none');
-    expect(description).toContain('- Platform: desktop app');
+    expect(github.calls).toHaveLength(2);
+    const body = issueBodyOf(github).body;
+    expect(body).toContain('- Contact: none');
+    expect(body).toContain('- Platform: desktop app');
   });
 
   test('a JPEG screenshot (a browser that cannot write WebP) is taken by its own bytes', async () => {
@@ -160,23 +232,26 @@ describe('injection', () => {
     '@smurfiez @everyone [click](https://evil.example) ![pixel](https://evil.example/p.png)',
     '````` five backticks',
     '+++',
+    '</details>',
     '# Heading',
   ].join('\n');
 
   test("the player's text lands only inside a code fence it cannot close", async () => {
-    const { handle, linear } = setup();
-    await handle(request({ ...good(), text: attack, context: { run: '+++\n```\n@everyone' } }));
-    const description: string = linear.calls.find((c) => c.body?.query?.includes('issueCreate'))!.body!.variables!.input.description;
+    const { handle, github } = setup();
+    await handle(request({ ...good(), text: attack, context: { run: '+++\n```\n@everyone\n</details>' } }));
+    const description = issueBodyOf(github).body;
     // The fence around the text is longer than any run of backticks in it, so nothing in it ends the block.
     const open = description.match(/^(`{3,})text\n([\s\S]*?)\n\1$/m)!;
     expect(open[1].length).toBe(6);
     expect(open[2]).toContain('<script>alert(1)</script>');
     expect(open[2]).toContain('@everyone');
+    expect(open[2]).toContain('</details>');
     // Outside the fences: no script, mention, link or image of the player's.
     const outside = description.replace(/^(`{3,})text\n[\s\S]*?\n\1$/gm, '');
     expect(outside).not.toMatch(/<script|onerror|@everyone|@smurfiez|evil\.example/);
-    // A +++ line inside a fence is moved in, so the collapsible block keeps its one closing fence.
-    expect(description.match(/^\+\+\+$/gm)).toHaveLength(1);
+    // The collapsible context block appears once, and only around our own wrapper.
+    expect(outside.match(/<details>/g)).toHaveLength(1);
+    expect(outside.match(/<\/details>/g)).toHaveLength(1);
   });
 
   test('every fence is longer than the backtick runs inside it', () => {
@@ -270,18 +345,18 @@ describe('strict fields', () => {
 
 describe('the endpoint', () => {
   test('refuses what is not a JSON POST to /api/report from the website, before reading the body', async () => {
-    const { handle, linear } = setup();
+    const { handle, github } = setup();
     expect((await handle(request(good(), { path: '/api/other' }))).status).toBe(404);
     expect((await handle(request(good(), { method: 'GET' }))).status).toBe(405);
     expect((await handle(request(good(), { headers: { contentType: 'text/plain' } }))).status).toBe(415);
     expect((await handle(request(good(), { headers: { contentType: 'application/x-www-form-urlencoded' } }))).status).toBe(415);
     expect((await handle(request(good(), { headers: { contentType: 'application/json', origin: 'https://evil.example' } }))).status).toBe(403);
     expect((await handle(request(good(), { headers: { contentType: 'application/json', origin: undefined, fetchSite: 'cross-site' } }))).status).toBe(403);
-    expect(linear.calls).toHaveLength(0);
+    expect(github.calls).toHaveLength(0);
   });
 
   test('caps the body as it streams, and by its Content-Length', async () => {
-    const { handle, linear } = setup();
+    const { handle, github } = setup();
     const big = new Uint8Array(64 * 1024).fill(0x20);
     const parts = Array.from({ length: Math.ceil(MAX_BODY / big.length) + 2 }, () => big);
     let read = 0;
@@ -296,7 +371,7 @@ describe('the endpoint', () => {
     expect(read).toBeLessThan(parts.length);
     expect((await handle(request(good(), { address: '198.51.100.1', headers: { contentType: 'application/json', contentLength: String(MAX_BODY + 1) } }))).status).toBe(413);
     expect((await handle(request(good(), { address: '198.51.100.2', headers: { contentType: 'application/json', contentLength: '1e9' } }))).status).toBe(413);
-    expect(linear.calls).toHaveLength(0);
+    expect(github.calls).toHaveLength(0);
   });
 
   test('refuses malformed JSON and broken UTF-8', async () => {
@@ -354,50 +429,54 @@ describe('the endpoint', () => {
   });
 });
 
-describe('the Linear key', () => {
-  test('is in no answer and no log line, even when Linear fails with it in its error', async () => {
-    const leaky = () => new Response(JSON.stringify({ errors: [{ message: `bad key ${KEY}` }] }), { status: 401 });
-    const { handle, logs } = setup(mockLinear({ create: leaky, upload: leaky }));
+describe('the GitHub token', () => {
+  test('is in no answer and no log line, even when GitHub fails with it in its error', async () => {
+    const leaky = () => new Response(JSON.stringify({ message: `bad token ${KEY}` }), { status: 401 });
+    const { handle, logs } = setup(mockGitHub({ put: leaky, create: leaky }));
     const res = await handle(request(good()));
     expect(res.status).toBe(502);
     expect(res.body).toBe('{"error":"upstream"}');
     expect(JSON.stringify(res)).not.toContain(KEY);
     expect(logs.join('\n')).not.toContain(KEY);
-    expect(logs).toEqual(['report: screenshot upload failed (HTTP 401)', 'report: Linear refused the issue (HTTP 401)']);
-  });
-
-  test('logs neither the address nor what the player wrote', async () => {
-    const { handle, logs } = setup(mockLinear({ create: () => new Response('{', { status: 500 }) }));
-    await handle(request(good()));
+    expect(logs).toEqual(['report: screenshot upload failed (HTTP 401)', 'report: GitHub refused the issue (HTTP 401)']);
     expect(logs.join('\n')).not.toMatch(/203\.0\.113|Nature|player_1/);
   });
 
-  test("Linear's storage must be https: a plain http:// upload URL is refused, outside a local test", async () => {
-    const plain = () =>
-      new Response(JSON.stringify({ data: { fileUpload: { success: true, uploadFile: { uploadUrl: 'http://127.0.0.1/put', assetUrl: 'http://127.0.0.1/a.webp', headers: [] } } } }), { status: 200 });
-    const { handle, linear, logs } = setup(mockLinear({ upload: plain }));
-    expect((await handle(request(good()))).status).toBe(202);
-    expect(linear.calls.some((c) => c.url.startsWith('http://127.0.0.1/'))).toBe(false);
-    expect(logs[0]).toBe('report: screenshot upload failed (upload refused)');
+  test('logs neither the address nor what the player wrote', async () => {
+    const { handle, logs } = setup(mockGitHub({ create: () => new Response('{', { status: 500 }) }));
+    await handle(request(good()));
+    expect(logs).toEqual(['report: GitHub refused the issue (HTTP 500)']);
+    expect(logs.join('\n')).not.toMatch(/203\.0\.113|Nature|player_1/);
   });
 
   test('a failed screenshot upload still files the issue, saying so', async () => {
-    const { handle, linear } = setup(mockLinear({ put: () => new Response(null, { status: 403 }) }));
+    const github = mockGitHub({ put: () => new Response(null, { status: 403 }) });
+    const { handle, logs } = setup(github);
     expect((await handle(request(good()))).status).toBe(202);
-    const description: string = linear.calls.find((c) => c.body?.query?.includes('issueCreate'))!.body!.variables!.input.description;
-    expect(description).toContain('could not be uploaded');
-    expect(linear.calls.some((c) => c.body?.query?.includes('attachmentCreate'))).toBe(false);
+    const issue = issueBodyOf(github);
+    expect(issue.body).toContain('could not be uploaded');
+    expect(issue.body).not.toContain('![Screenshot]');
+    expect(logs).toEqual(['report: screenshot upload failed (HTTP 403)', 'report: filed a bug report (web, en)']);
   });
 
-  test('comes only from LINEAR_API_KEY, and a bad config names the variable, never a value', () => {
-    expect(() => readConfig({})).toThrow('LINEAR_API_KEY is not set');
-    expect(() => readConfig({ LINEAR_API_KEY: KEY, REPORT_LINEAR_URL: 'https://evil.example/graphql' })).toThrow(/^REPORT_LINEAR_URL must be a local/);
-    try {
-      readConfig({ LINEAR_API_KEY: KEY, REPORT_LINEAR_TEAM: 'not-a-uuid' });
-    } catch (error) {
-      expect((error as Error).message).toBe('REPORT_LINEAR_TEAM must be a Linear UUID');
-      expect((error as Error).message).not.toContain(KEY);
+  test('comes only from GITHUB_REPORT_TOKEN, and a bad config names the variable, never a value', () => {
+    expect(() => readConfig({})).toThrow('GITHUB_REPORT_TOKEN is not set');
+    expect(() => readConfig({ GITHUB_REPORT_TOKEN: KEY, REPORT_GITHUB_API_URL: 'https://evil.example' })).toThrow(/^REPORT_GITHUB_API_URL must be a local/);
+    expect(() => readConfig({ GITHUB_REPORT_TOKEN: KEY, GITHUB_REPORT_REPO: 'not-a-repo' })).toThrow('GITHUB_REPORT_REPO must be owner/repo');
+    expect(readConfig({ GITHUB_REPORT_TOKEN: KEY }).repo).toBe('smurfiez/d2-survivors-web');
+    expect(readConfig({ GITHUB_REPORT_TOKEN: KEY, GITHUB_REPORT_REPO: 'someone/other' }).repo).toBe('someone/other');
+    expect(readConfig({ GITHUB_REPORT_TOKEN: KEY, REPORT_GITHUB_API_URL: 'http://127.0.0.1:9999' }).apiUrl).toBe('http://127.0.0.1:9999');
+    expect(readConfig({ GITHUB_REPORT_TOKEN: KEY, REPORT_GITHUB_API_URL: 'http://localhost:9999' }).apiUrl).toBe('http://localhost:9999');
+    for (const env of [
+      { GITHUB_REPORT_TOKEN: KEY, REPORT_GITHUB_API_URL: 'https://evil.example' },
+      { GITHUB_REPORT_TOKEN: KEY, GITHUB_REPORT_REPO: 'not-a-repo' },
+    ]) {
+      try {
+        readConfig(env);
+        expect.unreachable();
+      } catch (error) {
+        expect((error as Error).message).not.toContain(KEY);
+      }
     }
-    expect(readConfig({ LINEAR_API_KEY: KEY, REPORT_LINEAR_URL: 'http://127.0.0.1:9999/graphql' }).apiUrl).toBe('http://127.0.0.1:9999/graphql');
   });
 });
