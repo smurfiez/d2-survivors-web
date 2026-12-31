@@ -1,5 +1,5 @@
 // REPORT (HOR-510): a player's bug, balance note or idea, sent with the run's context to POST /api/report
-// (server/report.ts), which files it in Linear for triage. Pressing REPORT (the Esc menu, the death and victory
+// (server/report.ts), which files it in GitHub Issues for triage. Pressing REPORT (the Esc menu, the death and victory
 // screens, Options) captures the game canvas first, then opens this form over the screen: a kind, one free text box in
 // any language, an optional contact handle, the screenshot's thumbnail with a tick box to leave it out, and "What's
 // sent", every line of the context, collapsed. Plain DOM, as Transfer Save is.
@@ -369,7 +369,7 @@ export function refusalText(code: string | null, withScreenshot: boolean): strin
   if (code === 'text') return 'Write a few words first.';
   if (code === 'contact') return 'A contact is @name (X) or u/name (Reddit).';
   if (withScreenshot && (code === 'screenshot' || code === 'too_large')) return 'The screenshot was refused. Leave it out and try again.';
-  return 'The server refused the report, and not for its text. Try again later, or copy the diagnostics and send them on Discord.';
+  return 'The server refused the report, and not for its text. Try again later, or copy the diagnostics and open an issue on GitHub.';
 }
 
 /**

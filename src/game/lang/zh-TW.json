@@ -5664,7 +5664,7 @@
   "Thanks, sent.": "謝謝，已送出。",
   "Couldn't reach the server: it will be sent the next time the game opens.": "無法連線至伺服器：將在下次開啟遊戲時送出。",
   "The screenshot was refused. Leave it out and try again.": "螢幕截圖遭到拒絕。請拿掉截圖後再試一次。",
-  "The server refused the report, and not for its text. Try again later, or copy the diagnostics and send them on Discord.": "伺服器拒絕了這份回報，原因並非其文字內容。請稍後再試，或複製診斷資訊並透過 Discord 傳送。",
+  "The server refused the report, and not for its text. Try again later, or copy the diagnostics and open an issue on GitHub.": "伺服器拒絕了這份回報，原因並非其文字內容。請稍後再試，或複製診斷資訊並在 GitHub 上建立問題。",
   "Couldn't send it, and there's no room to keep it for later.": "無法送出，也沒有空間保存以便稍後送出。",
   "What happened, or what would you change? Any language is fine.": "發生了什麼事，或者你想改變什麼？用任何語言都可以。",
   "X (@name) or Reddit (u/name), only if you want a reply": "X（@使用者名稱）或 Reddit（u/使用者名稱），僅在你希望收到回覆時填寫",

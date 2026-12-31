@@ -10,22 +10,22 @@ import { LIMITS, MAX_BODY, readConfig, reportHandler, validateReport } from '../
 import { formatReport } from '../src/game/diagnostics.ts';
 import { bodyBytes, CUT_MARK, fitPayload, refusalCode, refusalText, reportPayload, sendReport, type ReportContext } from '../src/game/report.ts';
 
-const config = readConfig({ LINEAR_API_KEY: 'lin_api_test' });
+const config = readConfig({ GITHUB_REPORT_TOKEN: 'ghp_test' });
 
-/** A Linear that files everything. */
-const linear = (async (_url: string | URL | Request, init: RequestInit = {}) => {
-  const query: string = JSON.parse(String(init.body ?? '{}')).query ?? '';
-  const data = query.includes('issueCreate')
-    ? { issueCreate: { success: true, issue: { id: 'issue-1' } } }
-    : query.includes('fileUpload')
-      ? { fileUpload: { success: true, uploadFile: { uploadUrl: 'https://storage.example/put', assetUrl: 'https://uploads.linear.app/shot.webp', headers: [] } } }
-      : { attachmentCreate: { success: true } };
-  return new Response(JSON.stringify({ data }), { status: 200 });
+/** A GitHub that files everything: the label, the branch, the screenshot, the issue. */
+const github = (async (url: string | URL | Request, init: RequestInit = {}) => {
+  const u = String(url);
+  const method = (init.method ?? 'GET').toUpperCase();
+  if (u.endsWith('/git/ref/heads/report-assets')) return new Response(JSON.stringify({ ref: 'refs/heads/report-assets' }), { status: 200 });
+  if (u.endsWith('/labels')) return new Response(JSON.stringify({ name: 'bug' }), { status: 201 });
+  if (u.includes('/contents/') && method === 'PUT') return new Response('{}', { status: 201 });
+  if (u.endsWith('/issues')) return new Response(JSON.stringify({ number: 1 }), { status: 201 });
+  return new Response('?', { status: 400 });
 }) as typeof fetch;
 
 /** What the server answers this body, as the game sends it (its Content-Length in UTF-8 bytes). */
 async function serverAnswer(body: string) {
-  const handle = reportHandler(config, { fetch: linear, now: () => 1_000_000, log: () => {} });
+  const handle = reportHandler(config, { fetch: github, now: () => 1_000_000, log: () => {} });
   const bytes = new TextEncoder().encode(body);
   return handle({
     method: 'POST',
@@ -161,6 +161,10 @@ describe('what a refusal says', () => {
       expect(line).toMatch(/not for its text/);
     }
     for (const code of ['text', 'contact', 'screenshot', 'too_large', 'origin', null]) for (const shot of [true, false]) expect(refusalText(code, shot)).not.toMatch(shorten);
+  });
+
+  test('the unknown-refusal line points at GitHub Issues, not Discord', () => {
+    expect(refusalText(null, false)).toBe('The server refused the report, and not for its text. Try again later, or copy the diagnostics and open an issue on GitHub.');
   });
 
   test('the code is read from the server fixed answers only', () => {

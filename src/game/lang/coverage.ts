@@ -5,10 +5,10 @@ import type { Translator } from './translate.ts';
 
 /** Latin words a Korean line keeps: keys, names and marks that stay as they are. */
 export const KEPT =
-  /^(ESC|SHIFT|CTRL|ALT|ENTER|TAB|WASD|D2|SURVIVORS|VAMPIRE|BLIZZARD|ENTERTAINMENT|INC|DIABLO|II|III|IV|LORD|DESTRUCTION|MAC|MACOS|WINDOWS|LINUX|APPIMAGE|WINE|PROTON|DELETE|LUTRIS|BOTTLES|SMARTSCREEN|BRAVE|BETA|PAYPAL|LOD|OK|FPS|GPU|CPU|MS|SMURF|HYUNMIN|YI|X|R|B|T|C|I|M|S|V|K)$/i;
+  /^(ESC|SHIFT|CTRL|ALT|ENTER|TAB|WASD|D2|SURVIVORS|VAMPIRE|BLIZZARD|ENTERTAINMENT|INC|DIABLO|II|III|IV|LORD|DESTRUCTION|MAC|MACOS|WINDOWS|LINUX|APPIMAGE|WINE|PROTON|DELETE|LUTRIS|BOTTLES|SMARTSCREEN|BRAVE|BETA|PAYPAL|LOD|OK|FPS|GPU|CPU|MS|SMURF|HYUNMIN|YI|X|R|B|T|C|I|M|S|V|K|GITHUB)$/i;
 
 /** And the few more a Chinese line keeps as they're written in Chinese, the stores' and sites' names. */
-export const KEPT_CHINESE = /^(STEAM|DISCORD|KO|FI)$/i;
+export const KEPT_CHINESE = /^(STEAM|DISCORD|GITHUB|KO|FI)$/i;
 
 /** What `english` reads as in Korean when English is left in it (file names, handles and versions aside); null when it reads. */
 export function untranslated(translator: Translator, english: string) {

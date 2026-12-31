@@ -5665,7 +5665,7 @@
   "Thanks, sent.": "谢谢，已发送。",
   "Couldn't reach the server: it will be sent the next time the game opens.": "无法连接服务器：将在下次打开游戏时发送。",
   "The screenshot was refused. Leave it out and try again.": "截图被拒绝了。请去掉截图后重试。",
-  "The server refused the report, and not for its text. Try again later, or copy the diagnostics and send them on Discord.": "服务器拒绝了这份反馈，原因并非其文字内容。请稍后重试，或复制诊断信息并通过 Discord 发送。",
+  "The server refused the report, and not for its text. Try again later, or copy the diagnostics and open an issue on GitHub.": "服务器拒绝了这份反馈，原因并非其文字内容。请稍后重试，或复制诊断信息并在 GitHub 上提交问题。",
   "Couldn't send it, and there's no room to keep it for later.": "无法发送，也没有空间保存以便稍后发送。",
   "What happened, or what would you change? Any language is fine.": "发生了什么，或者你想改变什么？用任何语言都可以。",
   "X (@name) or Reddit (u/name), only if you want a reply": "X（@用户名）或 Reddit（u/用户名），仅在你希望得到回复时填写",
