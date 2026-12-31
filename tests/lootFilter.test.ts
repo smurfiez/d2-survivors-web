@@ -703,9 +703,12 @@ function stubSurface() {
 }
 
 /** The panel, its module loaded once window is there: updates.ts reads it as it loads, and Node has none. */
-async function panelModule() {
+async function screenModule() {
   vi.stubGlobal('window', globalThis);
-  return (await import('../src/game/frontend/lootFilterScreen.ts')).lootFilterScreen;
+  return import('../src/game/frontend/lootFilterScreen.ts');
+}
+async function panelModule() {
+  return (await screenModule()).lootFilterScreen;
 }
 
 describe('GAME OPTIONS, the Esc menu and the panel', () => {
@@ -744,19 +747,28 @@ describe('GAME OPTIONS, the Esc menu and the panel', () => {
     expect(opened).toHaveBeenCalled();
   });
 
-  test('the keys and the pad: PRESET steps on, a line steps either way, Esc goes back', async () => {
+  test('the keys and the pad: first row opens the profile picker, a line steps either way, Esc goes back', async () => {
     const lootFilterScreen = await panelModule();
-    const { surface } = stubSurface();
+    const { surface, g, targets } = stubSurface();
     let filter: LootFilter = {};
     const back = vi.fn();
     const c = { surface, manifest: {}, lootFilter: { get: () => filter, set: (next: LootFilter) => (filter = next) } } as unknown as Context;
     const panel = lootFilterScreen(c, back, true);
+    const draw = () => {
+      targets.length = 0;
+      panel.draw(g, 0);
+    };
     const key = (code: string) => panel.key!({ code } as KeyboardEvent, 0);
     key('Enter');
-    expect(presetName(filter)).toBe('HIDE MAGIC');
-    key('ArrowLeft');
+    draw();
+    expect(targets.some((t) => t.label === 'HIDE MAGIC')).toBe(true);
     expect(filter).toEqual({});
-    // Down to MAGIC ITEMS.
+    key('Escape');
+    draw();
+    expect(targets.some((t) => t.label === 'MAGIC ITEMS')).toBe(true);
+    expect(back).not.toHaveBeenCalled();
+    // Down past HOW IT DECIDES to MAGIC ITEMS.
+    key('ArrowDown');
     key('ArrowDown');
     key('ArrowRight');
     expect(filter).toEqual({ magic: 'keep' });
@@ -773,7 +785,7 @@ describe('GAME OPTIONS, the Esc menu and the panel', () => {
   });
 
   test('a click on a line chooses it and on the chosen one steps it on; BY KIND opens the gear kinds; PREVIOUS MENU goes back', async () => {
-    const lootFilterScreen = await panelModule();
+    const { lootFilterScreen, HOW_NAME } = await screenModule();
     const { surface, g, targets } = stubSurface();
     let filter: LootFilter = {};
     const back = vi.fn();
@@ -794,7 +806,7 @@ describe('GAME OPTIONS, the Esc menu and the panel', () => {
     };
     const lines = () => targets.filter((t) => !t.label.includes(': ')).map((t) => t.label);
     // ETHEREAL ONLY under IN MY COLLECTION and RUNEWORDS (HOR-6684), PER ITEM and BY KIND (HOR-9429), CHASED JEWELS under JEWELS (HOR-9009).
-    expect(lines()).toEqual(['PRESET', 'MAGIC ITEMS', 'RARE ITEMS', 'IN MY COLLECTION', ETH_ONLY_NAMES.collected, 'RUNEWORDS', ETH_ONLY_NAMES.runeword, 'PER ITEM', 'NOT FOR MY CLASS', 'BY KIND', 'CHARMS', 'JEWELS', 'CHASED JEWELS', 'HORADRIC CODEX', 'AFFIX & ROLL RULES', 'PROFILES & SHARE', 'PREVIOUS MENU']);
+    expect(lines()).toEqual(['PROFILES & SHARE', HOW_NAME, 'MAGIC ITEMS', 'RARE ITEMS', 'NOT FOR MY CLASS', 'CHARMS', 'JEWELS', 'BY KIND', 'HORADRIC CODEX', 'IN MY COLLECTION', ETH_ONLY_NAMES.collected, 'RUNEWORDS', ETH_ONLY_NAMES.runeword, 'PER ITEM', 'CHASED JEWELS', 'AFFIX & ROLL RULES', 'PREVIOUS MENU']);
     tap('NOT FOR MY CLASS');
     expect(filter).toEqual({ other: 'keep' });
     // CHARMS steps on from KEEP.
@@ -852,12 +864,24 @@ describe('GAME OPTIONS, the Esc menu and the panel', () => {
     expect(drawn).toContain('Magic and rare amulets: picked up, whatever another line says');
   });
 
-  test('reads in Korean: its lines, actions, presets, hints and the sales', () => {
+  test('reads in Korean: its lines, actions, presets, hints and the sales', async () => {
+    const { HOW_NAME, ACTIVE_NAME, DROPS_HEADING, UNIQUES_HEADING, OVERRIDES_HEADING, READY_HEADING, SAVED_HEADING, SHARE_HEADING, DECIDES_HINT, PRIORITY_LINE, PRIORITY_ROWS } = await screenModule();
     const korean = new Translator([ko as Record<string, string>]);
     const english = [
       'LOOT FILTER',
       'PRESET',
       'CUSTOM',
+      HOW_NAME,
+      ACTIVE_NAME,
+      DROPS_HEADING,
+      UNIQUES_HEADING,
+      OVERRIDES_HEADING,
+      READY_HEADING,
+      SAVED_HEADING,
+      SHARE_HEADING,
+      DECIDES_HINT,
+      PRIORITY_LINE,
+      ...PRIORITY_ROWS.flatMap((row) => [row.label, row.text]),
       LOOT_FILTER_HINT,
       'You set each line below',
       'Tap a line to change it',
