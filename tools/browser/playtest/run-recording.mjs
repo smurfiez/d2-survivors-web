@@ -30,7 +30,7 @@ const SERVER_DIR = path.resolve(REPO_ROOT, '../d2-private-server');
 const DB_HELPER = path.join(REPO_ROOT, 'tools/browser/playtest/db-helper.ts');
 const BUILD_WEB_SCRIPT = path.join(REPO_ROOT, 'tools/browser/lib/build-web.mjs');
 const LOCK_PATH = path.join(REPO_ROOT, 'replay.lock.json');
-const KNOWN_SCENARIOS = ['standard', 'pause-visibility', 'continue-midrun', 'zero-tick-quit'];
+const KNOWN_SCENARIOS = ['standard', 'pause-visibility', 'continue-midrun', 'zero-tick-quit', 'sell-collect'];
 
 const argv = process.argv.slice(2);
 const hasFlag = (name) => argv.includes(name);
@@ -54,6 +54,10 @@ const webPort = Number(arg('--port', '5397'));
 const apiPortArg = Number(arg('--api-port', '0'));
 const cdpPortArg = Number(arg('--cdp-port', '0'));
 const playSeconds = Number(arg('--play-seconds', '35'));
+const preferredClass = arg('--class', 'amazon');
+const saveFile = arg('--save-file', undefined);
+const sellItemId = arg('--sell-item-id', undefined);
+const collectItemId = arg('--collect-item-id', undefined);
 const profileDir = path.resolve(REPO_ROOT, arg('--profile-dir', 'work/playtest-profile'));
 const freshProfile = hasFlag('--fresh-profile');
 const headed = hasFlag('--headed');
@@ -405,10 +409,27 @@ async function waitUntilProbe(cdp, predicate, timeoutMs, label, intervalMs = 150
   throw new Error(`timeout waiting for ${label}; state=${JSON.stringify(last)}`);
 }
 
-async function clickClient(cdp, x, y) {
-  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'left', buttons: 0, clickCount: 0 });
-  await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', buttons: 1, clickCount: 1 });
-  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', buttons: 0, clickCount: 1 });
+async function clickClient(cdp, x, y, { modifiers = 0 } = {}) {
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'left', buttons: 0, clickCount: 0, modifiers });
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', buttons: 1, clickCount: 1, modifiers });
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', buttons: 0, clickCount: 1, modifiers });
+}
+
+async function boundingRect(cdp, selector) {
+  return await cdp.evaluate(`(() => {
+    const el = document.querySelector(${JSON.stringify(selector)});
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) return null;
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2, left: r.left, top: r.top, width: r.width, height: r.height };
+  })()`);
+}
+
+async function clickElement(cdp, selector, opts = {}) {
+  const rect = await boundingRect(cdp, selector);
+  if (!rect) throw new Error(`no visible element for ${selector}`);
+  await clickClient(cdp, rect.x, rect.y, opts);
+  return rect;
 }
 
 async function gameCanvasRect(cdp) {
@@ -522,6 +543,39 @@ function inspectAccount(accountId, runId) {
   return dbHelper(args, { timeout: 30000 });
 }
 
+function saveSummary(accountId) {
+  return dbHelper(['save-summary', '--db', dbPath, '--account', accountId, '--mode', 'softcore'], { timeout: 30000 });
+}
+
+async function waitForCollectPersisted(accountId, before, itemId, timeoutMs = 15000) {
+  const deadline = Date.now() + timeoutMs;
+  let last = null;
+  while (Date.now() < deadline) {
+    try {
+      last = saveSummary(accountId);
+    } catch {
+      last = null;
+    }
+    if (last && last.exists && last.version > before.version) {
+      const inInventory = (last.inventoryByClass?.barbarian ?? []).includes(itemId);
+      const inUniques = last.uniques.includes(itemId);
+      if (inInventory || !inUniques) {
+        throw new Error(`collect persisted (save version ${last.version}) but item ${itemId} is inInventory=${inInventory} inUniques=${inUniques}`);
+      }
+      return {
+        versionBefore: before.version,
+        versionAfter: last.version,
+        saveRevAfter: last.saveRev,
+        inInventory,
+        inUniques,
+        gold: last.gold,
+      };
+    }
+    await sleep(250);
+  }
+  throw new Error(`collect action was not persisted within ${timeoutMs}ms (save version stayed ${last?.version ?? before.version})`);
+}
+
 function getRunRow(accountId, runId) {
   const data = inspectAccount(accountId, runId);
   const run = (data.runs ?? []).find((r) => r.id === runId) ?? null;
@@ -545,12 +599,22 @@ async function waitForNewRun(accountId, existingIds, timeoutMs = 25000) {
 }
 
 async function waitForPlayingUi(cdp, timeoutMs = 30000) {
-  return await waitUntilProbe(
-    cdp,
-    (p) => !p.noRun && !p.inCamp && !p.frontendOpen && !p.wpOpen && p.path === '/play/',
-    timeoutMs,
-    'run playing state',
-  );
+  const deadline = Date.now() + timeoutMs;
+  let stableSince = null;
+  let last = null;
+  while (Date.now() < deadline) {
+    last = await safeProbe(cdp);
+    const ok = last && !last.noRun && !last.inCamp && !last.frontendOpen && !last.wpOpen && last.path === '/play/';
+    if (ok) {
+      if (stableSince === null) stableSince = Date.now();
+      // The loading screen appears after the camp panel hides; require the playing state to hold past that transition.
+      if (Date.now() - stableSince >= 1500) return last;
+    } else {
+      stableSince = null;
+    }
+    await sleep(120);
+  }
+  throw new Error(`timeout waiting for run playing state; state=${JSON.stringify(last)}`);
 }
 
 async function waitForCampUi(cdp, timeoutMs = 30000) {
@@ -651,6 +715,136 @@ async function runTabSwitch(browserCdp, pageTargetId, cdp, ms) {
     await waitUntilProbe(cdp, (x) => !x.frontendOpen, 4000, 'resume after tab switch');
     await sleep(300);
   }
+}
+
+async function hasStashCollect(cdp) {
+  try {
+    return await cdp.evaluate(`(() => {
+      const button = document.querySelector('#character .stash-collect');
+      if (!button) return false;
+      const r = button.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    })()`);
+  } catch {
+    return false;
+  }
+}
+
+async function campScene(cdp) {
+  // Read-only: where the hero and camp stash are on the screen (the page is opened with ?smoke on localhost, which
+  // exposes window.game for inspection without changing anything the game plays).
+  return await cdp.evaluate(`(() => {
+    const g = window.game;
+    if (!g || g.state !== 'camp' || !g.camp?.view?.stash || !g.world?.player) return null;
+    const rect = g.app.canvas.getBoundingClientRect();
+    const sw = g.app.screen.width;
+    const sh = g.app.screen.height;
+    const kx = rect.width / sw;
+    const ky = rect.height / sh;
+    const sx = (x) => rect.left + (g.layer.position.x + x * g.scale) * kx;
+    const sy = (y) => rect.top + (g.layer.position.y + y * g.scale) * ky;
+    const hero = g.world.player;
+    const stash = g.camp.view.stash;
+    return {
+      rect: { left: rect.left, top: rect.top, width: rect.width, height: rect.height },
+      hero: { x: hero.x, y: hero.y },
+      stash: { x: stash.x, y: stash.y },
+      stashScreen: { x: sx(stash.x), y: sy(stash.y - 20) },
+      scale: g.scale * kx,
+      toScreen: null,
+    };
+  })()`);
+}
+
+async function worldToClient(cdp, x, y) {
+  return await cdp.evaluate(`(() => {
+    const g = window.game;
+    if (!g) return null;
+    const rect = g.app.canvas.getBoundingClientRect();
+    const kx = rect.width / g.app.screen.width;
+    const ky = rect.height / g.app.screen.height;
+    return { x: rect.left + (g.layer.position.x + ${Number(x)} * g.scale) * kx, y: rect.top + (g.layer.position.y + ${Number(y)} * g.scale) * ky };
+  })()`);
+}
+
+async function openCampStashAndCollect(cdp) {
+  // Walk toward the stash chest with native clicks on visible ground, using read-only scene coordinates, then click the
+  // chest itself once it is on screen.
+  let opened = false;
+  for (let i = 0; i < 14 && !opened; i += 1) {
+    const scene = await campScene(cdp);
+    if (!scene) throw new Error('page is not in the camp with a stash');
+    const { rect, hero, stash, stashScreen } = scene;
+    const margin = 70;
+    const inView = stashScreen.x > rect.left + margin && stashScreen.x < rect.left + rect.width - margin
+      && stashScreen.y > rect.top + margin && stashScreen.y < rect.top + rect.height - margin;
+    const dist = Math.hypot(stash.x - hero.x, stash.y - hero.y);
+    if (inView && dist < 900) {
+      await clickClient(cdp, stashScreen.x, stashScreen.y);
+      await sleep(800);
+      if (await hasStashCollect(cdp)) {
+        opened = true;
+        break;
+      }
+    }
+    // Step toward the stash along the line from hero to it, at a screen point that stays clear of the HUD edges.
+    const step = Math.min(dist > 0 ? dist : 1, 360);
+    const ux = dist > 0 ? (stash.x - hero.x) / dist : -1;
+    const uy = dist > 0 ? (stash.y - hero.y) / dist : 0;
+    let tx = hero.x + ux * step;
+    let ty = hero.y + uy * step;
+    let screen = await worldToClient(cdp, tx, ty);
+    if (!screen || screen.x < rect.left + margin || screen.x > rect.left + rect.width - margin
+        || screen.y < rect.top + margin || screen.y > rect.top + rect.height - margin) {
+      const half = step / 2;
+      tx = hero.x + ux * half;
+      ty = hero.y + uy * half;
+      screen = await worldToClient(cdp, tx, ty);
+    }
+    if (!screen) throw new Error('could not map a camp ground point to the screen');
+    const cx = Math.max(rect.left + 40, Math.min(rect.left + rect.width - 40, screen.x));
+    const cy = Math.max(rect.top + 90, Math.min(rect.top + rect.height - 130, screen.y));
+    await clickClient(cdp, cx, cy);
+    await sleep(1000);
+    if (await hasStashCollect(cdp)) {
+      opened = true;
+      break;
+    }
+  }
+  if (!opened) throw new Error('stash did not open while walking to the camp chest');
+  await sleep(400);
+  const before = collectItemId
+    ? await cdp.evaluate(`!!document.querySelector(${JSON.stringify(`#inventory .item[data-item="${collectItemId}"]`)})`)
+    : null;
+  const rect = await boundingRect(cdp, '#character .stash-collect');
+  if (!rect) throw new Error('collect button is not visible');
+  await clickClient(cdp, rect.x, rect.y);
+  await sleep(900);
+  const after = collectItemId
+    ? await cdp.evaluate(`!!document.querySelector(${JSON.stringify(`#inventory .item[data-item="${collectItemId}"]`)})`)
+    : null;
+  return { clicked: true, itemBefore: before, itemAfter: after };
+}
+
+async function sellItemInRun(cdp, itemId) {
+  await pickCardsIfOpen(cdp);
+  await pressKey(cdp, 'KeyC');
+  await waitUntilProbe(cdp, (p) => p.charOpen, 3000, 'character panel for selling');
+  await sleep(300);
+  const selector = `#inventory .item[data-item="${itemId}"]`;
+  let tile = await boundingRect(cdp, selector);
+  for (let i = 0; i < 10 && !tile; i += 1) {
+    await sleep(150);
+    tile = await boundingRect(cdp, selector);
+  }
+  if (!tile) throw new Error(`sell item ${itemId} is not in the inventory panel`);
+  await clickClient(cdp, tile.x, tile.y, { modifiers: 8 });
+  await sleep(600);
+  const still = await boundingRect(cdp, selector);
+  await pressKey(cdp, 'Escape');
+  await waitUntilProbe(cdp, (p) => !p.charOpen, 3000, 'character panel closed after selling');
+  await sleep(300);
+  return { sold: !still, itemId };
 }
 
 async function saveAndExit(cdp) {
@@ -781,7 +975,18 @@ async function runScenario({ scenario, accountId, browserCdp, pageCdp, pageTarge
     logLine(`scenario ${scenario}: run ${runId} started (kind=${started.run.kind})`);
 
     let earlyEnd = false;
-    if (scenario === 'standard') {
+    if (scenario === 'sell-collect') {
+      const first = await playChunk(pageCdp, Math.min(8, Math.max(4, playSeconds * 0.25)));
+      let sold = null;
+      if (!first.ended) {
+        if (!sellItemId) throw new Error('sell-collect scenario needs --sell-item-id <item-id>');
+        sold = await sellItemInRun(pageCdp, sellItemId);
+        result.details.sold = sold;
+      }
+      const second = await playChunk(pageCdp, Math.max(10, playSeconds - Math.min(8, Math.max(4, playSeconds * 0.25))));
+      result.details.play = { first, second };
+      earlyEnd = first.ended || second.ended;
+    } else if (scenario === 'standard') {
       const chunk = await playChunk(pageCdp, playSeconds);
       result.details.play = chunk;
       earlyEnd = chunk.ended;
@@ -871,6 +1076,17 @@ async function runScenario({ scenario, accountId, browserCdp, pageCdp, pageTarge
         // Best effort.
       }
       await waitForRunEnded(accountId, runId, 20000).catch(() => {});
+    }
+
+    if (scenario === 'sell-collect') {
+      await waitForCampUi(pageCdp, 30000);
+      await sleep(500);
+      if (!collectItemId) throw new Error('sell-collect scenario needs --collect-item-id <item-id>');
+      const saveBeforeCollect = saveSummary(accountId);
+      result.details.collect = await openCampStashAndCollect(pageCdp);
+      result.details.stashOpened = true;
+      result.details.collectPersisted = await waitForCollectPersisted(accountId, saveBeforeCollect, collectItemId);
+      await screenshot(pageCdp, path.join(runDir, `${scenario}-after-collect.png`)).catch(() => {});
     }
 
     // Real replay adjudication via Bun against the temp DB.
@@ -967,6 +1183,13 @@ async function main() {
   const { accountId, token, build } = seeded;
   if (build !== lock.build) throw new Error(`server BUILD ${JSON.stringify(build)} != replay.lock.json build ${JSON.stringify(lock.build)}`);
   summary.accountId = accountId;
+  summary.class = preferredClass;
+  if (saveFile) {
+    const seededSave = dbHelper(['seed-save', '--db', dbPath, '--account', accountId, '--mode', 'softcore', '--save-file', saveFile], { timeout: 60000 });
+    summary.saveFile = saveFile;
+    summary.seededSave = { version: seededSave.version, hash: seededSave.hash, items: seededSave.items };
+    logLine(`seeded save from ${saveFile}: version ${seededSave.version}, ${seededSave.items} items`);
+  }
   logLine(`seeded account ${accountId}; build ${build}; db ${dbPath}`);
 
   const serverEnv = {
@@ -988,7 +1211,7 @@ async function main() {
 
   await startStaticServer(siteDir, webPort);
   const seedUrl = `http://127.0.0.1:${webPort}/shim/seed.html`;
-  const pageUrl = `http://127.0.0.1:${webPort}/play/`;
+  const pageUrl = `http://127.0.0.1:${webPort}/play/${scenarios.includes('sell-collect') ? '?smoke' : ''}`;
   await waitForHttp(seedUrl, serverProc, 'web', 20000);
   logLine(`web client serving on ${webPort}`);
 
@@ -1007,7 +1230,7 @@ async function main() {
   logLine(`OPFS seed: ${seedResult.seeded ? seedResult.status : seedResult.status}`);
   const sessionWrite = await setIndexedDbSession(pageCdp, token);
   logLine(`session token written to IndexedDB ${sessionWrite.db}/${sessionWrite.store}`);
-  await setPreferredHero(pageCdp, 'amazon');
+  await setPreferredHero(pageCdp, preferredClass);
 
   browser.clearErrors();
   const nav = await pageCdp.send('Page.navigate', { url: pageUrl });

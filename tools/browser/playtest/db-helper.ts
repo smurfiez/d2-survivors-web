@@ -1,12 +1,15 @@
 // @ts-nocheck
 // Playtest DB helper: seeds accounts/sessions, inspects server DB state, and
 // runs the local adjudicator against the real d2-private-server modules.
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { openDb } from '../../../../d2-private-server/src/db.ts';
 import { mintSession } from '../../../../d2-private-server/src/auth/session.ts';
 import { REPLAY_LOCK, BUILD } from '../../../../d2-private-server/src/config.ts';
 import { adjudicateRun } from '../../../../d2-private-server/src/replay/adjudicator.ts';
 import { shutdownWarmWorker } from '../../../../d2-private-server/src/replay/verify.ts';
+import { saveHash } from '../../../../d2-private-server/src/game/save-hash.ts';
+import { itemManifest } from '../../../../d2-private-server/src/game/item-manifest.ts';
+import { seedBaselineItems } from '../../../../d2-private-server/src/lineage.ts';
 
 function parseArgs(argv: string[]) {
   const out = { cmd: '', flags: {} as Record<string, string | boolean> };
@@ -118,6 +121,82 @@ function cmdSeedAccount(flags: Record<string, string | boolean>) {
   }
 }
 
+function cmdSeedSave(flags: Record<string, string | boolean>) {
+  const dbPath = requireFlag(flags, 'db');
+  const accountId = requireFlag(flags, 'account');
+  const mode = optionalFlag(flags, 'mode') ?? 'softcore';
+  const saveFile = requireFlag(flags, 'save-file');
+  if (mode !== 'softcore' && mode !== 'hardcore') throw new Error(`invalid --mode ${mode}`);
+  let save: any;
+  try {
+    save = JSON.parse(readFileSync(saveFile, 'utf8'));
+  } catch (err) {
+    throw new Error(`could not read save file ${saveFile}: ${err?.message ?? err}`);
+  }
+  if (!save || typeof save !== 'object' || Array.isArray(save)) throw new Error('save file is not a JSON object');
+  // Offline saves carry a device seal; online saves do not, and the seal covers a different field order.
+  delete save.seal;
+  const db = openDb(dbPath);
+  try {
+    const now = Date.now();
+    const json = JSON.stringify(save);
+    const hash = saveHash(save);
+    const existing = db.prepare('SELECT version, save_rev FROM saves WHERE account_id = ? AND mode = ?').get(accountId, mode) as any;
+    const version = existing ? Number(existing.version) + 1 : 1;
+    const saveRev = existing ? Number(existing.save_rev ?? 0) + 1 : 1;
+    if (existing) {
+      db.prepare(`UPDATE saves SET version = ?, hash = ?, save_json = ?, redrafts_json = '{}', updated_at = ?, save_rev = ?,
+                    lineage_run_id = NULL, verified_save_json = NULL, verified_redrafts_json = NULL, verified_version = NULL,
+                    verified_run_id = NULL, exempt_faults_json = NULL
+                  WHERE account_id = ? AND mode = ?`)
+        .run(version, hash, json, now, saveRev, accountId, mode);
+    } else {
+      db.prepare(`INSERT INTO saves (account_id, mode, version, hash, save_json, redrafts_json, updated_at, save_rev)
+                  VALUES (?, ?, ?, ?, ?, '{}', ?, ?)`)
+        .run(accountId, mode, version, hash, json, now, saveRev);
+    }
+    // Seed the baseline ledger for the save's items, as a run start does, so the first run's unchanged items are trusted.
+    const manifest = itemManifest(save);
+    seedBaselineItems(db, { accountId, mode, manifest, saveVersion: version, now });
+    return { ok: true, accountId, mode, version, saveRev, hash, items: Object.keys(manifest).length };
+  } finally {
+    db.close();
+  }
+}
+
+function cmdSaveSummary(flags: Record<string, string | boolean>) {
+  const dbPath = requireFlag(flags, 'db');
+  const accountId = requireFlag(flags, 'account');
+  const mode = optionalFlag(flags, 'mode') ?? 'softcore';
+  const db = openDb(dbPath);
+  try {
+    const row = db.prepare(
+      'SELECT version, save_rev, hash, updated_at, save_json FROM saves WHERE account_id = ? AND mode = ?',
+    ).get(accountId, mode) as any;
+    if (!row) return { ok: true, exists: false };
+    const save = JSON.parse(row.save_json || '{}');
+    const ids = (list: any) => (Array.isArray(list) ? list.map((it) => it?.id).filter(Boolean) : []);
+    return {
+      ok: true,
+      exists: true,
+      version: row.version,
+      saveRev: row.save_rev,
+      hash: row.hash,
+      updatedAt: row.updated_at,
+      gold: save.gold ?? null,
+      uniques: ids(save.uniques),
+      inventoryByClass: Object.fromEntries(
+        Object.entries(save.inventoryByClass ?? {}).map(([cls, list]) => [cls, ids(list)]),
+      ),
+      stashTabs: Object.fromEntries(
+        Object.entries(save.stashTabs ?? {}).map(([tab, list]) => [tab, ids(list)]),
+      ),
+    };
+  } finally {
+    db.close();
+  }
+}
+
 function cmdInspect(flags: Record<string, string | boolean>) {
   const dbPath = requireFlag(flags, 'db');
   const accountId = requireFlag(flags, 'account');
@@ -220,12 +299,16 @@ async function main() {
   switch (cmd) {
     case 'seed-account':
       return cmdSeedAccount(flags);
+    case 'seed-save':
+      return cmdSeedSave(flags);
     case 'inspect':
       return cmdInspect(flags);
+    case 'save-summary':
+      return cmdSaveSummary(flags);
     case 'adjudicate':
       return await cmdAdjudicate(flags);
     default:
-      throw new Error(`unknown command: ${cmd || '(none)'} (expected seed-account|inspect|adjudicate)`);
+      throw new Error(`unknown command: ${cmd || '(none)'} (expected seed-account|seed-save|save-summary|inspect|adjudicate)`);
   }
 }
 
