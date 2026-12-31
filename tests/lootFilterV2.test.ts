@@ -39,7 +39,9 @@ import {
   FILTER_CODE_PREFIX,
   MAX_FILTER_CODE_LENGTH,
   PROFILE_SLOTS,
+  READY_LOOT_PROFILES,
   STORAGE_KEY,
+  activeLootProfile,
   decodeFilter,
   deleteLootProfile,
   encodeFilter,
@@ -660,6 +662,31 @@ describe('the panel: profile marks, export limit, hint and arrows (QoL #13)', ()
     expect(affix.filter().ethUpgrade).toBe(true);
     affix.key('ArrowLeft');
     expect(affix.filter().ethUpgrade).toBeUndefined();
+  });
+});
+
+describe('ready loot profiles and active matching', () => {
+  test('READY_LOOT_PROFILES is the six presets then the three built-ins, and each matches itself', () => {
+    expect(READY_LOOT_PROFILES.map((profile) => profile.name)).toEqual([
+      ...LOOT_PRESETS.map((profile) => profile.name),
+      ...BUILTIN_LOOT_PROFILES.map((profile) => profile.name),
+    ]);
+    for (const profile of READY_LOOT_PROFILES) {
+      expect(profile.hint.length, profile.name).toBeGreaterThan(0);
+      expect(activeLootProfile(profile.filter)?.name, profile.name).toBe(profile.name);
+    }
+  });
+
+  test('activeLootProfile ignores Uniques-tab KEEP/SELL marks and treats extra settings as CUSTOM', () => {
+    const leveling = BUILTIN_LOOT_PROFILES.find((profile) => profile.name === 'Leveling')!;
+    expect(activeLootProfile({ ...leveling.filter, keepAll: ['Shako'], sellAll: ['Gnasher'] })?.name).toBe('Leveling');
+    expect(activeLootProfile({ magic: 'sell', gloves: 'keep' })).toBeNull();
+    expect(activeLootProfile({ ...leveling.filter, affixRules: ['skills2'] })).toBeNull();
+    const { ethUpgrade: _ethUpgrade, ...withoutEthUpgrade } = leveling.filter;
+    expect(activeLootProfile(withoutEthUpgrade)).toBeNull();
+    expect(activeLootProfile({ ...leveling.filter, chaseJewels: false })).toBeNull();
+    expect(activeLootProfile({ ...leveling.filter, rollMin: 90 })).toBeNull();
+    expect(activeLootProfile({ ...leveling.filter, ethOnly: { collected: true } })).toBeNull();
   });
 });
 

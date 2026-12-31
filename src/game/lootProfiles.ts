@@ -1,7 +1,17 @@
 // LOOT FILTER profiles and D2SF1 filter codes (QoL #13): three built-in filters, up to four the player saves in this
 // browser's localStorage (never in Save), and a compact code to carry a filter between players or browsers.
 // Pure data and storage; the panel wires the buttons.
-import { oddLootValues, readLootFilter, type LootFilter } from './lootFilter.ts';
+import {
+  ETH_RULES,
+  LOOT_PRESETS,
+  LOOT_RULES,
+  chasesJewels,
+  ethOnly,
+  oddLootValues,
+  readLootFilter,
+  ruleAction,
+  type LootFilter,
+} from './lootFilter.ts';
 
 /** A named loot filter: a built-in's or one the player saved. */
 export interface LootProfile {
@@ -66,6 +76,32 @@ export const BUILTIN_LOOT_PROFILES: readonly BuiltinLootProfile[] = [
     },
   },
 ];
+
+/** The ready-made profiles the picker lists: the six simple presets, then the three built-ins. */
+export const READY_LOOT_PROFILES: readonly BuiltinLootProfile[] = [...LOOT_PRESETS, ...BUILTIN_LOOT_PROFILES];
+
+/**
+ * Rules-only equality: keepAll/sellAll ride along with a profile load and never decide it. Duplicated from
+ * lootFilter.ts's private sameFilter because that file is mirrored byte-for-byte to d2-replay.
+ */
+function sameRules(a: LootFilter, b: LootFilter): boolean {
+  const affixA = new Set(a.affixRules ?? []);
+  const affixB = new Set(b.affixRules ?? []);
+  return (
+    LOOT_RULES.every((rule) => ruleAction(a, rule) === ruleAction(b, rule)) &&
+    ETH_RULES.every((rule) => ethOnly(a, rule) === ethOnly(b, rule)) &&
+    chasesJewels(a) === chasesJewels(b) &&
+    affixA.size === affixB.size &&
+    [...affixA].every((id) => affixB.has(id)) &&
+    (a.rollMin ?? null) === (b.rollMin ?? null) &&
+    (a.ethUpgrade === true) === (b.ethUpgrade === true)
+  );
+}
+
+/** The ready profile whose rules match `filter`, or null for CUSTOM. */
+export function activeLootProfile(filter: LootFilter): BuiltinLootProfile | null {
+  return READY_LOOT_PROFILES.find((profile) => sameRules(profile.filter, filter)) ?? null;
+}
 
 /** A filter as kept: readable through readLootFilter, or the empty filter when nothing is set. */
 const cleanFilter = (filter: LootFilter): LootFilter => readLootFilter(filter) ?? {};
