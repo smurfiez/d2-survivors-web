@@ -64,7 +64,7 @@ The main menu, PLAY OFFLINE's screen and PLAY ONLINE's ([online.md](online.md#in
   - KEYBOARD: the keys' page ([below](#the-keyboard-page)).
   - CONTROLLER: the pad's page ([below](#a-gamepad)).
 - A line whose label doesn't say what it does says it under the lines while it's chosen. ↑ ↓ and Enter or a click choose, ← → or a drag move a slider, Esc goes back. On touch screens (`TOUCH`), sliders say `Drag a slider to adjust`, CONTROLLER says `Tap a line to choose`, `surface.ts` `place` keeps DOM inputs at `16px` or larger to avoid focus zoom, and option rows/bars register touch targets (`surface.target`).
-- While WebGL draws on the CPU, a red hint stands there in its place, on two lines at most (`screens.ts` `SOFTWARE_HINT`, HOR-306): in a browser, to turn on graphics acceleration in Chrome's or Edge's Settings, System (players with a graphics card read "Update its driver" as the game saying they had none, HOR-3727); in the desktop app, to update the graphics driver.
+- While WebGL draws on the CPU, a red hint stands there in its place, on two lines at most (`screens.ts` `SOFTWARE_HINT`, HOR-306): in a browser, to turn on graphics acceleration in Chrome's or Edge's Settings, System (players with a graphics card read "Update its driver" as the game saying they had none, HOR-3727); in the desktop app (the old `app://` shell or the Electrobun shell, `IN_APP || IN_ELECTROBUN` in `ownFiles/moved.ts`), to update the graphics driver.
 - Small under the lines: COPY DIAGNOSTICS ([debug.md](debug.md#copy-diagnostics)) and [REPORT](#report).
 - From the Esc menu over a run, Options has no backdrop and no LANGUAGE or GAME FILES: each would leave or reload the page.
 

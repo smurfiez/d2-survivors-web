@@ -1,7 +1,16 @@
-// The desktop app's installers, as the landing offers them: this machine's on the big button, the others beside it.
-// The Electrobun GitHub Releases host the installers directly; legacy /download/ paths forward to the same assets.
+// The desktop app's installers and the Android APK, as the landing offers them: this machine's on the big button,
+// the others beside it. The Electrobun GitHub Releases host the desktop installers directly; the APK sits beside the
+// site so staging and preview builds resolve to their own host.
 
 export type DesktopOs = 'windows' | 'mac' | 'linux';
+
+/** The signed Android release APK, from the site's root. */
+export const ANDROID_APK = 'download/D2Survivors-android.apk';
+
+/** Whether this is an Android user agent, which gets the APK on the main download button instead of a desktop installer. */
+export function isAndroid(userAgent: string): boolean {
+  return /\bAndroid\b/i.test(userAgent);
+}
 
 /** Each system's installer: one x64 AppImage covers desktop Linux and the Steam Deck (HOR-1602). */
 export const DOWNLOADS: Record<DesktopOs, string> = {

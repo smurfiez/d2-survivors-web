@@ -4,7 +4,7 @@ import '../game/previewStorage.ts';
 import type { TiersResponse } from '../leaderboard/api.ts';
 import type { LbClass } from '../leaderboard/rules.ts';
 import { markOrigin } from '../provenance.ts';
-import { desktopOs, DOWNLOADS } from './downloads.ts';
+import { ANDROID_APK, desktopOs, DOWNLOADS, isAndroid } from './downloads.ts';
 import { startSite, type Lang } from './site.ts';
 import './site.css';
 
@@ -13,9 +13,11 @@ export const TEXT: Record<Lang, Record<string, string>> = {
     lead: "Diablo II's world as a survivors-like. Free, on your own copy of the game.",
     play: 'Play in the browser',
     app: 'Get desktop app',
+    appAndroid: 'Get Android app',
     osWindows: 'Windows',
     osMac: 'Mac',
     osLinux: 'Linux',
+    osAndroid: 'Android',
     alsoFor: 'Also for',
     allReleases: 'All releases',
     ownNote: 'You need your own copy of Diablo II or Diablo II: Resurrected. Your files stay on your device.',
@@ -69,9 +71,11 @@ export const TEXT: Record<Lang, Record<string, string>> = {
     lead: '서바이버라이크로 만나는 디아블로 II의 세계. 내 게임으로 무료로.',
     play: '브라우저에서 플레이',
     app: '데스크톱 앱 받기',
+    appAndroid: 'Android 앱 받기',
     osWindows: 'Windows',
     osMac: 'Mac',
     osLinux: 'Linux',
+    osAndroid: 'Android',
     alsoFor: '다른 OS',
     allReleases: '모든 릴리스',
     ownNote: '직접 가진 디아블로 II 또는 디아블로 II: 레저렉션이 필요합니다. 파일은 기기에 남습니다.',
@@ -175,19 +179,44 @@ export function shapeDeepest(tiers: TiersResponse | null | undefined): DeepestHe
   return out;
 }
 
-function init(): void {
-  const app = document.getElementById('app') as HTMLAnchorElement | null;
-  const appOs = document.getElementById('app-os');
-  const os = desktopOs(
-    (navigator as { userAgentData?: { platform?: string } }).userAgentData?.platform ?? navigator.platform ?? '',
-    navigator.userAgent,
-    navigator.maxTouchPoints,
-  );
-  if (app) app.href = DOWNLOADS[os];
-  for (const link of document.querySelectorAll<HTMLAnchorElement>('.also-for a[data-os]')) {
-    if (link.dataset.os === os) link.hidden = true;
+export interface DownloadChoice {
+  app: HTMLAnchorElement | null;
+  appOs: HTMLElement | null;
+  alsoFor: Iterable<HTMLAnchorElement>;
+  userAgent: string;
+  platform: string;
+  maxTouchPoints: number;
+}
+
+/** Points the main download button at this machine's app and hides its duplicate link in Also for. */
+export function wireDownloadChoice({ app, appOs, alsoFor, userAgent, platform, maxTouchPoints }: DownloadChoice): void {
+  const android = isAndroid(userAgent);
+  const os = desktopOs(platform, userAgent, maxTouchPoints);
+  if (app) {
+    if (android) {
+      app.href = './' + ANDROID_APK;
+      const label = app.querySelector<HTMLElement>('[data-t="app"]');
+      if (label) label.dataset.t = 'appAndroid';
+    } else {
+      app.href = DOWNLOADS[os];
+    }
   }
-  const osKey = os === 'mac' ? 'osMac' : os === 'linux' ? 'osLinux' : 'osWindows';
+  const osKey = android ? 'osAndroid' : os === 'mac' ? 'osMac' : os === 'linux' ? 'osLinux' : 'osWindows';
+  if (appOs) appOs.dataset.t = osKey;
+  for (const link of alsoFor) {
+    if (android ? link.dataset.os === 'android' : link.dataset.os === os) link.hidden = true;
+  }
+}
+
+function init(): void {
+  wireDownloadChoice({
+    app: document.getElementById('app') as HTMLAnchorElement | null,
+    appOs: document.getElementById('app-os'),
+    alsoFor: document.querySelectorAll<HTMLAnchorElement>('.also-for a[data-os]'),
+    userAgent: navigator.userAgent,
+    platform: (navigator as { userAgentData?: { platform?: string } }).userAgentData?.platform ?? navigator.platform ?? '',
+    maxTouchPoints: navigator.maxTouchPoints,
+  });
   let lang: Lang = 'en';
 
   let deepest: DeepestHero[] = [];
@@ -241,7 +270,6 @@ function init(): void {
     text: TEXT,
     onApply: (next) => {
       lang = next;
-      if (appOs) appOs.textContent = TEXT[next][osKey];
       drawDeepest();
     },
   });

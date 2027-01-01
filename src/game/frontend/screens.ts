@@ -33,7 +33,7 @@ import { keyboardScreen } from './keyboardScreen.ts';
 import { lootFilterScreen, overRunBottom } from './lootFilterScreen.ts';
 import { inputMode } from '../padPrompts.ts';
 import { optionRows, type OptionRow, type OptionsPage, type Slider } from './optionRows.ts';
-import { IN_APP } from '../ownFiles/moved.ts';
+import { IN_APP, IN_ELECTROBUN } from '../ownFiles/moved.ts';
 import type { TextColor } from '../ui.ts';
 import type { News } from './whatsNew.ts';
 import { OFFICIAL_LINE, playingElsewhere } from '../official.ts';
@@ -558,9 +558,9 @@ export const HINT_MAX_WIDTH = WIDTH - 60;
  * Options' hint while WebGL draws on the CPU (HOR-306). A player with a graphics card has a browser with its hardware
  * acceleration off, most often (three reports read "Update its driver" as the game saying they had none, HOR-3727):
  * Chrome's and Edge's switch is "Use graphics acceleration when available", under System (Edge's System and
- * performance). The desktop shell has no such switch, so there it's the driver.
+ * performance). The desktop app and the Electrobun shell have no such switch, so there it's the driver.
  */
-export const SOFTWARE_HINT = IN_APP
+export const SOFTWARE_HINT = IN_APP || IN_ELECTROBUN
   ? 'The game is drawn without your graphics card. Update its driver'
   : "Your browser isn't using your graphics card. In Chrome or Edge, turn on graphics acceleration in Settings, System, then restart it";
 

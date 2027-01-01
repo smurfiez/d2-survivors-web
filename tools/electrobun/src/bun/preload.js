@@ -11,6 +11,12 @@
 (() => {
   "use strict";
 
+  // The page is in the desktop shell, not a browser: the Options hint uses
+  // this to offer the graphics driver rather than a browser acceleration
+  // switch. Older shells only exposed the bridges below, which the page
+  // checks too.
+  window.__d2sElectrobunShell = true;
+
   // --- no browser context menu ---------------------------------------------
   // The shell loads the deployed site, whose game pages may be older than the
   // shell; keep the browser's own right-click menu shut here too. Capturing

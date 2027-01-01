@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- The desktop app's download page as plain HTML (HOR-718): what the setup and the plain page (ownFiles/plain.ts) link, readable with none of
+<!-- The desktop and Android apps' download page as plain HTML (HOR-718): what the setup and the plain page (ownFiles/plain.ts) link, readable with none of
      Diablo II's files on the site. The game's own download page (GET THE DESKTOP APP) says the same in D2's art. The
      installers sit beside it under fixed names (deploy/deploy.sh). English or Korean, as the game was last played. -->
 <html lang="en">
@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="canonical" href="https://d2s.smurfiez.com/download/" />
-    <title>D2 Survivors: the desktop app</title>
+    <title>D2 Survivors: the desktop and Android apps</title>
     <link rel="icon" href="/favicon-32.png" />
     <style>
       :root {
@@ -98,7 +98,7 @@
   <body>
     <main>
       <h1>D2 SURVIVORS</h1>
-      <p class="tagline"><span class="en">The desktop app: in its own window, offline</span><span class="ko">데스크톱 앱: 전용 창에서, 오프라인으로</span></p>
+      <p class="tagline"><span class="en">The desktop and Android apps</span><span class="ko">데스크톱 앱과 Android 앱</span></p>
       <p class="en">D2 Survivors runs only on your own Diablo II files, out of respect for Blizzard's work. The desktop app plays from your own install: nothing is downloaded from Blizzard, and the app holds no Blizzard file. On first launch it finds your Diablo II and Lord of Destruction and extracts their art and sound once, in about a minute and a half. From then on it plays offline.</p>
       <p class="ko">D2 Survivors는 블리자드의 작품을 존중하여 플레이어가 가진 디아블로 II 파일로만 실행됩니다. 데스크톱 앱은 설치된 게임 파일로 플레이합니다. 블리자드에서 아무것도 내려받지 않으며, 앱에는 블리자드 파일이 들어 있지 않습니다. 처음 실행할 때 디아블로 II와 파괴의 군주를 찾아 그래픽과 사운드를 한 번 추출하며, 약 1분 30초가 걸립니다. 그 뒤로는 오프라인으로 플레이합니다.</p>
       <div class="builds">
@@ -106,10 +106,11 @@
         <a href="https://github.com/smurfiez/d2-survivors-web/releases/latest/download/macos-x64-D2Survivors.dmg" download>Mac (Intel)</a>
         <a href="https://github.com/smurfiez/d2-survivors-web/releases/latest/download/win-x64-D2Survivors-Setup.zip" download>Windows (<span class="en">beta</span><span class="ko">베타</span>)</a>
         <a href="https://github.com/smurfiez/d2-survivors-web/releases/latest/download/linux-x64-D2Survivors-Setup.tar.gz" download>Linux (<span class="en">beta</span><span class="ko">베타</span>)</a>
+        <a href="./D2Survivors-android.apk" download>Android</a>
       </div>
       <h2><span class="en">Requirements</span><span class="ko">요구 사항</span></h2>
-      <p class="en">Diablo II and Lord of Destruction, patched to 1.14, or Diablo II: Resurrected, installed. macOS 13 or later, on Apple silicon or Intel, Windows 10 or 11 (x64), or 64-bit Linux (x64), the Steam Deck included. About 1.5 GB of free disk space.</p>
-      <p class="ko">1.14 패치가 적용된 디아블로 II와 파괴의 군주, 또는 디아블로 II: 레저렉션 설치. macOS 13 이상(Apple 실리콘 또는 Intel), Windows 10/11 (x64), 또는 스팀 덱을 포함한 64비트 Linux (x64). 약 1.5 GB의 여유 디스크 공간.</p>
+      <p class="en">Diablo II and Lord of Destruction, patched to 1.14, or Diablo II: Resurrected, installed. macOS 13 or later, on Apple silicon or Intel, Windows 10 or 11 (x64), 64-bit Linux (x64), the Steam Deck included, or Android 8.0 or later. About 1.5 GB of free disk space.</p>
+      <p class="ko">1.14 패치가 적용된 디아블로 II와 파괴의 군주, 또는 디아블로 II: 레저렉션 설치. macOS 13 이상(Apple 실리콘 또는 Intel), Windows 10/11 (x64), 스팀 덱을 포함한 64비트 Linux (x64), 또는 Android 8.0 이상. 약 1.5 GB의 여유 디스크 공간.</p>
       <h2><span class="en">On a Mac</span><span class="ko">Mac에서</span></h2>
       <p class="en">Take the .dmg for your Mac's chip (Apple menu, About This Mac: an M1 or later is Apple silicon). Open it and drag D2 Survivors into Applications. It keeps itself up to date.</p>
       <p class="ko">Mac의 칩에 맞는 .dmg를 받으십시오(Apple 메뉴, 이 Mac에 관하여: M1 이상은 Apple 실리콘입니다). .dmg를 열고 D2 Survivors를 응용 프로그램 폴더로 끌어다 놓으십시오. 앱은 스스로 최신 상태를 유지합니다.</p>
@@ -119,6 +120,9 @@
       <h2><span class="en">On Linux and the Steam Deck (beta)</span><span class="ko">Linux와 스팀 덱에서 (베타)</span></h2>
       <p class="en">The AppImage is the app itself: allow it to run as a program (its Properties, or chmod +x) and open it. It keeps itself up to date. On a Steam Deck, in desktop mode, add it to Steam as a non-Steam game to start it from game mode too. Diablo II runs there in Wine or Proton: if the app can't find it, point it at its prefix (a non-Steam game's is under ~/.local/share/Steam/steamapps/compatdata). Ctrl+H shows hidden folders.</p>
       <p class="ko">AppImage가 곧 앱입니다. 프로그램으로 실행할 수 있게 허용한 뒤(파일 속성, 또는 chmod +x) 여십시오. 앱은 스스로 최신 상태를 유지합니다. 스팀 덱에서는 데스크톱 모드에서 비 Steam 게임으로 Steam에 추가하면 게임 모드에서도 실행할 수 있습니다. 디아블로 II는 Wine이나 Proton에서 실행되므로, 앱이 찾지 못하면 그 프리픽스를 지정하십시오(비 Steam 게임은 ~/.local/share/Steam/steamapps/compatdata 아래에 있습니다). Ctrl+H를 누르면 숨긴 폴더가 보입니다.</p>
+      <h2><span class="en">On Android</span><span class="ko">Android에서</span></h2>
+      <p class="en">Download the APK and open it. Android asks you to allow installs from your browser the first time: allow it, then open the app. The app loads the site.</p>
+      <p class="ko">APK를 내려받아 여십시오. Android가 처음에 브라우저에서 설치를 허용할지 물으면 허용한 뒤 앱을 여십시오. 앱은 사이트를 불러옵니다.</p>
       <h2><span class="en">Your saves</span><span class="ko">저장 데이터</span></h2>
       <p class="en">On the website, SAVES saves your progress as a file or a code, with or without game files. In the app, SAVES imports it.</p>
       <p class="ko">웹사이트의 저장 데이터에서 게임 파일이 없어도 진행 상황을 파일이나 코드로 내보낼 수 있습니다. 앱의 저장 데이터에서 가져올 수 있습니다.</p>

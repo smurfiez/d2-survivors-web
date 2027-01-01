@@ -4,10 +4,11 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { Translator } from '../src/game/lang/translate.ts';
+import { inElectrobun } from '../src/game/ownFiles/moved.ts';
 import { BitmapFont, type FontInfo } from '../src/game/ui.ts';
 
 const screens = readFileSync('src/game/frontend/screens.ts', 'utf8');
-const [, app, web] = screens.match(/export const SOFTWARE_HINT = IN_APP\s*\? '([^']+)'\s*: "([^"]+)";/) ?? [];
+const [, app, web] = screens.match(/export const SOFTWARE_HINT = IN_APP \|\| IN_ELECTROBUN\s*\? '([^']+)'\s*: "([^"]+)";/) ?? [];
 const info: FontInfo | undefined = existsSync('public/d2/ui.json') ? JSON.parse(readFileSync('public/d2/ui.json', 'utf8')).fonts?.font16 : undefined;
 
 test("the browser's hint says to turn on graphics acceleration in Chrome's or Edge's settings, the app's to update the driver", () => {
@@ -17,6 +18,15 @@ test("the browser's hint says to turn on graphics acceleration in Chrome's or Ed
   expect(app).toMatch(/Update its driver/);
   const ko = new Translator([JSON.parse(readFileSync('src/game/lang/ko.json', 'utf8'))]);
   expect(ko.translate(web)).toMatch(/그래픽 가속/);
+});
+
+test('the Electrobun shell is told apart from a browser by its marker or its older bridges', () => {
+  expect(inElectrobun({ __d2sElectrobunShell: true })).toBe(true);
+  expect(inElectrobun({ __d2sElectrobunSignIn: () => {} })).toBe(true);
+  expect(inElectrobun({ __d2sElectrobunReplay: { run: () => {} } })).toBe(true);
+  expect(inElectrobun({})).toBe(false);
+  // The Android shell and browsers keep a page alive too; that alone is not the desktop shell.
+  expect(inElectrobun({ __d2sKeepAlive: true } as never)).toBe(false);
 });
 
 test.skipIf(!info)('it stands in two lines of font16 in the frame, the links under it still in it', () => {

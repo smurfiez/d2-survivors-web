@@ -1,5 +1,6 @@
 // Phones are not a platform (the owner, 30 Nov): the text players read never names them. This holds the changelog,
 // its pending fragments, the translations, the website's and the wiki's words to it, in English, Korean and Chinese.
+// The Android app is the one exception: "Android" may name it, while phone, mobile, iPhone, iPad and tablet stay banned.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
@@ -8,7 +9,7 @@ import { expect, test } from 'vitest';
 const root = fileURLToPath(new URL('..', import.meta.url));
 
 // "Tablet" alone is the site's stone tablets, so only the Korean and Chinese words for one count.
-const DEVICE = /\b(phones?|smartphones?|iphones?|ipads?|android|mobile)\b|휴대폰|핸드폰|태블릿|모바일|아이폰|아이패드|手机|手機|平板|行動裝置|移动设备/i;
+const DEVICE = /\b(phones?|smartphones?|iphones?|ipads?|mobile)\b|휴대폰|핸드폰|태블릿|모바일|아이폰|아이패드|手机|手機|平板|行動裝置|移动设备/i;
 
 const files = (dir: string, ext: string): string[] =>
   existsSync(join(root, dir)) ? readdirSync(join(root, dir)).filter((f) => f.endsWith(ext)).map((f) => `${dir}/${f}`) : [];

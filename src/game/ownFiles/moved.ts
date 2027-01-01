@@ -12,6 +12,23 @@ import { SITE_HOME } from '../site.ts';
 /** Running inside the desktop app (desktop/main.ts serves the game from app://), which plays the player's own files. */
 export const IN_APP = globalThis.location?.protocol === 'app:';
 
+interface ShellScope {
+  __d2sElectrobunShell?: unknown;
+  __d2sElectrobunSignIn?: unknown;
+  __d2sElectrobunReplay?: unknown;
+}
+
+/**
+ * The Electrobun desktop shell: its preload sets `__d2sElectrobunShell` and its bridges (tools/electrobun/src/bun/preload.js).
+ * It loads the deployed site over https, so IN_APP is false there; the bridges stand in for older installed shells.
+ */
+export function inElectrobun(scope: ShellScope = globalThis as ShellScope): boolean {
+  return scope.__d2sElectrobunShell === true || typeof scope.__d2sElectrobunSignIn === 'function' || Boolean(scope.__d2sElectrobunReplay);
+}
+
+/** Running inside the Electrobun desktop shell (not a browser, not the old app:// shell). */
+export const IN_ELECTROBUN = inElectrobun();
+
 /** The desktop app's download, on the website (its download section, HOR-497), in place of a page of the game's. */
 export const DOWNLOAD_PAGE = `${SITE_HOME}#download`;
 

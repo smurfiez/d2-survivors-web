@@ -266,12 +266,12 @@ export const QUESTIONS: Question[] = [
   {
     id: 'platforms',
     en: [
-      'Mac, Windows, Linux?',
-      'Desktop apps for Mac (Apple silicon), Windows and Linux (a beta: an x64 AppImage, which runs on the Steam Deck too), and the browser version in any desktop browser.',
+      'Mac, Windows, Linux, Android?',
+      'Desktop apps for Mac (Apple silicon), Windows and Linux (a beta: an x64 AppImage, which runs on the Steam Deck too), an Android APK, and the browser version in any desktop browser.',
     ],
     ko: [
-      'Mac, Windows, Linux에서 되나요?',
-      'Mac(Apple 실리콘), Windows, Linux(베타, 스팀 덱에서도 실행되는 x64 AppImage)용 데스크톱 앱이 있고, 브라우저판은 데스크톱 브라우저라면 어디서나 됩니다.',
+      'Mac, Windows, Linux, Android에서 되나요?',
+      'Mac(Apple 실리콘), Windows, Linux(베타, 스팀 덱에서도 실행되는 x64 AppImage)용 데스크톱 앱과 Android APK가 있고, 브라우저판은 데스크톱 브라우저라면 어디서나 됩니다.',
     ],
   },
   {

@@ -156,6 +156,11 @@ test("keeps the browser context menu shut without stopping the page's own handle
   assert.equal(stopped, false);
 });
 
+test("marks the page as the Electrobun shell even without a host bridge", () => {
+  const page = createPage();
+  assert.equal(page.sandbox.__d2sElectrobunShell, true);
+});
+
 test("reports the page as visible even when the native view is hidden", () => {
   const page = createPage();
   page.setHidden(true);
