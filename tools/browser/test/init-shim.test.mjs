@@ -168,7 +168,19 @@ test("active manifest loads the mirror and wires bridges, online and setup deps"
   assert.equal(target.d2app.saveCopies()[0], "SAVE-1");
   assert.equal(target.d2app.systemLocale(), "en-US");
   assert.equal(target.d2app.graves(), null);
-  assert.deepEqual(await target.d2app.report("{}"), { status: 200, error: null });
+  const previousFetch = globalThis.fetch;
+  const posts = [];
+  globalThis.fetch = async (url, init) => {
+    posts.push({ url, init });
+    return new Response('{"ok":true}', { status: 202, headers: { "Content-Type": "application/json" } });
+  };
+  try {
+    assert.deepEqual(await target.d2app.report("{}"), { status: 202, error: null });
+    assert.equal(posts.length, 1);
+    assert.equal(posts[0].url, "/api/report");
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
   const updateState = await target.d2update.state();
   assert.equal(updateState.active, false);
   assert.equal(updateState.status.kind, "current");

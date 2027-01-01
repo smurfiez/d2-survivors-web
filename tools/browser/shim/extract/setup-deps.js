@@ -1079,9 +1079,26 @@ export function createSetupDeps(deps = {}) {
     return navigate("/play/");
   }
 
-  function report(body) {
+  // REPORT: the browser/Electrobun page posts to the site's endpoint itself, answering the main.cjs shape
+  // ({ status, error }) the game and the setup failure screen expect.
+  async function report(body) {
     if (typeof deps.report === "function") return deps.report(body);
-    return { status: "ok", error: null };
+    const fetcher = deps.fetch ?? globalThis.fetch;
+    if (typeof fetcher !== "function") return { status: null, error: null };
+    try {
+      const response = await fetcher("/api/report", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body,
+        credentials: "omit",
+        cache: "no-store",
+        signal: AbortSignal.timeout(20_000),
+      });
+      const error = response.ok ? null : /^\{"error":"([a-z_]{1,32})"\}$/.exec((await response.text().catch(() => "")).trim())?.[1] ?? null;
+      return { status: response.status, error };
+    } catch {
+      return { status: null, error: null };
+    }
   }
 
   return { state, pickFolder, prepare, extract, cancel, play, report, navigate };

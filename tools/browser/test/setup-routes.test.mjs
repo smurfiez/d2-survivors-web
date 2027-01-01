@@ -464,11 +464,16 @@ test("finalizeGeneration failure leaves the previous generation active", async (
 
 test("createSetupDeps state, play/navigate, report and shape", async () => {
   const calls = [];
+  const posts = [];
   const deps = createSetupDeps({
     build: "20261224.1",
     navigate: (path) => {
       calls.push(path);
       return "navigated";
+    },
+    fetch: async (url, init) => {
+      posts.push({ url, init });
+      return new Response('{"ok":true}', { status: 202, headers: { "Content-Type": "application/json" } });
     },
   });
   assert.deepEqual(Object.keys(deps).sort(), [
@@ -494,7 +499,13 @@ test("createSetupDeps state, play/navigate, report and shape", async () => {
   assert.deepEqual(calls, ["/play/"]);
   assert.equal(deps.navigate("/other"), "navigated");
   assert.deepEqual(calls, ["/play/", "/other"]);
-  assert.deepEqual(await deps.report('{"text":"x"}'), { status: "ok", error: null });
+  assert.deepEqual(await deps.report('{"text":"x"}'), { status: 202, error: null });
+  assert.equal(posts.length, 1);
+  assert.equal(posts[0].url, "/api/report");
+  assert.equal(posts[0].init.method, "POST");
+  assert.equal(posts[0].init.headers["Content-Type"], "application/json");
+  assert.equal(posts[0].init.body, '{"text":"x"}');
+  assert.equal(posts[0].init.credentials, "omit");
 
   const custom = { status: 200, error: null };
   const delegated = createSetupDeps({
@@ -506,6 +517,17 @@ test("createSetupDeps state, play/navigate, report and shape", async () => {
   });
   assert.equal(await delegated.report("body"), custom);
   assert.equal(calls.at(-1), "body");
+
+  const refused = createSetupDeps({
+    fetch: async () => new Response('{"error":"text"}', { status: 400 }),
+  });
+  assert.deepEqual(await refused.report("{}"), { status: 400, error: "text" });
+  const offline = createSetupDeps({
+    fetch: async () => {
+      throw new TypeError("Failed to fetch");
+    },
+  });
+  assert.deepEqual(await offline.report("{}"), { status: null, error: null });
 });
 
 test("state version uses deps.build, then globalThis.__d2Build, then dev", () => {
