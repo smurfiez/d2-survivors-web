@@ -13,6 +13,6 @@
     "@types/bun": "latest"
   },
   "dependencies": {
-    "@d2s/replay": "file:../../../d2-replay"
+    "@d2s/replay": "file:../../vendor/d2-replay"
   }
 }

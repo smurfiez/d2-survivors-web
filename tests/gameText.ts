@@ -1,7 +1,7 @@
 // The game's English as its source writes it (HOR-404): every string and template string in src/game and src/main.ts
 // that reads like words, a template's `${}` as `*`. tests/koreanCoverage.test.ts holds each to a Korean translation.
 import { readdirSync, readFileSync } from 'node:fs';
-import { parseAst } from 'rolldown/parseAst';
+import { parseAst } from 'vite';
 import { fileURLToPath } from 'node:url';
 
 /** The repo's root, with a trailing slash. */

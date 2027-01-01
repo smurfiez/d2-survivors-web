@@ -263,7 +263,7 @@ function schedule(lanes: Lane[], steps: Step[], report: (steps: StepState[]) => 
       });
       // A lane that dies (out of memory: ERR_WORKER_OUT_OF_MEMORY) says nothing of its own.
       const step = () => busy.get(lane) ?? 'none';
-      lane.worker.on('error', (error) => stopped(`A step's thread (${step()})`, error));
+      lane.worker.on('error', (error) => stopped(`A step's thread (${step()})`, error instanceof Error ? error : new Error(String(error))));
       lane.worker.on('exit', (code) => stopped(`A step's thread (${step()})`, new Error(`exit code ${code}`)));
     }
     assign();

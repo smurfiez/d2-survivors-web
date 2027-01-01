@@ -7,7 +7,10 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, "../../..");
-const REPLAY_ROOT = path.resolve(REPO_ROOT, "../d2-replay");
+const REPLAY_ROOT = path.resolve(REPO_ROOT, "../../packages/replay");
+if (!fs.existsSync(path.join(REPLAY_ROOT, "src", "runtimes", "buildRuntimes.ts"))) {
+  throw new Error(`build-src: monorepo packages/replay not found at ${REPLAY_ROOT} (standalone exports use the vendored worker)`);
+}
 function argValue(name) { const i = process.argv.indexOf(name); return i >= 0 ? process.argv[i + 1] : null; }
 const lockPath = path.join(REPO_ROOT, "replay.lock.json");
 const lock = JSON.parse(fs.readFileSync(lockPath, "utf8"));

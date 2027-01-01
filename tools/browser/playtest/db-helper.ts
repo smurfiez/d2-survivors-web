@@ -1,15 +1,15 @@
 // @ts-nocheck
 // Playtest DB helper: seeds accounts/sessions, inspects server DB state, and
-// runs the local adjudicator against the real d2-private-server modules.
+// runs the local adjudicator against the real apps/server modules.
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { openDb } from '../../../../d2-private-server/src/db.ts';
-import { mintSession } from '../../../../d2-private-server/src/auth/session.ts';
-import { REPLAY_LOCK, BUILD } from '../../../../d2-private-server/src/config.ts';
-import { adjudicateRun } from '../../../../d2-private-server/src/replay/adjudicator.ts';
-import { shutdownWarmWorker } from '../../../../d2-private-server/src/replay/verify.ts';
-import { saveHash } from '../../../../d2-private-server/src/game/save-hash.ts';
-import { itemManifest } from '../../../../d2-private-server/src/game/item-manifest.ts';
-import { seedBaselineItems } from '../../../../d2-private-server/src/lineage.ts';
+import { openDb } from '../../../../server/src/db.ts';
+import { mintSession } from '../../../../server/src/auth/session.ts';
+import { REPLAY_LOCK, BUILD } from '../../../../server/src/config.ts';
+import { adjudicateRun } from '../../../../server/src/replay/adjudicator.ts';
+import { shutdownWarmWorker } from '../../../../server/src/replay/verify.ts';
+import { saveHash } from '../../../../server/src/game/save-hash.ts';
+import { itemManifest } from '../../../../server/src/game/item-manifest.ts';
+import { seedBaselineItems } from '../../../../server/src/lineage.ts';
 
 function parseArgs(argv: string[]) {
   const out = { cmd: '', flags: {} as Record<string, string | boolean> };

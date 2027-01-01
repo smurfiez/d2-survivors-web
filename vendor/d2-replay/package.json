@@ -1,0 +1,13 @@
+{
+  "name": "@d2s/replay",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./browser-worker": "./dist/browser-worker.js",
+    "./bun-pool": {
+      "types": "./dist/bunPool.d.ts",
+      "default": "./dist/bunPool.js"
+    }
+  }
+}

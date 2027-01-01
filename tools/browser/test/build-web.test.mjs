@@ -1478,8 +1478,8 @@ test("deploy assets: Pages headers, deploy script and Linux notes", () => {
   assert.match(sh, /set -euo pipefail/);
   assert.match(sh, /FROM_SOURCE="\$\{FROM_SOURCE:-1\}"/);
   assert.match(sh, /npx vite build --outDir work\/dist\/web/);
-  assert.match(sh, /node tools\/browser\/lib\/build-web\.mjs --from-source --input work\/dist\/web --api-base "\$API_BASE" --build "\$BUILD_ID" --verify-lock/);
-  assert.match(sh, /node tools\/browser\/lib\/build-web\.mjs --api-base "\$API_BASE" --build "\$BUILD_ID" --verify-lock/);
+  assert.match(sh, /node tools\/browser\/lib\/build-web\.mjs --from-source --input work\/dist\/web --api-base "\$API_BASE" --build "\$BUILD_ID" --replay-worker "\$WORKER_PATH" --verify-lock/);
+  assert.match(sh, /node tools\/browser\/lib\/build-web\.mjs --api-base "\$API_BASE" --build "\$BUILD_ID" --replay-worker "\$WORKER_PATH" --verify-lock/);
   assert.match(sh, /npx wrangler pages deploy work\/build\/web --project-name "\$PROJECT_NAME" --branch "\$\{PAGES_BRANCH:-main\}"/);
 
   const redirects = fs.readFileSync(path.join(pagesDir, "_redirects"), "utf8");
@@ -1513,7 +1513,10 @@ test("deploy.sh resolves the repo root and invokes build-web and wrangler from i
   assert.equal(path.resolve(pagesDir, "../../../.."), REPO_ROOT);
   const deploySh = path.join(pagesDir, "deploy.sh");
   const sh = fs.readFileSync(deploySh, "utf8");
-  assert.match(sh, /REPO_ROOT="\$\(cd "\$SCRIPT_DIR\/\.\.\/\.\.\/\.\.\/\.\." && pwd\)"/);
+  assert.match(sh, /WEB_ROOT="\$\(cd "\$SCRIPT_DIR\/\.\.\/\.\.\/\.\.\/\.\." && pwd\)"/);
+  const replayWorker = fs.existsSync(path.join(REPO_ROOT, "vendor/d2-replay/dist/browser-worker.js"))
+    ? `${REPO_ROOT}/vendor/d2-replay/dist/browser-worker.js`
+    : `${REPO_ROOT}/../../packages/replay/dist/browser-worker.js`;
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "d2s-deploy-sh-"));
   t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -1566,6 +1569,8 @@ test("deploy.sh resolves the repo root and invokes build-web and wrangler from i
     API,
     "--build",
     BUILD,
+    "--replay-worker",
+    replayWorker,
     "--verify-lock",
   ]);
   const npxLog = readLog(path.join(capture, "npx.log"));
@@ -1641,6 +1646,8 @@ test("deploy.sh resolves the repo root and invokes build-web and wrangler from i
     API,
     "--build",
     BUILD,
+    "--replay-worker",
+    replayWorker,
     "--verify-lock",
   ]);
   const deminifiedNpxLog = readLog(path.join(deminifiedCapture, "npx.log"));
@@ -1711,6 +1718,10 @@ test("deploy.sh defaults --api-base, --project-name and --build with zero flags"
     "https://d2s-api.smurfiez.com",
     "--build",
     lockBuild,
+    "--replay-worker",
+    fs.existsSync(path.join(REPO_ROOT, "vendor/d2-replay/dist/browser-worker.js"))
+      ? `${REPO_ROOT}/vendor/d2-replay/dist/browser-worker.js`
+      : `${REPO_ROOT}/../../packages/replay/dist/browser-worker.js`,
     "--verify-lock",
   ]);
   const npxLog = readLog(path.join(capture, "npx.log"));

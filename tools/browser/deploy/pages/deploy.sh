@@ -16,7 +16,7 @@
 # setup assets built by node tools/browser/lib/build-setup-assets.mjs into
 # work/dist/{setup,extract-worker.cjs,extract-parts.json} (deploy.sh runs it),
 #
-# the pre-bundled ../d2-replay/dist/browser-worker.js verified by replay.lock.json,
+# the pre-bundled replay worker resolved via (1) $D2S_WORKER_PATH, (2) vendor/d2-replay/dist/browser-worker.js, or (3) ../../packages/replay/dist/browser-worker.js, verified by replay.lock.json,
 # and Wrangler authenticated (`npx wrangler login` or CLOUDFLARE_API_TOKEN).
 set -euo pipefail
 
@@ -92,10 +92,23 @@ while [ "$#" -gt 0 ]; do
 done
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
+WEB_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
 
-if [ -z "$BUILD_ID" ] && [ -f "$REPO_ROOT/replay.lock.json" ]; then
-  BUILD_ID="$(node -e 'const fs=require("node:fs"); console.log(JSON.parse(fs.readFileSync(process.argv[1],"utf8")).build || "")' "$REPO_ROOT/replay.lock.json")"
+if [ -z "$BUILD_ID" ] && [ -f "$WEB_ROOT/replay.lock.json" ]; then
+  BUILD_ID="$(node -e 'const fs=require("node:fs"); console.log(JSON.parse(fs.readFileSync(process.argv[1],"utf8")).build || "")' "$WEB_ROOT/replay.lock.json")"
+fi
+
+WORKER_PATH=""
+if [ -n "${D2S_WORKER_PATH:-}" ] && [ -f "$D2S_WORKER_PATH" ]; then
+  WORKER_PATH="$D2S_WORKER_PATH"
+elif [ -f "$WEB_ROOT/vendor/d2-replay/dist/browser-worker.js" ]; then
+  WORKER_PATH="$WEB_ROOT/vendor/d2-replay/dist/browser-worker.js"
+elif [ -f "$WEB_ROOT/../../packages/replay/dist/browser-worker.js" ]; then
+  WORKER_PATH="$WEB_ROOT/../../packages/replay/dist/browser-worker.js"
+fi
+if [ -z "$WORKER_PATH" ]; then
+  echo "deploy.sh: browser-worker.js not found (checked \$D2S_WORKER_PATH, $WEB_ROOT/vendor/d2-replay/dist/browser-worker.js, $WEB_ROOT/../../packages/replay/dist/browser-worker.js)" >&2
+  exit 1
 fi
 
 if [ -z "$API_BASE" ]; then
@@ -111,7 +124,7 @@ if [ -z "$PROJECT_NAME" ]; then
   exit 2
 fi
 
-cd "$REPO_ROOT"
+cd "$WEB_ROOT"
 
 # api-base and build are deploy-time arguments: the same de-minified (or Vite
 # source-built) tree can be built for a staging or production API origin without
@@ -121,9 +134,9 @@ node tools/browser/lib/build-setup-assets.mjs
 
 if [ "$FROM_SOURCE" = "1" ]; then
   npx vite build --outDir work/dist/web
-  node tools/browser/lib/build-web.mjs --from-source --input work/dist/web --api-base "$API_BASE" --build "$BUILD_ID" --verify-lock
+  node tools/browser/lib/build-web.mjs --from-source --input work/dist/web --api-base "$API_BASE" --build "$BUILD_ID" --replay-worker "$WORKER_PATH" --verify-lock
 else
-  node tools/browser/lib/build-web.mjs --api-base "$API_BASE" --build "$BUILD_ID" --verify-lock
+  node tools/browser/lib/build-web.mjs --api-base "$API_BASE" --build "$BUILD_ID" --replay-worker "$WORKER_PATH" --verify-lock
 fi
 
 # work/build/web is a complete static tree (bundled _headers/_redirects included).

@@ -51,17 +51,6 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - name: Checkout d2-replay
-        uses: actions/checkout@v6
-        with:
-          repository: smurfiez/d2-replay
-          path: _d2-replay
-          token: ${{ secrets.D2_REPLAY_TOKEN || github.token }}
-
-      - name: Link @d2s/replay sibling
-        shell: bash
-        run: ln -sfn "$GITHUB_WORKSPACE/_d2-replay" "$GITHUB_WORKSPACE/../d2-replay"
-
       - name: Install Hutch on macOS or Linux
         if: runner.os != 'Windows'
         shell: bash

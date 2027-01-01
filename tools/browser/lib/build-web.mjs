@@ -45,6 +45,24 @@ const SETUP_SYNC_LINK =
   '<a href="/shim/sync.html" style="color: var(--gold, #d9b867);">Send/receive files from another device</a>' +
   "</p>\n    ";
 
+/**
+ * Resolve the pre-bundled @d2s/replay browser worker in 3-tier order:
+ *   1. D2S_WORKER_PATH environment override
+ *   2. vendor/d2-replay/dist/browser-worker.js (standalone public export)
+ *   3. ../../packages/replay/dist/browser-worker.js (monorepo workspace)
+ * Always returns a path (the last candidate when nothing exists) so callers
+ * fail loudly at requireFile with a meaningful path.
+ */
+export function resolveDefaultReplayWorker(repoRoot = REPO_ROOT) {
+  const envPath = process.env.D2S_WORKER_PATH;
+  if (envPath) return path.resolve(envPath);
+  const vendorWorker = path.join(repoRoot, "vendor/d2-replay/dist/browser-worker.js");
+  if (fs.existsSync(vendorWorker)) return vendorWorker;
+  const monorepoWorker = path.resolve(repoRoot, "../../packages/replay/dist/browser-worker.js");
+  if (fs.existsSync(monorepoWorker)) return monorepoWorker;
+  return monorepoWorker;
+}
+
 export const DEFAULTS = Object.freeze({
   input: path.join(REPO_ROOT, "work/deminified/web"),
   output: path.join(REPO_ROOT, "work/build/web"),
@@ -52,7 +70,7 @@ export const DEFAULTS = Object.freeze({
   setupDir: path.join(REPO_ROOT, "work/dist/setup"),
   extractWorker: path.join(REPO_ROOT, "work/dist/extract-worker.cjs"),
   replayLockPath: path.join(REPO_ROOT, "replay.lock.json"),
-  replayWorker: path.join(REPO_ROOT, "../d2-replay/dist/browser-worker.js"),
+  replayWorker: resolveDefaultReplayWorker(REPO_ROOT),
   pagesDir: path.join(REPO_ROOT, "tools/browser/deploy/pages"),
   changelogPath: path.join(REPO_ROOT, "public/changelog.json"),
 });
@@ -1168,7 +1186,7 @@ function parseArgs(argv) {
     if (arg === "--no-verify-lock") { opts.verifyLock = false; continue; }
     if (arg === "--verify-lock") { opts.verifyLock = true; continue; }
     if (arg === "--from-source") { opts.fromSource = true; continue; }
-    if (!["--api-base", "--build", "--input", "--output"].includes(arg)) {
+    if (!["--api-base", "--build", "--input", "--output", "--replay-worker"].includes(arg)) {
       throw new Error(`build-web: unknown argument: ${arg}`);
     }
     const value = argv[i + 1];
@@ -1185,7 +1203,7 @@ function main() {
   const opts = parseArgs(process.argv.slice(2));
   if (opts.help) {
     console.log(
-      "Usage: node tools/browser/lib/build-web.mjs --api-base <url> --build <id> [--input <dir>] [--output <dir>] [--from-source] [--verify-lock|--no-verify-lock]",
+      "Usage: node tools/browser/lib/build-web.mjs --api-base <url> --build <id> [--input <dir>] [--output <dir>] [--replay-worker <path>] [--from-source] [--verify-lock|--no-verify-lock]",
     );
     return;
   }

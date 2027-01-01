@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Live browser E2E playtest for online run recording and anti-cheat verification.
 //
-// Boots an isolated local d2-private-server (temp SQLite DB, invariants enforced,
+// Boots an isolated local apps/server (temp SQLite DB, invariants enforced,
 // real D2 data dir, exact replay lock/build), serves the real web client through
 // tools/browser/serve.mjs, drives real Chromium with native CDP input only, saves
 // runs through the real UI, adjudicates each run with the real replay adjudicator
@@ -26,7 +26,7 @@ import { assertCleanRun, evaluateCleanRun } from './assert-run.mjs';
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const SERVER_DIR = path.resolve(REPO_ROOT, '../d2-private-server');
+const SERVER_DIR = path.resolve(REPO_ROOT, '../server');
 const DB_HELPER = path.join(REPO_ROOT, 'tools/browser/playtest/db-helper.ts');
 const BUILD_WEB_SCRIPT = path.join(REPO_ROOT, 'tools/browser/lib/build-web.mjs');
 const LOCK_PATH = path.join(REPO_ROOT, 'replay.lock.json');
