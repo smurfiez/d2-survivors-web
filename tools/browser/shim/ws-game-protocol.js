@@ -53,6 +53,7 @@ function validateMessage(m) {
       return null;
     case "worker_ready":
       if (!isInt(m.maxConcurrent) || m.maxConcurrent < 1 || !isEngine(m.engineFamily)) return "worker_ready";
+      if (m.dataHash !== undefined && (!isStr(m.dataHash) || m.dataHash.length > 64)) return "worker_ready";
       return null;
     case "verify_verdict":
       if (!isStr(m.lease) || !isObj(m.verdict)) return "verify_verdict";

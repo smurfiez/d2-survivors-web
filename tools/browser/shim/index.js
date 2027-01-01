@@ -16,7 +16,8 @@ import { createOnline } from "./online.js?v=3";
 import { shouldEnableTouch, installTouch } from "./touch.js";
 import { createReplayManager, FrameGate } from "./replay-manager.js?v=2";
 import { createWsTransport } from "./ws-transport.js?v=2";
-import { createWsRunClient, detectClientTamper } from "./ws-run-client.js?v=3";
+import { createWsRunClient, detectClientTamper } from "./ws-run-client.js?v=4";
+import { computeClientDataHash } from "./data-hash.js";
 import { ensureValidatorKey } from "./validator-key.js";
 import { createSetupDeps } from "./extract/setup-deps.js?v=3";
 
@@ -797,12 +798,20 @@ export async function initShim(options = {}) {
 
   let manager;
   let wsRuntime = null;
+  let dataHashPromise = null;
   const announceWorkerReady = () => {
     if (shouldDisableBackgroundReplays(target)) return;
     if (!wsRuntime?.wsRun || typeof wsRuntime.wsRun.workerReady !== "function") return;
     try {
       const family = target?.__d2sElectrobunReplay ? "electrobun" : "browser";
-      void Promise.resolve(wsRuntime.wsRun.workerReady(1, family)).catch(() => {});
+      if (!dataHashPromise) {
+        dataHashPromise = Promise.resolve()
+          .then(() => computeClientDataHash({ root, active, target }))
+          .catch(() => null);
+      }
+      void dataHashPromise
+        .then((dataHash) => wsRuntime.wsRun.workerReady(1, family, dataHash))
+        .catch(() => {});
     } catch { /* worker readiness is best-effort */ }
   };
   try {

@@ -133,7 +133,11 @@ export function createWsRunClient(wsTransport, { target = globalThis, now = () =
       return request({ v: WS_PROTO_VERSION, type: "run_finish", runId: id, endReason, claimedSummary: { gold: 0, essences: {}, xp: 0, level: 0, tier: 0, items: [], ...claimedSummary }, ...(signals ? { tamperSignals: signals } : {}), ...(patch && typeof patch === "object" ? { patch } : {}), ...(record && typeof record === "object" ? { record } : {}) });
     },
     async sendTownAction(mode, clientRev, action, payload = {}) { return request({ v: WS_PROTO_VERSION, type: "town_action", mode, clientRev, action, payload }); },
-    async workerReady(maxConcurrent = 1, engineFamily = "browser") { const msg = { v: WS_PROTO_VERSION, type: "worker_ready", maxConcurrent, engineFamily }; return typeof wsTransport.send === "function" ? wsTransport.send(msg) : request(msg); },
+    async workerReady(maxConcurrent = 1, engineFamily = "browser", dataHash = null) {
+      const msg = { v: WS_PROTO_VERSION, type: "worker_ready", maxConcurrent, engineFamily };
+      if (typeof dataHash === "string" && dataHash) msg.dataHash = dataHash;
+      return typeof wsTransport.send === "function" ? wsTransport.send(msg) : request(msg);
+    },
     sendNow(type, payload = {}) { if (typeof wsTransport.sendNow !== "function") return false; return wsTransport.sendNow({ v: WS_PROTO_VERSION, type, ...payload }); },
     async sendVerdict(lease, verdict) {
       const msg = { v: WS_PROTO_VERSION, type: "verify_verdict", lease, verdict };

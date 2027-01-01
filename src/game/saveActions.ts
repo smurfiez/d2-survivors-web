@@ -386,7 +386,7 @@ export interface ActionEnv {
   craftRefused?: (cls: ClassName, record: CraftRecord) => boolean;
   /**
    * The call's build is older than the server's MIN_BUILD, let through for its own open run's moves alone (account.ts
-   * `oldBuild`: a live release raises MIN_BUILD to its build). Such a build's page still offers a
+   * `oldBuild`: a live release raises MIN_BUILD to its build, deploy/live-release.md). Such a build's page still offers a
    * Stone of Jordan spent on the Diablo Clone, and its replay, on that build, buys it back: so its buyBack takes it, and
    * an honest run open across the release isn't parted from its replay (HOR-9205). Offline and the camp, never.
    */

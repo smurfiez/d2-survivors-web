@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import { gzipSync } from "node:zlib";
 import { createWsTransport, decodeFrameBytes, encodeFrame } from "../shim/ws-transport.js";
 import { createWsRunClient, detectClientTamper } from "../shim/ws-run-client.js";
-import { WS_GZIP_PREFIX, WS_MAX_DECOMPRESSED_BYTES } from "../shim/ws-game-protocol.js";
+import { WS_GZIP_PREFIX, WS_MAX_DECOMPRESSED_BYTES, validateClientEnvelope } from "../shim/ws-game-protocol.js";
+import { DATA_FILES, HASHED_FILES, computeClientDataHash, fnv1a64, hashTexts } from "../shim/data-hash.js";
+import { initShim } from "../shim/index.js";
+import { fakeDirHandle } from "./helpers/fake-opfs.mjs";
 class FakeWebSocket {
   static instances = [];
   constructor(url) { this.url = url; this.readyState = 0; this.sent = []; FakeWebSocket.instances.push(this); }
@@ -493,4 +496,249 @@ test("run bridge flushes zero-turn batches with non-empty patch.ops without endi
     if (prevDoc === undefined) delete globalThis.document;
     else globalThis.document = prevDoc;
   }
+});
+
+const DATA_FIXTURE = {
+  "monster-catalog.json": '{"monsters":[]}',
+  "monsters.json": '{"a":1}',
+  "missiles.json": "[]",
+  "monster-missiles.json": "[]",
+  "items.json": '{"items":[]}',
+  "itemstats.json": "{}",
+  "classes.json": '{"amazon":{"name":"Amazon"}}',
+  "hirelings.json": '{"sounds":{"hit":"x.wav"},"types":{"act2hire":{"name":"Desert","sounds":{"hit":"y.wav"}}}}',
+  "timings.json": '{"tick":1}',
+  "scenery.json": "{}",
+  "tristram.json": '{"x":1}',
+};
+const CLASSIC_FIXTURE_HASH = "b5f64172b8eb7d72";
+const WARLOCK_FIXTURE_HASH = "fc249ed92902a4bc";
+const ACTIVE_FIXTURE = { build: "build-1", manifestHash: "hash-1", gen: "g-1", at: 123 };
+
+function makeDataRoot(extra = {}, omit = []) {
+  const enc = new TextEncoder();
+  const state = { files: new Map(), dirs: new Set([""]) };
+  state.dirs.add("d2");
+  state.dirs.add("d2/g-1");
+  state.files.set("d2/active.json", enc.encode(JSON.stringify(ACTIVE_FIXTURE)));
+  const files = { ...DATA_FIXTURE, "warlock.json": '{"installed":false}', ...extra };
+  for (const [name, text] of Object.entries(files)) {
+    if (text === null || omit.includes(name)) continue;
+    state.files.set(`d2/g-1/${name}`, enc.encode(text));
+  }
+  return fakeDirHandle(state);
+}
+
+test("protocol validates optional worker_ready dataHash", () => {
+  const base = { v: 1, type: "worker_ready", maxConcurrent: 1, engineFamily: "browser" };
+  assert.equal(validateClientEnvelope(base).ok, true);
+  assert.equal(validateClientEnvelope({ ...base, dataHash: "9d340dac2885685e" }).ok, true);
+  assert.equal(validateClientEnvelope({ ...base, dataHash: "a".repeat(64) }).ok, true);
+  for (const bad of ["", "a".repeat(65), 123, null, {}, ["a"]]) {
+    assert.equal(validateClientEnvelope({ ...base, dataHash: bad }).ok, false, JSON.stringify(bad));
+  }
+});
+
+test("ws run client sends worker_ready dataHash only when non-empty", async () => {
+  const sent = [];
+  const transport = {
+    async request(msg) { sent.push(msg); return { v: 1, type: "auth_ok" }; },
+    async send(msg) { sent.push(msg); },
+  };
+  const client = createWsRunClient(transport);
+  await client.workerReady(1, "browser", CLASSIC_FIXTURE_HASH);
+  assert.deepEqual(sent.at(-1), {
+    v: 1,
+    type: "worker_ready",
+    maxConcurrent: 1,
+    engineFamily: "browser",
+    dataHash: CLASSIC_FIXTURE_HASH,
+  });
+  for (const empty of [undefined, null, ""]) {
+    await client.workerReady(2, "electrobun", empty);
+    const msg = sent.at(-1);
+    assert.equal(msg.type, "worker_ready");
+    assert.equal(msg.engineFamily, "electrobun");
+    assert.equal("dataHash" in msg, false);
+  }
+});
+
+test("client data hash matches replay kit FNV-1a 64 reference values", () => {
+  assert.deepEqual([...DATA_FILES].length, 11);
+  assert.deepEqual([...HASHED_FILES], [...DATA_FILES, "warlock.json"]);
+  assert.equal(fnv1a64(""), "cbf29ce484222325");
+  assert.equal(fnv1a64("abc"), "e71fa2190541574b");
+  assert.equal(fnv1a64("hello world"), "779a65e7023cd2e7");
+  assert.equal(
+    hashTexts(HASHED_FILES.map((n) => [n, n === "warlock.json" ? '{"installed":false}' : DATA_FIXTURE[n]])),
+    CLASSIC_FIXTURE_HASH,
+  );
+  assert.equal(
+    hashTexts(HASHED_FILES.map((n) => [n, n === "warlock.json" ? '{"installed":true,"rows":["classes"]}' : DATA_FIXTURE[n]])),
+    WARLOCK_FIXTURE_HASH,
+  );
+});
+
+test("computeClientDataHash reads OPFS, handles warlock install, and returns null when data is unreadable", async () => {
+  const classic = await computeClientDataHash({
+    root: makeDataRoot(),
+    active: ACTIVE_FIXTURE,
+    target: {},
+  });
+  assert.equal(classic, CLASSIC_FIXTURE_HASH);
+
+  const missingWarlock = await computeClientDataHash({
+    root: makeDataRoot({ "warlock.json": null }),
+    active: ACTIVE_FIXTURE,
+    target: {},
+  });
+  assert.equal(missingWarlock, CLASSIC_FIXTURE_HASH);
+
+  const warlock = await computeClientDataHash({
+    root: makeDataRoot({ "warlock.json": '{"installed":true,"rows":["classes"]}' }),
+    active: ACTIVE_FIXTURE,
+    target: {},
+  });
+  assert.equal(warlock, WARLOCK_FIXTURE_HASH);
+
+  const soundsChanged = await computeClientDataHash({
+    root: makeDataRoot({
+      "hirelings.json": '{"sounds":{"hit":"other.wav"},"types":{"act2hire":{"name":"Desert","sounds":{"hit":"z.wav"}}}}',
+    }),
+    active: ACTIVE_FIXTURE,
+    target: {},
+  });
+  assert.equal(soundsChanged, CLASSIC_FIXTURE_HASH);
+
+  const none = await computeClientDataHash({
+    root: makeDataRoot({}, [...DATA_FILES]),
+    active: ACTIVE_FIXTURE,
+    target: {},
+  });
+  assert.equal(none, null);
+  assert.equal(await computeClientDataHash({ root: null, active: ACTIVE_FIXTURE, target: {} }), null);
+});
+
+test("computeClientDataHash falls back to /d2 fetches when OPFS has no files", async () => {
+  const requested = [];
+  const target = {
+    async fetch(url) {
+      requested.push(url);
+      if (url === "/d2/warlock.json") return { ok: false, status: 404, text: async () => "" };
+      const name = url.slice("/d2/".length);
+      if (!(name in DATA_FIXTURE)) return { ok: false, status: 404, text: async () => "" };
+      return { ok: true, status: 200, text: async () => DATA_FIXTURE[name] };
+    },
+  };
+  const hash = await computeClientDataHash({ root: null, active: ACTIVE_FIXTURE, target });
+  assert.equal(hash, CLASSIC_FIXTURE_HASH);
+  assert.deepEqual(requested, [...DATA_FILES, "warlock.json"].map((n) => `/d2/${n}`));
+});
+
+function makeAuthOkSocketClass() {
+  class AuthOkWebSocket {
+    static instances = [];
+    constructor(url) {
+      this.url = url;
+      this.readyState = 0;
+      this.sent = [];
+      this.closed = false;
+      AuthOkWebSocket.instances.push(this);
+      queueMicrotask(() => {
+        if (this.closed) return;
+        this.readyState = 1;
+        this.onopen?.();
+      });
+    }
+    send(data) {
+      const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+      this.sent.push(bytes);
+      decodeFrameBytes(bytes)
+        .then((msg) => {
+          if (!msg || msg.type !== "auth") return;
+          const reply = new TextEncoder().encode(
+            JSON.stringify({
+              v: 1,
+              type: "auth_ok",
+              accountId: "acc",
+              build: msg.build,
+              lockId: msg.lockId,
+              serverTime: 1,
+            }),
+          );
+          queueMicrotask(() => this.onmessage?.({ data: reply }));
+        })
+        .catch(() => {});
+    }
+    close(code = 1000, reason = "") {
+      this.closed = true;
+      this.readyState = 3;
+      this.onclose?.({ code, reason });
+    }
+  }
+  return AuthOkWebSocket;
+}
+
+async function waitForWorkerReady(socket, timeoutMs = 2000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    for (const raw of socket.sent) {
+      try {
+        const frame = await decodeFrameBytes(raw);
+        if (frame?.type === "worker_ready") return frame;
+      } catch {
+        // Ignore undecodable frames.
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  return null;
+}
+
+function makeInitTarget() {
+  return {
+    __d2Build: "build-1",
+    __d2ApiBase: "https://api.example",
+    matchMedia: () => ({ matches: false }),
+    location: { search: "", origin: "http://127.0.0.1:5299", assign() {} },
+    document: { fakeDocument: true },
+    navigator: { language: "en-US", languages: ["en-US"] },
+    performance: { memory: { usedJSHeapSize: 1234 } },
+  };
+}
+
+test("initShim announces worker_ready with computed dataHash when D2 JSONs are readable", async () => {
+  const AuthOkWebSocket = makeAuthOkSocketClass();
+  const target = makeInitTarget();
+  const ok = await initShim({
+    root: makeDataRoot(),
+    target,
+    backend: { loadAll: async () => ({}), put: async () => {} },
+    WebSocket: AuthOkWebSocket,
+    replay: { setState() {}, stop() {}, pending() { return 0; } },
+  });
+  assert.equal(ok, true);
+  const socket = AuthOkWebSocket.instances.at(-1);
+  const frame = await waitForWorkerReady(socket);
+  assert.ok(frame, "worker_ready frame was sent");
+  assert.equal(frame.dataHash, CLASSIC_FIXTURE_HASH);
+  try { target.d2app?.wsTransport?.close?.(); } catch {}
+});
+
+test("initShim still sends worker_ready without dataHash when no D2 files are readable", async () => {
+  const AuthOkWebSocket = makeAuthOkSocketClass();
+  const target = makeInitTarget();
+  const ok = await initShim({
+    root: makeDataRoot({}, [...HASHED_FILES]),
+    target,
+    backend: { loadAll: async () => ({}), put: async () => {} },
+    WebSocket: AuthOkWebSocket,
+    replay: { setState() {}, stop() {}, pending() { return 0; } },
+  });
+  assert.equal(ok, true);
+  const socket = AuthOkWebSocket.instances.at(-1);
+  const frame = await waitForWorkerReady(socket);
+  assert.ok(frame, "worker_ready frame was sent");
+  assert.equal("dataHash" in frame, false);
+  try { target.d2app?.wsTransport?.close?.(); } catch {}
 });
