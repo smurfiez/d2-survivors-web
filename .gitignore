@@ -67,3 +67,7 @@ online/.dev.vars
 .vitest/
 
 docs/plans/bun-anticheat-swarm/
+
+# Vendored replay artifacts committed by the public export
+!vendor/d2-replay/dist/
+!vendor/d2-replay/dist/**
