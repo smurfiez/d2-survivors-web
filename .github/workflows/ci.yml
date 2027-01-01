@@ -60,7 +60,11 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: tools/browser/package-lock.json
+          cache-dependency-path: |
+            package-lock.json
+            tools/browser/package-lock.json
+      - name: Install root dependencies
+        run: npm ci
       - name: Install browser tool dependencies
         working-directory: tools/browser
         run: npm ci
