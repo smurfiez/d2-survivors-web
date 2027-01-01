@@ -292,6 +292,7 @@ export class GitHub {
       Authorization: `Bearer ${this.config.token}`,
       Accept: 'application/vnd.github+json',
       'X-GitHub-Api-Version': '2022-11-28',
+      'User-Agent': 'd2-survivors-report',
     };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     // Call fetch detached (Workers rejects a receiver) and time out with an AbortController: AbortSignal.timeout

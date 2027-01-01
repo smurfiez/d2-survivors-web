@@ -113,15 +113,18 @@ const issueBodyOf = (github: ReturnType<typeof mockGitHub>) => github.calls.find
 const RAW_URL = /https:\/\/raw\.githubusercontent\.com\/smurfiez\/d2-survivors-web\/report-assets\/report-assets\/\d{4}-\d{2}\/[0-9a-f-]{36}\.webp/;
 
 describe('the GitHub client', () => {
-  test('calls fetch detached: the Workers runtime rejects a receiver', async () => {
+  test('calls fetch detached with a User-Agent: the Workers runtime rejects a receiver', async () => {
     const receivers: unknown[] = [];
-    const fetcher = function (this: unknown) {
+    let sent: HeadersInit | undefined;
+    const wrapped = function (this: unknown, _url: string | URL | Request, init: RequestInit = {}) {
       receivers.push(this);
+      sent = init.headers;
       return Promise.resolve(new Response(JSON.stringify({ number: 7 }), { status: 201, headers: { 'Content-Type': 'application/json' } }));
     };
-    const github = new GitHub(config, fetcher as unknown as typeof fetch);
+    const github = new GitHub(config, wrapped as unknown as typeof fetch);
     expect(await github.create('title', 'body', ['bug'])).toBe(7);
     expect(receivers).toEqual([undefined]);
+    expect((sent as Record<string, string>)['User-Agent']).toBe('d2-survivors-report');
   });
 });
 
