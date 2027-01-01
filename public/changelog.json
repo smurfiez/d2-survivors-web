@@ -1,5 +1,13 @@
 [
   {
+    "build": "20270101.2",
+    "date": "2027-01-01",
+    "at": "2027-01-01T12:00:00.000Z",
+    "lines": [
+      { "kind": "fix", "text": "Loot filter affix rules no longer override selling magic or rare items and only pick up hidden matches" }
+    ]
+  },
+  {
     "build": "20270101.1",
     "date": "2027-01-01",
     "at": "2027-01-01T00:00:00.000Z",

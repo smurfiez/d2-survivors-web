@@ -62348,8 +62348,6 @@ function lootAction(filter, item, own, kept = false, better = false, ethereal = 
     return "pick";
   if (chasedJewel(item) && chasesJewels(filter))
     return "pick";
-  if (filter.affixRules?.length && matchesAffixRules(filter.affixRules, item))
-    return "pick";
   const named = own ? [item.rarity, item.type] : [item.rarity, item.type, "other"];
   let action = "pick";
   for (const rule of named) {
@@ -62357,6 +62355,8 @@ function lootAction(filter, item, own, kept = false, better = false, ethereal = 
     if (STRICTNESS[said] > STRICTNESS[action])
       action = said;
   }
+  if (action === "hide" && filter.affixRules?.length && matchesAffixRules(filter.affixRules, item))
+    return "pick";
   return onDrop(action);
 }
 function filterKeeps(filter, item, own) {
@@ -62394,7 +62394,7 @@ function outcome(filter, rule) {
   }
   if (rule === "codex")
     return { rule, does, except, also, cards: null, notes, warn: false };
-  if ((rule === "magic" || rule === "rare" || rule === "charm" || rule === "jewel" || rule === "other" || KIND_PAGE.includes(rule)) && filter.affixRules?.length && takes4(does)) {
+  if ((rule === "magic" || rule === "rare" || rule === "charm" || rule === "jewel" || rule === "other" || KIND_PAGE.includes(rule)) && filter.affixRules?.length && does === "hide") {
     notes.push("Items matching your affix rules are picked up instead");
   }
   const rarities = rule === "charm" ? ["magic"] : ["magic", "rare"];

@@ -42,16 +42,16 @@ const MAX_NAME_LENGTH = 32;
 export const BUILTIN_LOOT_PROFILES: readonly BuiltinLootProfile[] = [
   {
     name: 'Leveling',
-    hint: 'Sells magic items except useful rolls and keeps ethereal upgrades',
+    hint: 'Hides magic items except useful rolls and keeps ethereal upgrades',
     filter: {
-      magic: 'sell',
+      magic: 'hide',
       affixRules: ['skills2', 'fcr20', 'frw30', 'allRes10', 'mf30'],
       ethUpgrade: true,
     },
   },
   {
     name: 'Terror Farm',
-    hint: 'Hides magic and sells rares except chased rolls, keeps only the best twins',
+    hint: 'Hides magic except chased rolls, sells rares, keeps only the best twins',
     filter: {
       magic: 'hide',
       rare: 'sell',
@@ -64,9 +64,9 @@ export const BUILTIN_LOOT_PROFILES: readonly BuiltinLootProfile[] = [
   },
   {
     name: 'Siege',
-    hint: 'Sells magic and other classes gear, keeps chased rolls and 80% or better twins',
+    hint: 'Hides magic except chased rolls, sells other classes gear, keeps 80% or better twins',
     filter: {
-      magic: 'sell',
+      magic: 'hide',
       other: 'sell',
       collected: 'better',
       runeword: 'better',

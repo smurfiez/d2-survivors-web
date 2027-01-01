@@ -145,28 +145,37 @@ describe('matchesAffixRules: each curated affix rule (QoL #13)', () => {
 });
 
 describe('lootAction with AFFIX RULES, ROLL MIN and ETHEREAL UPGRADE (QoL #13)', () => {
-  test('AFFIX RULES promote matching magic and rare gear to picked up, whatever its lines say', () => {
-    const filter: LootFilter = { magic: 'sell', rare: 'sell', other: 'sell', affixRules: ['fcr20'] };
+  test('AFFIX RULES pick up matching hidden magic and rare gear, never gear a line sells', () => {
+    const hidden: LootFilter = { magic: 'hide', rare: 'hide', other: 'hide', affixRules: ['fcr20'] };
     const fcrRing = item('magic', 'ring', [mod('fcr', 20)]);
     const plainRing = item('magic', 'ring', [mod('fcr', 10)]);
-    expect(lootAction(filter, fcrRing, true)).toBe('pick');
-    expect(lootAction(filter, plainRing, true)).toBe('sell');
-    expect(lootAction(filter, { ...fcrRing, rarity: 'rare' }, true)).toBe('pick');
-    expect(lootAction(filter, { ...plainRing, rarity: 'rare' }, true)).toBe('sell');
-    expect(lootAction({ ...filter, rare: 'hide' }, item('rare', 'ring', [mod('fcr', 10)]), true)).toBe('hide');
-    expect(lootAction({ ...filter, rare: 'hide' }, item('rare', 'ring', [mod('fcr', 20)]), true)).toBe('pick');
-    // Another class's item, by NOT FOR MY CLASS at SELL, is still kept when it rolls a rule.
-    expect(lootAction(filter, fcrRing, false)).toBe('pick');
-    expect(lootAction({ ...filter, magic: 'pick' }, plainRing, false)).toBe('sell');
+    expect(lootAction(hidden, fcrRing, true)).toBe('pick');
+    expect(lootAction(hidden, plainRing, true)).toBe('hide');
+    expect(lootAction(hidden, { ...fcrRing, rarity: 'rare' }, true)).toBe('pick');
+    expect(lootAction(hidden, { ...plainRing, rarity: 'rare' }, true)).toBe('hide');
+    // SELL and HIDE AND SELL win over the affix rule; only HIDDEN is rescued.
+    for (const action of ['sell', 'hidesell'] as const) {
+      const filter: LootFilter = { magic: action, rare: action, other: action, affixRules: ['fcr20'] };
+      expect(lootAction(filter, fcrRing, true), `magic ${action}`).toBe(action);
+      expect(lootAction(filter, { ...fcrRing, rarity: 'rare' }, true), `rare ${action}`).toBe(action);
+      expect(lootAction(filter, fcrRing, false), `other ${action}`).toBe(action);
+    }
+    // Another class's item hidden by NOT FOR MY CLASS is picked up; sold by it stays sold.
+    expect(lootAction(hidden, fcrRing, false)).toBe('pick');
+    expect(lootAction({ magic: 'sell', rare: 'sell', other: 'sell', affixRules: ['fcr20'] }, fcrRing, false)).toBe('sell');
   });
 
-  test('AFFIX RULES promote matching charms and jewels over CHARMS and JEWELS at SELL or HIDDEN', () => {
+  test('AFFIX RULES pick up matching hidden charms and jewels, never sold ones', () => {
     const charm = item('magic', 'charm', [mod('skilltab2', 1)]);
     const jewel = item('magic', 'jewel', [mod('fireMastery', 20)]);
-    const filter: LootFilter = { magic: 'sell', charm: 'sell', jewel: 'hide', affixRules: ['skiller', 'casterJewel'] };
-    expect(lootAction(filter, charm, true)).toBe('pick');
-    expect(lootAction(filter, jewel, true)).toBe('pick');
-    expect(lootAction({ ...filter, chaseJewels: false }, item('magic', 'jewel', [mod('defense', 5)]), true)).toBe('hide');
+    const hidden: LootFilter = { magic: 'hide', charm: 'hide', jewel: 'hide', chaseJewels: false, affixRules: ['skiller', 'casterJewel'] };
+    expect(lootAction(hidden, charm, true)).toBe('pick');
+    expect(lootAction(hidden, jewel, true)).toBe('pick');
+    expect(lootAction(hidden, item('magic', 'jewel', [mod('defense', 5)]), true)).toBe('hide');
+    // Selling wins over the affix rule.
+    const sold: LootFilter = { magic: 'sell', charm: 'sell', jewel: 'sell', chaseJewels: false, affixRules: ['skiller', 'casterJewel'] };
+    expect(lootAction(sold, charm, true)).toBe('sell');
+    expect(lootAction(sold, jewel, true)).toBe('sell');
     // A jewel that only matches extra attack speed is not a casterJewel.
     expect(lootAction({ magic: 'sell', jewel: 'sell', chaseJewels: false, affixRules: ['casterJewel'] }, item('magic', 'jewel', [mod('attackSpeed', 15)]), true)).toBe('sell');
   });
@@ -470,33 +479,38 @@ describe('presets, outcome notes and commands with the QoL #13 fields', () => {
     expect(lootCommanded({ keepAll: ['Shako'] }, 'lootFilter', [{ magic: 'sell' }])).toEqual({ magic: 'sell' });
   });
 
-  test('outcome notes name affix rules over magic, rare, charm and jewel lines', () => {
+  test('outcome notes name affix rules over hidden magic, rare, charm and jewel lines, never sold ones', () => {
     const cases: [LootRule, LootFilter][] = [
-      ['magic', { magic: 'sell', affixRules: ['mf30'] }],
+      ['magic', { magic: 'hide', affixRules: ['mf30'] }],
       ['rare', { rare: 'hide', affixRules: ['skills2'] }],
-      ['charm', { charm: 'sell', affixRules: ['skiller'] }],
-      ['jewel', { jewel: 'hidesell', chaseJewels: false, affixRules: ['casterJewel'] }],
+      ['charm', { charm: 'hide', affixRules: ['skiller'] }],
+      ['jewel', { jewel: 'hide', chaseJewels: false, affixRules: ['casterJewel'] }],
     ];
     for (const [rule, filter] of cases) {
       const o = outcome(filter, rule);
       expect(o.notes, rule).toEqual(['Items matching your affix rules are picked up instead']);
       expect(outcomeLines(o).at(-1), rule).toBe('Items matching your affix rules are picked up instead');
     }
+    for (const action of ['sell', 'hidesell'] as const) {
+      expect(outcome({ magic: action, affixRules: ['mf30'] }, 'magic').notes, action).toEqual([]);
+    }
     expect(outcome({ magic: 'sell' }, 'magic').notes).toEqual([]);
     expect(outcome({ magic: 'pick', affixRules: ['mf30'] }, 'magic').notes).toEqual([]);
     expect(outcome({ charm: 'keep', affixRules: ['skiller'] }, 'charm').notes).toEqual([]);
-    expect(outcome({ magic: 'sell', affixRules: [] }, 'magic').notes).toEqual([]);
+    expect(outcome({ magic: 'hide', affixRules: [] }, 'magic').notes).toEqual([]);
   });
 
-  test('outcome notes name affix rules over other and by-kind lines', () => {
+  test('outcome notes name affix rules over hidden other and by-kind lines, never sold ones', () => {
     for (const [rule, filter] of [
-      ['boots', { boots: 'sell', affixRules: ['frw30'] }],
-      ['other', { other: 'sell', affixRules: ['skills2'] }],
+      ['boots', { boots: 'hide', affixRules: ['frw30'] }],
+      ['other', { other: 'hide', affixRules: ['skills2'] }],
     ] as [LootRule, LootFilter][]) {
       const o = outcome(filter, rule);
       expect(o.notes, rule).toEqual(['Items matching your affix rules are picked up instead']);
       expect(outcomeLines(o).at(-1), rule).toBe('Items matching your affix rules are picked up instead');
     }
+    expect(outcome({ boots: 'sell', affixRules: ['frw30'] }, 'boots').notes).toEqual([]);
+    expect(outcome({ other: 'hidesell', affixRules: ['skills2'] }, 'other').notes).toEqual([]);
     expect(outcome({ boots: 'pick', affixRules: ['frw30'] }, 'boots').notes).toEqual([]);
     expect(outcome({ other: 'keep', affixRules: ['skills2'] }, 'other').notes).toEqual([]);
   });

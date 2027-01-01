@@ -96,12 +96,12 @@ export const IMPORT_CODE_NAME = 'IMPORT FILTER CODE';
 /** The profile slots' actions. */
 export const LOAD_NAME = 'LOAD';
 export const SAVE_NAME = 'SAVE';
-const AFFIXES_HINT = 'Pick up chosen rolls, whatever your lines say';
+const AFFIXES_HINT = 'Pick up chosen rolls your lines hide';
 export const DECIDES_HINT = 'Which rule wins and why';
 export const PRIORITY_LINE = 'KEEP wins over every other line. Otherwise the strictest wins: HIDDEN > HIDE AND SELL > SELL > PICK UP';
 export const PRIORITY_ROWS: readonly { label: string; text: string }[] = [
   { label: '1 ALWAYS PICKED UP', text: "New uniques and sets, Annihilus, Hellfire Torch, Gheed's Fortune, quest items other than the Horadric Codex and the Standard of Heroes, essences, and your own drops are always picked up" },
-  { label: '2 FORCE PICKUP', text: 'Affix rules, chased jewels, ethereal-only twins, and Uniques-tab cards set to KEEP force a pickup' },
+  { label: '2 FORCE PICKUP', text: 'Chased jewels, ethereal-only twins, and Uniques-tab cards set to KEEP force a pickup; affix rules rescue hidden items' },
   { label: '3 FORCE SALE', text: "Uniques-tab cards set to SELL sell that item's kept twins, except Annihilus, Hellfire Torch and Gheed's Fortune" },
   { label: '4 UNIQUES & RUNEWORDS', text: 'IN MY COLLECTION decides uniques and sets alone; RUNEWORDS decides runewords alone' },
   { label: '5 EVERYTHING ELSE', text: PRIORITY_LINE },

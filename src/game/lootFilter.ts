@@ -83,9 +83,9 @@ export const ROLL_MIN_OPTIONS: readonly RollMinOption[] = [75, 80, 85, 90, 95, 1
 /**
  * The filter: each line that isn't at its default (LINE_DEFAULTS), and what it says instead. Empty: every line at its
  * default, nothing hidden or sold. A save from before KEEP has no CHARMS where the player left it at PICK UP, which no
- * other line could override then, so it reads as KEEP, which does the same now. AFFIX RULES (QoL #13) promote magic
- * and rare drops rolling them to picked up; ROLL MIN keeps a twin at BETTER ONLY from a roll percentage up; ETHEREAL
- * UPGRADE keeps an ethereal twin when the kept copy is not ethereal.
+ * other line could override then, so it reads as KEEP, which does the same now. AFFIX RULES (QoL #13) pick up magic
+ * and rare drops rolling them instead of leaving them hidden, never instead of selling them; ROLL MIN keeps a twin at
+ * BETTER ONLY from a roll percentage up; ETHEREAL UPGRADE keeps an ethereal twin when the kept copy is not ethereal.
  */
 export type LootFilter = Partial<Record<LootRule, LineAction>> & {
   ethOnly?: Partial<Record<EthRule, true>>;
@@ -609,9 +609,9 @@ export function withEthUpgrade(filter: LootFilter, on: boolean): LootFilter {
  * Torch and Gheed's Fortune (ALWAYS_PICKED, HOR-7178). One whose kept card is at SELL (sellsAll, HOR-9330) is sold
  * when `kept`, whatever its line or ETHEREAL ONLY says. So is a magic or rare jewel rolling a line players chase while
  * CHASED JEWELS is ON (HOR-9009, CHASED_JEWEL_STATS): JEWELS, and every other line, acts on the rest. With AFFIX RULES
- * set (QoL #13), a magic or rare item (a charm or jewel too) rolling one is always picked up, whatever its lines say;
- * and at BETTER ONLY, a kept twin is also picked up when `rollPct` reaches ROLL MIN, or when `ethUpgradeMatch` says it
- * is the ethereal twin of a non-ethereal kept copy and ETHEREAL UPGRADE is on.
+ * set (QoL #13), a magic or rare item (a charm or jewel too) rolling one is picked up instead of left hidden, while a
+ * line that sells it still does; and at BETTER ONLY, a kept twin is also picked up when `rollPct` reaches ROLL MIN, or
+ * when `ethUpgradeMatch` says it is the ethereal twin of a non-ethereal kept copy and ETHEREAL UPGRADE is on.
  */
 export function lootAction(
   filter: LootFilter,
@@ -646,14 +646,15 @@ export function lootAction(
   if ((item.rarity !== 'magic' && item.rarity !== 'rare') || item.type === 'essence' || item.type === 'quest') return 'pick';
   // A jewel with a chased line (HOR-9009): picked up, whatever JEWELS or the rarity's line says, while the switch is ON.
   if (chasedJewel(item) && chasesJewels(filter)) return 'pick';
-  // AFFIX RULES (QoL #13): magic or rare gear rolling a chosen rule is always picked up, as chased jewels are.
-  if (filter.affixRules?.length && matchesAffixRules(filter.affixRules, item)) return 'pick';
   const named: LootRule[] = own ? [item.rarity, item.type] : [item.rarity, item.type, 'other'];
   let action: LineAction = 'pick';
   for (const rule of named) {
     const said = ruleAction(filter, rule);
     if (STRICTNESS[said] > STRICTNESS[action]) action = said;
   }
+  // AFFIX RULES (QoL #13): a magic or rare item rolling a chosen rule is picked up instead of left hidden, never
+  // instead of sold.
+  if (action === 'hide' && filter.affixRules?.length && matchesAffixRules(filter.affixRules, item)) return 'pick';
   return onDrop(action);
 }
 
@@ -749,8 +750,8 @@ export function outcome(filter: LootFilter, rule: LootRule): Outcome {
     return { rule, does, except, also, cards: cards.keep || cards.sell ? cards : null, notes, warn: false };
   }
   if (rule === 'codex') return { rule, does, except, also, cards: null, notes, warn: false };
-  // AFFIX RULES (QoL #13) pick up a matching magic or rare item, charm or jewel whatever the line says.
-  if ((rule === 'magic' || rule === 'rare' || rule === 'charm' || rule === 'jewel' || rule === 'other' || KIND_PAGE.includes(rule)) && filter.affixRules?.length && takes(does)) {
+  // AFFIX RULES (QoL #13) pick up a matching item its line hides, never one its line sells.
+  if ((rule === 'magic' || rule === 'rare' || rule === 'charm' || rule === 'jewel' || rule === 'other' || KIND_PAGE.includes(rule)) && filter.affixRules?.length && does === 'hide') {
     notes.push('Items matching your affix rules are picked up instead');
   }
   const rarities: LootRule[] = rule === 'charm' ? ['magic'] : ['magic', 'rare'];
