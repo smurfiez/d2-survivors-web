@@ -11,12 +11,11 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const html = readFileSync(`${root}index.html`, 'utf8');
 const forward = /<script>([\s\S]*?)<\/script>/.exec(html)![1];
 
-function sentTo(url: string, storage: Record<string, string> = {}) {
+function sentTo(url: string) {
   const at = new URL(url, 'https://d2s.smurfiez.com/');
   let target: string | null = null;
   const location = { search: at.search, hash: at.hash, replace: (to: string) => (target = to) };
-  const localStorage = { getItem: (key: string) => storage[key] ?? null };
-  new Function('location', 'localStorage', 'URLSearchParams', forward)(location, localStorage, URLSearchParams);
+  new Function('location', 'URLSearchParams', forward)(location, URLSearchParams);
   return target;
 }
 
@@ -25,11 +24,10 @@ describe('the landing sends only old deep links on to the game', () => {
     expect(sentTo('/')).toBeNull();
   });
 
-  test('a returning player stays too: the landing is always shown (the user, 18 Oct)', () => {
-    expect(sentTo('/', { 'd2-survivors/save/v1': '{"version":7}' })).toBeNull();
-    expect(sentTo('/', { 'd2s:files': 'own' })).toBeNull();
-    expect(sentTo('/', { 'd2s:files': 'hosted' })).toBeNull();
-    expect(sentTo('/next/', { 'd2s-next:d2-survivors/save/v1': '{}' })).toBeNull();
+  test('a tracking query, a hash-only link and ?home stay on the landing', () => {
+    expect(sentTo('/?utm_source=x&fbclid=1')).toBeNull();
+    expect(sentTo('/#section')).toBeNull();
+    expect(sentTo('/?home')).toBeNull();
   });
 
   test('an old deep link goes to play/ with its query and hash', () => {
@@ -37,18 +35,8 @@ describe('the landing sends only old deep links on to the game', () => {
     expect(sentTo('/?lang=ko#x')).toBe('play/?lang=ko#x');
   });
 
-  test('a tracking query alone stays', () => {
-    expect(sentTo('/?utm_source=x&fbclid=1')).toBeNull();
-  });
-
-  test('?home stays, even with a save', () => {
-    expect(sentTo('/?home', { 'd2-survivors/save/v1': '{}' })).toBeNull();
-  });
-
-  test('storage that throws only loses the save check', () => {
-    const at = { search: '', hash: '', replace: () => {} };
-    const broken = { getItem: () => { throw new Error('blocked'); } };
-    expect(() => new Function('location', 'localStorage', 'URLSearchParams', forward)(at, broken, URLSearchParams)).not.toThrow();
+  test('a sync link forwards to play/ with its query', () => {
+    expect(sentTo('/?sync=ABCD1234')).toBe('play/?sync=ABCD1234');
   });
 });
 

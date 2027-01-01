@@ -36,7 +36,7 @@ What D2 Survivors is made of, what each machine does, how the parts talk to each
 
 | Part | What it does | Where its code is | Needed for offline play |
 |---|---|---|---|
-| **The client** | The game: rules, drawing, sound, menus, saves | `src/`, wrapped by `desktop/` | Yes |
+| **The client** | The game: rules, drawing, sound, menus, saves | `src/`, wrapped by `tools/electrobun/` | Yes |
 | **The extractor** | Turns the player's own Diablo II into the files the game reads | `tools/extract-all.ts`, `tools/install.ts` | Yes |
 | **The VPS** | Serves the website, the installers and the update feed; takes bug reports | `deploy/`, `server/` | No |
 | **Cloudflare** | Stands in front of both servers; stores replay data; checks sign-ins for bots | Settings, not code | No |

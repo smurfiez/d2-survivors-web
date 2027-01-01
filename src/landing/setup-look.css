@@ -1,7 +1,7 @@
 /* The website's setup (play/setup.html, HOR-491) as a page of the site (HOR-730): the site's header bar and footer
    (site.css), the same carved stone and firelight, Metamorphous and EB Garamond, the gold of PLAY IN THE BROWSER on its
    first stone and the landing's dark stone on the others. Only the look: the page, its stones and what they do are
-   src/game/ownFiles/setup.ts's, over the desktop app's ember look (desktop/setup/setup.css), which this restyles,
+   src/game/ownFiles/setup.ts's, over the setup screen's ember look (src/setup/setup.css), which this restyles,
    scoped to body.landing-look so it wins. The desktop app's screen is a fixed 4:3 stage; here it's a page that
    scrolls, the bar over it and the footer under it, the stage's unit (--u) a pixel at most. The ember canvas still
    draws its fire and embers, screened over the stone. Once the player's front end is read, the D2 look draws over all

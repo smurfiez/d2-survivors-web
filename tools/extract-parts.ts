@@ -1,7 +1,7 @@
 // The extraction's parts and their fingerprints (HOR-219, tools/extract/parts.ts), measured from the code each one runs.
-// The desktop app's build (desktop/build.ts) ships them in extract-parts.json, and the website's own-files import
-// builds them into its workers (HOR-491, tools/web/build.ts), so either re-extracts only the parts a new build
-// extracts differently. Build-time only: it bundles with esbuild.
+// The setup-assets build (tools/browser/lib/build-setup-assets.mjs) ships them in extract-parts.json, and the website's
+// own-files import builds them into its workers (HOR-491, tools/web/build.ts), so either re-extracts only the parts a
+// new build extracts differently. Build-time only: it bundles with esbuild.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';

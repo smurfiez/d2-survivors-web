@@ -39,7 +39,7 @@ function pageOrigin(): string | null {
 /**
  * The runtime API base injected by the web build (window.__d2ApiBase): undefined when the property is absent (the
  * stock build and unit tests), a base when set, and this page's origin when the build injected an empty string (same
- * origin), matching transformSiteAsset's `${__d2ApiBase || location.origin}/v1/lb` expression.
+ * origin), matching the site's `${__d2ApiBase || location.origin}/v1/lb` expression.
  */
 function runtimeApiBase(): string | null | undefined {
   const holder = globalThis as { __d2ApiBase?: unknown };

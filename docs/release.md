@@ -457,7 +457,7 @@ and the site rolled back (`deploy/rollback.sh`), which the website's players fol
 
 ## Taking the site down
 
-If Blizzard or another rights holder asks, the project comes down within the hour: [docs/takedown.md](takedown.md) is the runbook. `deploy/takedown.sh` does the server's part in one command, from the user's terminal only, after a typed confirmation, and `--dry-run` prints every step and touches nothing. It puts a one-page notice in place of the site and stops the installers and the desktop app's update feed. It also removes the preview and the private mirror, stops and disables the leaderboard's service, and keeps the releases, unserved, for a later `deploy/rollback.sh <build>`. While the notice is live, `deploy/deploy.sh` and `--preview` refuse to run, and `deploy/rollback.sh` must name a build.
+If Blizzard or another rights holder asks, the project comes down within the hour: [docs/takedown.md](takedown.md) is the runbook. `deploy/takedown.sh` does the server's part in one command, from the user's terminal only, after a typed confirmation, and `--dry-run` prints every step and touches nothing. It puts a one-page notice in place of the site, removes the preview and the private mirror, stops and disables the site's run-preview service, and keeps the releases, unserved, for a later `deploy/rollback.sh <build>`. While the notice is live, `deploy/deploy.sh` and `--preview` refuse to run, and `deploy/rollback.sh` must name a build.
 
 ## Desktop-only releases (after the 20 Nov takedown)
 

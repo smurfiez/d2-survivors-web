@@ -51,9 +51,12 @@ describe('the leaderboard helpers', () => {
 });
 
 describe('the leaderboard page', () => {
-  test('has the page shell ids and the chrome markers', () => {
-    for (const id of ['modes', 'tabs', 'tiers', 'find', 'found', 'boards', 'hero']) {
+  test('has the real page hooks and the chrome markers, with no dead hidden hooks', () => {
+    for (const id of ['boards', 'hero']) {
       expect(html).toContain(`id="${id}"`);
+    }
+    for (const dead of ['lb-hooks', 'id="modes"', 'id="tabs"', 'id="tiers"', 'id="find"', 'id="found"']) {
+      expect(html).not.toContain(dead);
     }
     expect(html).toContain('<!--site:bar-->');
     expect(html).toContain('<!--site:footer-->');

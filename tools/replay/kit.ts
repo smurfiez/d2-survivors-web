@@ -1,5 +1,5 @@
 /**
- * The replay kit (HOR-8447): what the desktop shell carries to replay other players' runs on its own build, as the box
+ * The replay kit (HOR-8447): a standalone bundle that replays other players' runs on its own build, as the box
  * replays them, with no Vite, no TypeScript and no node_modules at run time. It is built standalone into a folder
  * beside the site and handed out by the server (kitPack.ts).
  *

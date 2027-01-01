@@ -276,7 +276,7 @@ export const QUESTIONS: Question[] = [
   },
   {
     // HOR-849: Chromium's default WebGL backend on Windows (ANGLE on Direct3D 11) can hold on to memory over a long
-    // session; D3D11on12 doesn't. The desktop app picks it itself (desktop/angle.ts); a web page can't.
+    // session; D3D11on12 doesn't. A web page can't choose Chromium's graphics backend itself.
     id: 'slowdown',
     en: [
       'Why does it get slower the longer I play in Chrome or Edge on Windows?',

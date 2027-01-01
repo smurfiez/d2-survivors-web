@@ -3,8 +3,8 @@
 // with a warning that they're going away very soon. Once it's off (the cut-off) the website plays only from the
 // player's own files: no HOSTED FILES, the first page has USE MY OWN FILES… and the desktop app (the website's
 // download section), and a player who played with the hosted files before is told once, first, that the game runs
-// on their own now (moved.ts). It draws as the desktop app's setup does (desktop/setup): the ember look on our own
-// art, then, once the front end is read from the player's install (seconds), the D2 look on D2's.
+// on their own now (moved.ts). It draws as the setup screen does (src/setup): the ember look on our own art, then,
+// once the front end is read from the player's install (seconds), the D2 look on D2's.
 //
 // The steps: pick the folder (picker.ts), which names the MPQs it needs; read its front end (FRONT_END_STEPS) and wear
 // it; extract the rest in the import worker (tools/web/import-worker.ts), steps side by side, with progress; then
@@ -336,7 +336,7 @@ function minutes(seconds: number) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-/** What the folder needs, as desktop/main.ts words it: the MPQs by name, the optional ones apart. */
+/** What the folder needs, as the setup screen words it: the MPQs by name, the optional ones apart. */
 const NEEDS = `Pick the folder that holds Diablo II’s .mpq files: ${[...CLASSIC_MPQS.base, ...CLASSIC_MPQS.expansion, ...CLASSIC_MPQS.patch].join(', ')}.`;
 const OPTIONAL = `Music and speech are optional: ${CLASSIC_MPQS.optional.join(', ')}.`;
 

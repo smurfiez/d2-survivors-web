@@ -1,10 +1,8 @@
-// The beta app's own sim pack (HOR-8709; the game's side: src/game/online/betaPack.ts, the server's: online/src/beta.ts).
-// A run start the beta server refuses for want of a simulation for the app's game data has the page ask the main process
-// (preload.ts d2app.betaPack, the beta app's alone), which builds the sim pack of the app's own extraction (userData/d2)
-// as tools/replay/bundle.ts makePack builds one from public/d2 (src/game/simPack.ts packOf: every JSON whole, each PNG's
-// width and height from its header, nothing else), gzips it as format.ts encodeBundle does, and posts it to the beta's
-// /v1/beta/pack with the app's token (online.ts). The files are read here, off the page, and without blocking the main
-// process: about 20 MB read and 2.5 MB written, in a second or two.
+// The sim pack of an extraction on disk (HOR-8709; the game's side: src/game/online/betaPack.ts, the server's:
+// online/src/beta.ts). `packAt` builds the sim pack as tools/replay/bundle.ts makePack builds one from public/d2
+// (src/game/simPack.ts packOf: every JSON whole, each PNG's width and height from its header, nothing else), and
+// `packBytes` gzips it as format.ts encodeBundle does. The files are read here, off the page, in Node: about 20 MB
+// read and 2.5 MB written, in a second or two. Used by tools/replay/check.ts and the tests.
 import { open, readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';

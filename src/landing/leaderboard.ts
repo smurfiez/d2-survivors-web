@@ -27,7 +27,7 @@ export const CLASS_NAMES: Record<LbClass, Both> = {
   necromancer: { en: 'Necromancer', ko: '네크로맨서' },
   paladin: { en: 'Paladin', ko: '팔라딘' },
   sorceress: { en: 'Sorceress', ko: '소서리스' },
-  warlock: { en: 'Warlock', ko: '워록' },
+  warlock: { en: 'Warlock', ko: '악마술사' },
 };
 
 /** The boards API origin: the deploy's window.__d2ApiBase, else the page's own origin, then /v1/lb. */

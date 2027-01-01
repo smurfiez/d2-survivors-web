@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, test } from 'vitest';
 import { betaPage, FALLBACK_RELEASE, liveCopyApi, liveCopyBuild, liveCopyHere, LIVE_API, onlineApi, onlineBuild, onlinePage, STAGING_API } from '../src/game/online/config.ts';
 
@@ -47,6 +48,11 @@ describe('beta and preview pages', () => {
     expect(liveCopyBuild('20261125.1')).toBe('20261125.1');
     expect(liveCopyBuild('')).toBe(FALLBACK_RELEASE);
     expect(liveCopyBuild('dev')).toBe(FALLBACK_RELEASE);
+  });
+
+  test("liveCopyBuild() defaults to the release stamped into the build's changelog", () => {
+    const newest = JSON.parse(readFileSync('public/changelog.json', 'utf8')) as { build: string }[];
+    expect(liveCopyBuild()).toBe(newest[0].build);
   });
 
   test('onlinePage names the page commit and time on preview pages only when the header is on', () => {

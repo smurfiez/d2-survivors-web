@@ -74,7 +74,7 @@ Two kinds of doc live in this repo, and they're kept differently. **Living docs*
 
 | Doc | What it covers |
 |---|---|
-| [The code map](reference/code-map.md) | Every source file in `src/`, `tools/`, `desktop/`, `server/` and `online/`, one line each |
+| [The code map](reference/code-map.md) | Every source file in `src/`, `tools/`, `server/` and `online/`, one line each |
 | [Building an act](reference/building-an-act.md) | An act from D2's roster: phases, events, behaviours, memory |
 | [Adding a class](reference/adding-a-class.md) | A class module: skills, passives, art and sounds |
 | [Debug parameters and diagnostics](reference/debug.md) | URL parameters, the console's `game`, COPY DIAGNOSTICS |

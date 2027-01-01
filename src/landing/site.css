@@ -84,6 +84,23 @@
   --text-font: 'Alegreya Sans', 'D2R Iris', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
 }
 
+/* The setup page's own body look (setup-look.css) pins a brown palette on body.landing-look; the shared bar and footer
+   keep the slate type and colours there. */
+.site-bar,
+.site-footer {
+  --text: #cfd2d0;
+  --dim: #9aa5ae;
+  --title-font: 'Inknut Antiqua', 'D2R Kodia', 'Palatino Linotype', Palatino, Georgia, serif;
+  --text-font: 'Alegreya Sans', 'D2R Iris', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --accent-font: 'Almendra', 'D2R Kodia', 'Palatino Linotype', Palatino, Georgia, serif;
+}
+
+:lang(ko) .site-bar,
+:lang(ko) .site-footer {
+  --title-font: 'Inknut Antiqua', 'D2R Kodia', 'Apple SD Gothic Neo', 'Malgun Gothic', serif;
+  --text-font: 'Alegreya Sans', 'D2R Iris', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+}
+
 /* Korean text waits for its strings (site.ts), so English never flashes first. */
 :root:lang(ko):not(.ready) [data-t] {
   visibility: hidden;

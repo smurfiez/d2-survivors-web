@@ -62,6 +62,11 @@ export interface SiteOptions {
   reload?: boolean;
 }
 
+/** Whether a `[data-t]` element takes the page's line: the signed-in auth link keeps the account's own name. */
+export function takesSiteLine(dataset: { t?: string; signedIn?: string }): boolean {
+  return !!dataset.t && dataset.signedIn !== '1';
+}
+
 export interface Site {
   lang(): Lang;
   /** The page's line `key` in the current language. */
@@ -79,6 +84,7 @@ export function startSite(options: SiteOptions = {}): Site {
     root.lang = lang;
     if (lang === 'ko') loadKoreanFonts();
     for (const element of document.querySelectorAll<HTMLElement>('[data-t]')) {
+      if (!takesSiteLine(element.dataset)) continue;
       const text = line(element.dataset.t!);
       if (text) element.textContent = text;
     }
