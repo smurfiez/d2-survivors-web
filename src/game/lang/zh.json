@@ -13606,5 +13606,7 @@
   "Replays now auto-open end-of-act chests, grow the end pile, and keep unit-circle movement in sync": "重玩现在会自动打开每幕结束时的箱子、增加结算物品堆，并让圆形移动保持同步",
   "Overlapping pause and replay-verified stop time no longer double-counts against the pause budget": "重叠的暂停时间和经重玩验证的停止时间不再重复计入暂停额度",
   "Online run summaries accept mid-run level peaks and default missing level deltas to 0": "在线对局摘要接受对局中途的等级峰值，并将缺失的等级变化默认设为 0",
-  "Equipping mercenary gear mid-run keeps the online save hash in sync and no longer triggers false replay failures": "对局中途给佣兵装备物品会保持在线存档哈希同步，不再触发误报的重玩验证失败"
+  "Equipping mercenary gear mid-run keeps the online save hash in sync and no longer triggers false replay failures": "对局中途给佣兵装备物品会保持在线存档哈希同步，不再触发误报的重玩验证失败",
+  "Classic Diablo II runs now verify correctly on servers with Warlock game files, and replays are matched only with peers using the same game files": "经典《暗黑破坏神II》对局现在可在带有术士游戏文件的服务器上正确验证，重玩仅与使用相同游戏文件的玩家匹配",
+  "Online runs start again for players whose earlier runs are awaiting verification or had verification flags, and unknown game-file hashes are refused cleanly": "之前有对局等待验证或带有验证标记的玩家可以再次开始在线对局，未知的游戏文件哈希会被明确拒绝"
 }

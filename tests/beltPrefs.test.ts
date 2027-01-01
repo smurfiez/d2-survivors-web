@@ -50,10 +50,10 @@ describe('Akara belt prefs: remembered mix', () => {
   });
 
   test('blocked storage does not throw on load or save', () => {
-    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+    vi.spyOn(localStorage, 'getItem').mockImplementation(() => {
       throw new Error('blocked');
     });
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
       throw new Error('blocked');
     });
     expect(loadBeltMix('amazon')).toEqual([]);
@@ -81,10 +81,10 @@ describe('Akara belt prefs: auto-refill toggle', () => {
   });
 
   test('blocked storage falls back to false and never throws', () => {
-    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+    vi.spyOn(localStorage, 'getItem').mockImplementation(() => {
       throw new Error('blocked');
     });
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
       throw new Error('blocked');
     });
     expect(beltAutoRefill()).toBe(false);
