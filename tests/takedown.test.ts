@@ -43,11 +43,14 @@ describe('deploy/takedown.sh, read', () => {
       at('grep -qF "$marker"'),
     ];
     expect(steps).toEqual([...steps].sort((a, b) => a - b));
-    // Every page the site builds (vite.config.ts) and the download page get the notice.
-    const built = [...read('vite.config.ts').matchAll(/\$\{ROOT\}([\w/]+\.html)/g)].map((m) => m[1]);
+    // Every page the site builds (vite.config.ts, hyphenated folders included), the setup route
+    // pages and the download page get the notice.
+    const built = [...read('vite.config.ts').matchAll(/\$\{ROOT\}([\w/-]+\.html)/g)].map((m) => m[1]);
     expect(built.length).toBeGreaterThanOrEqual(6);
     const pages = /pages=\(([^)]*)\)/.exec(script)![1].split(/\s+/).filter(Boolean);
-    for (const page of [...built, 'download/index.html']) expect(pages, page).toContain(page);
+    for (const page of [...built, 'setup.html', 'setup/index.html', 'download/index.html']) {
+      expect(pages, page).toContain(page);
+    }
     // What the checks look for is the notice's own title.
     expect(notice).toContain(/marker='([^']+)'/.exec(script)![1]);
   });
@@ -110,7 +113,7 @@ describe('deploy/takedown.sh --dry-run', () => {
   test('prints every step against the server in .env.deploy, and connects to nothing', () => {
     const out = dryRun(ENV);
     expect(out).toContain('would ask: Type "take down d2s.smurfiez.com" to go on');
-    for (const page of ['index.html', 'play/index.html', 'play/setup.html', 'faq/index.html', 'privacy/index.html', 'legal/index.html', 'leaderboards/index.html', 'wiki/index.html', 'download/index.html']) {
+    for (const page of ['index.html', 'play/index.html', 'play/setup.html', 'setup.html', 'setup/index.html', 'faq/index.html', 'privacy/index.html', 'legal/index.html', 'leaderboards/index.html', 'patch-notes/index.html', 'claim/index.html', 'wiki/index.html', 'download/index.html']) {
       expect(out).toContain(`would stage: deploy/takedown/index.html as takedown/${page}\n`);
     }
     expect(out).toContain("would: ssh -i /keys/example -o BatchMode=yes root@203.0.113.7 mkdir -p '/home/deploy/d2s.smurfiez.com/takedown'");

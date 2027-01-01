@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 import { DOWNLOADS } from '../src/landing/downloads.ts';
-import { shapeDeepest } from '../src/landing/home.ts';
+import { applyDeepestState, shapeDeepest } from '../src/landing/home.ts';
 import { DISCORD_INVITE, REDDIT_URL, SITE_TEXT } from '../src/landing/siteText.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -115,5 +115,20 @@ describe('the deepest clears shaping', () => {
     ]);
     expect(shapeDeepest(null)).toEqual([]);
     expect(shapeDeepest({ highest: 0, tiers: [] })).toEqual([]);
+  });
+
+  test('failure or no clears hides the outer deepest section, placeholder only while loading', () => {
+    const hero = { tier: 12, name: 'Bo', class: 'barbarian' as const, time: 340 };
+    const empty = { section: { hidden: false }, band: { hidden: false } };
+    expect(applyDeepestState(empty, { ok: true, heroes: [] })).toBe(false);
+    expect(empty.section.hidden).toBe(true);
+    expect(empty.band.hidden).toBe(true);
+    const failed = { section: { hidden: false }, band: { hidden: false } };
+    expect(applyDeepestState(failed, { ok: false, heroes: [hero] })).toBe(false);
+    expect(failed.section.hidden).toBe(true);
+    expect(failed.band.hidden).toBe(true);
+    const ready = { section: { hidden: false }, band: { hidden: false } };
+    expect(applyDeepestState(ready, { ok: true, heroes: [hero] })).toBe(true);
+    expect(ready.section.hidden).toBe(false);
   });
 });

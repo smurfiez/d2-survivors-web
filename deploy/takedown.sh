@@ -54,7 +54,7 @@ notice=deploy/takedown/index.html
 [ -f "$notice" ] || { echo "No $notice: the notice page is missing" >&2; exit 1; }
 # The site's pages (vite.config.ts pages, and public/download/'s): the notice answers at each of their addresses. The
 # wiki's at its front page; its other pages (HOR-3880) go with the rest of the build and serve no file.
-pages=(index.html play/index.html play/setup.html faq/index.html privacy/index.html legal/index.html leaderboards/index.html wiki/index.html download/index.html)
+pages=(index.html play/index.html play/setup.html setup.html setup/index.html faq/index.html privacy/index.html legal/index.html leaderboards/index.html patch-notes/index.html claim/index.html wiki/index.html download/index.html)
 # What the checks look for on a page: the notice's title.
 marker='<title>D2 Survivors has been taken down</title>'
 ssh=(ssh -i "$D2_DEPLOY_KEY" -o BatchMode=yes)

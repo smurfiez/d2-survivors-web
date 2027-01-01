@@ -160,10 +160,12 @@ node tools/browser/lib/build-web.mjs --api-base <url> --build <id> \
   `assets/item-words-<hash>.json` for the leaderboard (`src/landing/siteBuild.ts`).
   `build-web` injects the runtime config and
   `<script type="module" src="/shim/site-auth.js"></script>` before `</head>`
-  on every site page (plus `setup.html`/`setup/index.html`), keeps the
-  legacy `/?sync=` forward on `index.html`, and leaves the rest of the HTML
-  and site assets untouched (the Vite bundles read `window.__d2ApiBase`
-  directly). Site HTML is rejected if it still contains Cloudflare leftovers
+  on every site page (including `play/setup.html`), keeps the legacy `/?sync=`
+  forward on `index.html`, and leaves the rest of the HTML and site assets
+  untouched (the Vite bundles read `window.__d2ApiBase` directly). The
+  standalone barless `/setup` screen (`setup.html`, `setup/index.html`, its own
+  meta CSP and COOP/COEP headers) gets the runtime config but no site chrome or
+  `/shim/site-auth.js`. Site HTML is rejected if it still contains Cloudflare leftovers
   (`/cdn-cgi/`, `cloudflareinsights`, `email-decode`). There is no vendored
   site tree and no `/download/latest.yml`.
 - Runtime config: `window.__d2ApiBase = <api-base>; window.__d2SignalUrl =

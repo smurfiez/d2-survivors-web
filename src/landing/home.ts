@@ -147,6 +147,19 @@ export interface DeepestHero {
   time: number;
 }
 
+/** Hides the deepest section unless the boards answered with at least one clear. */
+export function applyDeepestState(
+  parts: { section: { hidden: boolean | string } | null; band: { hidden: boolean | string } | null },
+  result: { ok: boolean; heroes: DeepestHero[] },
+): boolean {
+  const show = result.ok && result.heroes.length > 0;
+  if (!show) {
+    if (parts.section) parts.section.hidden = true;
+    if (parts.band) parts.band.hidden = true;
+  }
+  return show;
+}
+
 /** The deepest proven Softcore heroes from /tiers: deepest tier first, one row per hero, up to five. */
 export function shapeDeepest(tiers: TiersResponse | null | undefined): DeepestHero[] {
   if (!tiers?.highest) return [];
@@ -178,6 +191,7 @@ function init(): void {
   let lang: Lang = 'en';
 
   let deepest: DeepestHero[] = [];
+  const section = document.getElementById('deepest');
   const band = document.getElementById('deepest-band');
   const grid = document.getElementById('deepest-grid');
   const placeholder = document.getElementById('deepest-placeholder');
@@ -238,13 +252,10 @@ function init(): void {
       const response = await fetch(`${base}/tiers`, { cache: 'no-store' });
       if (!response.ok) throw new Error('tiers');
       deepest = shapeDeepest((await response.json()) as TiersResponse);
-      if (!deepest.length) {
-        if (band) band.hidden = true;
-        return;
-      }
+      if (!applyDeepestState({ section, band }, { ok: true, heroes: deepest })) return;
       drawDeepest();
     } catch {
-      if (band) band.hidden = true;
+      applyDeepestState({ section, band }, { ok: false, heroes: [] });
     }
   })();
 }

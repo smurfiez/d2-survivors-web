@@ -6,6 +6,7 @@ import { addressOf, boardsBase, boardsUrl, fromAddress, ladderRows, runTime } fr
 import { itemWordsFileName } from '../src/landing/siteBuild.ts';
 
 const html = readFileSync('leaderboards/index.html', 'utf8');
+const css = readFileSync('src/landing/leaderboard.css', 'utf8');
 
 describe('the leaderboard helpers', () => {
   test('run time is m:ss.s', () => {
@@ -64,5 +65,40 @@ describe('the leaderboard page', () => {
     expect(html).toContain('src="/src/landing/leaderboard.ts"');
     expect(html).toContain('id="hero"');
     expect(html).toContain('data-words=""');
+  });
+
+  test('styles every class the run sheet and top view emit', () => {
+    for (const token of [
+      '.item-detail',
+      '.item-detail.q-unique',
+      '.item-detail.q-set',
+      '.item-detail.q-rare',
+      '.item-detail.q-magic',
+      '.item-detail.q-runeword',
+      '.item-detail-n',
+      '.item-detail-f',
+      '.item-set-k',
+      '.item-lines.set',
+      '.socketed',
+      '.socket-one',
+      '.socket-n',
+      '.temper-n',
+      '.tempered',
+      '.forge-chips',
+      '.forge-chip',
+      '.forge-chip.hf',
+      '.slot-forge',
+      '.slot-os',
+      '.ware-n',
+      '.charms',
+      '.rv-merc',
+      '.merc-res',
+      '.top-group',
+      '.top-who',
+      '.top-who-sec',
+      '.lb-tier',
+    ]) {
+      expect(css, token).toContain(token);
+    }
   });
 });

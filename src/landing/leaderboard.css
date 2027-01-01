@@ -687,6 +687,7 @@
 }
 
 .slot {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -1076,6 +1077,187 @@
   gap: 5px;
 }
 
+
+/* Ported from the plain leaderboard: item boxes, sockets, tempers, charms, mercenary, top view and Ladder tier. */
+.item-detail {
+  --q: var(--bone);
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--q) 50%, var(--lead));
+  border-left: 3px solid var(--q);
+  border-radius: 4px;
+  background: var(--night);
+}
+.item-detail.q-unique {
+  --q: #d8b45a;
+}
+.item-detail.q-set {
+  --q: #9fcb6a;
+}
+.item-detail.q-rare {
+  --q: #f0a64b;
+}
+.item-detail.q-magic {
+  --q: #7db4f7;
+}
+.item-detail.q-runeword {
+  --q: #c09af5;
+}
+.item-detail-n {
+  display: block;
+  font: 600 19px/1.2 var(--title-font);
+  color: var(--q);
+}
+.item-detail-f {
+  display: block;
+  margin-top: 3px;
+  font-size: 14px;
+  color: var(--dim);
+}
+.item-set-k {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--dim);
+}
+.item-lines.set {
+  color: var(--c-druid);
+}
+.socketed {
+  margin-top: 6px;
+}
+.socket-one {
+  --q: var(--bone);
+  margin-top: 6px;
+  padding: 6px 10px;
+  border-left: 2px solid color-mix(in srgb, var(--q) 60%, transparent);
+  border-radius: 3px;
+  background: var(--night);
+}
+.socket-one.q-magic {
+  --q: #7db4f7;
+}
+.socket-one.q-rare {
+  --q: #f0a64b;
+}
+.socket-one.q-unique {
+  --q: #d8b45a;
+}
+.socket-one.q-set {
+  --q: #9fcb6a;
+}
+.socket-one.q-runeword {
+  --q: #c09af5;
+}
+.socket-n {
+  font: 400 15px/1.2 var(--title-font);
+  color: var(--q);
+}
+.socket-one .item-lines {
+  margin-top: 4px;
+  font-size: 13px;
+}
+.item-lines li.tempered {
+  color: #ffb070;
+}
+.temper-n {
+  margin-left: 4px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgb(255 120 40 / 0.18);
+  color: #ffcf9e;
+  font-size: 12px;
+  vertical-align: 1px;
+}
+.forge-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.forge-chip {
+  padding: 2px 9px;
+  border: 1px solid color-mix(in srgb, var(--ember) 65%, var(--edge));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ember) 20%, transparent);
+  color: #ffc28f;
+  font-size: 12px;
+}
+.forge-chip.hf {
+  border-color: var(--blood);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--blood) 35%, transparent), color-mix(in srgb, var(--blood) 15%, transparent));
+  color: #ffb08f;
+}
+.slot-forge {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  font-size: 12px;
+  line-height: 1;
+  color: #ff9a4a;
+  text-shadow: 0 0 6px rgb(255 110 30 / 0.7);
+}
+.slot-os {
+  font-size: 8px;
+  letter-spacing: 2px;
+  color: var(--dim);
+}
+.slot-row {
+  grid-area: auto;
+  min-height: 58px;
+}
+.item-row.charms {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+}
+.item-row.charms .slot-k {
+  display: none;
+}
+.item-row.charms .slot-n {
+  font-size: 13px;
+}
+.ware-n {
+  color: var(--text);
+}
+.rv-merc {
+  margin: 0;
+}
+.merc-res {
+  margin-bottom: 12px;
+}
+.top-who-sec {
+  margin-top: 14px;
+}
+.top-group {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 2px 14px;
+}
+.top-group h4 {
+  grid-column: 1 / -1;
+  margin: 8px 0 4px;
+  color: var(--dim);
+  font: 700 11px/1.2 var(--text-font);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.top-who {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.build.lb-tier,
+.lb-tier {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  overflow: visible;
+}
+.lb-tier b {
+  font: 600 18px/1 var(--title-font);
+  color: var(--bone);
+  font-variant-numeric: tabular-nums;
+}
+
 .lb-hooks {
   display: none;
 }
@@ -1084,6 +1266,10 @@
   .rv-grid,
   .top-grid {
     grid-template-columns: 1fr;
+  }
+
+  .row .lb-tier b {
+    font-size: 16px;
   }
 
   .row-head,

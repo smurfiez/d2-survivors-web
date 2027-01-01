@@ -1103,7 +1103,6 @@ export function buildWeb(options = {}) {
     build,
     lockId,
   );
-  setupHtml = injectSiteAuth(setupHtml);
   setupHtml = injectExtractionMeta(setupHtml, extractorTag, extractorParts);
   fs.writeFileSync(path.join(output, "setup.html"), setupHtml);
   // Pages clean URLs serve /setup from setup.html and /setup/ from setup/index.html;

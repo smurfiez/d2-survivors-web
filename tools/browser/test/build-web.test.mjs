@@ -527,11 +527,8 @@ test("builds a complete Pages tree with all transforms", (t) => {
   assert.match(setup, /window\.__d2Build = "20261222\.1-fork\.1";/);
   assert.ok(setup.includes('href="/shim/sync.html"'));
   assert.ok(setup.indexOf('href="/shim/sync.html"') < setup.indexOf('<p class="legal"'));
-  assert.equal(
-    setup.match(/<script type="module" src="\/shim\/site-auth\.js(?:\?v=[0-9a-f]{8})?"><\/script>/g)?.length ?? 0,
-    1,
-  );
-  assert.ok(setup.indexOf("/shim/site-auth.js") < setup.indexOf("</head>"));
+  // The standalone /setup screen is barless (its own CSP and look): runtime config, no site-auth script.
+  assert.equal(setup.includes("/shim/site-auth.js"), false);
   const bootstrap =
     `<script type="module">import { initSetup } from "/shim/index.js?v=${tag}"; await initSetup();</script>`;
   assert.equal(setup.split(bootstrap).length - 1, 1);
