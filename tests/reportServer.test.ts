@@ -5,6 +5,7 @@ import { describe, expect, test, vi } from 'vitest';
 import {
   cleanText,
   fenced,
+  GitHub,
   GLOBAL_LIMIT,
   issueBody,
   issueTitle,
@@ -110,6 +111,19 @@ function setup(github = mockGitHub(), now = { t: 1_000_000 }) {
 const FIXED_ANSWER = /^\{"(ok":true|error":"[a-z_]+")\}$/;
 const issueBodyOf = (github: ReturnType<typeof mockGitHub>) => github.calls.find((c) => c.url.endsWith('/issues'))!.body! as { title: string; body: string; labels: string[] };
 const RAW_URL = /https:\/\/raw\.githubusercontent\.com\/smurfiez\/d2-survivors-web\/report-assets\/report-assets\/\d{4}-\d{2}\/[0-9a-f-]{36}\.webp/;
+
+describe('the GitHub client', () => {
+  test('calls fetch detached: the Workers runtime rejects a receiver', async () => {
+    const receivers: unknown[] = [];
+    const fetcher = function (this: unknown) {
+      receivers.push(this);
+      return Promise.resolve(new Response(JSON.stringify({ number: 7 }), { status: 201, headers: { 'Content-Type': 'application/json' } }));
+    };
+    const github = new GitHub(config, fetcher as unknown as typeof fetch);
+    expect(await github.create('title', 'body', ['bug'])).toBe(7);
+    expect(receivers).toEqual([undefined]);
+  });
+});
 
 describe('a good report', () => {
   test('is filed in GitHub Issues: the screenshot uploaded to report-assets, the label ensured, the issue created', async () => {

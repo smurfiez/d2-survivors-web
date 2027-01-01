@@ -294,12 +294,21 @@ export class GitHub {
       'X-GitHub-Api-Version': '2022-11-28',
     };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
-    return this.fetch(`${this.config.apiUrl}/repos/${this.config.repo}${path}`, {
-      method,
-      headers,
-      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-      signal: AbortSignal.timeout(timeout),
-    });
+    // Call fetch detached (Workers rejects a receiver) and time out with an AbortController: AbortSignal.timeout
+    // and method-style fetch calls are not safe in the Pages runtime.
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeout);
+    try {
+      const fetcher = this.fetch;
+      return await fetcher(`${this.config.apiUrl}/repos/${this.config.repo}${path}`, {
+        method,
+        headers,
+        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+        signal: controller.signal,
+      });
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   /** Creates the label on first use; 422 means it already exists, which is fine. */
