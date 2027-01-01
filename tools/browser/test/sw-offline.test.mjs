@@ -13,6 +13,7 @@ class FakeResponse {
     this.body = body;
     this.status = init.status ?? 200;
     this.ok = this.status >= 200 && this.status < 300;
+    this.redirected = init.redirected ?? false;
     this.headers = new Map(Object.entries(init.headers ?? {}));
   }
   async text() {
@@ -25,8 +26,10 @@ class FakeResponse {
 class FakeResponseWithHeaders extends FakeResponse {
   constructor(body = "", init = {}) {
     super(body, init);
+    const entries =
+      init.headers instanceof Map ? init.headers.entries() : Object.entries(init.headers ?? {});
     this.headers = new Map(
-      Object.entries(init.headers ?? {}).map(([name, value]) => [name.toLowerCase(), value]),
+      [...entries].map(([name, value]) => [String(name).toLowerCase(), value]),
     );
   }
   get(name) {
@@ -619,6 +622,44 @@ test("uncached navigation routes pass straight through without the 2.5s shell ra
   });
   for (const path of ["/setup.html", "/shim/sync.html", "/shim/sync"]) {
     await assert.rejects(offline.dispatchFetch(getRequest(path)), /offline/);
+  }
+});
+
+test("setup and sync navigation survive Pages clean-URL redirects", async () => {
+  // Cloudflare Pages redirects /setup.html -> /setup and /shim/sync.html -> /shim/sync.
+  // A navigation request cannot be answered with a redirected Response (Chrome
+  // fails the navigation), whether it came from the network or the shell cache.
+  const manifest = {
+    cacheName: "d2s-shell-b-tag",
+    build: "b",
+    lockId: null,
+    urls: ["/setup.html", "/shim/sync.html"],
+  };
+  for (const path of ["/setup.html", "/shim/sync.html"]) {
+    const caches = createFakeCaches({
+      [manifest.cacheName]: {
+        [path]: new FakeResponse(`cached ${path}`, { redirected: true }),
+      },
+    });
+    const online = loadSw({
+      manifest,
+      caches,
+      fetchImpl: async () => new FakeResponse(`network ${path}`, { redirected: true }),
+    });
+    const fresh = await online.dispatchFetch(getRequest(path));
+    assert.equal(await responseBody(fresh), `network ${path}`);
+    assert.equal(fresh.redirected, false, `${path} network answer is not marked redirected`);
+
+    const offline = loadSw({
+      manifest,
+      caches,
+      fetchImpl: async () => {
+        throw new Error("offline");
+      },
+    });
+    const cached = await offline.dispatchFetch(getRequest(path));
+    assert.equal(await responseBody(cached), `cached ${path}`);
+    assert.equal(cached.redirected, false, `${path} cached answer is not marked redirected`);
   }
 });
 

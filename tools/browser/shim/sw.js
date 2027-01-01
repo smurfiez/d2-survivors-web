@@ -396,6 +396,20 @@ function canonicalShellPath(pathname) {
   return pathname;
 }
 
+// A navigation request rejects a redirected Response ("a redirected response
+// was used for a request whose redirect mode is not 'follow'"): Pages clean
+// URLs redirect /setup.html -> /setup and /shim/sync.html -> /shim/sync, and
+// the redirected response is what gets cached at the .html URL too. Copy it
+// into a plain Response so the navigation loads the page at the requested URL.
+function unredirected(response) {
+  if (!response || !response.redirected) return response;
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: response.headers,
+  });
+}
+
 async function handleShellNavigation(request, url) {
   const canonical = canonicalShellPath(url.pathname);
   const init =
@@ -408,16 +422,16 @@ async function handleShellNavigation(request, url) {
   if (!cached) {
     // Nothing cached for this route: behave like a normal navigation and let
     // the network finish or fail with its real error (no 2.5s shell race).
-    return fetch(request, init);
+    return unredirected(await fetch(request, init));
   }
   let networkResponse = null;
   try {
     networkResponse = await fetchWithNavigationTimeout(request, init);
-    if (networkResponse && networkResponse.ok) return networkResponse;
+    if (networkResponse && networkResponse.ok) return unredirected(networkResponse);
   } catch {
     // Offline or >2.5s: the cached shell wins.
   }
-  return cached;
+  return unredirected(cached);
 }
 
 async function handleShellAsset(request, url) {
