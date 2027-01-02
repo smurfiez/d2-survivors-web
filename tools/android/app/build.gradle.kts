@@ -32,8 +32,8 @@ android {
         applicationId = "com.smurfiez.d2survivors"
         minSdk = 26
         targetSdk = 35
-        versionCode = (project.findProperty("D2S_VERSION_CODE") as String?)?.toIntOrNull() ?: 1
-        versionName = (project.findProperty("D2S_VERSION_NAME") as String?)?.trim()?.takeIf { it.isNotEmpty() } ?: "1.0.0"
+        versionCode = (project.findProperty("D2S_VERSION_CODE") as String?)?.toIntOrNull() ?: 2
+        versionName = (project.findProperty("D2S_VERSION_NAME") as String?)?.trim()?.takeIf { it.isNotEmpty() } ?: "1.0.1"
         buildConfigField("String", "GAME_URL", quoted(gameUrl))
         buildConfigField("String", "RELEASES_API_URL", quoted(releasesApiUrl))
     }
