@@ -41,7 +41,7 @@ export function commitRoot(command: string, cwd: string): string | null {
   if (cds.length) dir = resolve(dir, unquote(cds[cds.length - 1][1]));
   if (gitC) dir = resolve(dir, unquote(gitC[1]));
   try {
-    return execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    return resolve(execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim());
   } catch {
     return null;
   }

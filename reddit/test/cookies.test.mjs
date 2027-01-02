@@ -15,8 +15,11 @@ test("writeSessionFiles writes header and json with owner-only permissions", () 
       { name: "empty", value: "", domain: ".reddit.com" },
     ];
     writeSessionFiles(cookies, { headerPath, jsonPath });
-    assert.equal(statSync(headerPath).mode & 0o777, 0o600);
-    assert.equal(statSync(jsonPath).mode & 0o777, 0o600);
+    // Windows exposes read/write flags here, not POSIX permission bits.
+    if (process.platform !== "win32") {
+      assert.equal(statSync(headerPath).mode & 0o777, 0o600);
+      assert.equal(statSync(jsonPath).mode & 0o777, 0o600);
+    }
     assert.equal(readFileSync(headerPath, "utf8"), "reddit_session=abc");
     assert.equal(JSON.parse(readFileSync(jsonPath, "utf8")).length, 2);
   } finally {

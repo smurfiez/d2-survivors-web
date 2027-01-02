@@ -1503,13 +1503,7 @@ test("deploy assets: Pages headers, deploy script and Linux notes", () => {
   assert.equal(blocks.get("/*")["cross-origin-resource-policy"], "same-origin");
 
   const deploySh = path.join(pagesDir, "deploy.sh");
-  const stat = fs.statSync(deploySh);
-  assert.notEqual(stat.mode & 0o111, 0, "deploy.sh is executable");
-  const syntax = spawnSync("bash", ["-n", deploySh], { encoding: "utf8" });
-  assert.equal(syntax.status, 0, syntax.stderr);
-  const help = spawnSync("bash", [deploySh, "--help"], { encoding: "utf8" });
-  assert.equal(help.status, 0, help.stderr);
-  assert.match(help.stdout, /--api-base/);
+
   const sh = fs.readFileSync(deploySh, "utf8");
   assert.match(sh, /set -euo pipefail/);
   assert.match(sh, /FROM_SOURCE="\$\{FROM_SOURCE:-1\}"/);
@@ -1517,6 +1511,16 @@ test("deploy assets: Pages headers, deploy script and Linux notes", () => {
   assert.match(sh, /node tools\/browser\/lib\/build-web\.mjs --from-source --input work\/dist\/web --api-base "\$API_BASE" --build "\$BUILD_ID" --replay-worker "\$WORKER_PATH" --verify-lock/);
   assert.match(sh, /node tools\/browser\/lib\/build-web\.mjs --api-base "\$API_BASE" --build "\$BUILD_ID" --replay-worker "\$WORKER_PATH" --verify-lock/);
   assert.match(sh, /npx wrangler pages deploy work\/build\/web --project-name "\$PROJECT_NAME" --branch "\$\{PAGES_BRANCH:-main\}"/);
+  // The shell script and its POSIX executable bits require a POSIX host; the portable content checks above and below do not.
+  if (process.platform !== "win32") {
+    const stat = fs.statSync(deploySh);
+    assert.notEqual(stat.mode & 0o111, 0, "deploy.sh is executable");
+    const syntax = spawnSync("bash", ["-n", deploySh], { encoding: "utf8" });
+    assert.equal(syntax.status, 0, syntax.stderr);
+    const help = spawnSync("bash", [deploySh, "--help"], { encoding: "utf8" });
+    assert.equal(help.status, 0, help.stderr);
+    assert.match(help.stdout, /--api-base/);
+  }
 
   const redirects = fs.readFileSync(path.join(pagesDir, "_redirects"), "utf8");
   const redirectLines = redirects.split("\n").map((line) => line.trim()).filter((line) => line && !line.startsWith("#"));
@@ -1543,7 +1547,7 @@ test("deploy assets: Pages headers, deploy script and Linux notes", () => {
   assert.match(linuxNotes, /\/v1\/files\/attest/);
 });
 
-test("deploy.sh resolves the repo root and invokes build-web and wrangler from it", (t) => {
+test("deploy.sh resolves the repo root and invokes build-web and wrangler from it", { skip: process.platform === "win32" ? "requires Bash and POSIX executable modes" : false }, (t) => {
   const pagesDir = DEFAULTS.pagesDir;
   // tools/browser/deploy/pages -> 4 levels up is the repo root.
   assert.equal(path.resolve(pagesDir, "../../../.."), REPO_ROOT);
@@ -1700,7 +1704,7 @@ test("deploy.sh resolves the repo root and invokes build-web and wrangler from i
   ]);
 });
 
-test("deploy.sh defaults --api-base, --project-name and --build with zero flags", (t) => {
+test("deploy.sh defaults --api-base, --project-name and --build with zero flags", { skip: process.platform === "win32" ? "requires Bash and POSIX executable modes" : false }, (t) => {
   const deploySh = path.join(DEFAULTS.pagesDir, "deploy.sh");
   const lockBuild = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "replay.lock.json"), "utf8")).build;
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "d2s-deploy-sh-defaults-"));

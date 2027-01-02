@@ -609,6 +609,7 @@ test("pickFolder inspects a picked directory handle like checkInstall", async ()
   for (const name of ALL_CLASSIC_MPQS) root.files.set(name, new Uint8Array(1));
   root.dirs.add("sub");
   const deps = createSetupDeps({
+    isWindows: false,
     showDirectoryPicker: async () => handleWithName(root, "Diablo II"),
   });
   const check = await deps.pickFolder();

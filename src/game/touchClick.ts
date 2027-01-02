@@ -3,6 +3,7 @@
 // button's onclick never ran. The belt already acts on pointerdown for that reason (HOR-3925, d2hud.ts); this restores
 // the click for every other click-driven control at once: a touch press that overlapped another finger and lifted
 // where it pressed (within the drag slop, as character.ts DRAG_PX) gets one click, unless the browser sent its own.
+import { SimMath } from './simMath.ts';
 
 /** The same 10 px slop a finger may wander and still be a tap (character.ts DRAG_PX, hover's DRAG_PX). */
 const TAP_SLOP = 10;
@@ -88,7 +89,7 @@ export function installTouchClicks(host: EventTarget = window) {
     const p = e as PointerEvent;
     if (p.pointerType !== 'touch') return;
     const press = active.get(p.pointerId);
-    if (press && Math.hypot(p.clientX - press.x, p.clientY - press.y) >= TAP_SLOP) press.moved = true;
+    if (press && SimMath.hypot(p.clientX - press.x, p.clientY - press.y) >= TAP_SLOP) press.moved = true;
   };
 
   const onUp = (e: Event) => {
@@ -98,7 +99,7 @@ export function installTouchClicks(host: EventTarget = window) {
     if (!press) return;
     active.delete(p.pointerId);
     if (press.cancelled || press.moved || !press.multi) return;
-    if (Math.hypot(p.clientX - press.x, p.clientY - press.y) >= TAP_SLOP) return;
+    if (SimMath.hypot(p.clientX - press.x, p.clientY - press.y) >= TAP_SLOP) return;
     const target = clickTarget(press.target, p.target);
     if (target) queue(target, p.clientX, p.clientY);
   };
