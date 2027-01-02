@@ -24,13 +24,26 @@ Two layers enforce it:
    `chromiumFlags` on each platform: `disable-background-timer-throttling`,
    `disable-renderer-backgrounding`, `disable-backgrounding-occluded-windows`,
    `disable-background-mode`, and `autoplay-policy=no-user-gesture-required`.
-   On Windows it also sets the GPU switches: `use-angle=d3d11on12` (the old
-   Electron desktop's backend; `D2S_ANGLE=d3d11` or `gl` at build time overrides
-   it), `force_high_performance_gpu`, and `disable-gpu-sandbox` (the GPU child's
-   sandbox init crashes on some Windows 11 builds with "GPU process exited
-   unexpectedly"; the window itself keeps `sandbox: true`). COPY DIAGNOSTICS'
+   On Windows the GPU switches also include `force_high_performance_gpu` and
+   `disable-gpu-sandbox` (the GPU child's sandbox init crashes on some Windows
+   11 builds with "GPU process exited unexpectedly"; the window itself keeps
+   `sandbox: true`). The runtime supplies `--use-angle=d3d11on12` explicitly,
+   and every relaunch supplies the complete desired flag set because
+   Electrobun replaces its child argv. `D2S_ANGLE=d3d11on12|d3d11|gl` is the
+   runtime override; the host cannot reliably distinguish a build-time ANGLE
+   from an explicit operator override, so the packaged config does not pin one.
+   An explicit command-line `--use-angle` takes priority. COPY DIAGNOSTICS'
    `renderer:` line shows the GPU or `SOFTWARE RENDERING`.
-   On Windows the preload reports lost WebGL contexts as GPU crashes; after
+   After the trusted game page loads, the preload's one-time WebGL probe reports
+   a hardware renderer or a missing/known-software renderer to the host. The
+   latter remembers `--use-angle=d3d11` in `<userData>/gpu-fallback.json` for
+   this app version and relaunches once. A working hardware renderer—including
+   Chromium's own successful D3D11 fallback—does not relaunch. ANGLE selection
+   is never inferred from a vendor ID. The probe is limited to the game origin,
+   disposes its own canvas without counting that as a GPU crash, and exposes no
+   relaunch RPC to the page. This adds no game diagnostics or other preload API.
+   A new app version resets to D3D11on12.
+   Independently, the preload reports lost WebGL contexts as GPU crashes; after
    two crashes in the same app version the main process remembers the fallback
    in `<userData>/gpu-fallback.json` and relaunches with Chromium's
    `--disable-direct-composition` switch. AMD display adapters
@@ -130,11 +143,15 @@ which bundles CEF 158.0.7 / Chromium 158.0.8127.108).
    node --test test/
    ```
 
-   Check: 22 tests pass — the external-browser sign-in bridge
-   (`test/auth.test.mjs`) and the preload's 15 tests (native rAF while visible,
-   60 Hz timer pump while hidden, visibility spoof, cancellation, mode
-   switching, error isolation, the picker handle/file-chunk bridge including
-   cancel and error names, and the sign-in bridge handoff).
+   Check: all shell tests pass, including the external-browser sign-in bridge
+   (`test/auth.test.mjs`); the preload's native rAF/timer, visibility, picker,
+   sign-in and startup-GPU tests; and the host's versioned ANGLE relaunch,
+   DirectComposition and independent crash-recovery transitions. The GPU harness
+   simulates fresh process argv on each launch and cannot prove CEF/driver
+   behavior: validate a packaged build on a real Windows AMD machine, checking
+   first-launch DirectComposition, missing/software WebGL recovery, a healthy
+   hardware-run no-retry, and a two-context-loss crash fallback. An unknown
+   renderer diagnostic is deliberately insufficient evidence to retry.
 
 3. Start the app:
 

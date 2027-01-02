@@ -14,18 +14,22 @@ const keepRunningInBackground: Record<string, string | boolean> = {
 };
 
 // Windows GPU flags, ported from the Electron desktop's desktop/angle.ts:
-// - D3D11on12 instead of Chromium's default D3D11 (Chrome works on D3D11, but
-//   ANGLE's D3D11 path grows the GPU process without bound over a long run and
-//   crashes on some Windows drivers). D2S_ANGLE overrides it for diagnosis
-//   (e.g. D2S_ANGLE=d3d11 or D2S_ANGLE=gl).
+// - D3D11on12 is requested through the process argv before CEF initializes.
+//   A one-time per-version preload probe saves/relaunches D3D11 only after
+//   missing/known-software WebGL. Chromium may recover to hardware D3D11 on
+//   its own; that is accepted without forcing the preferred backend again.
+//   DirectComposition is independent: AMD/crash and ANGLE flags can combine.
+//   The runtime environment retains its diagnostic ANGLE override.
 // - force_high_performance_gpu picks the discrete GPU on hybrid laptops.
 // - disable-gpu-sandbox keeps the GPU child alive where its sandbox init dies
 //   on Windows ("GPU process exited unexpectedly", exit -2147483645 / 0x80000003).
 // The window still runs with sandbox: true; only the GPU helper loses its
 // inner sandbox.
-const winAngle = String(process.env.D2S_ANGLE ?? "").trim();
 const windowsGpuFlags: Record<string, string | boolean> = {
-  "use-angle": winAngle || "d3d11on12",
+  // Electrobun's child argv is replaced on relaunch. gpu-fallback.ts supplies
+  // the complete desired angle and DirectComposition argv every time. A baked
+  // build-time ANGLE cannot be distinguished from an operator's own override
+  // by the host, so ANGLE is deliberately not pinned in this configuration.
   "force_high_performance_gpu": true,
   "disable-gpu-sandbox": true,
 };

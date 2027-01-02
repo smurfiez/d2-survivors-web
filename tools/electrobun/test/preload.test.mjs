@@ -11,7 +11,7 @@ const SOURCE = readFileSync(
 // Minimal DOM/timer harness: just enough of Document, rAF, timers and the
 // Electrobun host-message bridge for the preload, with a controllable "native"
 // visibility and frame clock.
-function createPage({ picker = false, host = false } = {}) {
+function createPage({ picker = false, host = false, location = "https://d2s.smurfiez.com/play/", webgl = null, readyState = "loading" } = {}) {
   const state = {
     hidden: false,
     clock: 0,
@@ -27,6 +27,11 @@ function createPage({ picker = false, host = false } = {}) {
   class Document {
     constructor() {
       this.listeners = [];
+      this.readyState = readyState;
+    }
+    createElement(name) {
+      assert.equal(name, "canvas");
+      return webgl ? { getContext: () => webgl } : { getContext: () => null };
     }
     addEventListener(type, listener, capture = false) {
       this.listeners.push({ type, listener, capture });
@@ -54,6 +59,7 @@ function createPage({ picker = false, host = false } = {}) {
   const sandbox = {
     Document,
     document,
+    location: new URL(location),
     console,
     DOMException,
     atob,
@@ -436,6 +442,81 @@ test("exposes the shell update bridge through host messages", () => {
   assert.deepEqual(page.takeRequest(), { type: "d2s:update:check" });
   bridge.apply();
   assert.deepEqual(page.takeRequest(), { type: "d2s:update:apply" });
+});
+
+test("startup probe accepts hardware D3D11 and known software reports it guarded", () => {
+  for (const renderer of [
+    "ANGLE (AMD, AMD Radeon RX 7800 XT Direct3D11on12 vs_5_0 ps_5_0)",
+    "ANGLE (AMD, AMD Radeon RX 7800 XT Direct3D11 vs_5_0 ps_5_0)",
+  ]) {
+    const page = createPage({ webgl: {
+      getExtension: (name) => name === "WEBGL_debug_renderer_info" ? { UNMASKED_RENDERER_WEBGL: 1 } : null,
+      getParameter: () => renderer,
+    }, host: true });
+    page.state.windowListeners.find((entry) => entry.type === "load").listener();
+    assert.deepEqual(page.takeRequest(), { d2sGpu: 1, kind: "startup", webgl: true, renderer });
+    assert.equal(page.state.requests.length, 0);
+  }
+  const software = createPage({ webgl: {
+    getExtension: () => ({ UNMASKED_RENDERER_WEBGL: 1 }),
+    getParameter: () => "Google SwiftShader",
+  }, host: true });
+  software.state.windowListeners.find((entry) => entry.type === "load").listener();
+  assert.deepEqual(software.takeRequest(), { d2sGpu: 1, kind: "startup", webgl: false, renderer: "Google SwiftShader" });
+  const unrecognized = createPage({ webgl: {
+    getExtension: () => null,
+    getParameter: () => "unreachable",
+  }, host: true });
+  unrecognized.state.windowListeners.find((entry) => entry.type === "load").listener();
+  assert.equal(unrecognized.state.requests.length, 0);
+});
+
+test("startup probe treats unknown live-context diagnostics as inconclusive", () => {
+  for (const webgl of [
+    { getExtension: () => { throw new Error("blocked"); } },
+    { getExtension: () => ({ UNMASKED_RENDERER_WEBGL: 1 }), getParameter: () => { throw new Error("blocked"); } },
+    { getExtension: () => ({ UNMASKED_RENDERER_WEBGL: 1 }), getParameter: () => "" },
+  ]) {
+    const page = createPage({ host: true, webgl });
+    page.state.windowListeners.find((entry) => entry.type === "load").listener();
+    assert.equal(page.state.requests.length, 0);
+  }
+  for (const location of [
+    "https://d2s.smurfiez.com/auth?returnTo=/play/",
+    "https://d2s-smurfiez.com/play/",
+    "https://d2s.smurfiez.com.evil.example/play/",
+    "file:///C:/play/index.html",
+  ]) {
+    const page = createPage({ host: true, location });
+    assert.equal(page.state.windowListeners.filter((entry) => entry.type === "load").length, 0, `${location}: ${page.state.windowListeners.map((entry) => String(entry.type)).join(",")}`);
+    assert.equal(page.state.requests.length, 0);
+  }
+});
+
+test("complete-page probe is deferred once and its disposal is not a crash", () => {
+  let losses = 0;
+  let marker;
+  const page = createPage({ host: true, readyState: "complete", webgl: {
+    getExtension: (name) => {
+      if (name === "WEBGL_debug_renderer_info") return { UNMASKED_RENDERER_WEBGL: 1 };
+      if (name === "WEBGL_lose_context") return { loseContext() { losses++; } };
+      return null;
+    },
+    getParameter: () => "x".repeat(1000),
+  } });
+  assert.equal(page.state.requests.length, 0);
+  page.advance(0);
+  const request = page.takeRequest();
+  assert.equal(request.d2sGpu, 1);
+  assert.equal(request.kind, "startup");
+  assert.equal(request.renderer.length, 240);
+  assert.equal(losses, 1);
+  const lossesEvent = page.state.windowListeners.find((entry) => entry.type === "webglcontextlost");
+  lossesEvent.listener({ target: { __d2sStartupProbe: true } });
+  assert.equal(page.state.requests.length, 0);
+  // The diagnostics marker never becomes a page-facing object or RPC.
+  marker = page.sandbox.__d2sStartupProbe;
+  assert.equal(marker, undefined);
 });
 
 test("reports lost WebGL contexts for GPU crash fallback, debounced", () => {

@@ -11,6 +11,62 @@
 (() => {
   "use strict";
 
+  const trustedGamePage =
+    (location.protocol === "https:" || location.protocol === "http:") &&
+    (location.hostname === "d2s.smurfiez.com" ||
+      location.hostname === "localhost" ||
+      location.hostname === "127.0.0.1") &&
+    location.pathname === "/play/";
+
+  // Read-only WebGL capability probe. No version or host configuration comes
+  // from the page; only this diagnostic result crosses the trusted host channel.
+  // Intentional probe disposal is excluded from the later-crash counter below.
+  const probeOnce = () => {
+    let gl;
+    let renderer = null;
+    const notify = (webgl) => {
+      try {
+        window.__electrobunSendToHost?.({
+          d2sGpu: 1,
+          kind: "startup",
+          webgl,
+          renderer,
+        });
+      } catch {
+        // No host bridge.
+      }
+    };
+    try {
+      const canvas = window.document.createElement("canvas");
+      canvas.__d2sStartupProbe = true;
+      gl = canvas.getContext("webgl2") || canvas.getContext("webgl");
+      if (!gl) return notify(false);
+      const debug = gl.getExtension("WEBGL_debug_renderer_info");
+      // A live context with unavailable/unknown renderer information is not
+      // evidence of software rendering. Only the known CPU strings may retry.
+      if (!debug) return;
+      const value = gl.getParameter(debug.UNMASKED_RENDERER_WEBGL);
+      if (typeof value === "string" && value.trim()) renderer = value.slice(0, 240);
+      if (!renderer) return;
+      notify(
+        !!renderer &&
+          !/swiftshader|basic render driver|llvmpipe|lavapipe|softpipe|software renderer|software rasterizer/i.test(renderer),
+      );
+    } catch {
+      if (!gl) notify(false);
+    } finally {
+      try {
+        gl?.getExtension("WEBGL_lose_context")?.loseContext();
+      } catch {
+        // Best-effort disposal of the probe context only.
+      }
+    }
+  };
+  if (trustedGamePage) {
+    if (document.readyState === "complete") window.setTimeout(probeOnce, 0);
+    else window.addEventListener("load", probeOnce, { once: true });
+  }
+
   // The page is in the desktop shell, not a browser: the Options hint uses
   // this to offer the graphics driver rather than a browser acceleration
   // switch. Older shells only exposed the bridges below, which the page
@@ -495,7 +551,8 @@
     };
     window.addEventListener(
       "webglcontextlost",
-      () => {
+      (event) => {
+        if (event && event.target && event.target.__d2sStartupProbe) return;
         const now = clock();
         if (now - lastGpuLossAt < 500) return;
         lastGpuLossAt = now;

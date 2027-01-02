@@ -12,11 +12,14 @@ test("production Electrobun config preserves sandbox and strips DevTools/remote 
   assert.match(index, /\bBuildConfig\b/); assert.match(index, /getSync[\s\S]*isPackaged/);
   assert.match(bridge, /@d2s\/replay\/bun-pool/); assert.match(bridge, /FrameGate|frameGate/);
   assert.match(config, /satisfies ElectrobunConfig/);
-  // Windows GPU: D3D11on12 + high-performance GPU + no GPU-helper sandbox crash.
-  assert.match(config, /"use-angle"/); assert.match(config, /d3d11on12/);
-  assert.match(config, /D2S_ANGLE/); assert.match(config, /force_high_performance_gpu/);
+  // Windows GPU: high-performance GPU + no GPU-helper sandbox crash. ANGLE is
+  // supplied in complete replacement argv, not baked into the packaged config.
+  assert.doesNotMatch(config, /["']use-angle["']\s*:/);
+  assert.doesNotMatch(config, /D2S_ANGLE/); assert.match(config, /force_high_performance_gpu/);
   assert.match(config, /disable-gpu-sandbox/); assert.match(config, /\.\.\.windowsGpuFlags/);
   const gpuFallback = read("src/bun/gpu-fallback.ts");
+  assert.match(gpuFallback, /PREFERRED_ANGLE = "d3d11on12"/);
+  assert.match(index, /argv:\s*process\.argv\.slice\(2\)/);
   assert.match(index, /createGpuFallback/); assert.match(index, /gpuFallback\.startup\(\)/);
   assert.match(index, /gpuFallback\.handleMessage/); assert.match(gpuFallback, /--disable-direct-composition/);
   assert.match(read("src/bun/preload.js"), /webglcontextlost/);

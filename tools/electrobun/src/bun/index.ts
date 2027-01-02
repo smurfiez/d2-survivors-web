@@ -38,7 +38,7 @@ const gpuFallback = createGpuFallback({
   platform: process.platform,
   version: appVersion(),
   statePath: join(Utils.paths.userData, "gpu-fallback.json"),
-  argv: process.argv,
+  argv: process.argv.slice(2),
   env: process.env,
   relaunch: (args) => Utils.relaunch(args),
   log: (line) => console.warn(`[gpu-fallback] ${line}`),
