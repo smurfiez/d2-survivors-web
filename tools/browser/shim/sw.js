@@ -144,7 +144,12 @@ const notFound = () =>
 // empty OPFS root.
 function isAndroidShell() {
   try {
-    return typeof navigator !== "undefined" && /D2SurvivorsAndroid\//.test(String(navigator.userAgent || ""));
+    if (typeof navigator === "undefined") return false;
+    const ua = String(navigator.userAgent || "");
+    // WebSettings.setUserAgentString adds the app suffix to page requests, but
+    // the service worker's navigator.userAgent only carries WebView's own
+    // "; wv)" marker. Match both so the shell is recognised in either context.
+    return /D2SurvivorsAndroid\//.test(ua) || /;\s*wv\)/i.test(ua);
   } catch {
     return false;
   }

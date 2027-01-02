@@ -862,7 +862,9 @@ test("/d2/* passes through to native interception in the Android shell", () => {
   const android = loadSw({
     manifest,
     root,
-    userAgent: "Mozilla/5.0 (Linux; Android 13) D2SurvivorsAndroid/1.0.1",
+    // The WebView service worker sees WebView's UA without the app's suffix.
+    userAgent:
+      "Mozilla/5.0 (Linux; Android 13; M2012K11AC; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/159.0.8154.107 Mobile Safari/537.36",
   });
   assert.equal(
     android.dispatchFetch(getRequest("/d2/classes.json")),
@@ -870,6 +872,13 @@ test("/d2/* passes through to native interception in the Android shell", () => {
     "Android native store owns /d2/* even when OPFS has data",
   );
   assert.equal(android.calls.fetches.length, 0);
+
+  const tagged = loadSw({
+    manifest,
+    root,
+    userAgent: "Mozilla/5.0 (Linux; Android 13) D2SurvivorsAndroid/1.0.1",
+  });
+  assert.equal(tagged.dispatchFetch(getRequest("/d2/classes.json")), null);
 
   const browser = loadSw({
     manifest,
