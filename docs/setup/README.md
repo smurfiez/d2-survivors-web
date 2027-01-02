@@ -50,7 +50,7 @@ Alone it lists each setting, how many files hold it and which are still placehol
 | `operatorName`, `operatorCountry` | `Smurfiez`, `Singapore` | Who runs the site and from where, on the legal and privacy pages | Your legal name and country. Read both pages whole: they describe the first operator's hosting, and their law and data-protection authority must become yours |
 | `author` | `smurfiez` | The author's public name, in the site's footer, its search data and the app's package | Your handle |
 | `githubRepository` | `smurfiez/d2-survivors-web` | Where the code is, in the package files and docs | Your repository's `owner/name` |
-| `discordInvite` | `https://discord.gg/QPdAMTSeNu` | The community link in the game, the site and the wiki | Discord: Server Settings, Invites, a link that never expires |
+| `discordInvite` | `https://discord.gg/uzMwkYVkZZ` | The community link in the game, the site and the wiki | Discord: Server Settings, Invites, a link that never expires |
 | `tipsPage` | `https://www.reddit.com/r/diablo2survivors/` | The tip link on the site and in the app | A tip page, or remove the link. The game itself must stay free |
 | `socialPage`, `authorSite` | `https://www.reddit.com/r/diablo2survivors/`, `https://github.com/smurfiez` | The author's links in the footer and `public/llms.txt` | Yours, or remove them |
 | `analyticsScript`, `analyticsSiteId` | `https://analytics.example/script.js`, a zeroed id ending in 7 | The cookieless page counter on the live site (`play/index.html`) | A self-hosted Umami's script address and website id, or remove the script tag |

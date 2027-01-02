@@ -284,6 +284,7 @@ function makeControllableWorkerFactory() {
 function createSignalingHub() {
   const rooms = new Map();
   let roomSeq = 0;
+  let tokenSeq = 0;
   const sockets = [];
 
   class FakeWebSocket {
@@ -294,6 +295,8 @@ function createSignalingHub() {
       this.closed = false;
       this.closeCalls = 0;
       this.listeners = new Map();
+      this.roomId = null;
+      this.role = null;
       sockets.push(this);
       queueMicrotask(() => {
         if (this.readyState !== 0) return;
@@ -326,7 +329,7 @@ function createSignalingHub() {
       if (this.readyState === 3) return;
       this.readyState = 3;
       this.closed = true;
-      hub.leave(this);
+      hub.detach(this);
       this.emit("close", { code, reason });
     }
     deliver(msg) {
@@ -346,10 +349,31 @@ function createSignalingHub() {
       return socket.sent.map((text) => JSON.parse(text));
     },
     leave(socket) {
-      if (socket.roomId && rooms.get(socket.roomId)) {
-        rooms.delete(socket.roomId);
-        socket.roomId = null;
+      const id = socket.roomId;
+      if (id && rooms.get(id)) {
+        const room = rooms.get(id);
+        if (room.sender) room.sender.roomId = null;
+        if (room.receiver) room.receiver.roomId = null;
+        rooms.delete(id);
       }
+      socket.roomId = null;
+      socket.role = null;
+    },
+    detach(socket) {
+      if (!socket || !socket.roomId) return null;
+      const room = rooms.get(socket.roomId);
+      socket.roomId = null;
+      const role = socket.role;
+      socket.role = null;
+      if (!room) return null;
+      if (role === "sender" && room.sender === socket) {
+        room.sender = null;
+        if (room.receiver) room.receiver.deliver({ type: "PEER_DETACHED", roomId: room.roomId });
+      } else if (role === "receiver" && room.receiver === socket) {
+        room.receiver = null;
+        if (room.sender) room.sender.deliver({ type: "PEER_DETACHED", roomId: room.roomId });
+      }
+      return { room, role };
     },
     receive(socket, text) {
       let msg;
@@ -362,9 +386,18 @@ function createSignalingHub() {
       if (msg.type === "CREATE_ROOM") {
         if (socket.roomId) hub.leave(socket);
         const roomId = `ROOM${String(++roomSeq).padStart(2, "0")}`;
-        rooms.set(roomId, { roomId, sender: socket, receiver: null });
+        const senderToken = `tok-${++tokenSeq}`;
+        rooms.set(roomId, {
+          roomId,
+          sender: socket,
+          receiver: null,
+          senderToken,
+          receiverToken: null,
+          expiresAt: Date.now() + 120000,
+        });
         socket.roomId = roomId;
-        socket.deliver({ type: "ROOM_CREATED", roomId, expiresAt: Date.now() + 120000 });
+        socket.role = "sender";
+        socket.deliver({ type: "ROOM_CREATED", roomId, expiresAt: Date.now() + 120000, token: senderToken });
         return;
       }
       if (msg.type === "JOIN_ROOM") {
@@ -374,14 +407,63 @@ function createSignalingHub() {
           socket.deliver({ type: "ERROR", code: "not_found", message: "room not found or expired" });
           return;
         }
-        if (room.receiver && room.receiver !== socket) {
+        if ((room.receiver && room.receiver !== socket) || (room.receiverToken && room.receiver !== socket)) {
           socket.deliver({ type: "ERROR", code: "room_full", message: "room already has two peers" });
           return;
         }
+        if (!room.receiverToken) room.receiverToken = `tok-${++tokenSeq}`;
         room.receiver = socket;
         socket.roomId = roomId;
-        room.sender.deliver({ type: "PEER_JOINED", roomId });
-        socket.deliver({ type: "PEER_JOINED", roomId });
+        socket.role = "receiver";
+        room.sender?.deliver({ type: "PEER_JOINED", roomId });
+        socket.deliver({ type: "PEER_JOINED", roomId, token: room.receiverToken });
+        return;
+      }
+      if (msg.type === "PING") {
+        const room = socket.roomId ? rooms.get(socket.roomId) : null;
+        if (!room) {
+          socket.deliver({ type: "ERROR", code: "not_in_room", message: "not in a room" });
+          return;
+        }
+        socket.deliver({ type: "PONG", roomId: room.roomId, expiresAt: Date.now() + 120000 });
+        return;
+      }
+      if (msg.type === "LEAVE") {
+        hub.leave(socket);
+        return;
+      }
+      if (msg.type === "REATTACH") {
+        const room = rooms.get(String(msg.roomId ?? "").trim().toUpperCase());
+        if (!room) {
+          socket.deliver({ type: "ERROR", code: "not_found", message: "room not found or expired" });
+          return;
+        }
+        let role = null;
+        if (room.senderToken === msg.token) role = "sender";
+        else if (room.receiverToken === msg.token) role = "receiver";
+        if (!role) {
+          socket.deliver({ type: "ERROR", code: "invalid_token", message: "bad token" });
+          return;
+        }
+        const previous = role === "sender" ? room.sender : room.receiver;
+        if (previous && previous !== socket) {
+          previous.roomId = null;
+          previous.role = null;
+          if (previous.readyState === 1) previous.close(1000, "replaced");
+        }
+        if (role === "sender") room.sender = socket;
+        else room.receiver = socket;
+        socket.roomId = room.roomId;
+        socket.role = role;
+        const peer = role === "sender" ? room.receiver : room.sender;
+        socket.deliver({
+          type: "ROOM_REATTACHED",
+          roomId: room.roomId,
+          role,
+          peerAttached: Boolean(peer),
+          expiresAt: Date.now() + 120000,
+        });
+        if (peer && peer.readyState === 1) peer.deliver({ type: "PEER_ATTACHED", roomId: room.roomId });
         return;
       }
       if (msg.type === "SIGNAL") {
@@ -392,7 +474,12 @@ function createSignalingHub() {
         }
         const to = socket === room.sender ? room.receiver : room.sender;
         if (!to) {
-          socket.deliver({ type: "ERROR", code: "no_peer", message: "no peer has joined yet" });
+          const joined = socket === room.sender ? room.receiverToken : room.senderToken;
+          socket.deliver({
+            type: "ERROR",
+            code: joined ? "peer_offline" : "no_peer",
+            message: "peer unavailable",
+          });
           return;
         }
         const out = { type: "SIGNAL", payload: msg.payload };
@@ -734,7 +821,7 @@ test("tuning constants, STUN list and preferParallel mapping", () => {
   assert.equal(MAX_CHUNK_SIZE, 65536);
   assert.equal(MAX_BUFFERED_AMOUNT, 1048576);
   assert.equal(BUFFERED_LOW_THRESHOLD, 262144);
-  assert.equal(CONNECT_TIMEOUT_MS, 8000);
+  assert.equal(CONNECT_TIMEOUT_MS, 20000);
   assert.deepEqual(
     STUN_SERVERS.map((server) => server.urls),
     ["stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478"],
@@ -1489,8 +1576,8 @@ test("sender pauses above 1 MiB buffered and resumes at the 256 KiB threshold", 
 // Timeouts -> manual fallback
 // ---------------------------------------------------------------------------
 
-test("8 s no-peer/connect timeout resolves fallback manual and cleans up", async () => {
-  assert.equal(CONNECT_TIMEOUT_MS, 8000);
+test("no-peer/connect timeout resolves fallback manual and cleans up", async () => {
+  assert.equal(CONNECT_TIMEOUT_MS, 20000);
   const source = makeRoot();
   await seedActive(source.root, { "a.json": "{}" }, "build-timeout");
 
@@ -2052,4 +2139,175 @@ test("parallel connections split byte ranges by offset and reassemble out of ord
   assert.equal(hub.sockets[0].closed, true);
   assert.equal(hub.sockets[1].closed, true);
   clearSyncStaging();
+});
+
+// ---------------------------------------------------------------------------
+// Signaling reconnect, auto-recovery and LAN-retry gate
+// ---------------------------------------------------------------------------
+
+test("connectSignaling reconnects with reattach, queues signals and never emits CLOSE", async () => {
+  const hub = createSignalingHub();
+  const sender = connectSignaling("ws://fake/ws-signal", {
+    WebSocket: hub.WebSocket,
+    pingIntervalMs: 0,
+    reconnectDelaysMs: [5],
+  });
+  const receiver = connectSignaling("ws://fake/ws-signal", {
+    WebSocket: hub.WebSocket,
+    pingIntervalMs: 0,
+    reconnectDelaysMs: [5],
+  });
+  const created = await sender.createRoom();
+  await receiver.joinRoom(created.roomId);
+  const received = [];
+  receiver.onMessage((msg) => received.push(msg));
+  const events = [];
+  sender.onMessage((msg) => events.push(msg));
+
+  const first = hub.sockets[0];
+  first.close(1006, "network");
+  assert.equal(sender.isReconnecting(), true);
+  sender.signal({ kind: "offer", sdp: "queued" });
+  await waitFor(() => received.some((m) => m.type === "SIGNAL" && m.payload.sdp === "queued"));
+  assert.equal(sender.isReconnecting(), false);
+  assert.ok(events.some((m) => m.type === "SIGNALING_RECONNECTING"));
+  assert.ok(events.some((m) => m.type === "ROOM_REATTACHED"));
+  assert.ok(!events.some((m) => m.type === "CLOSE"));
+
+  sender.close();
+  receiver.close();
+});
+
+test("mid-transfer send failure auto-recovers in the same room and resumes from the receiver offset", async () => {
+  const source = makeRoot();
+  const big = makeBytes(300_000, 9);
+  const seeded = await seedActive(source.root, { "big.bin": big }, "build-auto-recover");
+  const dest = makeRoot();
+  await seedActive(dest.root, { "old.json": "{}" }, "build-auto-recover-old");
+  const hub = createSignalingHub();
+  const { sender, receiver, roomId } = await makeRoomPair(hub);
+  let dropped = false;
+  const rtc = makeFakeWebRTC({
+    onChannel(channel, _pc, side) {
+      if (side === "creator" && !dropped) {
+        dropped = true;
+        let binaries = 0;
+        const origSend = channel.send.bind(channel);
+        channel.send = (data) => {
+          if (typeof data !== "string") {
+            binaries++;
+            if (binaries > 3) throw new Error("simulated mid-transfer drop");
+          }
+          return origSend(data);
+        };
+      }
+    },
+  });
+  const senderEvents = [];
+  const receiverEvents = [];
+  const control = {};
+  const recvPromise = receiveAssets({
+    ws: receiver,
+    roomId,
+    root: dest.root,
+    onProgress: (event) => receiverEvents.push(event),
+    workerFactory: makeFakeWorkerFactory(dest.root),
+    RTCPeerConnection: rtc.RTCPeerConnection,
+    timeoutMs: 1000,
+    waitForRetry: true,
+    recoveryBudgetMs: 2000,
+    staging: createStagingStore(),
+  });
+  const sendPromise = sendAssets({
+    ws: sender,
+    root: source.root,
+    control,
+    recoveryDelaysMs: [10],
+    onProgress: (event) => senderEvents.push(event),
+    RTCPeerConnection: rtc.RTCPeerConnection,
+    timeoutMs: 1000,
+    stallTimeoutMs: 0,
+  });
+  const [sendResult, recvResult] = await Promise.all([sendPromise, recvPromise]);
+  assert.deepEqual(sendResult, { done: true });
+  assert.deepEqual(recvResult, { manifestHash: seeded.manifestHash });
+  assert.ok(senderEvents.some((e) => e.type === "state" && e.state === "reconnecting"));
+  assert.ok(receiverEvents.some((e) => e.type === "state" && e.state === "reconnecting"));
+  assert.ok(rtc.instances.length >= 4, "recovery rebuilt both peer connections");
+  assert.equal((await readActive(dest.root)).manifestHash, seeded.manifestHash);
+});
+
+test("initial STUN failure waits for control.requestRetry and connects after the retry", async () => {
+  const source = makeRoot();
+  const seeded = await seedActive(source.root, { "a.json": "{}" }, "build-await-retry");
+  const dest = makeRoot();
+  await seedActive(dest.root, { "old.json": "{}" }, "build-await-retry-old");
+  const hub = createSignalingHub();
+  const { sender, receiver, roomId } = await makeRoomPair(hub);
+  const rtc = makeFakeWebRTC({ neverConnect: true });
+  const senderEvents = [];
+  const receiverEvents = [];
+  const control = {};
+  const recvPromise = receiveAssets({
+    ws: receiver,
+    roomId,
+    root: dest.root,
+    onProgress: (event) => receiverEvents.push(event),
+    workerFactory: makeFakeWorkerFactory(dest.root),
+    RTCPeerConnection: rtc.RTCPeerConnection,
+    timeoutMs: 40,
+    waitForRetry: true,
+    staging: createStagingStore(),
+  });
+  const sendPromise = sendAssets({
+    ws: sender,
+    root: source.root,
+    control,
+    recoveryDelaysMs: [5],
+    onProgress: (event) => senderEvents.push(event),
+    RTCPeerConnection: rtc.RTCPeerConnection,
+    timeoutMs: 40,
+    stallTimeoutMs: 0,
+  });
+  await waitFor(() => senderEvents.some((e) => e.type === "state" && e.state === "awaiting-retry"));
+  assert.equal(typeof control.requestRetry, "function");
+  assert.equal(typeof control.denyRetry, "function");
+  await waitFor(() => receiverEvents.some((e) => e.type === "state" && e.state === "awaiting-retry"));
+  rtc.state.options.neverConnect = false;
+  assert.equal(control.requestRetry(), true);
+  const [sendResult, recvResult] = await Promise.all([sendPromise, recvPromise]);
+  assert.deepEqual(sendResult, { done: true });
+  assert.deepEqual(recvResult, { manifestHash: seeded.manifestHash });
+});
+
+test("receiver sends ACK control messages with its staging offset", async () => {
+  const source = makeRoot();
+  const seeded = await seedActive(source.root, { "a.bin": makeBytes(12000, 5) }, "build-ack");
+  const dest = makeRoot();
+  await seedActive(dest.root, { "old.json": "{}" }, "build-ack-old");
+  const hub = createSignalingHub();
+  const { sender, receiver, roomId } = await makeRoomPair(hub);
+  const rtc = makeFakeWebRTC({ maxMessageSize: 4096 });
+  const recvPromise = receiveAssets({
+    ws: receiver,
+    roomId,
+    root: dest.root,
+    workerFactory: makeFakeWorkerFactory(dest.root),
+    RTCPeerConnection: rtc.RTCPeerConnection,
+    timeoutMs: 1000,
+    staging: createStagingStore(),
+  });
+  const sendPromise = sendAssets({
+    ws: sender,
+    root: source.root,
+    RTCPeerConnection: rtc.RTCPeerConnection,
+    timeoutMs: 1000,
+  });
+  const [sendResult, recvResult] = await Promise.all([sendPromise, recvPromise]);
+  assert.deepEqual(sendResult, { done: true });
+  assert.deepEqual(recvResult, { manifestHash: seeded.manifestHash });
+  const creator = rtc.channels.find((channel) => channel.side === "creator");
+  const acks = receivedTexts(creator).filter((msg) => msg.type === "ACK");
+  assert.ok(acks.length >= 1);
+  assert.ok(acks.every((msg) => Number.isSafeInteger(msg.offset) && msg.offset > 0));
 });

@@ -146,7 +146,7 @@ New Reddit does not render the legacy sidebar `description` markdown (it is
 shown on old Reddit). Two sidebar widgets were added in Edit Widgets:
 
 - **Button widget "Play & Links"** — Play in your browser, Setup, Wiki,
-  Leaderboards, Patch notes, Discord (`https://discord.gg/QPdAMTSeNu`).
+  Leaderboards, Patch notes, Discord (`https://discord.gg/uzMwkYVkZZ`).
 - **Text widget "How to play"** — the short 4-line get-started steps, phone
   sync note, and the own-files requirement.
 

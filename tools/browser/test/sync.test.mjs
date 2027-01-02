@@ -19,6 +19,7 @@ import {
   formatProgress,
   importZipFile,
   isQuotaError,
+  isHandheldDevice,
   isPlayOnMobileEntry,
   isStandalone,
   isValidRoomCode,
@@ -127,6 +128,28 @@ test("isPlayOnMobileEntry detects only send mode with from=play", () => {
   assert.equal(isPlayOnMobileEntry(new URLSearchParams("from=play")), true);
   assert.equal(isPlayOnMobileEntry(new URLSearchParams("mode=receive&from=play")), false);
   assert.equal(isPlayOnMobileEntry(new URLSearchParams("sync=ABC234&from=play")), false);
+  assert.equal(isPlayOnMobileEntry("?mode=send&from=play", { handheld: true }), false);
+});
+
+test("parseSyncParams: handheld devices are always receive-only", () => {
+  for (const search of ["?mode=send", "?mode=send&from=play", "?from=play", "", "?sync=ABC234&mode=send"]) {
+    const parsed = parseSyncParams(search, { handheld: true });
+    assert.equal(parsed.mode, "receive", search);
+    assert.equal(parsed.error, null, search);
+  }
+  assert.equal(parseSyncParams("?sync=ABC234&mode=send", { handheld: true }).room, "ABC234");
+  assert.equal(parseSyncParams("?mode=send", { handheld: false }).mode, "send");
+});
+
+test("isHandheldDevice detects Android/iOS UA, APK bridge and coarse-only pointer", () => {
+  assert.equal(isHandheldDevice({ navigator: { userAgent: "Mozilla/5.0 (Linux; Android 15) Mobile" } }), true);
+  assert.equal(isHandheldDevice({ navigator: { userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0)" } }), true);
+  assert.equal(isHandheldDevice({ __d2sAndroid: {} }), true);
+  const mm = (coarse, fine) => (q) => ({ matches: q.includes("coarse") ? coarse : q.includes("fine") ? fine : false });
+  assert.equal(isHandheldDevice({ navigator: { userAgent: "Desktop" }, matchMedia: mm(true, false) }), true);
+  assert.equal(isHandheldDevice({ navigator: { userAgent: "Desktop" }, matchMedia: mm(false, true) }), false);
+  assert.equal(isHandheldDevice({ navigator: { userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)" } }), false);
+  assert.equal(isHandheldDevice({}), false);
 });
 
 test("normalizeRoomCode / isValidRoomCode", () => {
@@ -888,6 +911,8 @@ test("smoke list: sync.html has the required controls, offline scripts and no re
     "qr",
     "room-code",
     "share-url",
+    "lan-retry-card",
+    "lan-retry",
     "download-zip",
     "download-status",
     "receive-state-text",
@@ -939,6 +964,13 @@ test("smoke list: sync.js wires send, receive, quota, fallback import and /play/
     "import-end",
     'addEventListener("error"',
     "isPlayOnMobileEntry",
+    "isHandheldDevice",
+    "waitForRetry",
+    "requestRetry",
+    "denyRetry",
+    "getUserMedia",
+    "awaiting-retry",
+    "reconnecting",
     "Play on Mobile",
     "from=play",
   ]) {

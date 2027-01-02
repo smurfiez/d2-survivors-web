@@ -2,7 +2,7 @@
 // online run's act header names, so the server can count refusals by engine (Safari's JavaScriptCore against the
 // replay's V8). A coarse family read from the user agent, never the user agent itself.
 import { describe, expect, it } from 'vitest';
-import { platformFamily } from '../src/game/online/platform.ts';
+import { clientPlatform, platformFamily } from '../src/game/online/platform.ts';
 
 const UA = {
   windowsChrome: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36',
@@ -35,5 +35,24 @@ describe("the page's platform family (HOR-8091)", () => {
     expect(platformFamily('', 0)).toBe('other/desktop');
     expect(platformFamily('curl/8.7.1', 0)).toBe('other/desktop');
     for (const ua of Object.values(UA)) expect(platformFamily(ua, 0)).toMatch(/^(blink|webkit|gecko|other)\/(desktop|ios|android)$/);
+  });
+});
+
+describe('client platform for the admin console', () => {
+  it('classifies APK, desktop app, mobile browser and desktop web', () => {
+    expect(clientPlatform({ __d2sAndroid: {}, navigator: { userAgent: UA.macChrome } })).toBe('apk');
+    expect(clientPlatform({ location: { protocol: 'https:' }, __d2sElectrobunShell: true, navigator: { userAgent: UA.macChrome } })).toBe('desktop');
+    expect(clientPlatform({ location: { protocol: 'app:' }, navigator: { userAgent: 'ElectroBun' } })).toBe('desktop');
+    const android = 'Mozilla/5.0 (Linux; Android 16; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Mobile Safari/537.36';
+    expect(clientPlatform({ navigator: { userAgent: android, maxTouchPoints: 5 } })).toBe('mobile');
+    expect(clientPlatform({ navigator: { userAgent: UA.macChrome } })).toBe('web');
+    expect(
+      clientPlatform({
+        navigator: { userAgent: 'Mozilla/5.0 (Linux; Android 16) D2SurvivorsAndroid/1.2.3', maxTouchPoints: 5 },
+      }),
+    ).toBe('apk');
+    const mm = (coarse: boolean) => (q: string) => ({ matches: q.includes('coarse') ? coarse : false });
+    expect(clientPlatform({ navigator: { userAgent: UA.macChrome }, matchMedia: mm(true) })).toBe('mobile');
+    expect(clientPlatform({ navigator: { userAgent: UA.macChrome }, matchMedia: mm(false) })).toBe('web');
   });
 });

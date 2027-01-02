@@ -4,7 +4,7 @@
 export type Lang = 'en' | 'ko';
 
 /** The community's Discord server (a permanent invite). */
-export const DISCORD_INVITE = 'https://discord.gg/QPdAMTSeNu';
+export const DISCORD_INVITE = 'https://discord.gg/uzMwkYVkZZ';
 /** The fork's Reddit community. */
 export const REDDIT_URL = 'https://www.reddit.com/r/diablo2survivors/';
 /** Legacy name kept for imports from older desktop code and tests: the site's community link is Reddit now. */

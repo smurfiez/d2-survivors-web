@@ -7,6 +7,7 @@
 import type { Save } from '../meta.ts';
 import { apply, type ActionEnv, type SaveAction } from '../saveActions.ts';
 import { onlineBuild, onlinePage } from './config.ts';
+import { clientPlatform } from './platform.ts';
 import { ONLINE_BASE } from '../../leaderboard/api.ts';
 import type { UnrankedCause } from './unranked.ts';
 import { applyPatch, essencesIn, heroGrowth, itemsOf, itemWhats, progressOf } from './runPatch.ts';
@@ -941,7 +942,7 @@ export function webTransport(base: string, build = onlineBuild(), page = globalT
           ...(giveUp && { signal: giveUp.signal }),
           method: 'POST',
           credentials: memory ? 'omit' : 'include',
-          headers: { 'x-d2s-build': build, ...(self && { 'x-d2s-page': self }), 'content-type': type, ...(held && { authorization: `Bearer ${held}` }) },
+          headers: { 'x-d2s-build': build, 'x-d2s-client': clientPlatform(), ...(self && { 'x-d2s-page': self }), 'content-type': type, ...(held && { authorization: `Bearer ${held}` }) },
           body: bytes as Uint8Array<ArrayBuffer>,
         });
         return { status: response.status, body: parse(await response.text()) };
@@ -965,7 +966,7 @@ export function webTransport(base: string, build = onlineBuild(), page = globalT
           ...(giveUp && { signal: giveUp.signal }),
           method,
           credentials: memory ? 'omit' : 'include',
-          headers: { 'x-d2s-build': build, ...(self && { 'x-d2s-page': self }), ...(text !== undefined && { 'content-type': 'application/json' }), ...(held && { authorization: `Bearer ${held}` }) },
+          headers: { 'x-d2s-build': build, 'x-d2s-client': clientPlatform(), ...(self && { 'x-d2s-page': self }), ...(text !== undefined && { 'content-type': 'application/json' }), ...(held && { authorization: `Bearer ${held}` }) },
           ...(text !== undefined && { body: text }),
           ...(keepalive && (text?.length ?? 0) <= KEEPALIVE_MOST && { keepalive: true }),
         });

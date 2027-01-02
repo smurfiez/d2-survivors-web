@@ -39,5 +39,5 @@ framara
 | GitHub | [github.com/framara](https://github.com/framara) |
 | X | [@framara](https://x.com/framara) |
 | My site | [framara.net](https://framara.net) |
-| Discord | [The D2 Survivors server](https://discord.gg/QPdAMTSeNu) |
+| Discord | [The D2 Survivors server](https://discord.gg/uzMwkYVkZZ) |
 | Ko-fi | [ko-fi.com/framara](https://ko-fi.com/framara), to thank me for my work. It buys nothing in any version of the game |

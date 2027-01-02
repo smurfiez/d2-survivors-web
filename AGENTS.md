@@ -1,6 +1,6 @@
 # AGENTS.md — d2-survivors-web
 
-Browser port (fork) of D2 Survivors by framara: TypeScript/Vite game, browser-only runtime, Electrobun shell in `tools/electrobun/`, Cloudflare Worker source in `online/`. Sibling repos: `../d2-private-server` (deployed server), `../d2-replay` (replay engine).
+Browser port (fork) of D2 Survivors by framara: TypeScript/Vite game, browser-only runtime, Electrobun shell in `tools/electrobun/`, Cloudflare Worker source in `online/`. Monorepo siblings: `apps/server` (deployed server), `packages/replay` (replay engine).
 
 ## Start here
 
@@ -17,11 +17,11 @@ Read [README.md](README.md), [the docs' index](docs/README.md), then [the projec
 
 ## Checks and commands
 
-Requires Node `>=22.18` (`.nvmrc` pins 22); `npm ci` at the root. All core tests pass with no Diablo II files.
+Requires Node `>=22.18` (`.nvmrc` pins 22). Run `bun install --frozen-lockfile` at the repo root; `bun run test:web:fast` from the root runs this app's typechecks, `node:test` suites, changelog and docs checks, and safety tests. All core tests pass with no Diablo II files.
 
 - **Before commit (CI's checks):** `npx tsc`, `npx tsc -p online`, `npx tsc -p online/test`, `npx vitest run --maxWorkers 2`.
 - **Focused test:** `npx vitest run tests/<file>.test.ts` (or `-t "<name>"`). The full suite is 1,200+ files and over 15 min on CI (sharded 3); `tests/replayBench.test.ts` runs only when named explicitly.
-- **Fork tool suites** are plain `node:test`, outside Vitest: `node --test tools/browser/test/*.test.mjs`, `tools/electrobun/test/*.test.mjs`, `tools/leaderboard/test/*.test.mjs`, `reddit/test/*.test.mjs`. Browser tests need `cd tools/browser && npm ci` first (it has its own lockfile; CI does this).
+- **Fork tool suites** are plain `node:test`, outside Vitest: `node --test tools/browser/test/*.test.mjs`, `tools/electrobun/test/*.test.mjs`, `tools/leaderboard/test/*.test.mjs`, `reddit/test/*.test.mjs`. `apps/web/tools/browser` is a root workspace; its deps come from the root `bun install --frozen-lockfile`.
 - **Docs check:** `node tools/docs.ts check`; `npm run docs:affected`.
 - **Balance/simulation:** `npm run balance:check` for balance changes; `npm run balance:replay` for anything the simulation reads (`npm run balance:quick` runs the Node harness with no browser; see [docs/cloud.md#the-balance-harness-in-node](docs/cloud.md#the-balance-harness-in-node)).
 - **Build web output:** `npm run setup:assets` (setup screen, extractor worker and part fingerprints into `work/dist/`), `node tools/browser/lib/build-src.mjs` (→ `work/dist/...`), then `node tools/browser/lib/build-web.mjs --api-base <url> --build <id>` (→ `work/build/web`). Dev harness: `node tools/browser/serve.mjs --api-base <url> --build <id>` serves `http://127.0.0.1:5299/play/`. Details: [README.md](README.md) and [tools/browser/README.md](tools/browser/README.md).
@@ -38,14 +38,14 @@ Requires Node `>=22.18` (`.nvmrc` pins 22); `npm ci` at the root. All core tests
 ## Versioning and cross-repo parity
 
 - **Numeric-only build IDs:** always `YYYYMMDD.N` (e.g. `20261224.2`, never a suffix) across `replay.lock.json`, `public/changelog.json`, `build.json` and the server's `D2S_BUILD`.
-- **Parity:** `replay.lock.json` (in this repo and `../d2-private-server`) and `public/changelog.json[0].build` must carry the exact same build ID. Update locks in `../d2-private-server` with `D2S_BUILD=<YYYYMMDD.N> bun run bin/sync-replay-lock.ts`, then verify with `bun run bin/check-repo-sync.ts`.
-- **Lockstep deploy:** whenever `replay.lock.json` (`lockId`) changes, deploy Cloudflare Pages (`tools/browser/deploy/pages/deploy.sh`) right after the `../d2-private-server` server cutover — `/ws-game` enforces an exact `lockId` match.
+- **Parity:** `replay.lock.json` (in `apps/web` and `apps/server`) and `public/changelog.json[0].build` must carry the exact same build ID. From the repo root update locks with `D2S_BUILD=<YYYYMMDD.N> bun run sync:lock`, then verify with `bun run check:sync`.
+- **Lockstep deploy:** whenever `replay.lock.json` (`lockId`) changes, deploy Cloudflare Pages (`tools/browser/deploy/pages/deploy.sh`) right after the `apps/server` server cutover — `/ws-game` enforces an exact `lockId` match. The monorepo root's lockstep deploy script runs both with live parity checks.
 
 ## Fork deployment
 
 - **Unused upstream legacy:** root `deploy/` (`deploy/site.sh`, `deploy/deploy.sh`), `tools/selfhost/update-live.sh`, `.env.deploy`, and `https://api.d2s.smurfiez.com` are upstream scripts and configs kept only for the Vitest suites — never use them for a live deploy.
 - **Live web deploy (Cloudflare Pages):** only the operator runs `env -u CLOUDFLARE_API_TOKEN tools/browser/deploy/pages/deploy.sh`. It defaults to `--from-source`, `--api-base https://d2s-api.smurfiez.com`, `--project-name d2s`, and `--build` from `replay.lock.json` (all overridable), authenticates with local Wrangler OAuth (no `.env.deploy`), builds `src/`, verifies `replay.lock.json`, and deploys to Pages branch `main`.
-- **Live API server:** `../d2-private-server` at `https://d2s-api.smurfiez.com`, running the Bun runtime (d2s-bun systemd unit, numeric `YYYYMMDD.N` builds). See `../d2-private-server/AGENTS.md` and `.opencode/skills/game-update/SKILL.md` for the web-only and lockstep server + Pages procedures and operator approval.
+- **Live API server:** `apps/server` at `https://d2s-api.smurfiez.com`, running the Bun runtime (d2s-bun systemd unit, numeric `YYYYMMDD.N` builds). See the server workspace's agent guide and `.opencode/skills/game-update/SKILL.md` for the web-only and lockstep server + Pages procedures and operator approval. The monorepo root holds the server, Pages, lockstep and staging deploy scripts.
 - **Fork changelog:** entries go directly in `public/changelog.json` (numeric `YYYYMMDD.N`, validated with `node tools/browser/lib/changelog.mjs check`, with `ko`/`zh`/`zh-TW` in `src/game/lang/`), not upstream `changes/<ticket>.json` or `tools/changelog.ts release`.
 
 ## Care areas

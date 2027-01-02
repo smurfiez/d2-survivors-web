@@ -13,6 +13,23 @@ const keepRunningInBackground: Record<string, string | boolean> = {
   "autoplay-policy": "no-user-gesture-required",
 };
 
+// Windows GPU flags, ported from the Electron desktop's desktop/angle.ts:
+// - D3D11on12 instead of Chromium's default D3D11 (Chrome works on D3D11, but
+//   ANGLE's D3D11 path grows the GPU process without bound over a long run and
+//   crashes on some Windows drivers). D2S_ANGLE overrides it for diagnosis
+//   (e.g. D2S_ANGLE=d3d11 or D2S_ANGLE=gl).
+// - force_high_performance_gpu picks the discrete GPU on hybrid laptops.
+// - disable-gpu-sandbox keeps the GPU child alive where its sandbox init dies
+//   on Windows ("GPU process exited unexpectedly", exit -2147483645 / 0x80000003).
+// The window still runs with sandbox: true; only the GPU helper loses its
+// inner sandbox.
+const winAngle = String(process.env.D2S_ANGLE ?? "").trim();
+const windowsGpuFlags: Record<string, string | boolean> = {
+  "use-angle": winAngle || "d3d11on12",
+  "force_high_performance_gpu": true,
+  "disable-gpu-sandbox": true,
+};
+
 // macOS signing is opt-in through the environment so fork PRs and builds
 // without Apple credentials still produce unsigned DMG and update artifacts.
 const macCodesign = Boolean(process.env.ELECTROBUN_DEVELOPER_ID);
@@ -52,7 +69,7 @@ export default {
     win: {
       bundleCEF: true,
       defaultRenderer: "cef",
-      chromiumFlags: { ...keepRunningInBackground },
+      chromiumFlags: { ...keepRunningInBackground, ...windowsGpuFlags },
       icon: "assets/icon.ico",
     },
     linux: {

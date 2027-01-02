@@ -13610,6 +13610,7 @@
   "Equipping mercenary gear mid-run keeps the online save hash in sync and no longer triggers false replay failures": "对局中途给佣兵装备物品会保持在线存档哈希同步，不再触发误报的重玩验证失败",
   "Classic Diablo II runs now verify correctly on servers with Warlock game files, and replays are matched only with peers using the same game files": "经典《暗黑破坏神II》对局现在可在带有术士游戏文件的服务器上正确验证，重玩仅与使用相同游戏文件的玩家匹配",
   "Online runs start again for players whose earlier runs are awaiting verification or had verification flags, and unknown game-file hashes are refused cleanly": "之前有对局等待验证或带有验证标记的玩家可以再次开始在线对局，未知的游戏文件哈希会被明确拒绝",
+  "The Discord link on the site and in the game points to the new Discord server": "网站和游戏中的 Discord 链接现已指向新的 Discord 服务器",
   "Gems": "珠宝",
   "Only jewels go here": "只能放入珠宝",
   "Collect gems": "收集珠宝",
@@ -13623,5 +13624,6 @@
   "No room in the Gems tab": "珠宝标签页没有空间",
   "* went to the Gems tab": "{0}：已移至珠宝标签页",
   "Horadric Codexes now stack up to 99, and reading one takes a single book off the stack": "霍拉迪克法典现在最多可堆叠 99 本，阅读时只消耗一本",
-  "The stash has a dedicated Gems tab for jewels, and its Collect gems button moves every jewel from your inventory into it": "仓库新增专门存放珠宝的珠宝标签页，点击“收集珠宝”可将物品栏中的所有珠宝移入其中"
+  "The stash has a dedicated Gems tab for jewels, and its Collect gems button moves every jewel from your inventory into it": "仓库新增专门存放珠宝的珠宝标签页，点击“收集珠宝”可将物品栏中的所有珠宝移入其中",
+  "Receive files from a computer": "从电脑接收文件"
 }

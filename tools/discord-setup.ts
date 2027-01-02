@@ -67,7 +67,9 @@ const LAYOUT: { category: string; channels: Spec[] }[] = [
     category: '💬 COMMUNITY',
     channels: [
       { name: 'general', topic: 'Talk about the game. English and 한국어 welcome.', slowmode: 5 },
+      { name: 'd2s-development', topic: 'Development news, roadmap and behind-the-scenes of D2 Survivors.' },
       { name: 'builds-and-gear', topic: 'Builds, skills, items and drops. Share what works.' },
+      { name: 'hardcore-chat', topic: 'Hardcore runs, deaths and close calls.' },
       { name: 'screenshots', topic: 'Your best moments: big drops, wild fields, Baal kills.' },
       { name: 'help', topic: 'Questions about playing. Players help players.' },
     ],
@@ -95,8 +97,8 @@ const LAYOUT: { category: string; channels: Spec[] }[] = [
         },
       },
       {
-        name: 'ideas-and-wishlist',
-        topic: 'One idea per post. Search first, and 👍 the ideas you want: the most wanted get looked at first. The dev reads them, but can\'t answer each one.',
+        name: 'suggestions',
+        topic: 'One suggestion per post. Search first, and 👍 the ones you want: the most wanted get looked at first. The dev reads them, but can\'t answer each one.',
         slowmode: 60,
         forum: {
           vote: true,
@@ -113,6 +115,19 @@ const LAYOUT: { category: string; channels: Spec[] }[] = [
       },
     ],
   },
+  {
+    category: '⚔️ CLASS DISCUSSIONS',
+    channels: [
+      { name: 'amazon', topic: 'Amazon builds, skills and questions.' },
+      { name: 'assassin', topic: 'Assassin builds, skills and questions.' },
+      { name: 'barbarian', topic: 'Barbarian builds, skills and questions.' },
+      { name: 'druid', topic: 'Druid builds, skills and questions.' },
+      { name: 'necromancer', topic: 'Necromancer builds, skills and questions.' },
+      { name: 'paladin', topic: 'Paladin builds, skills and questions.' },
+      { name: 'sorceress', topic: 'Sorceress builds, skills and questions.' },
+      { name: 'warlock', topic: 'Warlock builds, skills and questions.' },
+    ],
+  },
 ];
 
 const RULES = [
@@ -125,7 +140,7 @@ const RULES = [
   '4. Keep each channel on topic. English and 한국어 are both welcome.',
   '5. Builds and spoilers are fine; spreading exploits is not.',
   '',
-  '**About the dev:** D2 Survivors is made by one person, who reads the in-game REPORT, #bug-reports and #ideas-and-wishlist, but can\'t answer every message.',
+  '**About the dev:** D2 Survivors is made by one person, who reads the in-game REPORT, #bug-reports and #suggestions, but can\'t answer every message.',
   '',
   'D2 Survivors is an unofficial fan project, not affiliated with or endorsed by Blizzard Entertainment. Diablo® is a trademark of Blizzard Entertainment, Inc.',
 ].join('\n');
@@ -166,13 +181,13 @@ const GUIDES: [string, string, string][] = [
     '',
     '**버그 신고:** 게임에서 **Esc → REPORT** 가 가장 좋습니다. 여기에 올릴 때는 글 하나에 버그 하나씩 올려 주세요.',
   ].join('\n')],
-  ['ideas-and-wishlist', 'How ideas work here', [
-    '**One idea per post**, with a tag. Search first: if it\'s there, 👍 it instead of posting it again.',
-    'The ideas with the most 👍 get looked at first. 📌 Planned means it\'s coming; ✅ Done means it shipped.',
+  ['suggestions', 'How suggestions work', [
+    '**One suggestion per post**, with a tag. Search first: if it\'s there, 👍 it instead of posting it again.',
+    'The suggestions with the most 👍 get looked at first. 📌 Planned means it\'s coming; ✅ Done means it shipped.',
     '',
-    'D2 Survivors aims to stay close to the original Diablo II, so ideas that fit its world have the best chance.',
+    'D2 Survivors aims to stay close to the original Diablo II, so suggestions that fit its world have the best chance.',
     '',
-    '**아이디어:** 글 하나에 아이디어 하나씩. 원하는 아이디어에는 👍 를 눌러 주세요.',
+    '**제안:** 글 하나에 제안 하나씩. 원하는 제안에는 👍 를 눌러 주세요.',
   ].join('\n')],
 ];
 

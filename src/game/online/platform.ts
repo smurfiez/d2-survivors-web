@@ -14,6 +14,56 @@
  */
 export type PlatformFamily = `${'webkit' | 'blink' | 'gecko' | 'other'}/${'ios' | 'android' | 'desktop'}`;
 
+/** The closed set the admin console shows: desktop app, web browser, mobile browser or Android APK. */
+export type ClientPlatform = 'desktop' | 'web' | 'mobile' | 'apk';
+
+/**
+ * This page's client platform for X-D2S-Client. Safe to call in Node/tests.
+ * Order matters: the Android shell exposes __d2sAndroid; Electrobun sets
+ * __d2sElectrobunShell / sign-in or replay bridges; everything else uses the
+ * platform family (mobile) or is a desktop browser.
+ */
+export function clientPlatform(scope: any = globalThis): ClientPlatform {
+  try {
+    if (scope && scope.__d2sAndroid) return 'apk';
+  } catch {
+    // ignore
+  }
+  try {
+    const loc = scope?.location;
+    const policy = typeof loc?.protocol === 'string' ? loc.protocol : '';
+    if (
+      policy === 'app:' ||
+      scope?.__d2sElectrobunShell === true ||
+      typeof scope?.__d2sElectrobunSignIn === 'function' ||
+      Boolean(scope?.__d2sElectrobunReplay)
+    ) {
+      return 'desktop';
+    }
+  } catch {
+    // ignore
+  }
+  const nav = scope?.navigator;
+  const ua = typeof nav?.userAgent === 'string' ? nav.userAgent : '';
+  if (/D2SurvivorsAndroid/i.test(ua)) return 'apk';
+  const touch = typeof nav?.maxTouchPoints === 'number' ? nav.maxTouchPoints : 0;
+  const family = platformFamily(ua, touch);
+  if (family.endsWith('/ios') || family.endsWith('/android')) return 'mobile';
+  try {
+    const mm = scope?.matchMedia;
+    if (
+      typeof mm === 'function' &&
+      mm.call(scope, '(pointer: coarse)')?.matches &&
+      !mm.call(scope, '(pointer: fine)')?.matches
+    ) {
+      return 'mobile';
+    }
+  } catch {
+    // ignore
+  }
+  return 'web';
+}
+
 /** `ua` (navigator.userAgent) and `touchPoints` (navigator.maxTouchPoints) as a family. */
 export function platformFamily(ua: string, touchPoints: number): PlatformFamily {
   const ios = /\b(iPhone|iPad|iPod)\b/.test(ua) || (/\bMacintosh\b/.test(ua) && touchPoints > 1);

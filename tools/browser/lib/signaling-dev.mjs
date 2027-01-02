@@ -103,15 +103,57 @@ export function attachSignaling(server, opts = {}) {
       if (msg.type === "CREATE_ROOM") {
         const res = rooms.create(ws);
         if (res.error) return sendError(ws, res.error, res.message);
-        send(ws, { type: "ROOM_CREATED", roomId: res.roomId, expiresAt: res.expiresAt });
+        send(ws, {
+          type: "ROOM_CREATED",
+          roomId: res.roomId,
+          expiresAt: res.expiresAt,
+          ...(res.token !== undefined ? { token: res.token } : {}),
+        });
         return;
       }
       if (msg.type === "JOIN_ROOM") {
         const res = rooms.join(msg.roomId ?? msg.code, ws);
         if (res.error) return sendError(ws, res.error, res.message);
-        const notice = { type: "PEER_JOINED", roomId: res.roomId };
-        send(res.sender, notice);
-        if (res.receiver !== res.sender) send(res.receiver, notice);
+        const expiresAt = res.expiresAt;
+        send(res.sender, { type: "PEER_JOINED", roomId: res.roomId, expiresAt });
+        if (res.receiver !== res.sender) {
+          send(res.receiver, {
+            type: "PEER_JOINED",
+            roomId: res.roomId,
+            expiresAt,
+            ...(res.token !== undefined ? { token: res.token } : {}),
+          });
+        }
+        return;
+      }
+      if (msg.type === "PING") {
+        const res = rooms.ping(ws);
+        if (res.error) return sendError(ws, res.error, res.message);
+        send(ws, { type: "PONG", roomId: res.roomId, expiresAt: res.expiresAt });
+        return;
+      }
+      if (msg.type === "LEAVE") {
+        rooms.leave(ws);
+        return;
+      }
+      if (msg.type === "REATTACH") {
+        const res = rooms.reattach(msg.roomId, msg.token, ws);
+        if (res.error) return sendError(ws, res.error, res.message);
+        if (res.previous && res.previous.readyState === WS_OPEN) {
+          try {
+            res.previous.close(1000, "replaced");
+          } catch {
+            // already closing
+          }
+        }
+        send(ws, {
+          type: "ROOM_REATTACHED",
+          roomId: res.roomId,
+          role: res.role,
+          peerAttached: res.peerAttached,
+          expiresAt: res.expiresAt,
+        });
+        if (res.peer) send(res.peer, { type: "PEER_ATTACHED", roomId: res.roomId });
         return;
       }
       if (msg.type === "SIGNAL") {
@@ -122,8 +164,12 @@ export function attachSignaling(server, opts = {}) {
       }
       sendError(ws, "invalid_type", `unexpected message type ${msg.type}`);
     });
-    ws.on("close", () => rooms.leave(ws));
-    ws.on("error", () => rooms.leave(ws));
+    const onClose = () => {
+      const res = rooms.detach(ws);
+      if (res && !res.dropped && res.peer) send(res.peer, { type: "PEER_DETACHED", roomId: res.roomId });
+    };
+    ws.on("close", onClose);
+    ws.on("error", onClose);
   });
 
   const sweep = () => {

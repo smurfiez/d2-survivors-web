@@ -56,7 +56,7 @@ export const START_OVER_CONFIRM = {
 } as const;
 
 /** The game's Discord server (HOR-752): a permanent invite, which the main menu's DISCORD opens. */
-export const DISCORD_INVITE = 'https://discord.gg/QPdAMTSeNu';
+export const DISCORD_INVITE = 'https://discord.gg/uzMwkYVkZZ';
 
 /** Opens the Discord invite in a new tab (in the desktop app, the system's browser). */
 export function openDiscord() {

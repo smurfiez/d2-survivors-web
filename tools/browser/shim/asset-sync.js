@@ -55,7 +55,11 @@ export const MAX_CHUNK_SIZE = 65536;
 export const CHUNK_SIZE_FALLBACK = 65536;
 export const MAX_BUFFERED_AMOUNT = 1048576;
 export const BUFFERED_LOW_THRESHOLD = 262144;
-export const CONNECT_TIMEOUT_MS = 8000;
+export const CONNECT_TIMEOUT_MS = 20000;
+export const DISCONNECT_GRACE_MS = 5000;
+export const RECOVERY_BUDGET_MS = 60000;
+export const STALL_TIMEOUT_MS = 15000;
+export const ACK_INTERVAL_MS = 250;
 export const BENCHMARK_SECONDS = 5;
 
 const WS_OPEN = 1;
@@ -364,18 +368,34 @@ function warnIfRemotePath(pc, index, progress, warned) {
  * @param {string} url
  * @param {{ WebSocket?: any }} [options]
  */
+export const PING_INTERVAL_MS = 20000;
+export const RECONNECT_DELAYS_MS = Object.freeze([500, 1000, 2000, 4000, 8000]);
+
 export function connectSignaling(url, options = {}) {
   if (typeof url !== "string" || url.length === 0) {
     throw new TypeError("connectSignaling: url must be a non-empty string");
   }
   const WS = options.WebSocket ?? globalThis.WebSocket;
   if (typeof WS !== "function") throw new Error("connectSignaling: WebSocket is unavailable");
-  const socket = new WS(url);
+  const pingIntervalMs = options.pingIntervalMs ?? PING_INTERVAL_MS;
+  const reconnectDelays = Array.isArray(options.reconnectDelaysMs) && options.reconnectDelaysMs.length
+    ? options.reconnectDelaysMs
+    : RECONNECT_DELAYS_MS;
+
   const listeners = new Set();
+  let socket = null;
   let pendingCreate = null;
   let pendingJoin = null;
   let peerJoined = false;
+  let peerAttached = false;
   let closed = false;
+  let session = null;
+  let reconnecting = false;
+  let awaitingReattach = false;
+  let reconnectAttempt = 0;
+  let reconnectTimer = null;
+  let pingTimer = null;
+  let signalQueue = [];
 
   const closedError = () => {
     const err = new Error("signaling closed");
@@ -414,11 +434,49 @@ export function connectSignaling(url, options = {}) {
     }
   };
 
-  const handleOpen = () => {
-    openResolve();
+  const stopPing = () => {
+    if (pingTimer !== null) {
+      clearInterval(pingTimer);
+      pingTimer = null;
+    }
   };
 
-  const handleMessage = (event) => {
+  const startPing = () => {
+    stopPing();
+    if (!(pingIntervalMs > 0)) return;
+    pingTimer = setInterval(() => {
+      if (closed || reconnecting || !socket || socket.readyState !== WS_OPEN) return;
+      try {
+        socket.send(JSON.stringify({ type: "PING" }));
+      } catch {
+        // the close handler schedules recovery
+      }
+    }, pingIntervalMs);
+    if (typeof pingTimer.unref === "function") pingTimer.unref();
+  };
+
+  const clearReconnectTimer = () => {
+    if (reconnectTimer !== null) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+  };
+
+  const flushSignals = () => {
+    if (closed || reconnecting || !session || !peerAttached || !socket || socket.readyState !== WS_OPEN) return;
+    while (signalQueue.length > 0) {
+      const msg = signalQueue[0];
+      try {
+        socket.send(JSON.stringify(msg));
+      } catch {
+        return;
+      }
+      signalQueue.shift();
+    }
+  };
+
+  const handleMessage = (ws, event) => {
+    if (ws !== socket || closed) return;
     let raw = event && typeof event === "object" && "data" in event ? event.data : event;
     if (typeof raw !== "string") {
       if (raw instanceof ArrayBuffer) raw = new TextDecoder().decode(raw);
@@ -437,18 +495,50 @@ export function connectSignaling(url, options = {}) {
     if (msg.type === "ROOM_CREATED") {
       const p = pendingCreate;
       pendingCreate = null;
+      session = { roomId: msg.roomId, token: msg.token ?? null, role: "sender" };
+      startPing();
       if (p) p.resolve({ roomId: msg.roomId, expiresAt: msg.expiresAt });
       else emitLocal(msg);
       return;
     }
     if (msg.type === "PEER_JOINED") {
       peerJoined = true;
+      peerAttached = true;
       const p = pendingJoin;
       pendingJoin = null;
-      if (p) p.resolve({ roomId: msg.roomId });
+      if (p) {
+        session = { roomId: msg.roomId, token: msg.token ?? null, role: "receiver" };
+        startPing();
+        p.resolve({ roomId: msg.roomId });
+      }
+      emitLocal(msg);
+      flushSignals();
+      return;
+    }
+    if (msg.type === "ROOM_REATTACHED") {
+      reconnecting = false;
+      awaitingReattach = false;
+      reconnectAttempt = 0;
+      peerAttached = Boolean(msg.peerAttached);
+      peerJoined = peerJoined || peerAttached;
+      startPing();
+      emitLocal(msg);
+      flushSignals();
+      return;
+    }
+    if (msg.type === "PEER_ATTACHED") {
+      peerJoined = true;
+      peerAttached = true;
+      emitLocal(msg);
+      flushSignals();
+      return;
+    }
+    if (msg.type === "PEER_DETACHED") {
+      peerAttached = false;
       emitLocal(msg);
       return;
     }
+    if (msg.type === "PONG") return;
     if (msg.type === "ERROR") {
       const err = new Error(msg.message || msg.code || "signaling error");
       err.code = msg.code;
@@ -460,6 +550,13 @@ export function connectSignaling(url, options = {}) {
         const p = pendingJoin;
         pendingJoin = null;
         p.reject(err);
+      } else if (awaitingReattach) {
+        awaitingReattach = false;
+        giveUp(err);
+        return;
+      } else if (session && (msg.code === "not_in_room" || msg.code === "not_found")) {
+        giveUp(err);
+        return;
       }
       emitLocal(msg);
       return;
@@ -467,9 +564,11 @@ export function connectSignaling(url, options = {}) {
     emitLocal(msg);
   };
 
-  const handleRemoteClose = (event) => {
+  const markClosed = (event) => {
     if (closed) return;
     closed = true;
+    stopPing();
+    clearReconnectTimer();
     const err = closedError();
     if (event && typeof event.code === "number") err.wsCode = event.code;
     rejectPending(err);
@@ -479,28 +578,109 @@ export function connectSignaling(url, options = {}) {
     listeners.clear();
   };
 
-  const handleError = () => {
-    // Browser WebSocket errors are followed by a close event.
+  const giveUp = (err) => {
+    if (closed) return;
+    reconnecting = false;
+    awaitingReattach = false;
+    try {
+      if (socket && (socket.readyState === 0 || socket.readyState === 1)) socket.close();
+    } catch {
+      // ignore
+    }
+    markClosed({ type: "CLOSE", code: err?.code, reason: err?.message || "signaling closed" });
   };
 
-  const initialOpen = socket.readyState === WS_OPEN;
-  if (initialOpen) {
+  const scheduleReconnect = () => {
+    if (closed || !session) return;
+    if (reconnectAttempt >= reconnectDelays.length) {
+      giveUp(new Error("signaling reconnect failed"));
+      return;
+    }
+    if (!reconnecting) {
+      reconnecting = true;
+      emitLocal({ type: "SIGNALING_RECONNECTING" });
+    }
+    stopPing();
+    const delay = reconnectDelays[Math.min(reconnectAttempt, reconnectDelays.length - 1)];
+    clearReconnectTimer();
+    reconnectTimer = setTimeout(attemptReconnect, delay);
+    if (typeof reconnectTimer.unref === "function") reconnectTimer.unref();
+  };
+
+  const attemptReconnect = () => {
+    reconnectTimer = null;
+    if (closed || !session) return;
+    if (reconnectAttempt >= reconnectDelays.length) {
+      giveUp(new Error("signaling reconnect failed"));
+      return;
+    }
+    reconnectAttempt++;
+    awaitingReattach = true;
+    let ws;
+    try {
+      ws = new WS(url);
+    } catch {
+      awaitingReattach = false;
+      scheduleReconnect();
+      return;
+    }
+    socket = ws;
+    const onOpen = () => {
+      if (ws !== socket || closed) return;
+      try {
+        ws.send(JSON.stringify({ type: "REATTACH", roomId: session.roomId, token: session.token ?? "" }));
+      } catch {
+        try {
+          ws.close();
+        } catch {
+          // ignore
+        }
+      }
+    };
+    listen(ws, "open", onOpen);
+    listen(ws, "message", (event) => handleMessage(ws, event));
+    listen(ws, "close", (event) => {
+      if (ws !== socket || closed) return;
+      awaitingReattach = false;
+      const reason = String(event?.reason ?? "");
+      if (reason === "room expired" || reason === "replaced") {
+        const err = new Error(reason || "signaling closed");
+        err.code = reason || "closed";
+        giveUp(err);
+        return;
+      }
+      scheduleReconnect();
+    });
+    listen(ws, "error", () => {});
+    if (ws.readyState === WS_OPEN) onOpen();
+  };
+
+  const initial = new WS(url);
+  socket = initial;
+  const handleInitialOpen = () => {
+    if (socket !== initial || closed) return;
     openResolve();
-  } else {
-    listen(socket, "open", handleOpen);
-    listen(socket, "message", handleMessage);
-    listen(socket, "close", handleRemoteClose);
-    listen(socket, "error", handleError);
-  }
-  if (initialOpen) {
-    listen(socket, "message", handleMessage);
-    listen(socket, "close", handleRemoteClose);
-    listen(socket, "error", handleError);
-  }
+  };
+  const handleInitialClose = (event) => {
+    if (socket !== initial || closed) return;
+    if (session && !reconnecting) {
+      const reason = String(event?.reason ?? "");
+      if (reason !== "room expired" && reason !== "replaced") {
+        scheduleReconnect();
+        return;
+      }
+    }
+    markClosed(event);
+  };
+  listen(initial, "open", handleInitialOpen);
+  listen(initial, "message", (event) => handleMessage(initial, event));
+  listen(initial, "close", handleInitialClose);
+  listen(initial, "error", () => {});
+  if (initial.readyState === WS_OPEN) handleInitialOpen();
 
   const sendRaw = (obj) => {
     if (closed) throw closedError();
-    if (socket.readyState !== WS_OPEN) throw new Error("signaling is not open");
+    if (!socket || socket.readyState !== WS_OPEN) throw new Error("signaling is not open");
     socket.send(JSON.stringify(obj));
   };
 
@@ -512,6 +692,7 @@ export function connectSignaling(url, options = {}) {
       p.reject(new Error("createRoom superseded"));
     }
     peerJoined = false;
+    peerAttached = false;
     await openPromise;
     if (closed) throw closedError();
     return await new Promise((resolve, reject) => {
@@ -549,23 +730,35 @@ export function connectSignaling(url, options = {}) {
     if (pc !== undefined && pc !== null) {
       if (!Number.isInteger(pc) || pc < 1) throw new TypeError("signal: pc must be a positive integer");
     }
+    if (closed) throw closedError();
     const msg = { type: "SIGNAL", payload };
     if (pc !== undefined && pc !== null) msg.pc = pc;
+    if (session && (reconnecting || !peerAttached || !socket || socket.readyState !== WS_OPEN)) {
+      signalQueue.push(msg);
+      return;
+    }
     sendRaw(msg);
   }
 
   function close() {
     if (closed) return;
     closed = true;
+    stopPing();
+    clearReconnectTimer();
     rejectPending(closedError());
     openReject(closedError());
-    // Wake pending sendAssets/receiveAssets operations before dropping the
-    // listeners: they rely on the CLOSE event to stop PCs/transfer immediately
-    // instead of waiting for their connect timeout.
+    signalQueue = [];
+    if (socket && socket.readyState === WS_OPEN) {
+      try {
+        socket.send(JSON.stringify({ type: "LEAVE" }));
+      } catch {
+        // ignore
+      }
+    }
     emitLocal({ type: "CLOSE", code: 1000, reason: "client" });
     listeners.clear();
     try {
-      if (socket.readyState === 0 || socket.readyState === 1) socket.close();
+      if (socket && (socket.readyState === 0 || socket.readyState === 1)) socket.close();
     } catch {
       // ignore
     }
@@ -587,6 +780,7 @@ export function connectSignaling(url, options = {}) {
     close,
     onMessage,
     hasPeer: () => peerJoined && !closed,
+    isReconnecting: () => reconnecting,
   };
 }
 
@@ -817,7 +1011,11 @@ async function collectPack(root, opts = {}) {
  * @param {(event: object) => void} [opts.onProgress]
  * @param {number} [opts.offset] start sending at this pack byte offset
  * @param {number} [opts.parallel] 1..4 RTCPeerConnections (default 1)
- * @param {number} [opts.timeoutMs] no-peer/connect timeout (default 8000)
+ * @param {number} [opts.timeoutMs] no-peer/connect timeout (default 20000)
+ * @param {{requestRetry?: Function, denyRetry?: Function}} [opts.control] LAN retry callbacks filled by sendAssets
+ * @param {number} [opts.recoveryBudgetMs] mid-transfer auto-recovery budget (default 60000)
+ * @param {number} [opts.disconnectGraceMs] disconnected grace before recovery (default 5000)
+ * @param {number} [opts.stallTimeoutMs] missing-ACK stall threshold (default 15000)
  * @param {any} [opts.RTCPeerConnection] override for tests
  */
 export function sendAssets(opts = {}) {
@@ -828,7 +1026,15 @@ export function sendAssets(opts = {}) {
     offset = 0,
     parallel = 1,
     timeoutMs = CONNECT_TIMEOUT_MS,
+    control = null,
+    recoveryBudgetMs = RECOVERY_BUDGET_MS,
+    disconnectGraceMs = DISCONNECT_GRACE_MS,
+    stallTimeoutMs = STALL_TIMEOUT_MS,
+    recoveryDelaysMs = null,
   } = opts;
+  const recoveryDelays = Array.isArray(recoveryDelaysMs) && recoveryDelaysMs.length
+    ? recoveryDelaysMs
+    : [1000, 2000, 4000, 8000];
   const RTC = opts.RTCPeerConnection ?? globalThis.RTCPeerConnection;
   const progress = normalizeProgress(onProgress);
 
@@ -858,8 +1064,17 @@ export function sendAssets(opts = {}) {
     let wsClosedByUs = false;
     let peerResolve = null;
     let peerKnown = typeof ws.hasPeer === "function" && ws.hasPeer();
-    const streams = [];
+    let streams = [];
     const warned = new WeakSet();
+    let connectedOnce = false;
+    let retriedOnce = false;
+    let awaitingRetry = false;
+    let genSeq = 0;
+    let recoveryTimer = null;
+    let recoveryStartedAt = null;
+    let recoveryAttempt = 0;
+    let stallTimer = null;
+    let lastAckAt = 0;
 
     const cleanupPack = (value) => {
       if (packCleanupDone) return;
@@ -874,12 +1089,38 @@ export function sendAssets(opts = {}) {
       }
     };
 
+    const clearStallTimer = () => {
+      if (stallTimer !== null) {
+        clearInterval(stallTimer);
+        stallTimer = null;
+      }
+    };
+
+    const clearRecoveryTimers = () => {
+      if (recoveryTimer !== null) {
+        clearTimeout(recoveryTimer);
+        recoveryTimer = null;
+      }
+      clearStallTimer();
+      for (const stream of streams) {
+        if (stream.graceTimer) {
+          clearTimeout(stream.graceTimer);
+          stream.graceTimer = null;
+        }
+      }
+    };
+
     const cleanup = ({ keepPcs = false } = {}) => {
       if (timerId !== null) {
         clearTimeout(timerId);
         timerId = null;
       }
       timerPhase = "idle";
+      clearRecoveryTimers();
+      if (control && typeof control === "object") {
+        if (control.requestRetry === requestRetry) control.requestRetry = null;
+        if (control.denyRetry === denyRetry) control.denyRetry = null;
+      }
       try {
         unsub();
       } catch {
@@ -955,6 +1196,121 @@ export function sendAssets(opts = {}) {
       timerPhase = "idle";
     };
 
+    const closeStreams = () => {
+      for (const stream of streams) {
+        stream.superseded = true;
+        stream.closed = true;
+        if (stream.graceTimer) {
+          clearTimeout(stream.graceTimer);
+          stream.graceTimer = null;
+        }
+        try {
+          if (stream.channel && typeof stream.channel.close === "function") stream.channel.close();
+        } catch {
+          // ignore
+        }
+        try {
+          if (stream.pc && typeof stream.pc.close === "function") stream.pc.close();
+        } catch {
+          // ignore
+        }
+      }
+      streams = [];
+    };
+
+    function requestRetry() {
+      if (settled || !awaitingRetry) return false;
+      awaitingRetry = false;
+      retriedOnce = true;
+      if (control && typeof control === "object") {
+        control.requestRetry = null;
+        control.denyRetry = null;
+      }
+      recoveryStartedAt = null;
+      recoveryAttempt = 0;
+      progress({ type: "state", state: "retrying" });
+      startOffers();
+      return true;
+    }
+
+    function denyRetry(reason = "lan-denied") {
+      if (settled || !awaitingRetry) return;
+      awaitingRetry = false;
+      retriedOnce = true;
+      if (control && typeof control === "object") {
+        control.requestRetry = null;
+        control.denyRetry = null;
+      }
+      fallback(reason);
+    }
+
+    const enterAwaitRetry = (reason) => {
+      awaitingRetry = true;
+      clearConnectTimer();
+      clearStallTimer();
+      closeStreams();
+      if (control && typeof control === "object") {
+        control.requestRetry = requestRetry;
+        control.denyRetry = denyRetry;
+      } else {
+        fallback(reason);
+        return;
+      }
+      progress({ type: "state", state: "awaiting-retry", reason });
+    };
+
+    const startStallTimer = () => {
+      if (!(stallTimeoutMs > 0)) return;
+      clearStallTimer();
+      const tick = Math.max(10, Math.min(1000, Math.floor(stallTimeoutMs / 3)));
+      stallTimer = setInterval(() => {
+        if (settled || awaitingRetry || !connectedOnce) return;
+        if (streams.length > 0 && streams.every((s) => s.eofSent)) return;
+        if (Date.now() - lastAckAt > stallTimeoutMs) {
+          failTransfer("stall");
+        }
+      }, tick);
+      if (typeof stallTimer.unref === "function") stallTimer.unref();
+    };
+
+    const scheduleRecovery = (reason) => {
+      if (settled) return;
+      const now = Date.now();
+      if (recoveryStartedAt === null) recoveryStartedAt = now;
+      const delay = recoveryDelays[Math.min(recoveryAttempt, recoveryDelays.length - 1)];
+      if (now - recoveryStartedAt > recoveryBudgetMs || recoveryAttempt >= 8) {
+        fallback(reason);
+        return;
+      }
+      closeStreams();
+      clearConnectTimer();
+      clearStallTimer();
+      recoveryAttempt++;
+      progress({ type: "state", state: "reconnecting", reason, attempt: recoveryAttempt });
+      recoveryTimer = setTimeout(() => {
+        recoveryTimer = null;
+        if (settled || awaitingRetry) return;
+        startOffers();
+      }, delay);
+    };
+
+    const failTransfer = (reason) => {
+      if (settled || awaitingRetry) return;
+      if (!connectedOnce) {
+        if (control && typeof control === "object" && !retriedOnce) {
+          enterAwaitRetry(reason);
+          return;
+        }
+        fallback(reason);
+        return;
+      }
+      if (!control || typeof control !== "object") {
+        fallback(reason);
+        return;
+      }
+      scheduleRecovery(reason);
+    };
+
     // Two separate deadlines share one timer slot:
     //   "peer"    - wait at most timeoutMs for PEER_JOINED.
     //   "connect" - armed only once the pack export finished and offers are
@@ -964,10 +1320,14 @@ export function sendAssets(opts = {}) {
       clearConnectTimer();
       timerPhase = phase;
       timerId = setTimeout(() => {
+        const wasPhase = timerPhase;
         timerId = null;
         timerPhase = "idle";
         if (settled) return;
-        if (!allConnected()) fallback("timeout");
+        if (!allConnected()) {
+          if (wasPhase === "connect") failTransfer("timeout");
+          else fallback("timeout");
+        }
       }, timeoutMs);
     };
 
@@ -980,12 +1340,11 @@ export function sendAssets(opts = {}) {
     let signalChain = Promise.resolve();
 
     const sendSignal = (stream, payload) => {
-      if (settled || wsClosedByUs) return;
+      if (settled || wsClosedByUs || stream.superseded) return;
       try {
-        ws.signal(payload, signalPcArg(stream.count, stream.index));
-      } catch (err) {
-        fallback("signal-error");
-        throw err;
+        ws.signal({ ...payload, gen: stream.gen }, signalPcArg(stream.count, stream.index));
+      } catch {
+        failTransfer("signal-error");
       }
     };
 
@@ -1018,34 +1377,46 @@ export function sendAssets(opts = {}) {
     const wirePc = (stream) => {
       const { pc } = stream;
       pc.onicecandidate = (event) => {
-        if (settled) return;
+        if (settled || stream.superseded) return;
         const candidate = event && event.candidate;
         if (!candidate) return;
         const payload = { kind: "candidate", candidate: serializeCandidate(candidate) };
         if (stream.allowLocalCandidates) {
-          try {
-            sendSignal(stream, payload);
-          } catch {
-            // fallback already triggered
-          }
+          sendSignal(stream, payload);
         } else {
           stream.localCandidates.push(payload);
         }
       };
       pc.onconnectionstatechange = () => {
-        if (settled) return;
+        if (settled || stream.superseded) return;
         const state = pc.connectionState;
         if (state === "connected") {
+          if (stream.graceTimer) {
+            clearTimeout(stream.graceTimer);
+            stream.graceTimer = null;
+          }
+          connectedOnce = true;
           if (stream.connected) return;
           stream.connected = true;
+          lastAckAt = Date.now();
           progress({ type: "state", state: "connected", pc: stream.index });
           warnIfRemotePath(pc, stream.index, progress, warned);
           if (allConnected()) {
             clearConnectTimer();
-            closeSignalingForConnected();
+            startStallTimer();
+          }
+        } else if (state === "disconnected") {
+          if (!stream.connected || stream.superseded) return;
+          if (!stream.graceTimer) {
+            stream.graceTimer = setTimeout(() => {
+              stream.graceTimer = null;
+              if (settled || stream.superseded) return;
+              if (pc.connectionState === "connected") return;
+              failTransfer("pc-disconnected");
+            }, disconnectGraceMs);
           }
         } else if (state === "failed" || state === "closed") {
-          if (!streamDone()) fallback(`pc-${state}`);
+          if (!streamDone()) failTransfer(`pc-${state}`);
         }
       };
       pc.ondatachannel = () => {
@@ -1095,11 +1466,11 @@ export function sendAssets(opts = {}) {
           if (!settled && token === stream.token) finishReject(err);
           return;
         }
-        if (settled || token !== stream.token) return;
+        if (settled || stream.superseded || token !== stream.token) return;
         pack = currentPack;
         const channel = stream.channel;
         if (!channel || channel.readyState !== "open") {
-          fallback("channel-closed");
+          failTransfer("channel-closed");
           return;
         }
         const totalPack = currentPack.length;
@@ -1124,14 +1495,14 @@ export function sendAssets(opts = {}) {
         try {
           channelSendText(stream, meta);
         } catch {
-          fallback("channel-closed");
+          failTransfer("channel-closed");
           return;
         }
 
         const end = range ? range.end : totalPack;
         let cursor = range ? range.start : start;
         while (cursor < end) {
-          if (settled || token !== stream.token) return;
+          if (settled || stream.superseded || token !== stream.token) return;
           while (
             channel.readyState === "open" &&
             !stream.closed &&
@@ -1146,6 +1517,7 @@ export function sendAssets(opts = {}) {
               () =>
                 stream.closed ||
                 stream.failed ||
+                stream.superseded ||
                 channel.readyState !== "open" ||
                 channel.bufferedAmount <= BUFFERED_LOW_THRESHOLD ||
                 token !== stream.token ||
@@ -1153,9 +1525,9 @@ export function sendAssets(opts = {}) {
               ["close", "error"],
             );
           }
-          if (settled || token !== stream.token) return;
+          if (settled || stream.superseded || token !== stream.token) return;
           if (channel.readyState !== "open" || stream.closed || stream.failed) {
-            fallback("channel-closed");
+            failTransfer("channel-closed");
             return;
           }
           const size = Math.min(chunkSizeFor(stream.pc), end - cursor);
@@ -1163,18 +1535,18 @@ export function sendAssets(opts = {}) {
           try {
             chunk = await currentPack.read(cursor, cursor + size);
           } catch {
-            fallback("pack-read");
+            failTransfer("pack-read");
             return;
           }
-          if (settled || token !== stream.token) return;
+          if (settled || stream.superseded || token !== stream.token) return;
           if (!chunk || chunk.length === 0) {
-            fallback("pack-read");
+            failTransfer("pack-read");
             return;
           }
           try {
             channel.send(chunk);
           } catch {
-            fallback("send-error");
+            failTransfer("send-error");
             return;
           }
           cursor += chunk.length;
@@ -1188,11 +1560,11 @@ export function sendAssets(opts = {}) {
           });
           await Promise.resolve();
         }
-        if (settled || token !== stream.token) return;
+        if (settled || stream.superseded || token !== stream.token) return;
         try {
           channelSendText(stream, { type: "EOF" });
         } catch {
-          fallback("channel-closed");
+          failTransfer("channel-closed");
           return;
         }
         stream.eofSent = true;
@@ -1212,8 +1584,9 @@ export function sendAssets(opts = {}) {
       channel.bufferedAmountLowThreshold = BUFFERED_LOW_THRESHOLD;
       let opened = false;
       const onOpen = () => {
-        if (settled || opened) return;
+        if (settled || opened || stream.superseded) return;
         opened = true;
+        lastAckAt = Date.now();
         progress({ type: "state", state: "ready", pc: stream.index });
         if (stream.pendingResume !== null) {
           const start = stream.pendingResume;
@@ -1225,10 +1598,14 @@ export function sendAssets(opts = {}) {
       };
       listen(channel, "open", onOpen);
       listen(channel, "message", (event) => {
-        if (settled) return;
+        if (settled || stream.superseded) return;
         const data = event && typeof event === "object" && "data" in event ? event.data : event;
         if (typeof data !== "string") return;
         const msg = parseControlMessage(data);
+        if (msg && msg.type === "ACK") {
+          lastAckAt = Date.now();
+          return;
+        }
         if (
           msg &&
           msg.type === "RESUME" &&
@@ -1241,7 +1618,7 @@ export function sendAssets(opts = {}) {
         }
       });
       listen(channel, "close", () => {
-        if (settled) {
+        if (settled || stream.superseded) {
           try {
             if (stream.pc && typeof stream.pc.close === "function") stream.pc.close();
           } catch {
@@ -1250,14 +1627,14 @@ export function sendAssets(opts = {}) {
           return;
         }
         stream.closed = true;
-        if (!allEofSent()) fallback("channel-closed");
+        if (!allEofSent()) failTransfer("channel-closed");
         // If EOF was already sent, flushChannel() wakes on this close event
         // and maybeFinishAfterFlush() settles done or manual fallback.
       });
       listen(channel, "error", () => {
-        if (settled) return;
+        if (settled || stream.superseded) return;
         stream.failed = true;
-        fallback("channel-error");
+        failTransfer("channel-error");
       });
       if (channel.readyState === "open") onOpen();
     };
@@ -1266,9 +1643,14 @@ export function sendAssets(opts = {}) {
       if (settled) return;
       const payload = msg.payload;
       if (!payload || typeof payload !== "object") return;
+      if (payload.kind === "recover") {
+        failTransfer(payload.reason || "peer-stall");
+        return;
+      }
       const pcIndex = msg.pc ?? 1;
       const stream = streams.find((s) => s.index === pcIndex);
-      if (!stream) return;
+      if (!stream || stream.superseded) return;
+      if (payload.gen !== undefined && payload.gen !== stream.gen) return;
       if (payload.kind === "answer") {
         await stream.pc.setRemoteDescription({ type: "answer", sdp: payload.sdp });
         flushRemoteCandidates(stream);
@@ -1298,7 +1680,7 @@ export function sendAssets(opts = {}) {
         signalChain = signalChain
           .then(() => routeSignal(msg))
           .catch(() => {
-            if (!settled) fallback("signal-error");
+            if (!settled) failTransfer("signal-error");
           });
       }
     });
@@ -1321,7 +1703,9 @@ export function sendAssets(opts = {}) {
       }
       if (settled) return;
       pack = currentPack;
-      // The pack is ready: connection setup starts now, so arm the 8 s
+      streams = [];
+      const gen = ++genSeq;
+      // The pack is ready: connection setup starts now, so arm the
       // no-peer/connect deadline here (not while collectPack/exportPack runs).
       armConnectTimer("connect");
       const totalBytes = currentPack.length;
@@ -1333,6 +1717,7 @@ export function sendAssets(opts = {}) {
           const stream = {
             index: i,
             count: parallel,
+            gen,
             range: ranges ? { ...ranges[i - 1] } : undefined,
             pc: null,
             channel: null,
@@ -1346,6 +1731,8 @@ export function sendAssets(opts = {}) {
             pendingResume: null,
             closed: false,
             failed: false,
+            superseded: false,
+            graceTimer: null,
           };
           streams.push(stream);
           const pc = new RTC({ iceServers: STUN_SERVERS });
@@ -1375,7 +1762,7 @@ export function sendAssets(opts = {}) {
           if (!stream.allowLocalCandidates) flushLocalCandidates(stream);
         }
       } catch {
-        if (!settled) fallback("offer-error");
+        if (!settled) failTransfer("offer-error");
       }
     };
 
@@ -1495,6 +1882,8 @@ async function acceptChunk(stage, offset, bytes) {
  * @param {(opts?: {root?: any}) => any} [opts.workerFactory]
  * @param {Map} [opts.staging]
  * @param {number} [opts.timeoutMs]
+ * @param {boolean} [opts.waitForRetry] keep listening after an initial connect failure
+ * @param {number} [opts.recoveryBudgetMs] mid-transfer auto-recovery budget (default 60000)
  * @param {any} [opts.RTCPeerConnection]
  */
 export function receiveAssets(opts = {}) {
@@ -1506,6 +1895,9 @@ export function receiveAssets(opts = {}) {
     workerFactory,
     timeoutMs = CONNECT_TIMEOUT_MS,
     joined = false,
+    waitForRetry = false,
+    recoveryBudgetMs = RECOVERY_BUDGET_MS,
+    disconnectGraceMs = DISCONNECT_GRACE_MS,
   } = opts;
   const RTC = opts.RTCPeerConnection ?? globalThis.RTCPeerConnection;
   const store = opts.staging ?? defaultStagingStore;
@@ -1539,12 +1931,33 @@ export function receiveAssets(opts = {}) {
     let stage = null;
     let queue = Promise.resolve();
     let signalChain = Promise.resolve();
+    let attemptGen = null;
+    let connectedOnce = false;
+    let retriedAttempt = false;
+    let recoveryStartedAt = null;
+    let recoveryDeadlineTimer = null;
+    let silenceTimer = null;
+    let lastChunkAt = 0;
+    let lastAckAt = 0;
+    let lastAckOffset = -1;
 
-    const cleanup = () => {
+    const stopTimers = () => {
       if (timerId !== null) {
         clearTimeout(timerId);
         timerId = null;
       }
+      if (recoveryDeadlineTimer !== null) {
+        clearTimeout(recoveryDeadlineTimer);
+        recoveryDeadlineTimer = null;
+      }
+      if (silenceTimer !== null) {
+        clearInterval(silenceTimer);
+        silenceTimer = null;
+      }
+    };
+
+    const cleanup = () => {
+      stopTimers();
       try {
         unsub();
       } catch {
@@ -1556,6 +1969,7 @@ export function receiveAssets(opts = {}) {
         // ignore
       }
       for (const rec of pcs.values()) {
+        if (rec.graceTimer) clearTimeout(rec.graceTimer);
         try {
           if (rec.pc && typeof rec.pc.close === "function") rec.pc.close();
         } catch {
@@ -1621,10 +2035,89 @@ export function receiveAssets(opts = {}) {
       }
     };
 
-    const closeSignalingForConnected = () => {
-      if (wsClosedByUs) return;
-      wsClosedByUs = true;
-      closeWs(ws);
+    const closeAttempt = () => {
+      for (const rec of pcs.values()) {
+        rec.superseded = true;
+        if (rec.graceTimer) {
+          clearTimeout(rec.graceTimer);
+          rec.graceTimer = null;
+        }
+        try {
+          if (rec.pc && typeof rec.pc.close === "function") rec.pc.close();
+        } catch {
+          // ignore
+        }
+      }
+      pcs.clear();
+      expectedCount = 0;
+      connectedCount = 0;
+      earlyRemoteCandidates = new Map();
+      if (timerId !== null) {
+        clearTimeout(timerId);
+        timerId = null;
+      }
+      if (silenceTimer !== null) {
+        clearInterval(silenceTimer);
+        silenceTimer = null;
+      }
+    };
+
+    const handleConnectionFailure = (reason) => {
+      if (settled) return;
+      if (stage && stage.importEnded) {
+        closeAttempt();
+        return;
+      }
+      const hadProgress = connectedOnce || Boolean(stage && stage.nextOffset > 0);
+      closeAttempt();
+      if (hadProgress) {
+        if (!waitForRetry) {
+          settleFallback(reason);
+          return;
+        }
+        const now = Date.now();
+        if (recoveryStartedAt === null) recoveryStartedAt = now;
+        if (now - recoveryStartedAt > recoveryBudgetMs) {
+          settleFallback(reason);
+          return;
+        }
+        progress({ type: "state", state: "reconnecting", reason });
+        if (recoveryDeadlineTimer === null) {
+          const remaining = Math.max(0, recoveryBudgetMs - (now - recoveryStartedAt));
+          recoveryDeadlineTimer = setTimeout(() => {
+            recoveryDeadlineTimer = null;
+            if (!settled) settleFallback("recovery-timeout");
+          }, remaining);
+        }
+        return;
+      }
+      if (recoveryDeadlineTimer !== null) {
+        clearTimeout(recoveryDeadlineTimer);
+        recoveryDeadlineTimer = null;
+      }
+      if (waitForRetry && !retriedAttempt) {
+        progress({ type: "state", state: "awaiting-retry", reason });
+        return;
+      }
+      settleFallback(reason);
+    };
+
+    const startSilenceTimer = () => {
+      if (silenceTimer !== null) return;
+      const tick = Math.max(10, Math.min(1000, Math.floor(STALL_TIMEOUT_MS / 3)));
+      silenceTimer = setInterval(() => {
+        if (settled || (stage && stage.importEnded)) return;
+        if (Date.now() - lastChunkAt <= STALL_TIMEOUT_MS) return;
+        lastChunkAt = Date.now();
+        const rec = [...pcs.values()].find((r) => r.channel && r.channel.readyState === "open");
+        if (!rec) return;
+        try {
+          ws.signal({ kind: "recover", reason: "peer-stall" }, rec.pcTag);
+        } catch {
+          // signaling reconnect will retry; the recovery timer bounds waiting
+        }
+      }, tick);
+      if (typeof silenceTimer.unref === "function") silenceTimer.unref();
     };
 
     const maybeConnectedEnough = () => {
@@ -1635,13 +2128,16 @@ export function receiveAssets(opts = {}) {
         connectedCount >= expectedCount
       ) {
         clearConnectTimer();
-        closeSignalingForConnected();
+        if (recoveryDeadlineTimer !== null) {
+          clearTimeout(recoveryDeadlineTimer);
+          recoveryDeadlineTimer = null;
+        }
       }
     };
 
-    // The receiver's 8 s connect deadline starts when the sender actually
-    // starts connection setup (first offer arrives), not while the sender is
-    // still exporting a large pack.
+    // The receiver's connect deadline starts when the sender actually starts
+    // connection setup (first offer arrives), not while the sender is still
+    // exporting a large pack.
     const armConnectTimer = () => {
       if (settled || timerId !== null) return;
       timerId = setTimeout(() => {
@@ -1649,7 +2145,7 @@ export function receiveAssets(opts = {}) {
         if (settled) return;
         const ready =
           expectedCount > 0 && pcs.size >= expectedCount && connectedCount >= expectedCount;
-        if (!ready) settleFallback("timeout");
+        if (!ready) handleConnectionFailure("timeout");
       }, timeoutMs);
     };
 
@@ -1830,14 +2326,33 @@ export function receiveAssets(opts = {}) {
       return st;
     };
 
+    const maybeSendAck = (rec) => {
+      if (!rec || !rec.channel || rec.channel.readyState !== "open" || !stage) return;
+      const offset = stage.nextOffset;
+      if (offset === lastAckOffset) return;
+      const now = Date.now();
+      if (lastAckOffset >= 0 && now - lastAckAt < ACK_INTERVAL_MS && offset - lastAckOffset < 262144) {
+        return;
+      }
+      lastAckAt = now;
+      lastAckOffset = offset;
+      try {
+        rec.channel.send(JSON.stringify({ type: "ACK", offset }));
+      } catch {
+        // channel closed; the close handler starts recovery
+      }
+    };
+
     const handleBinary = async (rec, data) => {
       if (!rec.stream) throw new Error("asset-sync: binary chunk before META");
       const bytes = await toChunkBytes(data);
       if (bytes.length === 0) return;
+      lastChunkAt = Date.now();
       const absOffset = rec.stream.baseOffset + rec.stream.consumed;
       rec.stream.consumed += bytes.length;
       if (!stage) throw new Error("asset-sync: chunk received without staging import");
       await acceptChunk(stage, absOffset, bytes);
+      maybeSendAck(rec);
     };
 
     const handleEof = async (rec) => {
@@ -1847,6 +2362,7 @@ export function receiveAssets(opts = {}) {
       if (!stage) throw new Error("asset-sync: EOF without staging import");
       stage.eofReceived.add(rec.index);
       await checkComplete();
+      maybeSendAck(rec);
     };
 
     const checkComplete = async () => {
@@ -1898,7 +2414,7 @@ export function receiveAssets(opts = {}) {
         // ignore
       }
       listen(channel, "message", (event) => {
-        if (settled) return;
+        if (settled || rec.superseded) return;
         const data = event && typeof event === "object" && "data" in event ? event.data : event;
         if (typeof data === "string") {
           enqueue(() => handleText(rec, data));
@@ -1908,16 +2424,16 @@ export function receiveAssets(opts = {}) {
       });
       listen(channel, "close", () => {
         enqueue(() => {
-          if (settled) return;
+          if (settled || rec.superseded) return;
           if (stage && stage.importEnded) return;
-          settleFallback("channel-closed");
+          handleConnectionFailure("channel-closed");
         });
       });
       listen(channel, "error", () => {
         enqueue(() => {
-          if (settled) return;
+          if (settled || rec.superseded) return;
           if (stage && stage.importEnded) return;
-          settleFallback("channel-error");
+          handleConnectionFailure("channel-error");
         });
       });
     };
@@ -1925,36 +2441,49 @@ export function receiveAssets(opts = {}) {
     const wireReceiverPc = (rec) => {
       const { pc, index } = rec;
       pc.onicecandidate = (event) => {
-        if (settled) return;
+        if (settled || rec.superseded) return;
         const candidate = event && event.candidate;
         if (!candidate) return;
         const payload = { kind: "candidate", candidate: serializeCandidate(candidate) };
         if (rec.allowLocalCandidates) {
-          try {
-            if (!wsClosedByUs) ws.signal(payload, rec.pcTag);
-          } catch {
-            // fallback below if signaling broke
-          }
+          sendReceiverSignal(rec, payload);
         } else {
           rec.localCandidates.push(payload);
         }
       };
       pc.onconnectionstatechange = () => {
-        if (settled) return;
+        if (settled || rec.superseded) return;
         const state = pc.connectionState;
         if (state === "connected") {
+          if (rec.graceTimer) {
+            clearTimeout(rec.graceTimer);
+            rec.graceTimer = null;
+          }
+          connectedOnce = true;
+          lastChunkAt = Date.now();
           if (rec.connected) return;
           rec.connected = true;
           connectedCount++;
           progress({ type: "state", state: "connected", pc: index });
           warnIfRemotePath(pc, index, progress, warned);
           maybeConnectedEnough();
+          startSilenceTimer();
+        } else if (state === "disconnected") {
+          if (!rec.connected || rec.superseded) return;
+          if (!rec.graceTimer) {
+            rec.graceTimer = setTimeout(() => {
+              rec.graceTimer = null;
+              if (settled || rec.superseded) return;
+              if (pc.connectionState === "connected") return;
+              handleConnectionFailure("pc-disconnected");
+            }, disconnectGraceMs);
+          }
         } else if (state === "failed" || state === "closed") {
-          if (!(stage && stage.importEnded)) settleFallback(`pc-${state}`);
+          if (!(stage && stage.importEnded)) handleConnectionFailure(`pc-${state}`);
         }
       };
       pc.ondatachannel = (event) => {
-        if (settled) return;
+        if (settled || rec.superseded) return;
         const channel = event && event.channel;
         if (!channel) return;
         setupReceiverChannel(rec, channel);
@@ -1962,9 +2491,9 @@ export function receiveAssets(opts = {}) {
     };
 
     const sendReceiverSignal = (rec, payload) => {
-      if (settled || wsClosedByUs) return;
+      if (settled || wsClosedByUs || rec.superseded) return;
       try {
-        ws.signal(payload, rec.pcTag);
+        ws.signal({ ...payload, gen: rec.gen }, rec.pcTag);
       } catch {
         if (!settled) settleFallback("signal-error");
       }
@@ -1992,6 +2521,27 @@ export function receiveAssets(opts = {}) {
     const handleOffer = async (payload, msg) => {
       if (settled) return;
       const index = msg.pc ?? 1;
+      const gen = payload.gen ?? 1;
+      if (attemptGen === null) {
+        attemptGen = gen;
+      } else if (gen !== attemptGen) {
+        const hadAttempt = pcs.size > 0;
+        closeAttempt();
+        attemptGen = gen;
+        retriedAttempt = true;
+        if (stage) {
+          stage.streams.clear();
+          stage.ranges.clear();
+          stage.eofReceived.clear();
+          stage.importEnded = false;
+          stage.resumeRequested = false;
+          stage.handlers = handlers;
+        }
+        lastAckOffset = -1;
+        if (!hadAttempt) {
+          // A new generation after awaiting a retry.
+        }
+      }
       if (pcs.has(index)) return;
       armConnectTimer();
       if (payload.count !== undefined) {
@@ -2005,10 +2555,13 @@ export function receiveAssets(opts = {}) {
       const pc = new RTC({ iceServers: STUN_SERVERS });
       const rec = {
         index,
+        gen,
         pc,
         pcTag: msg.pc,
         channel: null,
         connected: false,
+        superseded: false,
+        graceTimer: null,
         stream: null,
         metaHash: null,
         localCandidates: [],
@@ -2017,18 +2570,19 @@ export function receiveAssets(opts = {}) {
       };
       pcs.set(index, rec);
       wireReceiverPc(rec);
-      const early = earlyRemoteCandidates.get(index);
+      const earlyKey = `${index}:${gen}`;
+      const early = earlyRemoteCandidates.get(earlyKey);
       if (early) {
         rec.remoteCandidates.push(...early);
-        earlyRemoteCandidates.delete(index);
+        earlyRemoteCandidates.delete(earlyKey);
       }
       await pc.setRemoteDescription({ type: "offer", sdp: payload.sdp });
-      if (settled) return;
+      if (settled || rec.superseded) return;
       flushReceiverRemoteCandidates(rec);
       const answer = await pc.createAnswer();
-      if (settled) return;
+      if (settled || rec.superseded) return;
       await pc.setLocalDescription(answer);
-      if (settled) return;
+      if (settled || rec.superseded) return;
       const desc = pc.localDescription ?? answer;
       sendReceiverSignal(rec, { kind: "answer", sdp: desc.sdp });
       flushReceiverLocalCandidates(rec);
@@ -2044,18 +2598,21 @@ export function receiveAssets(opts = {}) {
         return;
       }
       if (payload.kind === "candidate") {
+        const gen = payload.gen ?? 1;
         const rec = pcs.get(pcIndex);
-        if (!rec) {
-          let list = earlyRemoteCandidates.get(pcIndex);
-          if (!list) {
-            list = [];
-            earlyRemoteCandidates.set(pcIndex, list);
-          }
-          list.push(payload.candidate);
+        if (rec) {
+          if (rec.gen !== gen) return;
+          if (rec.pc.remoteDescription) await addRemoteCandidate(rec, payload.candidate);
+          else rec.remoteCandidates.push(payload.candidate);
           return;
         }
-        if (rec.pc.remoteDescription) await addRemoteCandidate(rec, payload.candidate);
-        else rec.remoteCandidates.push(payload.candidate);
+        const earlyKey = `${pcIndex}:${gen}`;
+        let list = earlyRemoteCandidates.get(earlyKey);
+        if (!list) {
+          list = [];
+          earlyRemoteCandidates.set(earlyKey, list);
+        }
+        list.push(payload.candidate);
       }
     };
 

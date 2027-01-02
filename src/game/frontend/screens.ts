@@ -39,6 +39,7 @@ import type { News } from './whatsNew.ts';
 import { OFFICIAL_LINE, playingElsewhere } from '../official.ts';
 import { leaveOnPurpose } from '../leaveGuard.ts';
 import { savesLine } from '../keepSave.ts';
+import { isHandheld } from '../device.ts';
 
 /** Where the front end goes next; index.ts wires these to the screens and the game. */
 export interface Nav {
@@ -435,8 +436,10 @@ export function menuScreen(c: Context): Screen {
   // PLAY OFFLINE comes first, and PLAY ONLINE under it copies the online save.
   const online = stone('PLAY ONLINE', nav.playOnline ?? nav.online);
   const offline = stone(c.online ? 'PLAY OFFLINE' : 'PLAY', nav.offline);
-  const mobile = stone('PLAY ON MOBILE', nav.mobile);
-  const play = !c.online ? [offline, mobile] : onlineClosed() ? [offline, online, mobile] : [online, offline, mobile];
+  const mobile = isHandheld() ? null : stone('PLAY ON MOBILE', nav.mobile);
+  const play: Button[] = (
+    !c.online ? [offline, mobile] : onlineClosed() ? [offline, online, mobile] : [online, offline, mobile]
+  ).filter((stone): stone is Button => stone !== null);
   const restart = stone('RESTART TO UPDATE', () => updates.restart());
   const options = stone('OPTIONS', () => nav.options());
   const exit = nav.exit ? stone('EXIT', nav.exit) : null;

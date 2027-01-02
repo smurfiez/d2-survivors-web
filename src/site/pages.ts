@@ -13,7 +13,7 @@ export interface Both {
   ko: string;
 }
 
-export const DISCORD = 'https://discord.gg/QPdAMTSeNu';
+export const DISCORD = 'https://discord.gg/uzMwkYVkZZ';
 export const KOFI = 'https://www.reddit.com/r/diablo2survivors/';
 
 /** The installers under their fixed names, beside the desktop app's update feeds (deploy/Caddyfile.d2survivors). */

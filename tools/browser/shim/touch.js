@@ -124,6 +124,58 @@ function suppressGestures(doc) {
   }
 }
 
+/**
+ * On a phone the game is landscape-first. Installed PWAs lock immediately from
+ * the manifest; browsers need fullscreen + a user gesture to lock orientation.
+ * The first tap asks fullscreen, then locks landscape. Unsupported browsers
+ * (iOS Safari) keep the CSS rotate hint.
+ */
+export function autoLandscape(doc) {
+  if (!doc) return;
+  const view = doc.defaultView;
+  const orientation = view?.screen?.orientation;
+  const type = typeof orientation?.type === "string" ? orientation.type : "";
+  if (type.startsWith("landscape")) return;
+  const lock = async () => {
+    try {
+      if (!doc.fullscreenElement && typeof doc.documentElement?.requestFullscreen === "function") {
+        await doc.documentElement.requestFullscreen({ navigationUI: "hide" });
+      }
+    } catch {
+      // Fullscreen may already be unavailable; still try the lock.
+    }
+    try {
+      if (orientation && typeof orientation.lock === "function") {
+        await orientation.lock("landscape");
+      }
+    } catch {
+      // Orientation lock unsupported or refused; the rotate hint stays.
+    }
+  };
+  if (orientation && typeof orientation.lock === "function") {
+    Promise.resolve()
+      .then(() => orientation.lock("landscape"))
+      .catch(() => {});
+  }
+  const onGesture = () => {
+    try {
+      if (typeof doc.removeEventListener === "function") {
+        doc.removeEventListener("pointerdown", onGesture, true);
+      }
+    } catch {
+      // ignore
+    }
+    void lock();
+  };
+  try {
+    if (typeof doc.addEventListener === "function") {
+      doc.addEventListener("pointerdown", onGesture, { capture: true, passive: true });
+    }
+  } catch {
+    // ignore
+  }
+}
+
 function isPlayPage(doc, options) {
   if (options && typeof options.playPage === "boolean") return options.playPage;
   let pathname = "";
@@ -145,4 +197,5 @@ export function installTouch(doc, options = {}) {
   ensureViewport(doc);
   syncPortrait(doc);
   suppressGestures(doc);
+  if (isPlayPage(doc, options)) autoLandscape(doc);
 }

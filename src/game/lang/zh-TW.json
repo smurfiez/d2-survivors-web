@@ -13610,6 +13610,7 @@
   "Equipping mercenary gear mid-run keeps the online save hash in sync and no longer triggers false replay failures": "對局中途給傭兵裝備物品會保持線上存檔雜湊同步，不再觸發誤報的重玩驗證失敗",
   "Classic Diablo II runs now verify correctly on servers with Warlock game files, and replays are matched only with peers using the same game files": "經典《暗黑破壞神II》對局現在可在帶有術士遊戲檔案的伺服器上正確驗證，重玩僅與使用相同遊戲檔案的玩家配對",
   "Online runs start again for players whose earlier runs are awaiting verification or had verification flags, and unknown game-file hashes are refused cleanly": "之前有對局等待驗證或帶有驗證標記的玩家可以再次開始線上對局，未知的遊戲檔案雜湊會被明確拒絕",
+  "The Discord link on the site and in the game points to the new Discord server": "網站和遊戲中的 Discord 連結現已指向新的 Discord 伺服器",
   "Gems": "珠寶",
   "Only jewels go here": "只能放入珠寶",
   "Collect gems": "收集珠寶",
@@ -13623,5 +13624,6 @@
   "No room in the Gems tab": "珠寶分頁沒有空間",
   "* went to the Gems tab": "{0}：已移至珠寶分頁",
   "Horadric Codexes now stack up to 99, and reading one takes a single book off the stack": "霍拉迪克法典現在最多可堆疊 99 本，閱讀時只消耗一本",
-  "The stash has a dedicated Gems tab for jewels, and its Collect gems button moves every jewel from your inventory into it": "倉庫新增專門存放珠寶的珠寶分頁，點擊「收集珠寶」可將物品欄中的所有珠寶移入其中"
+  "The stash has a dedicated Gems tab for jewels, and its Collect gems button moves every jewel from your inventory into it": "倉庫新增專門存放珠寶的珠寶分頁，點擊「收集珠寶」可將物品欄中的所有珠寶移入其中",
+  "Receive files from a computer": "從電腦接收檔案"
 }

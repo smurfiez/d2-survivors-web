@@ -24,6 +24,12 @@ Two layers enforce it:
    `chromiumFlags` on each platform: `disable-background-timer-throttling`,
    `disable-renderer-backgrounding`, `disable-backgrounding-occluded-windows`,
    `disable-background-mode`, and `autoplay-policy=no-user-gesture-required`.
+   On Windows it also sets the GPU switches: `use-angle=d3d11on12` (the old
+   Electron desktop's backend; `D2S_ANGLE=d3d11` or `gl` at build time overrides
+   it), `force_high_performance_gpu`, and `disable-gpu-sandbox` (the GPU child's
+   sandbox init crashes on some Windows 11 builds with "GPU process exited
+   unexpectedly"; the window itself keeps `sandbox: true`). COPY DIAGNOSTICS'
+   `renderer:` line shows the GPU or `SOFTWARE RENDERING`.
 2. `src/bun/preload.js` is installed as the main-frame preload. It keeps
    `document.hidden === false` and `document.visibilityState === "visible"` so
    the game's `visibilitychange` handler never pauses the run, and it replaces

@@ -981,5 +981,6 @@
  "inset 0 0 0 1px #9c8353",
  "(display-mode: fullscreen)",
  "online run *: confirmed save action * refused (*)",
- "online run *: confirmed save reload failed (*)"
+ "online run *: confirmed save reload failed (*)",
+ "#d2s-sync-link a"
 ]

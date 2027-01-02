@@ -212,6 +212,7 @@
     .legal { margin-top: 1.5rem; text-align: center; color: #6f6455; font-size: 0.78rem; }
     .legal a { color: var(--dim); }
     [hidden] { display: none !important; }
+    body.receive-only #mode-tabs, body.receive-only #panel-send { display: none !important; }
   </style>
 </head>
 <body>
@@ -249,6 +250,12 @@
           </div>
         </div>
         <p id="send-warning" class="note" hidden></p>
+        <div id="lan-retry-card" hidden>
+          <p class="sub" style="margin-top:0.8rem">Direct connection failed on this network. Allow microphone access so Chrome shares this computer's local network address, then retry — no audio is recorded or kept.</p>
+          <div class="row">
+            <button id="lan-retry" type="button" class="primary">Try local network connection</button>
+          </div>
+        </div>
       </div>
 
       <div class="card">

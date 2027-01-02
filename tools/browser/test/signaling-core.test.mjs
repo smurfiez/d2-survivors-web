@@ -59,10 +59,22 @@ test("message validation: object, protocol type, SIGNAL payload, raw size limit"
     "PEER_JOINED",
     "SIGNAL",
     "ERROR",
+    "PING",
+    "PONG",
+    "LEAVE",
+    "REATTACH",
+    "ROOM_REATTACHED",
+    "PEER_DETACHED",
+    "PEER_ATTACHED",
   ]);
   assert.equal(validateMessage({ type: "CREATE_ROOM" }).ok, true);
   for (const type of PROTOCOL_TYPES) {
-    const msg = type === "SIGNAL" ? { type, payload: {} } : { type };
+    const msg =
+      type === "SIGNAL"
+        ? { type, payload: {} }
+        : type === "REATTACH"
+          ? { type, roomId: "AAAAAA", token: "t" }
+          : { type };
     assert.equal(validateMessage(msg).ok, true, type);
   }
   assert.equal(validateMessage(null).code, "invalid_message");
@@ -189,16 +201,18 @@ test("expiry + sweep removes expired rooms and blocks join/relay", () => {
   t = 5999;
   assert.ok(rooms.get(a.roomId));
   assert.equal(rooms.relay(s, { type: "SIGNAL", payload: { ok: 1 } }).to, r);
+  // Relay with both peers attached slides the TTL.
+  assert.equal(rooms.get(a.roomId).expiresAt, 5999 + 5000);
 
-  t = 6000; // expiresAt boundary is expired
+  t = 10999; // expiresAt boundary is expired
   assert.equal(rooms.relay(s, { type: "SIGNAL", payload: {} }).error, "not_found");
   assert.equal(rooms.join(a.roomId, late).error, "not_found");
   assert.equal(rooms.get(a.roomId), null);
   assert.equal(rooms.relay(s, { type: "SIGNAL", payload: {} }).error, "not_in_room");
 
-  // A room created at t=6000 is live and survives the sweep; `live` expires.
+  // A room created at t=10999 is live and survives the sweep; `live` expires.
   const survivor = rooms.create({ name: "survivor" });
-  assert.equal(survivor.expiresAt, 11000);
+  assert.equal(survivor.expiresAt, 10999 + 5000);
   const removed = rooms.sweep();
   assert.deepEqual(removed.map((x) => x.roomId), [live.roomId]);
   assert.equal(removed[0].sender.name, "live");
@@ -209,21 +223,21 @@ test("expiry + sweep removes expired rooms and blocks join/relay", () => {
   const s2 = {}, r2 = {};
   const b = rooms.create(s2);
   rooms.join(b.roomId, r2);
-  t = 10999;
+  t = 15998;
   assert.ok(rooms.get(b.roomId));
-  t = 11000;
+  t = 15999;
   const removed2 = rooms.sweep();
   assert.deepEqual(removed2.map((x) => x.roomId).sort(), [survivor.roomId, b.roomId].sort());
   const sweptB = removed2.find((x) => x.roomId === b.roomId);
   assert.equal(sweptB.sender, s2);
   assert.equal(sweptB.receiver, r2);
-  assert.equal(sweptB.expiresAt, 11000);
+  assert.equal(sweptB.expiresAt, 15999);
   assert.equal(rooms.get(b.roomId), null);
   assert.equal(rooms.sweep().length, 0);
 
   // Fresh room created after sweep stays live.
   const fresh = rooms.create({ name: "fresh" });
-  assert.equal(fresh.expiresAt, 16000);
+  assert.equal(fresh.expiresAt, 20999);
   assert.ok(rooms.get(fresh.roomId));
   assert.equal(rooms.sweep().length, 0);
 });
@@ -440,13 +454,17 @@ test("attachSignaling smoke on a Node http server with ws clients", async () => 
     const dClosed = await d.closed();
     assert.equal(dClosed.code, 1009);
 
-    // close removes room
+    // an unexpected close detaches the peer and keeps the room for reattach
     b.close();
-    await waitFor(() => host.rooms.get(created.roomId) === null);
+    const detached = await a.next();
+    assert.equal(detached.type, "PEER_DETACHED");
     a.send({ type: "SIGNAL", payload: { sdp: "late" } });
     const late = await a.next();
     assert.equal(late.type, "ERROR");
-    assert.equal(late.code, "not_in_room");
+    assert.equal(late.code, "peer_offline");
+    // explicit LEAVE drops the room immediately
+    a.send({ type: "LEAVE" });
+    await waitFor(() => host.rooms.get(created.roomId) === null);
     a.close();
 
     // configured origin accepted; foreign and missing origins refused

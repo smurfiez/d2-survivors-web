@@ -281,12 +281,17 @@ Non-game data never touches a server; assets move device-to-device.
 - **Send:** sender opens the Send tab (or arrives from the title menu's **PLAY ON
   MOBILE** entry `/shim/sync.html?mode=send&from=play`, which shows phone-specific
   status copy, hides the tabs and shows **Back to the game** with the same QR
-  sender), gets a QR code, share URL and 6-character room code. Signaling messages (small JSON only) are relayed by `/ws-signal`;
+  sender), gets a QR code, share URL and 6-character room code. Phones and the
+  Android APK never offer Send: the sync page forces receive mode there. Signaling messages (small JSON only) are relayed by `/ws-signal`;
   asset bytes go over an ordered WebRTC DataChannel (STUN only, no TURN),
   chunked to `min(pc.sctp.maxMessageSize, 65536)`, paused above 1 MB buffered
   and resumed at 256 KB, with META text -> binary -> EOF framing. The signaling
-  WebSocket closes once connected. A failed connection (8 s timeout) points to
-  the manual fallback.
+  WebSocket stays open with 20 s PINGs and reattaches with a token after a drop;
+  rooms slide their 120 s TTL up to 30 min while both peers are attached and
+  keep a detached peer for a 30 s grace. A 20 s connect deadline / 5 s
+  disconnected grace triggers rebuild + `RESUME` from the receiver offset; if
+  the initial STUN attempt fails, the sender can retry once with microphone
+  permission (raw LAN candidates). Fallback remains **Download .zip Pack**.
 - **Receive:** scan the QR or enter the room code (`?sync=<code>` links always
   land in receive mode, even with `from=play`); the received
   `d2s-asset-pack/1` zip is validated (traversal/duplicates/size/SHA-256),

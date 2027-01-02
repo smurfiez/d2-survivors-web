@@ -60,10 +60,11 @@ export function isValidRoomCode(value) {
  *   - nothing -> send mode (desktop default).
  *
  * @param {string|URLSearchParams} [search]
+ * @param {{handheld?: boolean}} [options]
  * @returns {{mode: "send"|"receive", room: string|null, sync: string|null,
  *   error: "invalid-code"|null, modeParam: string|null}}
  */
-export function parseSyncParams(search = "") {
+export function parseSyncParams(search = "", options = {}) {
   const params =
     search instanceof URLSearchParams
       ? search
@@ -73,7 +74,8 @@ export function parseSyncParams(search = "") {
   const sync = rawSync === null ? null : String(rawSync).trim();
 
   let mode;
-  if (modeParam === "send") mode = "send";
+  if (options.handheld) mode = "receive";
+  else if (modeParam === "send") mode = "send";
   else if (modeParam === "receive") mode = "receive";
   else if (sync !== null) mode = "receive";
   else mode = "send";
@@ -85,13 +87,45 @@ export function parseSyncParams(search = "") {
   return { mode, room, sync, error, modeParam };
 }
 
+/** True on phones/tablets and in the Android APK shell (matches src/game/device.ts). */
+export function isHandheldDevice(target = globalThis) {
+  try {
+    if (target && target.__d2sAndroid) return true;
+  } catch {
+    // ignore
+  }
+  try {
+    const ua = String(target?.navigator?.userAgent ?? "");
+    if (/Android|iPhone|iPad|iPod/i.test(ua)) return true;
+    const platform = String(target?.navigator?.platform ?? "");
+    const touchPoints = Number(target?.navigator?.maxTouchPoints ?? 0);
+    if (platform === "MacIntel" && touchPoints > 1) return true;
+  } catch {
+    // ignore
+  }
+  try {
+    const mm = target?.matchMedia;
+    if (typeof mm === "function") {
+      const coarse = Boolean(mm.call(target, "(pointer: coarse)")?.matches);
+      const fine = Boolean(mm.call(target, "(pointer: fine)")?.matches);
+      if (coarse && !fine) return true;
+    }
+  } catch {
+    // ignore
+  }
+  return false;
+}
+
 /**
  * True when the page was opened as the focused Play on Mobile entry
- * (`?mode=send&from=play` or `?from=play`), never for receive links.
+ * (`?mode=send&from=play` or `?from=play`), never for receive links or on a
+ * handheld device.
  * @param {string|URLSearchParams} [search]
+ * @param {{handheld?: boolean}} [options]
  * @returns {boolean}
  */
-export function isPlayOnMobileEntry(search = "") {
+export function isPlayOnMobileEntry(search = "", options = {}) {
+  if (options.handheld) return false;
   const params =
     search instanceof URLSearchParams
       ? search
@@ -1333,6 +1367,8 @@ function startSyncPage() {
     copyLink: $("copy-link"),
     sendNewCode: $("send-new-code"),
     sendWarning: $("send-warning"),
+    lanRetryCard: $("lan-retry-card"),
+    lanRetry: $("lan-retry"),
     downloadZip: $("download-zip"),
     downloadStatus: $("download-status"),
     receiveState: $("receive-state-text"),
@@ -1364,6 +1400,7 @@ function startSyncPage() {
       expiryTimer: null,
       exporting: false,
       wakeRelease: null,
+      control: {},
     },
     receive: {
       attempt: 0,
@@ -1382,7 +1419,19 @@ function startSyncPage() {
 
   // Focused Play on Mobile entry: same QR sender without the generic transfer
   // chrome. Receive links (including ?sync=...&from=play) are never focused.
-  const playOnMobile = isPlayOnMobileEntry(location.search);
+  // Phones and the Android APK are always receive-only.
+  const handheld = isHandheldDevice(window);
+  const playOnMobile = isPlayOnMobileEntry(location.search, { handheld });
+  if (handheld) {
+    document.body?.classList.add("receive-only");
+    if (els.modeTabs) els.modeTabs.hidden = true;
+    if (els.panelSend) els.panelSend.hidden = true;
+    if (els.pageTitle) els.pageTitle.textContent = "Receive Assets";
+    if (els.pageSub) {
+      els.pageSub.textContent =
+        "Receive game files sent from a computer on the same Wi-Fi — nothing is uploaded to a server.";
+    }
+  }
   if (playOnMobile) {
     document.body?.classList.add("from-play");
     document.title = "D2 Survivors — Play on Mobile";
@@ -1536,8 +1585,10 @@ function startSyncPage() {
     state.send.shareUrl = null;
     state.send.phase = "idle";
     state.send.fallbackReason = null;
+    state.send.control = {};
     if (els.sendRoom) els.sendRoom.hidden = true;
     if (els.sendProgress) els.sendProgress.hidden = true;
+    if (els.lanRetryCard) els.lanRetryCard.hidden = true;
     setBar(els.sendBar, 0);
     setSendWarning("");
     updateSendControls();
@@ -1554,15 +1605,36 @@ function startSyncPage() {
   const handleSendProgress = (event, attempt) => {
     if (attempt !== state.send.attempt || !event || typeof event !== "object") return;
     if (event.type === "state") {
-      if (event.state === "connecting") {
-        setSendStatus("Connecting to the other device…", "info");
-      } else if (event.state === "connected") {
+      if (event.state === "connected") {
+        if (els.lanRetryCard) els.lanRetryCard.hidden = true;
+        setSendWarning("");
         setSendStatus("Connected. Preparing to send…", "info");
       } else if (event.state === "ready") {
+        if (els.lanRetryCard) els.lanRetryCard.hidden = true;
+        setSendWarning("");
         state.send.phase = "sending";
         updateSendControls();
         showTrack(els.sendProgress);
         setSendStatus(formatProgress({ direction: "send", bytes: 0, total: 0 }), "info");
+      } else if (event.state === "awaiting-retry") {
+        state.send.phase = "retry";
+        updateSendControls();
+        setSendStatus("Direct connection didn't connect.", "warn");
+        if (els.lanRetryCard) els.lanRetryCard.hidden = false;
+        showSendFallbackHint(event.reason);
+      } else if (event.state === "retrying") {
+        state.send.phase = "connecting";
+        updateSendControls();
+        if (els.lanRetryCard) els.lanRetryCard.hidden = true;
+        setSendWarning("");
+        setSendStatus("Retrying with local network access…", "info");
+      } else if (event.state === "reconnecting") {
+        state.send.phase = "sending";
+        updateSendControls();
+        if (els.lanRetryCard) els.lanRetryCard.hidden = true;
+        setSendStatus(`Connection dropped — reconnecting… (attempt ${event.attempt ?? 1})`, "warn");
+      } else if (event.state === "connecting") {
+        setSendStatus("Connecting to the other device…", "info");
       } else if (event.state === "eof") {
         setSendStatus("Finishing transfer…", "info");
       }
@@ -1577,6 +1649,7 @@ function startSyncPage() {
       );
     } else if (event.type === "fallback") {
       state.send.fallbackReason = event.reason || null;
+      if (els.lanRetryCard) els.lanRetryCard.hidden = true;
     } else if (event.type === "warning") {
       setSendWarning(event.message || "Transfer warning");
     }
@@ -1608,6 +1681,7 @@ function startSyncPage() {
           ws,
           root,
           signal: controller?.signal,
+          control: state.send.control,
           onProgress: (event) => handleSendProgress(event, attempt),
         });
         if (attempt !== state.send.attempt) return;
@@ -1823,6 +1897,14 @@ function startSyncPage() {
         clearReceiveTimers();
         setReceiveFallback("");
         setReceiveStatus("Connected. Receiving the pack…", "info");
+      } else if (event.state === "awaiting-retry") {
+        clearReceiveTimers();
+        setReceiveFallback(
+          "Direct connection didn't connect. The sender can retry with local network access, or import the .zip file below.",
+        );
+      } else if (event.state === "reconnecting") {
+        clearReceiveTimers();
+        setReceiveFallback("Connection dropped — reconnecting…");
       } else if (event.state === "done") {
         state.receive.connected = true;
         clearReceiveTimers();
@@ -2009,6 +2091,7 @@ function startSyncPage() {
           signal: state.receive.controller?.signal,
           staging: state.staging,
           workerFactory: makeQuotaWorkerFactory(attempt),
+          waitForRetry: true,
           onProgress: (event) => handleReceiveProgress(event, attempt),
         });
         if (attempt !== state.receive.attempt) return;
@@ -2120,8 +2203,9 @@ function startSyncPage() {
 
   // --- mode/tab wiring -----------------------------------------------------
   const setMode = (mode, { updateUrl = true } = {}) => {
-    state.mode = mode === "receive" ? "receive" : "send";
+    state.mode = handheld ? "receive" : mode === "receive" ? "receive" : "send";
     const isSend = state.mode === "send";
+    if (handheld && els.modeTabs) els.modeTabs.hidden = true;
     if (els.tabSend) els.tabSend.setAttribute("aria-selected", String(isSend));
     if (els.tabReceive) els.tabReceive.setAttribute("aria-selected", String(!isSend));
     if (els.panelSend) els.panelSend.hidden = !isSend;
@@ -2155,6 +2239,38 @@ function startSyncPage() {
       } catch {
         setSendWarning("Couldn't copy the link — select and copy it manually.");
       }
+    });
+  }
+  if (els.lanRetry) {
+    els.lanRetry.addEventListener("click", async () => {
+      const control = state.send.control;
+      const request = control && control.requestRetry;
+      if (typeof request !== "function" || state.send.phase !== "retry") return;
+      let granted = true;
+      try {
+        const media = navigator.mediaDevices;
+        if (!media || typeof media.getUserMedia !== "function") {
+          granted = false;
+        } else {
+          const stream = await media.getUserMedia({ audio: true });
+          const tracks = typeof stream?.getTracks === "function" ? stream.getTracks() : [];
+          for (const track of tracks) {
+            try {
+              track.stop();
+            } catch {
+              // ignore
+            }
+          }
+        }
+      } catch {
+        granted = false;
+      }
+      if (els.lanRetryCard) els.lanRetryCard.hidden = true;
+      if (!granted) {
+        if (control && typeof control.denyRetry === "function") control.denyRetry("lan-denied");
+        return;
+      }
+      request();
     });
   }
   if (els.downloadZip) els.downloadZip.addEventListener("click", downloadPack);
@@ -2213,7 +2329,7 @@ function startSyncPage() {
   });
 
   // --- boot ----------------------------------------------------------------
-  const params = parseSyncParams(location.search);
+  const params = parseSyncParams(location.search, { handheld });
   if (params.mode === "send") {
     setMode("send", { updateUrl: false });
   } else {

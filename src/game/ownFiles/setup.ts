@@ -24,6 +24,7 @@ import '../../../src/setup/setup.css';
 import './setup.css';
 import { CLASSIC_MPQS } from '../../../tools/install-check.ts';
 import { readSite } from '../site.ts';
+import { isHandheld } from '../device.ts';
 import { filesChoice, setFilesChoice } from './choice.ts';
 import { DOWNLOAD_PAGE, MOVED, movedNoticeDue, movedNoticeShown } from './moved.ts';
 import { Importer, refreshServiceWorker, serveOwnFiles, type FromImport, type Status } from './importer.ts';
@@ -73,7 +74,18 @@ let hostedAllowed = false;
 /** The folder whose front end was just read, for the screen to wear: the rest of it extracts over that. */
 let frontEndFrom: PickedFolder | null = null;
 
+/** On a phone, the injected sync link can only receive from a desktop installation. */
+function prepareSyncLink() {
+  if (!isHandheld()) return;
+  if (typeof document === 'undefined') return;
+  const link = document.querySelector?.('#d2s-sync-link a');
+  if (!link) return;
+  link.setAttribute('href', '/shim/sync.html?mode=receive');
+  link.textContent = 'Receive files from a computer';
+}
+
 async function start() {
+  prepareSyncLink();
   onPicked((folder) => void (updating ? extractUpdate(folder, updating) : choose(folder)));
   prepareInput();
   addEventListener('keydown', onKey);

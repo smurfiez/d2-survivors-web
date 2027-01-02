@@ -94,7 +94,7 @@ describe('robots.txt, the sitemap and llms.txt', () => {
   test('llms.txt: the name, the one official URL, the author and contacts, unofficial, free, other hosts are copies', () => {
     const llms = read('public/llms.txt');
     expect(llms.startsWith('# D2 Survivors\n\n> ')).toBe(true);
-    for (const text of ['https://d2s.smurfiez.com/', 'smurfiez', 'https://www.reddit.com/r/diablo2survivors/', 'https://discord.gg/QPdAMTSeNu', 'https://www.reddit.com/r/diablo2survivors/', 'hello@d2s.smurfiez.com', 'not affiliated with', 'free', 'unofficial copy']) {
+    for (const text of ['https://d2s.smurfiez.com/', 'smurfiez', 'https://www.reddit.com/r/diablo2survivors/', 'https://discord.gg/uzMwkYVkZZ', 'https://www.reddit.com/r/diablo2survivors/', 'hello@d2s.smurfiez.com', 'not affiliated with', 'free', 'unofficial copy']) {
       expect(llms).toContain(text);
     }
     expect(llms).not.toMatch(/ko-fi/i);

@@ -207,11 +207,11 @@ export const QUESTIONS: Question[] = [
     id: 'lost-hero',
     en: [
       'My online hero or items are gone. Can they come back?',
-      'If a server fault lost them, we restore them from a backup, up to 30 days old, when we can: tell us on {link:https://discord.gg/QPdAMTSeNu|Discord}. What play takes, as a Hardcore death, is not restored.',
+      'If a server fault lost them, we restore them from a backup, up to 30 days old, when we can: tell us on {link:https://discord.gg/uzMwkYVkZZ|Discord}. What play takes, as a Hardcore death, is not restored.',
     ],
     ko: [
       '온라인 영웅이나 아이템이 사라졌습니다. 되찾을 수 있나요?',
-      '서버 장애로 잃었다면 가능할 때 최대 30일 전까지의 백업에서 되살립니다. {link:https://discord.gg/QPdAMTSeNu|디스코드}로 알려 주세요. 하드코어의 죽음처럼 플레이로 잃은 것은 되살리지 않습니다.',
+      '서버 장애로 잃었다면 가능할 때 최대 30일 전까지의 백업에서 되살립니다. {link:https://discord.gg/uzMwkYVkZZ|디스코드}로 알려 주세요. 하드코어의 죽음처럼 플레이로 잃은 것은 되살리지 않습니다.',
     ],
   },
   {
@@ -260,8 +260,8 @@ export const QUESTIONS: Question[] = [
   },
   {
     id: 'community',
-    en: ['Where is the community?', 'On {link:https://www.reddit.com/r/diablo2survivors/|Reddit} at r/diablo2survivors, and on {link:https://discord.gg/QPdAMTSeNu|Discord}.'],
-    ko: ['커뮤니티는 어디에 있나요?', '{link:https://www.reddit.com/r/diablo2survivors/|Reddit}의 r/diablo2survivors와 {link:https://discord.gg/QPdAMTSeNu|Discord}에 있습니다.'],
+    en: ['Where is the community?', 'On {link:https://www.reddit.com/r/diablo2survivors/|Reddit} at r/diablo2survivors, and on {link:https://discord.gg/uzMwkYVkZZ|Discord}.'],
+    ko: ['커뮤니티는 어디에 있나요?', '{link:https://www.reddit.com/r/diablo2survivors/|Reddit}의 r/diablo2survivors와 {link:https://discord.gg/uzMwkYVkZZ|Discord}에 있습니다.'],
   },
   {
     id: 'platforms',

@@ -399,4 +399,37 @@ describe('PLAY ON MOBILE menu entry', () => {
       'OPTIONS',
     ]);
   });
+
+  test('the main menu hides PLAY ON MOBILE on a phone or in the Android APK', () => {
+    const prev = (globalThis as any).matchMedia;
+    const prevAndroid = (globalThis as any).__d2sAndroid;
+    try {
+      (globalThis as any).matchMedia = (query: string) => ({ matches: query.includes('coarse') });
+      const phone = screenContext({ online: { here: false } });
+      const phoneMenu = menuScreen(phone.c);
+      expect(phone.frame(phoneMenu)).not.toContain('PLAY ON MOBILE');
+      expect(phone.column(phoneMenu).filter((stone) => stone.width === 272).map((stone) => stone.label)).toEqual([
+        'PLAY ONLINE',
+        'PLAY OFFLINE',
+        'OPTIONS',
+      ]);
+      for (let i = 0; i < 3; i++) press(phoneMenu, 'ArrowDown');
+      press(phoneMenu, 'Enter');
+      expect(phone.nav.mobile).not.toHaveBeenCalled();
+      expect(phone.nav.options).toHaveBeenCalledOnce();
+
+      (globalThis as any).matchMedia = undefined;
+      (globalThis as any).__d2sAndroid = {};
+      const apk = screenContext();
+      expect(apk.frame(menuScreen(apk.c))).not.toContain('PLAY ON MOBILE');
+      expect(apk.column(menuScreen(apk.c)).filter((stone) => stone.width === 272).map((stone) => stone.label)).toEqual([
+        'PLAY',
+        'OPTIONS',
+      ]);
+    } finally {
+      (globalThis as any).matchMedia = prev;
+      if (prevAndroid === undefined) delete (globalThis as any).__d2sAndroid;
+      else (globalThis as any).__d2sAndroid = prevAndroid;
+    }
+  });
 });

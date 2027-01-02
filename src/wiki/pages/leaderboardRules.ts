@@ -22,7 +22,7 @@ import type { Section, WrittenPage } from './types.ts';
 const line = (en: string, ko: string): Line => ({ en, ko });
 /** A game line in both languages: ko.json's Korean, else `fallback`. */
 const game = (en: string, fallback: string): Line => ({ en, ko: both(en).ko ?? fallback });
-const DISCORD = 'https://discord.gg/QPdAMTSeNu';
+const DISCORD = 'https://discord.gg/uzMwkYVkZZ';
 
 function sections(): Section[] {
   const [terror, find, you] = (['terror', 'find', 'you'] as const).map((t) => game(TAB_NAMES[t], TAB_NAMES[t]));

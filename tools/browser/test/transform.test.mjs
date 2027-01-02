@@ -178,17 +178,20 @@ test("injects the fork build id before the boot script", () => {
   assert.throws(() => injectBuild("<html></html>", "1.0.0"));
 });
 
-test("addPlayOnMobileButton adds PLAY ON MOBILE under every menu branch", () => {
+test("addPlayOnMobileButton adds PLAY ON MOBILE under every menu branch and hides it on handhelds", () => {
   const out = addPlayOnMobileButton(SCREENS_SRC);
   assert.ok(
     out.includes(
       "let v2129 = fn2128(`PLAY ONLINE`, v2126.playOnline ?? v2126.online);\n" +
         "let v2130 = fn2128(v2123.online ? `PLAY OFFLINE` : `PLAY`, v2126.offline);\n" +
-        "let v2131 = v2123.online ? saveTransfer_Zi() ? [v2130, v2129, fn2128(`PLAY ON MOBILE`, v2126.mobile)] : [v2129, v2130, fn2128(`PLAY ON MOBILE`, v2126.mobile)] : [v2130, fn2128(`PLAY ON MOBILE`, v2126.mobile)];",
+        "let __d2sPhone = (() => { try { if (globalThis.__d2sAndroid) return true; if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent || ``)) return true; return matchMedia(`(pointer: coarse)`).matches && !matchMedia(`(pointer: fine)`).matches; } catch { return false; } })();\n" +
+        "let v2131 = (v2123.online ? saveTransfer_Zi() ? [v2130, v2129, __d2sPhone ? null : fn2128(`PLAY ON MOBILE`, v2126.mobile)] : [v2129, v2130, __d2sPhone ? null : fn2128(`PLAY ON MOBILE`, v2126.mobile)] : [v2130, __d2sPhone ? null : fn2128(`PLAY ON MOBILE`, v2126.mobile)]).filter(Boolean);",
     ),
     out,
   );
   assert.equal((out.match(/PLAY ON MOBILE/g) ?? []).length, 3);
+  assert.ok(out.includes("__d2sPhone"));
+  assert.ok(out.includes(".filter(Boolean)"));
   assert.ok(out.includes("v2123.online ? `PLAY OFFLINE` : `PLAY`"));
   assert.throws(() => addPlayOnMobileButton("no menu here"), /game build changed/);
 });

@@ -1136,7 +1136,7 @@ export function buildWeb(options = {}) {
     const workerText = fs.readFileSync(replayWorker, "utf8")
       .replaceAll("d2survivors.example", "d2s.smurfiez.com")
       .replaceAll("tips.example/your-name", "www.reddit.com/r/diablo2survivors/")
-      .replaceAll("YOUR-INVITE", "QPdAMTSeNu")
+      .replaceAll("YOUR-INVITE", "uzMwkYVkZZ")
       .replaceAll("analytics.example", "analytics.d2s.smurfiez.com")
       .replace(/new URL\((["'`])setup\.html([^"'`]*)\1,\s*document\.baseURI\)/g, (_, q, rest) => `new URL(${q}/setup.html${rest}${q}, location.origin)`);
     const workerHash = createHash("sha256").update(workerText).digest("hex");

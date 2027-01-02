@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { shouldEnableTouch, installTouch } from "../shim/touch.js";
+import { shouldEnableTouch, installTouch, autoLandscape } from "../shim/touch.js";
 
 const TOUCH_CSS = fs.readFileSync(new URL("../shim/touch.css", import.meta.url), "utf8");
 
@@ -112,6 +112,42 @@ test("installTouch marks play pages with d2s-play-page", () => {
   forcedOff.documentElement.classList.add("d2s-play-page");
   installTouch(forcedOff, { playPage: false });
   assert.equal(forcedOff.documentElement.classList.contains("d2s-play-page"), false);
+});
+
+test("autoLandscape locks landscape from a gesture after requesting fullscreen", async () => {
+  const calls = [];
+  const handlers = new Map();
+  const orientation = { type: "portrait-primary", lock: async (value) => { calls.push(`lock:${value}`); } };
+  const doc = {
+    fullscreenElement: null,
+    documentElement: {
+      requestFullscreen: async (opts) => { calls.push(`fullscreen:${opts?.navigationUI}`); },
+    },
+    defaultView: { screen: { orientation }, innerWidth: 390, innerHeight: 844 },
+    addEventListener: (type, fn) => handlers.set(type, fn),
+    removeEventListener: (type) => handlers.delete(type),
+  };
+  autoLandscape(doc);
+  await Promise.resolve();
+  assert.ok(calls.includes("lock:landscape"));
+  calls.length = 0;
+  handlers.get("pointerdown")?.();
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.deepEqual(calls, ["fullscreen:hide", "lock:landscape"]);
+  assert.equal(handlers.has("pointerdown"), false);
+
+  // Already landscape: no work.
+  let locked = false;
+  const doc2 = {
+    defaultView: { screen: { orientation: { type: "landscape-primary", lock: async () => { locked = true; } } } },
+    addEventListener: () => {},
+  };
+  autoLandscape(doc2);
+  await Promise.resolve();
+  assert.equal(locked, false);
+  assert.doesNotThrow(() => autoLandscape(null));
+  assert.doesNotThrow(() => autoLandscape({ defaultView: {} }));
 });
 
 test("touch.css scopes the portrait blocker to play pages and drops destructive overrides", () => {

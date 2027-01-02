@@ -73942,7 +73942,7 @@ function showPlainFreshStart({ no, yes }) {
   addEventListener("keydown", keys, true);
   words(FRESH_START);
 }
-var FRESH_START, FRESH_START_CONFIRM, START_OVER, HARDCORE_START_OVER, START_OVER_CONFIRM, DISCORD_INVITE = "https://discord.gg/QPdAMTSeNu", WEBSITE;
+var FRESH_START, FRESH_START_CONFIRM, START_OVER, HARDCORE_START_OVER, START_OVER_CONFIRM, DISCORD_INVITE = "https://discord.gg/uzMwkYVkZZ", WEBSITE;
 var init_betaNote2 = __esm(() => {
   init_site();
   init_betaNote();

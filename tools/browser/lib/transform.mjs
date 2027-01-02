@@ -118,12 +118,17 @@ function replaceExactlyOne(source, patternSource, flags, name, replacer) {
  * @returns {string}
  */
 export function addPlayOnMobileButton(source) {
+  const phoneCheck =
+    "(() => { try { if (globalThis.__d2sAndroid) return true; " +
+    "if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent || ``)) return true; " +
+    "return matchMedia(`(pointer: coarse)`).matches && !matchMedia(`(pointer: fine)`).matches; } " +
+    "catch { return false; } })()";
   return replaceExactlyOne(source, PLAY_MENU_SOURCE, "", "addPlayOnMobileButton", (match, indent, online, factory, nav, offline, ctx, list, sunset) => {
-    const mobile = `${factory}(\`PLAY ON MOBILE\`, ${nav}.mobile)`;
     return (
       `${indent}let ${online} = ${factory}(\`PLAY ONLINE\`, ${nav}.playOnline ?? ${nav}.online);\n` +
       `${indent}let ${offline} = ${factory}(${ctx}.online ? \`PLAY OFFLINE\` : \`PLAY\`, ${nav}.offline);\n` +
-      `${indent}let ${list} = ${ctx}.online ? ${sunset}() ? [${offline}, ${online}, ${mobile}] : [${online}, ${offline}, ${mobile}] : [${offline}, ${mobile}];`
+      `${indent}let __d2sPhone = ${phoneCheck};\n` +
+      `${indent}let ${list} = (${ctx}.online ? ${sunset}() ? [${offline}, ${online}, __d2sPhone ? null : ${factory}(\`PLAY ON MOBILE\`, ${nav}.mobile)] : [${online}, ${offline}, __d2sPhone ? null : ${factory}(\`PLAY ON MOBILE\`, ${nav}.mobile)] : [${offline}, __d2sPhone ? null : ${factory}(\`PLAY ON MOBILE\`, ${nav}.mobile)]).filter(Boolean);`
     );
   });
 }

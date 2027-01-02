@@ -45,7 +45,7 @@ test("sidebar description links play, setup, wiki, leaderboards and credits", ()
     "https://d2s.smurfiez.com/leaderboards/",
     "https://d2s.smurfiez.com/patch-notes/",
     "https://d2survivors.lol",
-    "https://discord.gg/QPdAMTSeNu",
+    "https://discord.gg/uzMwkYVkZZ",
     "Original game by framara / Horchata Studio",
     "https://framara.net/projects/D2Survivors",
   ]) {

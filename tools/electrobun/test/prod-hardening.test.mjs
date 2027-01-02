@@ -12,6 +12,10 @@ test("production Electrobun config preserves sandbox and strips DevTools/remote 
   assert.match(index, /\bBuildConfig\b/); assert.match(index, /getSync[\s\S]*isPackaged/);
   assert.match(bridge, /@d2s\/replay\/bun-pool/); assert.match(bridge, /FrameGate|frameGate/);
   assert.match(config, /satisfies ElectrobunConfig/);
+  // Windows GPU: D3D11on12 + high-performance GPU + no GPU-helper sandbox crash.
+  assert.match(config, /"use-angle"/); assert.match(config, /d3d11on12/);
+  assert.match(config, /D2S_ANGLE/); assert.match(config, /force_high_performance_gpu/);
+  assert.match(config, /disable-gpu-sandbox/); assert.match(config, /\.\.\.windowsGpuFlags/);
   assert.deepEqual(hardenProcessArgs(["bun", "--remote-debugging-port=9222", "--keep"], { D2S_PACKAGED: "1" }, true), ["bun", "--keep"]);
   assert.equal(devToolsAllowed({ D2S_PACKAGED: "1" }, true), false);
 });
