@@ -647,6 +647,10 @@ async function boot(l, { query, seed, trace = 0, traceDetail = null, pinMath = f
   const { seedRuns } = await load("/src/runner/harness/seed.ts");
   if (seed !== null)
     seedRuns(seed, trace, traceDetail, pinMath);
+  const { resetSimRandom } = await load("/src/sim/simRandom.ts");
+  resetSimRandom();
+  const { refreshConfig } = await load("/src/sim/config.ts");
+  refreshConfig();
   globalThis.__d2sToday = null;
   modulesLoading(true);
   const { Game } = await (async () => {
@@ -6587,6 +6591,7 @@ __export(exports_config, {
   frameTicks: () => frameTicks,
   keyLabel: () => keyLabel,
   phoneMemory: () => phoneMemory,
+  refreshConfig: () => refreshConfig,
   stopPlayKnobs: () => stopPlayKnobs,
   viewParam: () => viewParam
 });
@@ -6664,6 +6669,14 @@ function readKnobs(params) {
     cain: params.has("cain") ? params.get("cain") === "log" ? "log" : "free" : null
   };
 }
+function refreshConfig() {
+  KNOBS_READ = honoursKnobs(location.href, import.meta.env.DEV);
+  params = new URLSearchParams(KNOBS_READ ? location.search : "");
+  const knobs = DEBUG;
+  for (const key of Object.keys(knobs))
+    delete knobs[key];
+  Object.assign(knobs, { ...readKnobs(params), smoke: exposesGame(location.href, false) });
+}
 function stopPlayKnobs() {
   const knobs = DEBUG;
   for (const key of Object.keys(OFF))
@@ -6710,6 +6723,19 @@ var init_config2 = __esm(async () => {
 });
 
 // src/sim/simRandom.ts
+var exports_simRandom = {};
+__export(exports_simRandom, {
+  SimRandom: () => SimRandom,
+  drawWith: () => drawWith,
+  drawingFrom: () => drawingFrom,
+  idRandom: () => idRandom,
+  resetSimRandom: () => resetSimRandom,
+  runSeed: () => runSeed,
+  seededRandom: () => seededRandom,
+  simRandom: () => simRandom,
+  useSimRandom: () => useSimRandom
+});
+
 class SimRandom {
   seed;
   state;
@@ -6743,12 +6769,25 @@ function mix(h) {
   h = Math.imul(h, 3266489909);
   return (h ^ h >>> 16) >>> 0;
 }
+function fixedSeed() {
+  return globalThis.__d2sSeed;
+}
 function runSeed() {
-  return fixed2 !== undefined ? fixed2 >>> 0 : crypto.getRandomValues(new Uint32Array(1))[0];
+  const fixed = fixedSeed();
+  return fixed !== undefined ? fixed >>> 0 : crypto.getRandomValues(new Uint32Array(1))[0];
 }
 function seededRandom(seed) {
   const r = new SimRandom(seed);
   return () => r.next();
+}
+function initialRandom() {
+  const fixed = fixedSeed();
+  return new SimRandom(fixed !== undefined ? (fixed ^ 1540483477) >>> 0 : runSeed());
+}
+function resetSimRandom() {
+  stand = null;
+  current2 = initialRandom();
+  ids = current2.apart(ID_SALT);
 }
 function simRandom() {
   return stand ? stand() : current2.next();
@@ -6769,12 +6808,16 @@ function drawingFrom(draw, roll) {
     stand = was;
   }
 }
-var fixed2, ID_SALT = 1924845, current2, ids, stand = null;
+function drawWith(draw) {
+  stand = draw;
+}
+var ID_SALT = 1924845, current2, ids, stand = null;
 var init_simRandom = __esm(() => {
-  fixed2 = globalThis.__d2sSeed;
+  init_resetHooks();
   globalThis.__d2sSeedTaken = true;
-  current2 = new SimRandom(fixed2 !== undefined ? (fixed2 ^ 1540483477) >>> 0 : runSeed());
+  current2 = initialRandom();
   ids = current2.apart(ID_SALT);
+  registerResetHook(resetSimRandom);
 });
 
 // src/sim/acts/act1.ts
@@ -9813,37 +9856,37 @@ var init_gearHooks = __esm(async () => {
 });
 
 // src/sim/ownUniques.ts
-var fixed3 = (stat, value) => ({ stats: [{ stat, func: 1 }], min: value, max: value }), hornsBefore = (skills) => [
-  fixed3("item_allskills", skills),
-  fixed3("item_maxhp_percent", 20),
-  fixed3("item_magicbonus", 50),
-  fixed3("item_goldbonus", 100),
-  fixed3("coldresist", 30),
-  fixed3("item_cannotbefrozen", 1),
+var fixed2 = (stat, value) => ({ stats: [{ stat, func: 1 }], min: value, max: value }), hornsBefore = (skills) => [
+  fixed2("item_allskills", skills),
+  fixed2("item_maxhp_percent", 20),
+  fixed2("item_magicbonus", 50),
+  fixed2("item_goldbonus", 100),
+  fixed2("coldresist", 30),
+  fixed2("item_cannotbefrozen", 1),
   { stats: [{ stat: "item_skillonkill", func: 11 }], min: 10, max: 20, par: 59 }
 ], BLIZZARD = 59, HOLY_FREEZE = 114, FROST_NOVA = 44, CONVICTION = 123, LOWER_RESIST = 91, hornsProps = () => [
   ...hornsBefore(4).slice(0, 6),
   { stats: [{ stat: "item_nonclassskill", func: 22 }], min: 3, max: 3, par: BLIZZARD },
   { stats: [{ stat: "item_aura", func: 22 }], min: 12, max: 12, par: HOLY_FREEZE }
 ], maskProps = () => [
-  fixed3("item_allskills", 4),
-  fixed3("lifedrainmindam", 8),
-  fixed3("damageresist", 15),
+  fixed2("item_allskills", 4),
+  fixed2("lifedrainmindam", 8),
+  fixed2("damageresist", 15),
   { stats: [{ stat: "item_fasterattackrate", func: 8 }], min: 20, max: 20 },
   { stats: [{ stat: "item_skillonkill", func: 11 }], min: 10, max: 20, par: BLIZZARD },
-  fixed3("item_cannotbefrozen", 1),
+  fixed2("item_cannotbefrozen", 1),
   { stats: [{ stat: "item_numsockets", func: 14 }], min: 2, max: 2 }
 ], lashProps = () => [
   { stats: [{ stat: "item_aura", func: 22 }], min: 12, max: 12, par: CONVICTION },
   { stats: [{ stat: "item_maxdamage_percent", func: 1 }, { stat: "item_mindamage_percent", func: 3 }], min: 250, max: 250 },
-  fixed3("item_crushingblow", 40),
-  fixed3("item_preventheal", 1),
+  fixed2("item_crushingblow", 40),
+  fixed2("item_preventheal", 1),
   { stats: [{ stat: "item_skillonkill", func: 11 }], min: 50, max: 20, par: FROST_NOVA },
-  fixed3("passive_cold_pierce", 20),
-  fixed3("item_freeze", 1)
+  fixed2("passive_cold_pierce", 20),
+  fixed2("item_freeze", 1)
 ], hideProps = () => [
-  fixed3("item_allskills", 2),
-  fixed3("damageresist", 15),
+  fixed2("item_allskills", 2),
+  fixed2("damageresist", 15),
   {
     stats: [
       { stat: "fireresist", func: 1 },
@@ -121252,6 +121295,8 @@ function loadStaticModule(id) {
       return init_meta().then(() => exports_meta);
     case "/src/sim/saveMode.ts":
       return Promise.resolve().then(() => (init_saveMode(), exports_saveMode));
+    case "/src/sim/simRandom.ts":
+      return Promise.resolve().then(() => (init_simRandom(), exports_simRandom));
     case "/src/sim/audio.ts":
       return Promise.resolve().then(() => (init_audio(), exports_audio));
     case "/src/sim/dataHash.ts":

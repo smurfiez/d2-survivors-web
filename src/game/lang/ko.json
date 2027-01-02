@@ -15468,6 +15468,7 @@
   "The inventory, stash and Charms window can sort or compact with one click, and Shift-click compacts": "인벤토리, 보관함, 부적 창을 한 번에 정렬하거나 빈칸을 없앨 수 있으며, Shift+클릭으로 빈칸을 없앱니다",
   "Charsi's Forge adds Auto-Temper to land +1 on chosen lines and Repeat Last for one-click repeats": "찰시의 대장간에 선택한 속성에 +1을 올리는 자동 강화와 한 번에 반복하는 마지막 반복이 추가됩니다",
   "Loot filter affix rules no longer override selling magic or rare items and only pick up hidden matches": "아이템 필터 접사 규칙은 이제 마법·희귀 아이템 판매를 덮어쓰지 않고, 숨겨진 일치 아이템만 줍습니다",
+  "Fixed abandoned runs being marked as failed and back-to-back replays using the previous screen's field of view": "버려진 진행이 실패로 처리되거나 연속된 리플레이가 이전 화면 시야를 물려받아 실패하던 문제를 고쳤습니다",
   "The loot filter adds eight curated affix rules, roll quality, ethereal upgrade, three profiles, four saved slots and D2SF1 share codes": "아이템 필터에 엄선한 접사 규칙 8개, 굴림 품질, 무형 업그레이드, 프로필 3개, 저장 슬롯 4개, D2SF1 공유 코드가 추가됩니다",
   "Est. ~? essences for +1 (#% within budget)": "예상 정수 ~?개 (+1, 예산 내 확률 {0}%)",
   "Your belt already holds your mix": "벨트에 이미 저장한 물약 구성이 있습니다",

@@ -13549,6 +13549,7 @@
   "The inventory, stash and Charms window can sort or compact with one click, and Shift-click compacts": "物品栏、储藏箱和神符窗口可以一键整理或压缩，Shift+点击直接压缩",
   "Charsi's Forge adds Auto-Temper to land +1 on chosen lines and Repeat Last for one-click repeats": "恰西的熔炉新增自动淬火，可在所选属性上获得 +1，还可一键重复上次操作",
   "Loot filter affix rules no longer override selling magic or rare items and only pick up hidden matches": "战利品过滤器的词缀规则不再覆盖魔法或稀有物品的出售，只拾取被隐藏的匹配物品",
+  "Fixed abandoned runs being marked as failed and back-to-back replays using the previous screen's field of view": "修复了被放弃的进程被错误标记为失败，以及连续回放沿用上一个画面视野而导致失败的问题",
   "The loot filter adds eight curated affix rules, roll quality, ethereal upgrade, three profiles, four saved slots and D2SF1 share codes": "战利品过滤器新增八条精选词缀规则、数值品质、无形升级、三个配置、四个保存栏位和 D2SF1 分享代码",
   "Est. ~? essences for +1 (#% within budget)": "预计精华 ~? 个（+1，预算内 {0}%）",
   "Your belt already holds your mix": "腰带中已经有你保存的药剂组合",

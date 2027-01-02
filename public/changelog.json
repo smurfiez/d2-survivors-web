@@ -1,5 +1,16 @@
 [
   {
+    "build": "20270102.2",
+    "date": "2027-01-02",
+    "at": "2027-01-02T09:30:00.000Z",
+    "lines": [
+      {
+        "kind": "fix",
+        "text": "Fixed abandoned runs being marked as failed and back-to-back replays using the previous screen's field of view"
+      }
+    ]
+  },
+  {
     "build": "20270102.1",
     "date": "2027-01-02",
     "at": "2027-01-02T12:00:00.000Z",

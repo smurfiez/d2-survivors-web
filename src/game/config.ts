@@ -105,8 +105,8 @@ export const GROUND_Z = -100_000;
  * ?nophone) is off whatever the address says. On an online page the knobs that change play are off on any build
  * (stopPlayKnobs).
  */
-export const KNOBS_READ = honoursKnobs(location.href, import.meta.env.DEV);
-const params = new URLSearchParams(KNOBS_READ ? location.search : '');
+export let KNOBS_READ = honoursKnobs(location.href, import.meta.env.DEV);
+let params = new URLSearchParams(KNOBS_READ ? location.search : '');
 
 /** ?view=WxH as half-sizes, each 200-2000 world units; null when unset or out of that. */
 export function viewParam(text: string | null): { halfW: number; halfH: number } | null {
@@ -333,6 +333,18 @@ export const DEBUG = {
    */
   smoke: exposesGame(location.href, false),
 };
+
+/**
+ * Re-reads this page's knobs from its address; a warm replay loader keeps this module evaluated across jobs, so each new
+ * page calls it after setting the address, keeping DEBUG's identity for every importer.
+ */
+export function refreshConfig() {
+  KNOBS_READ = honoursKnobs(location.href, import.meta.env.DEV);
+  params = new URLSearchParams(KNOBS_READ ? location.search : '');
+  const knobs = DEBUG as unknown as Record<string, unknown>;
+  for (const key of Object.keys(knobs)) delete knobs[key];
+  Object.assign(knobs, { ...readKnobs(params), smoke: exposesGame(location.href, false) });
+}
 
 /**
  * This page plays online from now on (online/page.ts openOnlinePage, HOR-8172): every knob that changes what plays is
