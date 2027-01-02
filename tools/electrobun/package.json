@@ -1,7 +1,7 @@
 {
   "name": "d2s-electrobun",
   "private": true,
-  "version": "0.2.4",
+  "version": "0.2.5",
   "description": "Electrobun desktop shell for the D2 Survivors browser port",
   "scripts": {
     "dev": "hutch run dev",
