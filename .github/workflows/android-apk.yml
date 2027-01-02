@@ -52,7 +52,7 @@ jobs:
         with:
           gradle-version: "8.14.9"
 
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
 
       - name: Install Android platform 35 and build tools 35.0.0
         run: |
