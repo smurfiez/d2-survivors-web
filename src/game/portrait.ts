@@ -3,9 +3,10 @@
 export const PORTRAIT_QUERY = '(orientation: portrait) and (pointer: coarse)';
 
 // The sideways-phone gate (HOR-2269): a phone held sideways, a finger for a pointer and at most 500 CSS px from top to
-// bottom. It keeps the desktop layout, D2's 800×600 frame, which its height shrinks to about 0.65×; its control panel,
-// panels and menus get finger-sized targets (style.css html.sideways-phone, d2hud.ts setSidewaysScale, the front
-// end's reach in surface.ts). A tablet held sideways is taller and keeps the desktop's sizes.
+// bottom. It keeps the desktop layout, D2's 800×600 frame, which its height shrinks to about 0.65×; the control panel
+// stays compact at that scale with 44 px tap targets on its active buttons while its left side passes touches through
+// to movement, and the side panels and menus scale up for finger-sized targets (style.css html.sideways-phone,
+// d2hud.ts setSidewaysScale, the front end's reach in surface.ts). A tablet held sideways is taller and keeps desktop sizes.
 export const SIDEWAYS_PHONE_QUERY = '(orientation: landscape) and (pointer: coarse) and (max-height: 500px)';
 
 const query = matchMedia(PORTRAIT_QUERY);

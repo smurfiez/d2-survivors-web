@@ -6268,10 +6268,58 @@ html.portrait #pad-prompts {
  * 44 px where D2's art leaves room, as portrait's (HOR-214). d2hud.ts sets --sp-ctrl and --sp-panel
  * (sidewaysScales). Tablets held sideways and desktops never match.
  */
-/* The control panel as wide as the screen between its notches, up to 1×: its skill buttons 44 px or more. */
+/* The control panel stays at the frame's compact scale (bounded by the safe width) so it leaves the bottom-left clear
+   for the movement thumb, while its tapped controls keep 44 px targets via ::after. */
 html.sideways-phone .d2ui #ctrlpnl {
   bottom: env(safe-area-inset-bottom);
   transform: translateX(-50%) scale(var(--sp-ctrl, var(--ui-scale)));
+}
+
+/* Pass touches through the left side of the bottom bar so the left thumb always steers. */
+html.sideways-phone #ctrlpnl #d2-life,
+html.sideways-phone #ctrlpnl #skill-left,
+html.sideways-phone #ctrlpnl .bar {
+  pointer-events: none;
+}
+
+/* Keep the right skill button at a 44 px tap target at the compact control-panel scale, clear of #d2-mana (7 px right). */
+html.sideways-phone #skill-right::after {
+  content: '';
+  position: absolute;
+  inset: min(0px, calc((48px - 44px / var(--sp-ctrl, 1)) / 2)) max(-7px, min(0px, calc((48px - 44px / var(--sp-ctrl, 1)) / 2))) 0
+    min(0px, calc((48px - 44px / var(--sp-ctrl, 1)) / 2));
+}
+
+/* When the mini panel is opened on a sideways phone, keep its 20 px buttons at 1× CSS size rather than shrunk. */
+html.sideways-phone #mini-panel {
+  transform: scale(calc(1 / var(--sp-ctrl, 1)));
+  transform-origin: 50% 100%;
+}
+
+/* Tuck the Life/Mana readouts slightly closer to the globes and centre buffs/debuffs over the middle bar, out of the
+   left thumb zone and clear of the belt slots' 44 px tap targets and the mini panel (y 520-546). */
+html.sideways-phone #ctrlpnl .globe-label {
+  top: 486px;
+}
+
+html.sideways-phone #buffs,
+html.sideways-phone #debuffs {
+  left: 50%;
+  bottom: 84px;
+  transform: translateX(-50%);
+}
+
+html.sideways-phone #buffs:not(:empty) ~ #debuffs {
+  bottom: 128px;
+}
+
+html.sideways-phone body:has(#training-bar:not(.hidden)) #buffs,
+html.sideways-phone body:has(#training-bar:not(.hidden)) #debuffs {
+  bottom: 96px;
+}
+
+html.sideways-phone body:has(#training-bar:not(.hidden)) #buffs:not(:empty) ~ #debuffs {
+  bottom: 140px;
 }
 
 /* The belt's slots reach up over the stone (and a little past it) to 44 px tall; their width is the belt's. */

@@ -598,14 +598,14 @@ const PORTRAIT_VARS = [
 ] as const;
 
 /**
- * A sideways phone's scales, CSS pixels per D2 pixel: the control panel's as wide as the screen between its notches
- * (up to 1×), so its skill buttons are at least 44 px; the side panels' as tall as the screen (see SIDEWAYS_PANEL_TOP),
- * and `stash` the same with the stash open, from its taller panel's top (SIDEWAYS_STASH_TOP). None is ever smaller
- * than the frame's own `scale`.
+ * A sideways phone's scales, CSS pixels per D2 pixel: the control panel keeps the frame's own `scale` (bounded by the
+ * width between notches) so it stays compact and leaves the bottom-left clear for the movement thumb, while its tapped
+ * buttons keep 44 px targets (style.css html.sideways-phone); the side panels' as tall as the screen (see
+ * SIDEWAYS_PANEL_TOP), and `stash` the same with the stash open, from its taller panel's top (SIDEWAYS_STASH_TOP).
  */
 export function sidewaysScales(width: number, height: number, safe: { top: number; right: number; bottom: number; left: number }, scale: number) {
   const across = width - safe.left - safe.right;
-  const ctrl = Math.max(scale, Math.min(1, across / VIEW_WIDTH));
+  const ctrl = across > 0 ? Math.min(scale, across / VIEW_WIDTH) : scale;
   // Clear of the home bar too (HOR-2445): Charsi's sockets and the panels' foot ran into an iPhone's 21 px strip.
   const tall = (top: number) => Math.max(scale, Math.min(across / VIEW_WIDTH, (height - safe.top - safe.bottom) / (SIDEWAYS_PANEL_BOTTOM - top)));
   return { ctrl, panel: tall(SIDEWAYS_PANEL_TOP), stash: tall(SIDEWAYS_STASH_TOP) };
