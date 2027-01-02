@@ -169,7 +169,7 @@ const codexCountOf = (save: Save | null) => {
  */
 function runReadCodexes(after: Save, cls: ClassName, run: RunCodexes | undefined): boolean {
   if (!run?.start || run.found < 1) return false;
-  const read = Math.max(0, codexCountOf(run.start) + run.found - codexCountOf(after));
+  const read = Math.max(0, codexCountOf(run.start) + Math.min(1, run.found) - codexCountOf(after));
   return modPoints(after, cls) - modPoints(run.start, cls) <= read;
 }
 

@@ -47,6 +47,8 @@ const DAY = 24 * 3600_000;
 const SMOKE = { 'x-d2s-smoke': 'test-smoke-key' };
 /** The endgame's save, as its own code wrote it (tests/rollbackFixture.test.ts): a Hell sorceress, her gear, mercenary, Terror, The Siege, a craft. */
 const ENDGAME = JSON.parse(readFileSync(join(import.meta.dirname, '..', '..', 'tests', 'fixtures', 'rollback', 'endgame-save.json'), 'utf8')) as Save;
+/** A real necromancer hero for the other class (tools/harness/heroes/necromancer-hell.json), migrated by the game itself. */
+const NECRO = JSON.parse(readFileSync(join(import.meta.dirname, '..', '..', 'tools', 'harness', 'heroes', 'necromancer-hell.json'), 'utf8')).checkpoint as Save;
 const store = new Map<string, string>();
 beforeEach(() => {
   store.clear();
@@ -326,6 +328,10 @@ function twoHeroes(hc = false): Save {
   save.inventoryByClass[CLS] = [...save.inventoryByClass[CLS], item('sorcbag0000000aa', { x: 3, y: 0 })];
   save.inventoryByClass[OTHER] = [...save.inventoryByClass[OTHER], item('necrbag0000000aa', { x: 3, y: 0 })];
   save.stashTabs = { [CLS]: [item('sorctab0000000aa', { x: 0, y: 0 })], [OTHER]: [item('necrtab0000000aa', { x: 0, y: 0 })], shared1: [item('shared00000000aa', { x: 0, y: 0 })] };
+  // Her hero copy has the sorceress's build, which the game's own reader refuses for a necromancer: give the other class a real one.
+  const necro = rules().upgrade(structuredClone(NECRO), new Map()) as Save;
+  if (necro.heroes?.[OTHER]) save.heroes[OTHER] = necro.heroes[OTHER];
+  else delete save.heroes[OTHER];
   if (hc) save.mode = 'hc';
   return save;
 }

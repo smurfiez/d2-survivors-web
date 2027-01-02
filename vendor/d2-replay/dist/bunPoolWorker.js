@@ -120879,7 +120879,7 @@ function runTaken(start, cls, take, continued) {
 function runReadCodexes(after, cls, run) {
   if (!run?.start || run.found < 1)
     return false;
-  const read = Math.max(0, codexCountOf(run.start) + run.found - codexCountOf(after));
+  const read = Math.max(0, codexCountOf(run.start) + Math.min(1, run.found) - codexCountOf(after));
   return modPoints2(after, cls) - modPoints2(run.start, cls) <= read;
 }
 function questFault(before, after, cls) {

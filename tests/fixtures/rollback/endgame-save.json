@@ -1,5 +1,5 @@
 {
- "version": 26,
+ "version": 27,
  "gold": 3574,
  "ranks": {
   "strength": 10,
@@ -2758,13 +2758,13 @@
  "freshStartOffered": true,
  "climbs": {
   "sorceress": {
-   "hero": "WoHxw77WpDNXGUf-M1Nsnw",
+   "hero": "khWjTZ6kZQSBrmO5V5cbwg",
    "base": {
-    "h": "ce33d258cbc16ec4",
+    "h": "8172c980ba481e88",
     "t": 0,
     "c": 0,
     "a": 0,
-    "n": 1795855281
+    "n": 1798870678
    },
    "steps": [],
    "seen": 0
