@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { zipSync, strToU8 } from "../shim/vendor/fflate.js";
+import * as opfs from "../shim/opfs.js";
 import {
   MANIFEST_PATH,
   activate,
@@ -409,3 +410,263 @@ async function isDir(root, relPath) {
     return false;
   }
 }
+
+// --- transient OPFS retries, writable abort and verified activate ----------
+
+function namedError(name, message = name) {
+  const err = new Error(message);
+  err.name = name;
+  return err;
+}
+
+function readOnlyRoot(activeText, failures = []) {
+  let attempts = 0;
+  const dir = {
+    async getFileHandle(name) {
+      if (name !== "active.json") throw namedError("NotFoundError");
+      return {
+        async getFile() {
+          const failure = failures[attempts] ?? (activeText === undefined ? "NotFoundError" : null);
+          attempts += 1;
+          if (failure) throw typeof failure === "string" ? namedError(failure) : failure;
+          return { async text() { return activeText; } };
+        },
+      };
+    },
+  };
+  return {
+    get attempts() { return attempts; },
+    async getDirectoryHandle(name) {
+      if (name !== "d2") throw namedError("NotFoundError");
+      return dir;
+    },
+  };
+}
+
+test("readActiveDetailed retries transient OPFS read errors and recovers", async () => {
+  const pointer = { build: "dev", manifestHash: "h", gen: "g-1", at: 123 };
+  for (const failure of ["NotReadableError", "NoModificationAllowedError", "InvalidStateError"]) {
+    const root = readOnlyRoot(JSON.stringify(pointer), [failure, failure]);
+    const detail = await opfs.readActiveDetailed(root, { delaysMs: [0, 0, 0] });
+    assert.deepEqual(detail, { active: pointer, reason: "ok", errorName: null }, failure);
+    assert.equal(root.attempts, 3, `${failure} retried twice then succeeded`);
+  }
+
+  const viaReadActive = readOnlyRoot(JSON.stringify(pointer), ["NotReadableError", "NotReadableError"]);
+  assert.deepEqual(await readActive(viaReadActive, { delaysMs: [0, 0, 0] }), pointer);
+  assert.equal(viaReadActive.attempts, 3);
+});
+
+test("readActiveDetailed classifies missing, invalid and exhausted read errors without extra retries", async () => {
+  const missing = readOnlyRoot(undefined);
+  assert.deepEqual(await opfs.readActiveDetailed(missing, { delaysMs: [0, 0, 0] }), {
+    active: null,
+    reason: "missing",
+    errorName: null,
+  });
+  assert.equal(missing.attempts, 1);
+
+  const corrupt = readOnlyRoot("{not json");
+  assert.deepEqual(await opfs.readActiveDetailed(corrupt, { delaysMs: [0, 0, 0] }), {
+    active: null,
+    reason: "invalid",
+    errorName: null,
+  });
+  assert.equal(corrupt.attempts, 1);
+
+  const badSchema = readOnlyRoot(JSON.stringify({ build: "dev", manifestHash: "h", gen: "../evil", at: 1 }));
+  assert.deepEqual(await opfs.readActiveDetailed(badSchema, { delaysMs: [0, 0, 0] }), {
+    active: null,
+    reason: "invalid",
+    errorName: null,
+  });
+  assert.equal(badSchema.attempts, 1);
+
+  const exhausted = readOnlyRoot(
+    JSON.stringify({ build: "dev", manifestHash: "h", gen: "g-1", at: 1 }),
+    ["NotReadableError", "NotReadableError", "NotReadableError", "NotReadableError", "NotReadableError"],
+  );
+  assert.deepEqual(await opfs.readActiveDetailed(exhausted, { delaysMs: [0, 0, 0] }), {
+    active: null,
+    reason: "read-error",
+    errorName: "NotReadableError",
+  });
+  assert.equal(exhausted.attempts, 4, "transient read errors stop after 4 attempts");
+});
+
+function writableRoot({ writeFailures = [], closeFailures = [] } = {}) {
+  const events = [];
+  let writeAttempts = 0;
+  let closeAttempts = 0;
+  const files = new Map();
+  const root = {
+    files,
+    events,
+    get writeAttempts() { return writeAttempts; },
+    get closeAttempts() { return closeAttempts; },
+    async getDirectoryHandle() { return root; },
+    async getFileHandle(name) {
+      return {
+        async createWritable() {
+          return {
+            async write(data) {
+              writeAttempts += 1;
+              events.push("write");
+              const failure = writeFailures[writeAttempts - 1];
+              if (failure) throw namedError(failure);
+              files.set(name, data);
+            },
+            async close() {
+              closeAttempts += 1;
+              events.push("close");
+              const failure = closeFailures[closeAttempts - 1];
+              if (failure) throw namedError(failure);
+            },
+            async abort() {
+              events.push("abort");
+            },
+          };
+        },
+      };
+    },
+  };
+  return root;
+}
+
+test("writeOpfsFile aborts failed writables and retries transient write/close errors", async () => {
+  const closeFailures = writableRoot({
+    closeFailures: ["NoModificationAllowedError", "AbortError"],
+  });
+  await writeOpfsFile(closeFailures, "d2/g-1/a.json", "hello", { delaysMs: [0, 0, 0] });
+  assert.equal(closeFailures.files.get("a.json"), "hello");
+  assert.equal(closeFailures.closeAttempts, 3);
+  assert.equal(closeFailures.events.filter((event) => event === "abort").length, 2);
+  assert.equal(closeFailures.writeAttempts, 3);
+
+  const writeFailures = writableRoot({
+    writeFailures: ["InvalidStateError"],
+  });
+  await writeOpfsFile(writeFailures, "d2/g-1/a.json", "hello", { delaysMs: [0, 0, 0] });
+  assert.equal(writeFailures.files.get("a.json"), "hello");
+  assert.equal(writeFailures.writeAttempts, 2);
+  assert.equal(writeFailures.closeAttempts, 1);
+  assert.equal(writeFailures.events.filter((event) => event === "abort").length, 1);
+});
+
+test("writeOpfsFile does not retry deterministic write errors and always aborts the writable", async () => {
+  for (const failure of ["NotFoundError", "TypeError", "RangeError", "QuotaExceededError"]) {
+    const onWrite = writableRoot({ writeFailures: [failure] });
+    await assert.rejects(
+      () => writeOpfsFile(onWrite, "d2/g-1/a.json", "x", { delaysMs: [0, 0, 0] }),
+      (err) => err.name === failure,
+    );
+    assert.equal(onWrite.writeAttempts, 1, `${failure} on write is not retried`);
+    assert.equal(onWrite.events.filter((event) => event === "abort").length, 1);
+
+    const onClose = writableRoot({ closeFailures: [failure] });
+    await assert.rejects(
+      () => writeOpfsFile(onClose, "d2/g-1/a.json", "x", { delaysMs: [0, 0, 0] }),
+      (err) => err.name === failure,
+    );
+    assert.equal(onClose.closeAttempts, 1, `${failure} on close is not retried`);
+    assert.equal(onClose.events.filter((event) => event === "abort").length, 1);
+  }
+});
+
+test("writeOpfsFile flushes the sync access handle before close and retries transient lock errors", async () => {
+  const events = [];
+  let handleAttempts = 0;
+  let failFirstClose = true;
+  const root = {
+    async getDirectoryHandle() { return root; },
+    async getFileHandle() {
+      return {
+        async createSyncAccessHandle() {
+          handleAttempts += 1;
+          const attempt = handleAttempts;
+          return {
+            write(bytes) { events.push(`write:${attempt}`); return bytes.length; },
+            truncate() { events.push(`truncate:${attempt}`); },
+            flush() { events.push(`flush:${attempt}`); },
+            close() {
+              events.push(`close:${attempt}`);
+              if (attempt === 1 && failFirstClose) {
+                failFirstClose = false;
+                throw namedError("NotReadableError");
+              }
+            },
+          };
+        },
+      };
+    },
+  };
+  await writeOpfsFile(root, "d2/g-1/a.json", "hello", { delaysMs: [0, 0, 0] });
+  assert.equal(handleAttempts, 2);
+  assert.deepEqual(events, [
+    "write:1",
+    "truncate:1",
+    "flush:1",
+    "close:1",
+    "write:2",
+    "truncate:2",
+    "flush:2",
+    "close:2",
+  ]);
+});
+
+function withReadback(base, readback) {
+  return {
+    async getDirectoryHandle(name, opts = {}) {
+      const dir = await base.getDirectoryHandle(name, opts);
+      if (name !== "d2") return dir;
+      return new Proxy(dir, {
+        get(target, prop) {
+          if (prop === "getFileHandle") {
+            return async (file, fileOpts = {}) => {
+              if (file === "active.json" && !fileOpts.create) {
+                return {
+                  async getFile() {
+                    if (readback === null) throw namedError("NotFoundError");
+                    if (readback instanceof Error) throw readback;
+                    return { async text() { return readback; } };
+                  },
+                };
+              }
+              return target.getFileHandle(file, fileOpts);
+            };
+          }
+          const value = target[prop];
+          return typeof value === "function" ? value.bind(target) : value;
+        },
+      });
+    },
+  };
+}
+
+test("activate verifies the written pointer before deleting older generations", async () => {
+  const base = fakeRoot();
+  const oldGen = await newGeneration(base);
+  await writeOpfsFile(base, `${genPath(oldGen)}/items.json`, "old");
+  await activate(base, { gen: oldGen, build: "b", manifestHash: "hold" });
+  const newGen = await newGeneration(base);
+  await writeOpfsFile(base, `${genPath(newGen)}/items.json`, "new");
+
+  const mismatch = JSON.stringify({ build: "b", manifestHash: "wrong", gen: newGen, at: 1 });
+  for (const readback of [null, mismatch]) {
+    const root = withReadback(base, readback);
+    await assert.rejects(
+      () => activate(root, { gen: newGen, build: "b", manifestHash: "hnew" }),
+      /verification/,
+    );
+    assert.equal(await isDir(base, genPath(oldGen)), true, "older generation kept when readback fails");
+    assert.equal(await isDir(base, genPath(newGen)), true, "new generation kept when readback fails");
+  }
+});
+
+test("activate succeeds when the readback matches gen and manifestHash", async () => {
+  const base = fakeRoot();
+  const gen = await newGeneration(base);
+  await writeOpfsFile(base, `${genPath(gen)}/items.json`, "new");
+  const pointer = await activate(base, { gen, build: "b", manifestHash: "hnew" });
+  assert.equal((await readActive(base)).manifestHash, pointer.manifestHash);
+});

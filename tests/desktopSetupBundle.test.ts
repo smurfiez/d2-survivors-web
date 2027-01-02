@@ -8,6 +8,7 @@ import { build } from 'esbuild';
 import { describe, expect, it } from 'vitest';
 import { setupBuild } from '../tools/setup-build.ts';
 import { buildLabel } from '../tools/page-stamps.ts';
+import { extractingView, shouldAutoFocus } from '../src/setup/page.ts';
 
 const root = join(import.meta.dirname, '..');
 
@@ -34,5 +35,62 @@ describe("the setup screen's bundle", () => {
 
   it("stamps the game page's build", () => {
     expect(setupBuild(root).define?.__BUILD__).toBe(JSON.stringify(buildLabel(root)));
+  });
+});
+
+describe('setup finalizing view, focus safety and translations', () => {
+  it('shouldAutoFocus respects autoFocus: false and empty action lists', () => {
+    const action = (autoFocus?: boolean) => ({
+      label: 'Cancel',
+      run: () => {},
+      ...(autoFocus === undefined ? {} : { autoFocus }),
+    });
+    expect(shouldAutoFocus([action(false)])).toBe(false);
+    expect(shouldAutoFocus([action()])).toBe(true);
+    expect(shouldAutoFocus([{ label: 'Play', run: () => {} }])).toBe(true);
+    expect(shouldAutoFocus([])).toBe(false);
+  });
+
+  it('extractingView shows Verifying files and hides cancel while finalizing or all done', () => {
+    expect(extractingView([{ state: 'running' }], true, 'Extracting')).toEqual({
+      caption: 'Verifying files…',
+      canCancel: false,
+    });
+    expect(extractingView([{ state: 'done' }, { state: 'done' }], false, 'Extracting')).toEqual({
+      caption: 'Verifying files…',
+      canCancel: false,
+    });
+    expect(extractingView([], false, '')).toEqual({ caption: 'Opening the archives', canCancel: true });
+    expect(extractingView([{ state: 'waiting' }], false, '', 'Getting ready')).toEqual({
+      caption: 'Getting ready',
+      canCancel: true,
+    });
+    expect(extractingView([{ state: 'running' }], false, 'Reading archives')).toEqual({
+      caption: 'Reading archives',
+      canCancel: true,
+    });
+    expect(extractingView([{ state: 'done' }, { state: 'running' }], false, 'Reading')).toEqual({
+      caption: 'Reading',
+      canCancel: true,
+    });
+  });
+
+  it('setup.ts wires finalizing progress, extractingView and a non-auto-focused Cancel', () => {
+    const source = readFileSync(join(root, 'src', 'setup', 'setup.ts'), 'utf8');
+    expect(source).toContain("progress.type === 'finalizing'");
+    expect(source).toContain('extractingView');
+    expect(source).toMatch(/\{\s*label: 'Cancel',[^}]*autoFocus: false\s*\}/);
+    const types = readFileSync(join(root, 'src', 'setup', 'types.ts'), 'utf8');
+    expect(types).toContain("type: 'finalizing'");
+    const ember = readFileSync(join(root, 'src', 'setup', 'ember.ts'), 'utf8');
+    expect(ember).toContain('shouldAutoFocus(page.actions)');
+  });
+
+  it('translates Verifying files into ko, zh and zh-TW', () => {
+    for (const lang of ['ko', 'zh', 'zh-TW']) {
+      const data = JSON.parse(readFileSync(join(root, 'src', 'game', 'lang', `${lang}.json`), 'utf8'));
+      expect(typeof data['Verifying files…'], lang).toBe('string');
+      expect(data['Verifying files…'].trim().length, lang).toBeGreaterThan(0);
+    }
   });
 });

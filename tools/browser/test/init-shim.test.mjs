@@ -595,3 +595,175 @@ test("a prebuilt replay manager seam receives the state from the app bridge", as
     { on: true, free: false, server: "s", build: "b", frameP95: 12 },
   ]);
 });
+
+function makeFlakyRoot(active, failures) {
+  const state = { files: new Map(), dirs: new Set([""]) };
+  if (active !== undefined) {
+    state.dirs.add("d2");
+    const text = typeof active === "string" ? active : JSON.stringify(active);
+    state.files.set("d2/active.json", enc.encode(text));
+  }
+  const base = fakeDirHandle(state);
+  const pending = [...failures];
+  return {
+    async getDirectoryHandle(name, opts) {
+      const dir = await base.getDirectoryHandle(name, opts);
+      if (name !== "d2") return dir;
+      return {
+        async getDirectoryHandle(child, childOpts) {
+          return dir.getDirectoryHandle(child, childOpts);
+        },
+        async getFileHandle(file, fileOpts) {
+          const handle = await dir.getFileHandle(file, fileOpts);
+          if (file !== "active.json" || fileOpts?.create) return handle;
+          return {
+            async getFile() {
+              const failure = pending.shift();
+              if (failure) {
+                const err = new Error(failure);
+                err.name = failure;
+                throw err;
+              }
+              return handle.getFile();
+            },
+          };
+        },
+        async *entries() {
+          yield* dir.entries();
+        },
+        async *keys() {
+          yield* dir.keys();
+        },
+        removeEntry(name, opts) {
+          return dir.removeEntry(name, opts);
+        },
+      };
+    },
+  };
+}
+
+function makeSessionStorage(initial = {}) {
+  const map = new Map(Object.entries(initial));
+  return {
+    map,
+    getItem(key) {
+      return map.has(key) ? map.get(key) : null;
+    },
+    setItem(key, value) {
+      map.set(key, String(value));
+    },
+    removeItem(key) {
+      map.delete(key);
+    },
+  };
+}
+
+test("initShim retries transient OPFS read errors and clears a stale last-gate", async () => {
+  const calls = [];
+  const target = makeTarget();
+  target.sessionStorage = makeSessionStorage({ "d2s:last-gate": "missing" });
+  const root = makeFlakyRoot(ACTIVE, ["NotReadableError", "NotReadableError"]);
+  const ok = await initShim({
+    root,
+    target,
+    backend: makeBackend(),
+    installers: recordingInstallers(calls),
+    opfsRetryDelaysMs: [0, 0, 0],
+  });
+  assert.equal(ok, true);
+  assert.equal(target.sessionStorage.getItem("d2s:last-gate"), null);
+});
+
+test("gated initShim records the exact d2s:last-gate reason and warns", async () => {
+  const cases = [
+    { name: "missing", root: makeRoot(), expected: "missing" },
+    { name: "invalid", root: makeRoot("{not json"), expected: "invalid" },
+    {
+      name: "read-error",
+      root: makeFlakyRoot(ACTIVE, [
+        "NotReadableError",
+        "NotReadableError",
+        "NotReadableError",
+        "NotReadableError",
+      ]),
+      expected: "read-error:NotReadableError",
+    },
+    {
+      name: "extractor mismatch",
+      root: makeRoot({ ...ACTIVE, extractor: "old-tag" }),
+      targetExtractor: "new-tag",
+      expected: "extractor-mismatch:old-tag!=new-tag",
+    },
+  ];
+  for (const entry of cases) {
+    const calls = [];
+    const target = makeTarget();
+    if (entry.targetExtractor) target.__d2Extractor = entry.targetExtractor;
+    target.sessionStorage = makeSessionStorage();
+    const warnings = [];
+    const originalWarn = console.warn;
+    console.warn = (...args) => warnings.push(args.map(String).join(" "));
+    try {
+      const ok = await initShim({
+        root: entry.root,
+        target,
+        backend: makeBackend(),
+        installers: recordingInstallers(calls),
+        opfsRetryDelaysMs: [0, 0, 0],
+      });
+      assert.equal(ok, false, entry.name);
+    } finally {
+      console.warn = originalWarn;
+    }
+    assert.equal(target.sessionStorage.getItem("d2s:last-gate"), entry.expected, entry.name);
+    assert.ok(
+      warnings.some((line) => line.includes(entry.expected)),
+      `${entry.name}: console.warn includes the gate reason`,
+    );
+  }
+});
+
+test("initShim last-gate storage and warnings are best-effort when blocked", async () => {
+  const calls = [];
+  const blockedMethodTarget = makeTarget();
+  blockedMethodTarget.sessionStorage = {
+    getItem() {
+      throw new Error("storage blocked");
+    },
+    setItem() {
+      throw new Error("storage blocked");
+    },
+    removeItem() {
+      throw new Error("storage blocked");
+    },
+  };
+  const blockedGetterTarget = makeTarget();
+  Object.defineProperty(blockedGetterTarget, "sessionStorage", {
+    get() {
+      throw new Error("storage blocked");
+    },
+  });
+  const originalWarn = console.warn;
+  console.warn = () => {
+    throw new Error("console blocked");
+  };
+  try {
+    const gated = await initShim({
+      root: makeRoot(),
+      target: blockedMethodTarget,
+      backend: makeBackend(),
+      installers: recordingInstallers(calls),
+    });
+    assert.equal(gated, false);
+
+    const active = await initShim({
+      root: makeRoot(ACTIVE),
+      target: blockedGetterTarget,
+      backend: makeBackend(),
+      installers: recordingInstallers(calls),
+    });
+    assert.equal(active, true);
+  } finally {
+    console.warn = originalWarn;
+  }
+});

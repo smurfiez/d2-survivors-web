@@ -2,7 +2,7 @@
 // Importable in Node: no browser globals are touched at import time, and every
 // browser dependency has an injection seam on initShim(options) so the whole
 // boot path is unit-testable without a browser.
-import { readActive, sweepOrphanGenerations } from "./opfs.js";
+import { readActiveDetailed, sweepOrphanGenerations } from "./opfs.js";
 import { createMirror } from "./storage.js";
 import { createIdbBackend } from "./idb.js";
 import {
@@ -67,6 +67,42 @@ const SERVICE_WORKER_READY_TIMEOUT_MS = 5000;
 const SERVICE_WORKER_CONTROLLER_TIMEOUT_MS = 1500;
 const OWN_FILES_KEY = "d2s:files";
 const OWN_FILES_VALUE = "own";
+const LAST_GATE_KEY = "d2s:last-gate";
+
+function gateReason(active, expected, detail) {
+  if (!active) {
+    if (detail?.reason === "read-error") return `read-error:${detail.errorName}`;
+    if (detail?.reason === "missing" || detail?.reason === "invalid") return detail.reason;
+    return "invalid";
+  }
+  if (expected && active.extractor && active.extractor !== expected) {
+    return `extractor-mismatch:${active.extractor}!=${expected}`;
+  }
+  return "invalid";
+}
+
+function recordGateFailure(target, active, expected, detail) {
+  const reason = gateReason(active, expected, detail);
+  try {
+    target?.sessionStorage?.setItem?.(LAST_GATE_KEY, reason);
+  } catch {
+    // sessionStorage can be missing or blocked; diagnostics are best-effort.
+  }
+  try {
+    console.warn(`[d2s] game gate: ${reason}`);
+  } catch {
+    // Warning is best-effort.
+  }
+  return false;
+}
+
+function clearGateFailure(target) {
+  try {
+    target?.sessionStorage?.removeItem?.(LAST_GATE_KEY);
+  } catch {
+    // sessionStorage can be missing or blocked; diagnostics are best-effort.
+  }
+}
 
 /** Mark the device's OPFS files as "own" so the stock d2url choice_n() is true. */
 function markOwnFiles(target) {
@@ -726,11 +762,16 @@ export async function initShim(options = {}) {
     }
   }
   if (usedNative) {
-    if (shouldGate(active, expected)) return false;
+    if (shouldGate(active, expected)) {
+      return recordGateFailure(target, active, expected, null);
+    }
   } else {
     if (!root) root = options.root ?? (await navigator.storage.getDirectory());
-    active = await readActive(root);
-    if (shouldGate(active, expected)) return false;
+    const detail = await readActiveDetailed(root, { delaysMs: options.opfsRetryDelaysMs });
+    active = detail.active;
+    if (shouldGate(active, expected)) {
+      return recordGateFailure(target, active, expected, detail);
+    }
   }
   try {
     target.__d2ShimActive = true;
@@ -1006,5 +1047,6 @@ export async function initShim(options = {}) {
 
   await swReady;
   markOwnFiles(target);
+  clearGateFailure(target);
   return true;
 }

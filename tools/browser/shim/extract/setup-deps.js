@@ -507,6 +507,68 @@ export function createSetupDeps(deps = {}) {
     return typeof value === "string" && value.length > 0 ? value : null;
   }
 
+  function resolveNavigator() {
+    return deps.navigator ?? globalThis.navigator;
+  }
+
+  async function requestPersistentStorage() {
+    try {
+      const nav = resolveNavigator();
+      const persist = nav?.storage?.persist;
+      if (typeof persist === "function") await persist.call(nav.storage);
+    } catch {
+      // Persistent storage is best-effort; extraction works without it.
+    }
+  }
+
+  const OPFS_CHANGED_MESSAGE = "d2s-opfs-changed";
+  const SERVICE_WORKER_READY_TIMEOUT_MS = 500;
+
+  function postToWorkerTarget(target) {
+    if (!target || typeof target.postMessage !== "function") return;
+    try {
+      target.postMessage(OPFS_CHANGED_MESSAGE);
+    } catch {
+      // A closed or broken Service Worker target is ignored.
+    }
+  }
+
+  async function notifyOpfsChanged() {
+    try {
+      const sw = resolveNavigator()?.serviceWorker;
+      if (!sw) return;
+      const controller = sw.controller ?? null;
+      if (controller) postToWorkerTarget(controller);
+      if (!sw.ready || typeof sw.ready.then !== "function") return;
+      const registration = await new Promise((resolve) => {
+        let settled = false;
+        let timer = null;
+        const finish = (value) => {
+          if (settled) return;
+          settled = true;
+          if (timer !== null) {
+            try {
+              clearTimeout(timer);
+            } catch {
+              // Ignore timer cleanup failures.
+            }
+          }
+          resolve(value ?? null);
+        };
+        timer = setTimeout(() => finish(null), SERVICE_WORKER_READY_TIMEOUT_MS);
+        if (timer && typeof timer.unref === "function") timer.unref();
+        Promise.resolve(sw.ready).then(
+          (value) => finish(value),
+          () => finish(null),
+        );
+      });
+      const active = registration?.active ?? null;
+      if (active && active !== controller) postToWorkerTarget(active);
+    } catch {
+      // Service Worker cache invalidation is best-effort.
+    }
+  }
+
   function resolveExtractParts() {
     let value = deps.extractParts ?? globalThis.__d2ExtractParts ?? null;
     if (typeof value === "string" && value.length > 0) {
@@ -810,6 +872,7 @@ export function createSetupDeps(deps = {}) {
           ? deps.onProgress
           : () => {};
 
+    await requestPersistentStorage();
     const source = await resolveSource(dir);
     const root = await resolveRoot();
     const build = resolveBuild();
@@ -885,6 +948,7 @@ export function createSetupDeps(deps = {}) {
     return await new Promise((resolve, reject) => {
       let settled = false;
       let cancelled = false;
+      let finalizing = false;
 
       function releaseWorker() {
         for (const loop of brokers) loop.stop();
@@ -916,7 +980,7 @@ export function createSetupDeps(deps = {}) {
       }
 
       run.cancel = () => {
-        if (cancelled || settled) return;
+        if (cancelled || settled || finalizing) return;
         cancelled = true;
         emit({ type: "cancelled" });
         resolveOnce({ cancelled: true });
@@ -952,6 +1016,10 @@ export function createSetupDeps(deps = {}) {
           return;
         }
         if (raw.type !== "done") return;
+        // Once the worker finishes writing, hashing and activation must run to
+        // completion: cancelling now would leave the new generation half-owned.
+        finalizing = true;
+        emit({ type: "finalizing" });
         // The worker is finished writing and still holds its output map (and
         // any pending state); let it go before hashing reads every file back.
         releaseWorker();
@@ -979,6 +1047,7 @@ export function createSetupDeps(deps = {}) {
             ...(partStamp ? { parts: partStamp } : {}),
           });
           result = { ...raw, gen: finalGen, manifestHash: hash, active };
+          void notifyOpfsChanged();
         } catch (err) {
           rejectOnce(err);
           return;

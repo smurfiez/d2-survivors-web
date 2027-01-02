@@ -14,6 +14,32 @@ export interface Action {
   label: string;
   run: () => void;
   disabled?: boolean;
+  /** Whether this action takes focus when the page opens (default true); false keeps focus safety for Cancel. */
+  autoFocus?: boolean;
+}
+
+/** Whether the page's first action should take focus on render. */
+export function shouldAutoFocus(actions: readonly Action[]): boolean {
+  return actions.length > 0 && actions[0].autoFocus !== false;
+}
+
+export interface ExtractingView {
+  caption: string;
+  canCancel: boolean;
+}
+
+/** The extracting screen's progress caption and whether Cancel stays available. */
+export function extractingView(
+  steps: readonly { state: string }[],
+  finalizing: boolean,
+  runningText: string,
+  emptyCaption?: string,
+): ExtractingView {
+  const finished = steps.filter((step) => step.state === 'done').length;
+  if (finalizing || (steps.length > 0 && finished === steps.length)) {
+    return { caption: 'Verifying files…', canCancel: false };
+  }
+  return { caption: runningText || emptyCaption || 'Opening the archives', canCancel: true };
 }
 
 export interface Page {

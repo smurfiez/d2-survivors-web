@@ -8,6 +8,48 @@
 
 export const MANIFEST_PATH = "d2/active.json";
 
+const TRANSIENT_OPFS_ERRORS = new Set([
+  "NotReadableError",
+  "NoModificationAllowedError",
+  "InvalidStateError",
+  "AbortError",
+]);
+const DEFAULT_OPFS_RETRY_DELAYS_MS = [50, 100, 200];
+const MAX_OPFS_ATTEMPTS = 4;
+
+function opfsErrorName(err) {
+  return typeof err?.name === "string" && err.name ? err.name : "Error";
+}
+
+function isTransientOpfsError(err) {
+  return TRANSIENT_OPFS_ERRORS.has(opfsErrorName(err));
+}
+
+function retryDelays(options) {
+  const delays = options?.delaysMs;
+  return Array.isArray(delays) ? delays : DEFAULT_OPFS_RETRY_DELAYS_MS;
+}
+
+function wait(ms) {
+  if (!(ms > 0)) return Promise.resolve();
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function retryTransientOpfs(operation, options) {
+  const delays = retryDelays(options);
+  let lastError;
+  for (let attempt = 0; attempt < MAX_OPFS_ATTEMPTS; attempt++) {
+    try {
+      return await operation(attempt);
+    } catch (err) {
+      lastError = err;
+      if (!isTransientOpfsError(err) || attempt === MAX_OPFS_ATTEMPTS - 1) throw err;
+      await wait(delays[attempt] ?? 0);
+    }
+  }
+  throw lastError;
+}
+
 const TYPES = {
   ".json": "application/json; charset=utf-8",
   ".bin": "application/octet-stream",
@@ -127,30 +169,42 @@ function inputBytes(data) {
  * createSyncAccessHandle(): prefer it, writing bytes at offset 0 and truncating
  * to the new length. Otherwise use createWritable().
  */
-export async function writeOpfsFile(root, relPath, data) {
+export async function writeOpfsFile(root, relPath, data, options = {}) {
   const parts = validateRelPath(relPath);
-  const dir = await dirHandleFor(root, parts.slice(0, -1), true);
-  const handle = await dir.getFileHandle(parts.at(-1), { create: true });
-  if (typeof handle.createSyncAccessHandle === "function") {
-    const bytes = inputBytes(data);
-    const access = await handle.createSyncAccessHandle();
-    try {
-      let written = 0;
-      while (written < bytes.length) {
-        const chunk = written === 0 ? bytes : bytes.subarray(written);
-        const n = access.write(chunk, { at: written });
-        if (!(n > 0)) throw new Error(`opfs: short write: ${relPath}`);
-        written += n;
+  await retryTransientOpfs(async () => {
+    const dir = await dirHandleFor(root, parts.slice(0, -1), true);
+    const handle = await dir.getFileHandle(parts.at(-1), { create: true });
+    if (typeof handle.createSyncAccessHandle === "function") {
+      const bytes = inputBytes(data);
+      const access = await handle.createSyncAccessHandle();
+      try {
+        let written = 0;
+        while (written < bytes.length) {
+          const chunk = written === 0 ? bytes : bytes.subarray(written);
+          const n = access.write(chunk, { at: written });
+          if (!(n > 0)) throw new Error(`opfs: short write: ${relPath}`);
+          written += n;
+        }
+        access.truncate(bytes.length);
+        if (typeof access.flush === "function") access.flush();
+      } finally {
+        access.close();
       }
-      access.truncate(bytes.length);
-    } finally {
-      access.close();
+      return;
     }
-    return;
-  }
-  const writable = await handle.createWritable();
-  await writable.write(data);
-  await writable.close();
+    const writable = await handle.createWritable();
+    try {
+      await writable.write(data);
+      await writable.close();
+    } catch (err) {
+      try {
+        await writable.abort();
+      } catch {
+        // The writable may already be closed or errored; the original failure wins.
+      }
+      throw err;
+    }
+  }, options);
 }
 
 function validateParts(value) {
@@ -185,22 +239,49 @@ function validateActive(value) {
 }
 
 /**
+ * Read the active generation pointer (d2/active.json), retrying transient
+ * lock/read failures. Returns { active, reason, errorName } where reason is
+ * "ok", "missing", "invalid" or "read-error". NotFoundError and malformed
+ * JSON/schema are not retried.
+ */
+export async function readActiveDetailed(root, options = {}) {
+  const delays = retryDelays(options);
+  let lastErrorName = null;
+  for (let attempt = 0; attempt < MAX_OPFS_ATTEMPTS; attempt++) {
+    try {
+      const file = await readOpfsFile(root, MANIFEST_PATH);
+      const active = validateActive(JSON.parse(await file.text()));
+      return active
+        ? { active, reason: "ok", errorName: null }
+        : { active: null, reason: "invalid", errorName: null };
+    } catch (err) {
+      const name = opfsErrorName(err);
+      if (name === "NotFoundError") return { active: null, reason: "missing", errorName: null };
+      if (name === "SyntaxError" || err instanceof SyntaxError) {
+        return { active: null, reason: "invalid", errorName: null };
+      }
+      lastErrorName = name;
+      if (attempt === MAX_OPFS_ATTEMPTS - 1) {
+        return { active: null, reason: "read-error", errorName: lastErrorName };
+      }
+      await wait(delays[attempt] ?? 0);
+    }
+  }
+  return { active: null, reason: "read-error", errorName: lastErrorName };
+}
+
+/**
  * Read the active generation pointer (d2/active.json).
  * Returns {build, manifestHash, gen, at} or null when absent/invalid, including
  * pointers whose gen is not a safe g-<...> directory name.
  */
-export async function readActive(root) {
-  try {
-    const file = await readOpfsFile(root, MANIFEST_PATH);
-    return validateActive(JSON.parse(await file.text()));
-  } catch {
-    return null;
-  }
+export async function readActive(root, options = {}) {
+  return (await readActiveDetailed(root, options)).active;
 }
 
 /** Alias: the manifest is the active generation pointer. */
-export async function readManifest(root) {
-  return readActive(root);
+export async function readManifest(root, options = {}) {
+  return readActive(root, options);
 }
 
 /**
@@ -319,7 +400,7 @@ async function cleanupGenerations(root, keepGen) {
  * @param {FileSystemDirectoryHandle} root
  * @param {{ gen: string, build: string, manifestHash: string }} pointer
  */
-export async function activate(root, pointer) {
+export async function activate(root, pointer, options = {}) {
   if (!pointer || typeof pointer !== "object") {
     throw new TypeError("activate: pointer object required");
   }
@@ -340,7 +421,17 @@ export async function activate(root, pointer) {
     ...(extractor !== undefined ? { extractor } : {}),
     ...(cleanParts !== undefined ? { parts: cleanParts } : {}),
   };
-  await writeOpfsFile(root, MANIFEST_PATH, JSON.stringify(active));
+  await writeOpfsFile(root, MANIFEST_PATH, JSON.stringify(active), options);
+  const verified = await readActiveDetailed(root, options);
+  if (
+    verified.reason !== "ok" ||
+    !verified.active ||
+    verified.active.gen !== gen ||
+    verified.active.manifestHash !== manifestHash
+  ) {
+    const reason = verified.reason === "ok" ? "mismatch" : verified.reason;
+    throw new Error(`activate: active pointer verification failed (${reason})`);
+  }
   await cleanupGenerations(root, gen);
   return active;
 }

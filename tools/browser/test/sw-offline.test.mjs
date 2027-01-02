@@ -690,6 +690,48 @@ test("cached /setup.html answers offline /setup and /setup/ navigations", async 
   }
 });
 
+test("/setup navigations bypass the HTTP cache with cache: no-store, cached or uncached", async () => {
+  const manifest = {
+    cacheName: "d2s-shell-b-tag",
+    build: "b",
+    lockId: null,
+    urls: ["/setup.html"],
+  };
+  const caches = createFakeCaches({
+    [manifest.cacheName]: { "/setup.html": new FakeResponse("cached setup") },
+  });
+  const online = loadSw({
+    manifest,
+    caches,
+    fetchImpl: async (request) =>
+      new FakeResponse(`network ${new URL(typeof request === "string" ? request : request.url, ORIGIN).pathname}`),
+  });
+  for (const path of ["/setup", "/setup/", "/setup.html"]) {
+    const res = await online.dispatchFetch(getRequest(path));
+    assert.equal(await responseBody(res), `network ${path}`);
+    assert.equal(
+      online.calls.fetches.at(-1).init?.cache,
+      "no-store",
+      `${path} cached-route network fetch uses no-store`,
+    );
+  }
+
+  for (const path of ["/setup", "/setup/", "/setup.html"]) {
+    const uncached = loadSw({
+      manifest,
+      caches: createFakeCaches(),
+      fetchImpl: async () => new FakeResponse(`network ${path}`),
+    });
+    const res = await uncached.dispatchFetch(getRequest(path));
+    assert.equal(await responseBody(res), `network ${path}`);
+    assert.equal(
+      uncached.calls.fetches.at(-1).init?.cache,
+      "no-store",
+      `${path} uncached network fetch uses no-store`,
+    );
+  }
+});
+
 test("/play/ falls back to the cached shell when the network hangs past 2.5s", async () => {
   const manifest = {
     cacheName: "d2s-shell-b-tag",
@@ -866,6 +908,51 @@ test("/d2/* serves strictly from OPFS and never falls back to the network", asyn
   const devHit = await dev.dispatchFetch(getRequest("/d2/items.json"));
   assert.equal(devHit.status, 200);
   assert.equal(await responseBody(devHit), '{"items":1}');
+});
+
+function flakyReadRoot(state, failures) {
+  const base = fakeDirHandle(state);
+  const pending = [...failures];
+  return {
+    async getDirectoryHandle(name, opts) {
+      const dir = await base.getDirectoryHandle(name, opts);
+      if (name !== "d2") return dir;
+      return {
+        async getDirectoryHandle(child, childOpts) {
+          return dir.getDirectoryHandle(child, childOpts);
+        },
+        async getFileHandle(file, fileOpts) {
+          const handle = await dir.getFileHandle(file, fileOpts);
+          if (file !== "active.json" || fileOpts?.create) return handle;
+          return {
+            async getFile() {
+              const failure = pending.shift();
+              if (failure) {
+                const err = new Error(failure);
+                err.name = failure;
+                throw err;
+              }
+              return handle.getFile();
+            },
+          };
+        },
+      };
+    },
+  };
+}
+
+test("/d2/* recovers when d2/active.json reads fail transiently", async () => {
+  const state = { files: new Map(), dirs: new Set(["", "d2", "d2/g-1"]) };
+  state.files.set(
+    "d2/active.json",
+    enc.encode(JSON.stringify({ build: "b", manifestHash: "h", gen: "g-1", at: 1 })),
+  );
+  state.files.set("d2/g-1/items.json", enc.encode('{"ok":1}'));
+  const root = flakyReadRoot(state, ["NotReadableError", "NotReadableError"]);
+  const sw = loadSw({ manifest: null, root });
+  const res = await sw.dispatchFetch(getRequest("/d2/items.json"));
+  assert.equal(res.status, 200);
+  assert.equal(await responseBody(res), '{"ok":1}');
 });
 
 test("/d2/* passes through to native interception in the Android shell", () => {

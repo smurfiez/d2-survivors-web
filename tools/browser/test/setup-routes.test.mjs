@@ -750,14 +750,15 @@ test("extract runs the module worker, forwards progress, hashes and activates on
   assert.ok(start.sab.byteLength >= 1024 * 1024 + HEADER_BYTES);
   assert.equal(worker.terminated, true);
 
-  assert.equal(progress.length, 2);
+  assert.equal(progress.length, 3);
   assert.deepEqual(progress[0], {
     type: "progress",
     steps: [{ name: "d2data", state: "running" }],
   });
-  assert.deepEqual(Object.keys(progress[1]).sort(), ["seconds", "type"]);
-  assert.equal(progress[1].type, "done");
-  assert.equal(typeof progress[1].seconds, "number");
+  assert.deepEqual(progress[1], { type: "finalizing" });
+  assert.deepEqual(Object.keys(progress[2]).sort(), ["seconds", "type"]);
+  assert.equal(progress[2].type, "done");
+  assert.equal(typeof progress[2].seconds, "number");
 
   const { files, manifestHash: expected } = await hashGeneration(root, "g-1");
   assert.deepEqual(files.map((file) => file.path), ["items.json", "sounds/foo.m4a"]);
@@ -1266,4 +1267,171 @@ test("extract lane options default to 4 and cap mobile/low-memory runs at 2", as
   assert.deepEqual((await run({ lanes: 2 })).lanes, 2);
   assert.deepEqual((await run({ lanes: 99 })).lanes, 4);
   assert.deepEqual((await run({ workers: false })).workers, false);
+});
+
+function simpleExtractionHarness(root) {
+  return createFakeWorkerHarness(({ message, emit }) => {
+    if (message.type !== "start") return;
+    void (async () => {
+      const writer = createOpfsWriter(root, message.gen);
+      await writer.writeFile("items.json", enc.encode("{}"));
+      emit({ type: "done", count: 1, gen: message.gen, audio: "m4a", includeMusic: true });
+    })().catch((err) => emit({ type: "error", message: String(err) }));
+  });
+}
+
+test("extract requests persistent storage best-effort before extraction", async () => {
+  for (const mode of ["resolve", "reject", "absent"]) {
+    const root = makeOpfsRoot().root;
+    const events = [];
+    const harness = createFakeWorkerHarness(({ message, emit }) => {
+      if (message.type !== "start") return;
+      events.push("start");
+      void (async () => {
+        const writer = createOpfsWriter(root, message.gen);
+        await writer.writeFile("items.json", enc.encode("{}"));
+        emit({ type: "done", count: 1, gen: message.gen, audio: "m4a", includeMusic: true });
+      })().catch((err) => emit({ type: "error", message: String(err) }));
+    });
+    const navigator =
+      mode === "absent"
+        ? {}
+        : {
+            storage: {
+              async persist() {
+                events.push("persist");
+                if (mode === "reject") throw new Error("persist denied");
+                return true;
+              },
+            },
+          };
+    const deps = createSetupDeps({
+      build: "b",
+      root,
+      gen: "g-1",
+      source: fakeSource(),
+      createWorker: harness.createWorker,
+      brokerIntervalMs: 5,
+      navigator,
+    });
+    const result = await deps.extract("Diablo II");
+    assert.equal(result.gen, "g-1", mode);
+    if (mode !== "absent") {
+      assert.equal(events[0], "persist", `${mode}: storage.persist runs before the worker starts`);
+    }
+    assert.equal((await readActive(root)).gen, "g-1", mode);
+  }
+});
+
+test("extract emits finalizing, ignores cancel once worker done, and completes activation", async () => {
+  const root = makeOpfsRoot().root;
+  let releaseHash;
+  const hashGate = new Promise((resolve) => {
+    releaseHash = resolve;
+  });
+  let hashStarted = false;
+  let sawFinalizingBeforeHash = false;
+  const progress = [];
+  const harness = createFakeWorkerHarness(({ message, emit }) => {
+    if (message.type !== "start") return;
+    void (async () => {
+      const writer = createOpfsWriter(root, message.gen);
+      await writer.writeFile("items.json", enc.encode('{"ok":true}'));
+      emit({ type: "done", count: 1, gen: message.gen, audio: "m4a", includeMusic: true });
+    })().catch((err) => emit({ type: "error", message: String(err) }));
+  });
+  const deps = createSetupDeps({
+    build: "b",
+    root,
+    gen: "g-final",
+    source: fakeSource(),
+    createWorker: harness.createWorker,
+    brokerIntervalMs: 5,
+    sha256: async (bytes) => {
+      hashStarted = true;
+      sawFinalizingBeforeHash = progress.some((event) => event.type === "finalizing");
+      await hashGate;
+      return createHash("sha256").update(bytes).digest("hex");
+    },
+  });
+  const pending = deps.extract("Diablo II", (event) => progress.push(event));
+  const deadline = Date.now() + 2000;
+  while (!hashStarted) {
+    if (Date.now() > deadline) throw new Error("hashGeneration never started");
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  assert.equal(sawFinalizingBeforeHash, true, "finalizing is emitted before hashing starts");
+  deps.cancel();
+  releaseHash();
+  const result = await pending;
+  assert.equal(result.cancelled, undefined);
+  assert.equal(result.gen, "g-final");
+  assert.equal(progress.some((event) => event.type === "cancelled"), false);
+  const finalizingIndex = progress.findIndex((event) => event.type === "finalizing");
+  const doneIndex = progress.findIndex((event) => event.type === "done");
+  assert.ok(finalizingIndex >= 0, "finalizing progress emitted");
+  assert.ok(doneIndex > finalizingIndex, "done progress emitted after finalizing");
+  assert.equal((await readActive(root)).gen, "g-final");
+});
+
+test("extract notifies the Service Worker of OPFS changes without stalling", async () => {
+  const run = async (navigator) => {
+    const root = makeOpfsRoot().root;
+    const harness = simpleExtractionHarness(root);
+    const deps = createSetupDeps({
+      build: "b",
+      root,
+      gen: "g-1",
+      source: fakeSource(),
+      createWorker: harness.createWorker,
+      brokerIntervalMs: 5,
+      navigator,
+    });
+    return await deps.extract("Diablo II");
+  };
+
+  const controllerMessages = [];
+  const activeMessages = [];
+  const controller = { postMessage: (message) => controllerMessages.push(message) };
+  const active = { postMessage: (message) => activeMessages.push(message) };
+  await run({
+    storage: { persist: async () => true },
+    serviceWorker: { controller, ready: Promise.resolve({ active }) },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.deepEqual(controllerMessages, ["d2s-opfs-changed"]);
+  assert.deepEqual(activeMessages, ["d2s-opfs-changed"]);
+
+  const sameMessages = [];
+  const same = { postMessage: (message) => sameMessages.push(message) };
+  await run({
+    storage: { persist: async () => true },
+    serviceWorker: { controller: same, ready: Promise.resolve({ active: same }) },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.deepEqual(sameMessages, ["d2s-opfs-changed"], "distinct targets only are notified");
+
+  const readyOnlyMessages = [];
+  const readyOnly = { postMessage: (message) => readyOnlyMessages.push(message) };
+  await run({
+    storage: { persist: async () => true },
+    serviceWorker: { controller: null, ready: Promise.resolve({ active: readyOnly }) },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.deepEqual(readyOnlyMessages, ["d2s-opfs-changed"]);
+
+  const absentResult = await run({ storage: { persist: async () => true } });
+  assert.equal(absentResult.gen, "g-1");
+
+  const pendingControllerMessages = [];
+  const pendingController = { postMessage: (message) => pendingControllerMessages.push(message) };
+  const startedAt = Date.now();
+  const result = await run({
+    storage: { persist: async () => true },
+    serviceWorker: { controller: pendingController, ready: new Promise(() => {}) },
+  });
+  assert.equal(result.gen, "g-1");
+  assert.ok(Date.now() - startedAt < 400, "extraction does not wait for serviceWorker.ready");
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.deepEqual(pendingControllerMessages, ["d2s-opfs-changed"]);
 });

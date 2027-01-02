@@ -45,6 +45,7 @@ export interface SetupState {
 /** The extraction's progress, as it happens: every step's state, each time one starts or finishes. */
 export type Progress =
   | { type: 'progress'; steps: StepState[] }
+  | { type: 'finalizing' }
   | { type: 'done'; seconds: number }
   | { type: 'cancelled' }
   /**

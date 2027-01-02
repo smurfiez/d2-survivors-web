@@ -1,7 +1,7 @@
 // The setup screen's own look, for before any of D2's art is on the machine: only our art and code. A dark 4:3
 // stage over a slow fire glow with embers rising through it (a canvas behind the page), our icon and wordmark, and
 // the page in HTML with stone buttons drawn in CSS (setup.css).
-import type { Look, Page } from './page.ts';
+import { shouldAutoFocus, type Look, type Page } from './page.ts';
 
 const $ = (id: string) => document.getElementById(id)!;
 
@@ -43,7 +43,9 @@ export class EmberLook implements Look {
           return button;
         }),
       );
-      (actions.firstElementChild as HTMLButtonElement | null)?.focus({ preventScroll: true });
+      if (shouldAutoFocus(page.actions)) {
+        (actions.firstElementChild as HTMLButtonElement | null)?.focus({ preventScroll: true });
+      }
     }
     // The handlers change with each page (they close over its state), the buttons only when their labels do.
     page.actions.forEach((action, i) => ((actions.children[i] as HTMLButtonElement).onclick = action.run));

@@ -122,13 +122,21 @@ function validateActive(value) {
   return { build, manifestHash, gen, at };
 }
 
+const D2_READ_RETRY_DELAYS_MS = [25, 50, 100];
+
 async function readActive(root) {
-  try {
-    const file = await readOpfsFile(root, "d2/active.json");
-    return validateActive(JSON.parse(await file.text()));
-  } catch {
-    return null;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      const file = await readOpfsFile(root, "d2/active.json");
+      return validateActive(JSON.parse(await file.text()));
+    } catch (err) {
+      const name = err && typeof err.name === "string" ? err.name : "Error";
+      if (name === "NotFoundError" || name === "SyntaxError") return null;
+      if (attempt === 3) return null;
+      await new Promise((resolve) => setTimeout(resolve, D2_READ_RETRY_DELAYS_MS[attempt] ?? 0));
+    }
   }
+  return null;
 }
 
 const notFound = () =>
@@ -432,7 +440,12 @@ function unredirected(response) {
 async function handleShellNavigation(request, url) {
   const canonical = canonicalShellPath(url.pathname);
   const init =
-    url.pathname === "/play" || url.pathname === "/play/" || url.pathname === "/play/index.html"
+    url.pathname === "/play" ||
+    url.pathname === "/play/" ||
+    url.pathname === "/play/index.html" ||
+    url.pathname === "/setup" ||
+    url.pathname === "/setup/" ||
+    url.pathname === "/setup.html"
       ? { cache: "no-store" }
       : undefined;
   const cache = await caches.open(APP_SHELL_MANIFEST.cacheName);

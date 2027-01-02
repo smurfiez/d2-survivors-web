@@ -12,7 +12,7 @@ import type { DesktopApi, ErrorDetail, InstallCheck, SetupReason, SetupState, St
 import { EmberLook } from './ember.ts';
 import { failureDetails, failureLines, failureReport, ownReportKey, REPORT_LABELS, reportsOnItsOwn, SENT_ON_ITS_OWN } from './failure.ts';
 import { language } from '../game/lang/index.ts';
-import type { Line, Page } from './page.ts';
+import { extractingView, type Line, type Page } from './page.ts';
 import './setup.css';
 
 const api = (window as unknown as { d2desktop: DesktopApi }).d2desktop;
@@ -40,7 +40,7 @@ type Phase =
    * Every step's state as last heard (none yet while the archives open), and when each running one started; `update`
    * when it's an update's few parts, which the main process started on its own.
    */
-  | { name: 'extracting'; steps: StepState[]; started: number; since: Map<string, number>; update?: boolean }
+  | { name: 'extracting'; steps: StepState[]; started: number; since: Map<string, number>; update?: boolean; finalizing?: boolean }
   | { name: 'done'; seconds: number }
   /**
    * The error as the extractor gave it, its code and file with it (HOR-820), and every step's state as last heard
@@ -169,6 +169,8 @@ api.onProgress((progress) => {
   if (progress.type === 'progress' && phase.name === 'extracting') {
     for (const step of progress.steps) if (step.state === 'running' && !phase.since.has(step.name)) phase.since.set(step.name, Date.now());
     go({ ...phase, steps: progress.steps });
+  } else if (progress.type === 'finalizing' && phase.name === 'extracting') {
+    go({ ...phase, finalizing: true });
   } else if (progress.type === 'done') go({ name: 'done', seconds: progress.seconds });
   else if (progress.type === 'cancelled') go({ name: 'ready' });
   else if (progress.type === 'error') {
@@ -232,23 +234,25 @@ function page(): Page {
       const { steps, since } = phase;
       const now = Date.now();
       const fraction = progressFraction(steps, (name) => (now - (since.get(name) ?? now)) / 1000);
-      const running = runningCaption(steps) || 'Opening the archives';
+      const runningText = runningCaption(steps);
       const finished = steps.filter((step) => step.state === 'done').length;
       const count = steps.length ? `  ·  ${finished} of ${steps.length}` : '';
       if (phase.update) {
+        const view = extractingView(steps, Boolean(phase.finalizing), runningText, 'Getting ready');
         return {
           heading: 'Updating game files…',
           // Every part, whichever this version reads differently (HOR-8391).
           lines: [{ text: 'Copying your game files again, from your Diablo II folder. The game starts once they’re in place.', tone: 'dim' }],
-          progress: { fraction, caption: `${steps.length ? running : 'Getting ready'}${count}  ·  ${minutes((now - phase.started) / 1000)}` },
+          progress: { fraction, caption: `${view.caption}${count}  ·  ${minutes((now - phase.started) / 1000)}` },
           actions: [],
         };
       }
+      const view = extractingView(steps, Boolean(phase.finalizing), runningText);
       return {
         heading: 'Extracting',
         lines: [{ text: 'Copying your game files. This takes a minute or so, once.', tone: 'dim' }],
-        progress: { fraction, caption: `${running}${count}  ·  ${minutes((now - phase.started) / 1000)}` },
-        actions: [{ label: 'Cancel', run: () => void api.cancel() }],
+        progress: { fraction, caption: `${view.caption}${count}  ·  ${minutes((now - phase.started) / 1000)}` },
+        actions: view.canCancel ? [{ label: 'Cancel', run: () => void api.cancel(), autoFocus: false }] : [],
       };
     }
     case 'done':
