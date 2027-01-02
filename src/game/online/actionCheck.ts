@@ -92,6 +92,7 @@ const READERS: { [K in ActionKind]: (v: Raw) => Extract<ActionBody, { kind: K }>
   keepHeld: (v) => (oneOf(CLASS_LIST, v.cls) ? { kind: 'keepHeld', cls: v.cls } : null),
   swapTwin: (v) => (oneOf(CLASS_LIST, v.cls) && id(v.item) ? { kind: 'swapTwin', cls: v.cls, item: v.item } : null),
   collectAll: (v) => (oneOf(CLASS_LIST, v.cls) ? { kind: 'collectAll', cls: v.cls } : null),
+  collectGems: (v) => (oneOf(CLASS_LIST, v.cls) ? { kind: 'collectGems', cls: v.cls } : null),
   sortGrid: (v) =>
     oneOf(CLASS_LIST, v.cls) && oneOf(GRIDS, v.grid) && oneOf(SORT_MODES, v.mode)
       ? { kind: 'sortGrid', cls: v.cls, grid: v.grid, mode: v.mode }

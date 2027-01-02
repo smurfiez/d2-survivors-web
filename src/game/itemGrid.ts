@@ -39,13 +39,18 @@ export const SHARED_TABS = ['shared1', 'shared2', 'shared3', 'shared4', 'shared5
 /** The shared tabs HOR-7065 added, which a build before it drops (meta.ts DROPPED_BELOW). */
 export const NEW_SHARED_TABS: readonly SharedTab[] = ['shared4', 'shared5', 'shared6'];
 export type SharedTab = (typeof SHARED_TABS)[number];
-/** A tab of the stash as a hero sees it: its own personal tab, or one every hero shares. */
-export type StashTab = 'personal' | SharedTab;
-export const STASH_TABS: readonly StashTab[] = ['personal', ...SHARED_TABS];
+/** The Gems tab (2027-01-02): an account-wide tab of jewels alone, between the shared tabs and Uniques. */
+export const GEMS_TAB = 'gems' as const;
+/** A tab of the stash as a hero sees it: its own personal tab, one every hero shares, or the Gems tab. */
+export type StashTab = 'personal' | SharedTab | typeof GEMS_TAB;
+export const STASH_TABS: readonly StashTab[] = ['personal', ...SHARED_TABS, GEMS_TAB];
 
 export function isStashTab(value: unknown): value is StashTab {
   return STASH_TABS.includes(value as StashTab);
 }
+
+/** Whether `item` may lie on stash tab `tab`: the Gems tab takes jewels alone. */
+export const stashTabAccepts = (tab: StashTab, item: Pick<Item, 'type'>): boolean => !(tab === GEMS_TAB && item.type !== 'jewel');
 
 /**
  * A page of the stash on screen: one of its tabs' grids, or the Uniques tab (HOR-846, uniquesTab.ts), a place for each of

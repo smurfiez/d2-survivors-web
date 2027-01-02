@@ -173,7 +173,7 @@ describe('the release of 28 Nov: the tier boxes and the boards past T249 started
     p.object().storage.db.prepare('UPDATE save SET data = ? WHERE one = 1').run(JSON.stringify(before));
     // ... brought up as her app first loads it: boxed at T400, everything else hers.
     const loaded = (await p.client.load('softcore')).body.save as Save;
-    expect(loaded.version).toBe(26); // brought up to today's SAVE_VERSION (26 since HOR-9458)
+    expect(loaded.version).toBe(27); // brought up to today's SAVE_VERSION (27: Gems tab and stackable Codex)
     expect(loaded.terror[CLS]).toMatchObject({ open: 400, best: 399, cleared: 399 });
     expect(loaded.tierBoxes).toEqual({ deep: 600, moved: { [CLS]: 400 } });
     // The boards past 249 started over, as online is held for the update.

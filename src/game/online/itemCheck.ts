@@ -6,7 +6,7 @@
 // tests/onlineItemCheck.test.ts holds every kind of item the server makes to it: none is flagged.
 import { itemCapLines, itemTemperLines } from '../forge.ts';
 import { bossEssences, bossPicks, DESTRUCTION_ESSENCE, ESSENCE, HATRED_ESSENCE, isEssence, isWirtsLeg, readItem, STACK_MOST, TERROR_ESSENCE, thiefEssences, type Item } from '../items.ts';
-import { isQuestItem } from '../questItems.ts';
+import { isCodex, isQuestItem } from '../questItems.ts';
 import { PIT, pitEssences } from '../pit.ts';
 import { itemTables } from '../itemStats.ts';
 import { craftDropsMost } from '../craftRun.ts';
@@ -52,15 +52,16 @@ export function forgeFault(item: Item): string | null {
 }
 
 /**
- * Why an item's stack size (`count`) is none the game holds (HOR-7484), or null: an essence's alone, from 2 to
- * STACK_MOST (items.ts setCount writes none for one). The game's reader caps a count past it rather than refusing it,
- * and a stack of a million passed as one item.
+ * Why an item's stack size (`count`) is none the game holds (HOR-7484), or null: an essence's or the Horadric Codex's
+ * alone, from 2 to STACK_MOST (items.ts setCount writes none for one). The game's reader caps a count past it rather than
+ * refusing it, and a stack of a million passed as one item.
  */
 export function countFault(raw: unknown): string | null {
   const item = (raw ?? {}) as Record<string, unknown>;
   const count = item.count;
   if (count === undefined) return null;
-  return isEssence(item as Pick<Item, 'type'>) && Number.isInteger(count) && (count as number) >= 2 && (count as number) <= STACK_MOST ? null : 'count';
+  const stackable = isEssence(item as Pick<Item, 'type'>) || isCodex(item as Pick<Item, 'type' | 'base'>);
+  return stackable && Number.isInteger(count) && (count as number) >= 2 && (count as number) <= STACK_MOST ? null : 'count';
 }
 
 /**
@@ -86,7 +87,7 @@ export function onlineItemFault(raw: unknown): string | null {
 
 /**
  * The fields of an item a run may change in its batches (HOR-7090): where it lies (`at`), and a stack's size (`count`,
- * an essence's alone: one picked up joins the stack, items.ts fillStacks). Nothing else of an item changes in a run:
+ * an essence's or the Horadric Codex's alone: one picked up joins the stack, items.ts fillStacks). Nothing else of an item changes in a run:
  * the game has no durability, charges on the item (a run's spent charges are its saved run's, resume.ts), identifying
  * or a quiver's arrows; its sockets, jewels, Forge state and price come from the camp's save actions, which the server
  * applies itself, never from a batch.

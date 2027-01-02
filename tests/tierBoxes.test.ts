@@ -305,7 +305,7 @@ describe('online: the server brings every save up (serverRules.ts upgrade)', () 
       seedRandom(hc ? 94 : 93);
       const up = serverRules.upgrade(JSON.parse(JSON.stringify(deepSave(2000, hc))) as never, new Map()) as unknown as Save;
       expect(up.version).toBe(SAVE_VERSION);
-      expect(SAVE_VERSION).toBe(26);
+      expect(SAVE_VERSION).toBe(27);
       expect(terrorOf(up, 'sorceress')).toMatchObject({ open: 800, best: 799, cleared: 799 });
       expect(retiredOf(up, 'sorceress')[0].reached.terror).toMatchObject({ open: 800, best: 799 });
       expect(up.tierBoxes).toEqual({ deep: 2000, moved: { sorceress: 800 } });

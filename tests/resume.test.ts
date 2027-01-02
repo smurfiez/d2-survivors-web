@@ -29,7 +29,7 @@ const v9 = (changes: Record<string, unknown> = {}): Save => ({ ...emptySave(), v
 
 /** An empty save as this version writes it, with `changes`. */
 const emptySave = (changes: Partial<Save> = {}): Save => ({
-  version: 26,
+  version: 27,
   gold: 0,
   ranks: {},
   bestTimes: { normal: 0, nightmare: 0, hell: 0 },

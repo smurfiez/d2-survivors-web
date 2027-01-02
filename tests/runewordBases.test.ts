@@ -200,7 +200,7 @@ describe('saves', () => {
     expect(read.save.uniques!.map((i) => i.id)).toEqual(both.map((i) => i.id));
     // Every build before this one reads no code past 16 (meta.ts BASES_CODE_VERSION): it asks to update, never loses them.
     const json = JSON.parse(new TextDecoder().decode(await inflate(code)));
-    expect(json.version).toBe(26); // HOR-9458: SAVE_VERSION 26, past it
+    expect(json.version).toBe(27); // 2027-01-02: SAVE_VERSION 27, past it
     // A code keeping one of each says what it always did.
     const one = JSON.parse(new TextDecoder().decode(await inflate(await saveCode(current({ uniques: [both[0], both[2]] })))));
     expect(one.version).toBe(20);

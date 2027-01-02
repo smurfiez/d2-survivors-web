@@ -1393,7 +1393,7 @@ export class Hud {
   private stashNodes() {
     const d2 = this.d2;
     return { stash: this.stash, stashTabs: this.stashTabs, ...(d2 && {
-        stashTabs$: (stash: StashView, open: (tab: StashPage) => void, collect?: () => void, sets?: GearSetButtons) => d2.stashTabs(this.stashTabs, stash, open, collect, sets),
+        stashTabs$: (stash: StashView, open: (tab: StashPage) => void, collect?: () => void, sets?: GearSetButtons, collectGems?: () => void) => d2.stashTabs(this.stashTabs, stash, open, collect, sets, collectGems),
         text$: (words: string, color: 'gold' | 'green' | 'grey' | 'white' | 'red', width: number) => d2.canvas(words, 'font8', color, { maxWidth: width }),
       }),
     };

@@ -463,7 +463,7 @@ describe('bound to the hero', () => {
     // The Horadric Codex is the one quest item bound to no one (HOR-2581): isBound leaves it out.
     expect(actions).toContain("if (isBound(held.item) && (!boundGrid(name) || held.cls !== cls)) return no('bound');");
     // Ctrl-click into the open tab; the Uniques tab (HOR-846) takes uniques alone, so no quest item either.
-    expect(actions).toContain("if (isBound(item) && !boundGrid(page)) return no('bound');");
+    expect(actions).toContain("if (isBound(item) && !boundGrid(target)) return no('bound');");
     expect(actions).toContain("if (!uniqueSlot(item)) return no('unique');");
     expect(game).toContain("if (r.error === 'bound') return this.refuseBound(cls);");
     // Nor is the Standard of Heroes (HOR-6135), a trophy that sells, nor a key or organ (HOR-6157), which no grid takes.

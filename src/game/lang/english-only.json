@@ -907,6 +907,7 @@
  "*: a build that doesn't read",
  "a stack the game never holds",
  "stashTabs.*",
+ "stashTabs.gems",
  "*.run.continuedAt",
  "*.baalSlain",
  "baalSlain.*",

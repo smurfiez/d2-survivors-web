@@ -1688,7 +1688,7 @@ var init_commands = __esm(() => {
   SCREEN_CALLS = {
     levelUp: ["pick", "reroll", "skip", "banish"],
     boons: ["pick", "reroll", "skip", "banish"],
-    gear: ["equip", "unequip", "sell", "toStash", "fromStash", "openStashTab", "keepHeld", "collectAll", "sortGrid", "swapTwin", "moveHeld", "pickUp", "putDown", "wear", "sellHeld", "release", "drop", "cantDrop", "close", "liftEssence"],
+    gear: ["equip", "unequip", "sell", "toStash", "fromStash", "openStashTab", "keepHeld", "collectAll", "collectGems", "sortGrid", "swapTwin", "moveHeld", "pickUp", "putDown", "wear", "sellHeld", "release", "drop", "cantDrop", "close", "liftEssence"],
     mercGear: ["equip", "unequip", "pickUp", "putDown", "wear", "release", "drop", "cantDrop", "close"],
     town: ["buy", "leave", "inventory"],
     sold: ["buy"],
@@ -19683,7 +19683,7 @@ function describeQuestItem(item, touch = TOUCH2) {
   return { name: item.name, base: null, lines, price: 0 };
 }
 function readQuestItem(value) {
-  const { id, base, type, rarity, name, level, mods, stats, defense, quest } = value;
+  const { id, base, type, rarity, name, level, mods, stats, defense, quest, count } = value;
   const kind = typeof base === "string" ? KIND_BY_CODE.get(base) : undefined;
   if (!kind || type !== "quest" || rarity !== "unique" || name !== QUEST_ITEMS[kind].name)
     return null;
@@ -19694,6 +19694,8 @@ function readQuestItem(value) {
   const item = { id, base: QUEST_ITEMS[kind].code, type: "quest", rarity: "unique", name: QUEST_ITEMS[kind].name, level: 0, mods: [] };
   if (quest !== undefined)
     item.quest = quest;
+  if (kind === "codex" && Number.isInteger(count) && count > 1)
+    item.count = Math.min(count, STACK_MOST);
   return item;
 }
 var QUEST_ITEMS, KINDS, KIND_BY_CODE, isQuestItem = (item) => item.type === "quest", questItemKind = (item) => isQuestItem(item) ? KIND_BY_CODE.get(item.base) ?? null : null, isCodex = (item) => questItemKind(item) === "codex", isBound = (item) => {
@@ -49583,8 +49585,10 @@ function describeRolled(item, cls, clvl = 1, wearer, worn = {}, left) {
       price: 0
     };
   }
-  if (isQuestItem(item))
-    return describeQuestItem(item);
+  if (isQuestItem(item)) {
+    const box = describeQuestItem(item);
+    return isCodex(item) ? { ...box, lines: [quantityLine(item), ...box.lines] } : box;
+  }
   const base = BASE_BY_NAME.get(item.base);
   const baseCls = base?.cls;
   if (item.stats && base && hasItemStats()) {
@@ -49761,10 +49765,13 @@ function socketedLines(item, cls, clvl = 1) {
   const all = { id: "socketed", base: JEWEL, type: "jewel", rarity: "magic", name: JEWEL, level: 0, mods };
   return describeItem(all, cls, clvl).lines.filter((line) => !line.implicit).map((line) => ({ ...line, added: true }));
 }
+function quantityLine(item) {
+  return { text: `${itemString("ItemStats1i") || "Quantity:"} ${stackCount(item)}`, implicit: true, unusable: false };
+}
 function stackLines(item) {
-  if (!isEssence(item))
+  if (!isStackable(item))
     return [];
-  const quantity = { text: `${itemString("ItemStats1i") || "Quantity:"} ${stackCount(item)}`, implicit: true, unusable: false };
+  const quantity = quantityLine(item);
   const use = ESSENCE_PAYS[item.base];
   if (use)
     return [quantity, { text: use, implicit: true, unusable: false }];
@@ -50808,7 +50815,7 @@ function setCount(item, count) {
 }
 function fillStacks(items, item) {
   let left = stackCount(item);
-  if (!isEssence(item))
+  if (!isStackable(item))
     return left;
   for (const stack of items) {
     if (left === 0)
@@ -50823,7 +50830,7 @@ function fillStacks(items, item) {
   return left;
 }
 function takeOne(stack) {
-  if (!isEssence(stack) || stackCount(stack) < 2)
+  if (!isStackable(stack) || stackCount(stack) < 2)
     return null;
   setCount(stack, stackCount(stack) - 1);
   return { ...stack, id: newId(), count: undefined, at: undefined };
@@ -51213,7 +51220,7 @@ var ROLL_VERSION = 2, STAFF_ROLL = 2, rolledAgainAt = (version) => version === R
 }), RESIST_ALL = "fireresist,coldresist,lightresist,poisonresist", ENHANCED_DAMAGE = "item_maxdamage_percent,item_mindamage_percent", poison2 = (level, req, frequency, min, max, length) => autoRow(level, req, frequency, prop("poisonmindam", min), prop("poisonmaxdam", max), prop("poisonlength", length)), AUTOMAGIC, STAFF_TIERS, STAFF_TIER_SIZE = 5, STAFF_TRIES = 6, MAX_STAFF_MODS = 3, STAFF_MOST = 3, STAFF_STATS, u = (name, base, lvl, ethereal = false) => ({ name, base, lvl, ...ethereal && { ethereal: true } }), UNIQUES, KRAMPUS_HORNS = "Krampus's Horns", KRAMPUS_HORNS_ILVL = 85, KRAMPUS_MASK = "Krampus's Mask", KRAMPUS_LASH = "Krampus's Lash", KRAMPUS_HIDE = "Krampus's Hide", KRAMPUS_GIFTS, DROPPED_UNIQUES, RARE_PREFIXES, RARE_SUFFIXES, STAT_TEXT, INERT_STATS, BASE_STAT_IDS, PROC_WORDS, STAT_PRIORITY, IMPLICIT_TEXT, BASED = "(Based on Character Level)", PER_LEVEL_TEXT, RARITY_ORDER, SELL_PRICE, SKILL_STAT, MAX_DAMAGE_REDUCTION = 50, ALL_RESISTS, DAMAGE_PAIRS2, addedDamage = (element, min, max) => min === max ? `+${min} ${element} Damage` : `Adds ${min}-${max} ${element} Damage`, POISON_STATS, INVENTORY_COLS = 10, INVENTORY_ROWS = 4, STASH_COLS = 10, STASH_ROWS = 12, STASH_ROWS_BEFORE = 10, MAX_GRID_COLS, MAX_GRID_ROWS, RARE_AFFIX_COUNTS, JEWEL_AFFIX_COUNTS, RARE_SIDE = 3, paired = null, isAffixMod = (mod) => !mod.implicit && !mod.auto && !mod.staff, POOLS, MOST_AFFIXES, skillsPrefixes = (stats) => stats.filter((stat) => /^(classskills|skilltab)\d+$/.test(stat)).length, SHRINE_JEWEL_RARE = 0.25, isJewelAffix = (a) => a.rows.every((row) => row.on.every((t) => t === "jewl")), LONE_MOD, gearLevelRule = false, RENAMED_UNIQUES, MAX_MODS = 14, MAX_AUTO_MODS = 4, MAX_IMPLICIT_MODS = 1, MAX_MOD_VALUE = 1000, MAX_ITEM_LEVEL3 = 1e6, madeLevel = (level) => Math.min(MAX_ITEM_LEVEL3, Math.max(0, level)), MAX_POISON_FRAMES = 511, LEGACY_POISON = "poisonDamage", MAX_STATS = 48, MAX_BONUS_PLACES = 5, ITEM_NAME, ITEM_ID3, STAT_NAME, WHOLE_STATS, MAX_CRAFT_LINES = 6, MAX_HELD = 60, MAX_OWED = 1e5, MAX_SOCKETS = 6, OLD_HEAD_POISON, ETHEREAL_UNIQUES, WIRTS_LEG2 = "Wirt's Leg", WIRTS_LEG_ROW, WIRTS_LEG_HINT = "Bring it back to Tristram, in a harder world.", isWirtsLeg = (item) => item.base === WIRTS_LEG2, isCharm = (item) => item.type === "charm", CHARM_LINE = "Keep in the Charms Window to Gain Bonus", temperedText = (held, most) => `Tempered (${held}/${most})`, socketedText = (sockets) => `${itemString("Socketable") || "Socketed"} (${sockets})`, ESSENCE_PAYS, ESSENCE_LINE = "Choose the item to which you wish to add sockets.", ESSENCE_USE, ESSENCE_CHANCE = 0.12, TERROR_ESSENCE_ODDS, ESSENCE_TIERS = 50, bossEssences = (tier) => 1 + Math.floor(Math.max(0, tier) / ESSENCE_TIERS), thiefEssences = (tier) => Math.min(STACK_MOST, bossEssences(tier ?? 0)), PICK_TIERS = 100, bossPicks = (tier) => 2 + Math.floor(Math.max(0, tier) / PICK_TIERS), CARRY_ONE2, LEFT_HANDS, AURA_REFERENCE_AVERAGE = 24, NO_BLOW, LEVELLED, ELEMENT_MAX_PER_LEVEL, PER_LEVEL_STATS, HALF_PER_LEVEL, statPerLevel = (stat, value, level) => HALF_PER_LEVEL.has(stat) ? Math.floor(value * level / 2) : perLevel(value, level), ENHANCED_ATTACK_DAMAGE = 0.4, ADDED_DAMAGE2, HAND_STATS, HAND_PROC, SPEED_STATS, ATTACK_SPEED_CAST_RATE = 0.5, DAMAGE_REDUCED_PERCENT, REPLENISH_LIFE_REGEN, STAMINA_REGEN, DEFENSE_REDUCTION, ENHANCED_DEFENSE_REDUCTION = 15, RESISTS, MASTERIES, PIERCES, SUNDERS, CRIT_PER_ATTACK_RATING2, perLevel = (eighths, level) => Math.floor(eighths * level / 8), ABSORBS, manaHaste = (eighths, level) => 1 / (1 + perLevel(eighths, level) * MANA_POOL / 100), atLeast = (rolled, minRarity) => RARITY_ORDER.indexOf(rolled) < RARITY_ORDER.indexOf(minRarity) ? minRarity : rolled, MF_FACTOR, tcQuality = (boost) => Math.round(1024 - 1024 / boost), SET_SHARE = 0.2, RUNEWORD_SHARE = 0.25, UNIQUE_RARITY, STONE_OF_JORDAN = "The Stone of Jordan", UNIQUE_WEIGHT, uniqueWeight = (sojBoost = 1) => (def) => UNIQUE_WEIGHT.get(def) * (def.name === STONE_OF_JORDAN ? sojBoost : 1), SET_ITEMS2, RUNEWORDS2, runewordDefs = () => RUNEWORDS2, SET_BY_NAME, SET_PIECES, SET_WEIGHT, setPool = (ilvl, cap) => ({
   all: SET_ITEMS2.filter((def) => def.lvl <= ilvl && BASE_BY_NAME.get(def.base).qlvl <= cap).map((def) => [def, SET_WEIGHT.get(def)]),
   own: []
-}), RUNEWORD_BY_NAME, RUNE_INDEX, RUNE_STEP = 1.04, runewordWeight = (def) => SimMath.pow(RUNE_STEP, -Math.max(...def.runes.map((r) => RUNE_INDEX.get(r)))), RUNEWORD_ETHEREAL = 0.05, etherealBase = (base) => !baseInfo(base.name).noDurability, RUNEWORD_MIN_BASES = 3, RUNEWORD_BASE_FLOOR = 0.75, RUNEWORD_FLOOR_LEVELS, ETHEREAL_LINE = "Ethereal (Cannot be Repaired)", INDESTRUCTIBLE_LINE = "Indestructible", rangesOf = (item) => item.rarity === "set" ? "set" : item.rarity === "runeword" ? "runeword" : "unique", BASE_TYPE_LEVELS, RUNEWORD_BASE_TYPES, BASE_TYPE_ORDER, forgedItem = (item) => withUpgrade(temperedItem(item)), isJewel = (item) => item.type === "jewel", isEssence = (item) => item.type === "essence", isLarzuk = (item) => isEssence(item) && item.base === ESSENCE, sameStack = (a, b) => isEssence(a) && isEssence(b) && a.base === b.base, STACK_MOST = 99, stackCount = (item) => item.count ?? 1, MAX_ITEM_LEVEL_D2 = 99, SOCKET_REFUSALS, hasEmptySocket = (item) => (item.sockets ?? 0) > (item.socketed?.length ?? 0), GAMBLE_UNIQUE, GAMBLE_SET, GAMBLE_RARE, GAMBLE_UBER = 90, GAMBLE_ULTRA = 33, JEWELRY, GAMBLE_CHAINS, GAMBLE_SINGLES, GAMBLE_BASES, GAMBLE_UPGRADES, isGambleBase = (name) => JEWELRY.includes(BASE_BY_NAME.get(name)?.type) || GAMBLE_BASES.some((base) => base.name === name), IMBUE_TYPES, GAMBLE_TRIES = 20, GAMBLE_BELOW = 5, GAMBLE_ABOVE = 4, GAMBLE_MIN_ILVL = 5, GAMBLE_MAX_ILVL = 99, gambleItemLevel = (clvl) => Math.min(Math.max(clvl - GAMBLE_BELOW + Math.floor(simRandom() * (GAMBLE_BELOW + GAMBLE_ABOVE + 1)), GAMBLE_MIN_ILVL), GAMBLE_MAX_ILVL), BASE_COST = 300, BASE_COST_PER_MINUTE = 10, JEWELRY_COST, CIRCLET_KIND = "circlet", CIRCLET_WEIGHT, KINDS2, MAGIC_LEVELS, CIRCLET_MAGIC_LEVELS, NO_MAGIC_LEVEL, magicLevel = (base) => NO_MAGIC_LEVEL.has(base.code) ? 0 : CIRCLET_MAGIC_LEVELS[base.code] ?? MAGIC_LEVELS[base.itype] ?? 0, rowWeight = (base, row) => (magicLevel(base) > 0 ? row.level * row.frequency : row.frequency) * (row.skiller ? SKILLER_WEIGHT : 1), SKILLER_WEIGHT = 26, ownAffixLevel = (a) => itemLevelAt(a.level, "normal"), exclusive = (a) => a.cls ? "prefix:125" : a.d2 ? `${a.kind}:${a.d2.group}` : a.stat, ELEMENT_DAMAGE, RESISTANCES, familyOf = (a) => a.cls ? "class" : a.d2?.heir ?? (ELEMENT_DAMAGE.has(a.stat) ? "element" : RESISTANCES.has(a.stat) ? "resist" : a.stat), FITTING, idMaker = null, idClock = null;
+}), RUNEWORD_BY_NAME, RUNE_INDEX, RUNE_STEP = 1.04, runewordWeight = (def) => SimMath.pow(RUNE_STEP, -Math.max(...def.runes.map((r) => RUNE_INDEX.get(r)))), RUNEWORD_ETHEREAL = 0.05, etherealBase = (base) => !baseInfo(base.name).noDurability, RUNEWORD_MIN_BASES = 3, RUNEWORD_BASE_FLOOR = 0.75, RUNEWORD_FLOOR_LEVELS, ETHEREAL_LINE = "Ethereal (Cannot be Repaired)", INDESTRUCTIBLE_LINE = "Indestructible", rangesOf = (item) => item.rarity === "set" ? "set" : item.rarity === "runeword" ? "runeword" : "unique", BASE_TYPE_LEVELS, RUNEWORD_BASE_TYPES, BASE_TYPE_ORDER, forgedItem = (item) => withUpgrade(temperedItem(item)), isJewel = (item) => item.type === "jewel", isEssence = (item) => item.type === "essence", isLarzuk = (item) => isEssence(item) && item.base === ESSENCE, isStackable = (item) => isEssence(item) || isCodex(item), sameStack = (a, b) => isEssence(a) && isEssence(b) && a.base === b.base || isCodex(a) && isCodex(b), STACK_MOST = 99, stackCount = (item) => item.count ?? 1, MAX_ITEM_LEVEL_D2 = 99, SOCKET_REFUSALS, hasEmptySocket = (item) => (item.sockets ?? 0) > (item.socketed?.length ?? 0), GAMBLE_UNIQUE, GAMBLE_SET, GAMBLE_RARE, GAMBLE_UBER = 90, GAMBLE_ULTRA = 33, JEWELRY, GAMBLE_CHAINS, GAMBLE_SINGLES, GAMBLE_BASES, GAMBLE_UPGRADES, isGambleBase = (name) => JEWELRY.includes(BASE_BY_NAME.get(name)?.type) || GAMBLE_BASES.some((base) => base.name === name), IMBUE_TYPES, GAMBLE_TRIES = 20, GAMBLE_BELOW = 5, GAMBLE_ABOVE = 4, GAMBLE_MIN_ILVL = 5, GAMBLE_MAX_ILVL = 99, gambleItemLevel = (clvl) => Math.min(Math.max(clvl - GAMBLE_BELOW + Math.floor(simRandom() * (GAMBLE_BELOW + GAMBLE_ABOVE + 1)), GAMBLE_MIN_ILVL), GAMBLE_MAX_ILVL), BASE_COST = 300, BASE_COST_PER_MINUTE = 10, JEWELRY_COST, CIRCLET_KIND = "circlet", CIRCLET_WEIGHT, KINDS2, MAGIC_LEVELS, CIRCLET_MAGIC_LEVELS, NO_MAGIC_LEVEL, magicLevel = (base) => NO_MAGIC_LEVEL.has(base.code) ? 0 : CIRCLET_MAGIC_LEVELS[base.code] ?? MAGIC_LEVELS[base.itype] ?? 0, rowWeight = (base, row) => (magicLevel(base) > 0 ? row.level * row.frequency : row.frequency) * (row.skiller ? SKILLER_WEIGHT : 1), SKILLER_WEIGHT = 26, ownAffixLevel = (a) => itemLevelAt(a.level, "normal"), exclusive = (a) => a.cls ? "prefix:125" : a.d2 ? `${a.kind}:${a.d2.group}` : a.stat, ELEMENT_DAMAGE, RESISTANCES, familyOf = (a) => a.cls ? "class" : a.d2?.heir ?? (ELEMENT_DAMAGE.has(a.stat) ? "element" : RESISTANCES.has(a.stat) ? "resist" : a.stat), FITTING, idMaker = null, idClock = null;
 var init_items = __esm(async () => {
   init_resetHooks();
   init_simMath();
@@ -54279,7 +54286,7 @@ function firstFree(used, item) {
 function overlaps(a, [aw, ah], b, [bw, bh]) {
   return a.x < b.x + bw && b.x < a.x + aw && a.y < b.y + bh && b.y < a.y + ah;
 }
-var INVENTORY, STASH, CHARMS, LEGACY_STASH, SHARED_TABS, NEW_SHARED_TABS, STASH_TABS, STASH_PAGES, STORE_PAGE;
+var INVENTORY, STASH, CHARMS, LEGACY_STASH, SHARED_TABS, NEW_SHARED_TABS, GEMS_TAB = "gems", STASH_TABS, stashTabAccepts = (tab, item) => !(tab === GEMS_TAB && item.type !== "jewel"), STASH_PAGES, STORE_PAGE;
 var init_itemGrid = __esm(async () => {
   await init_items();
   INVENTORY = { columns: INVENTORY_COLS, rows: INVENTORY_ROWS };
@@ -54288,7 +54295,7 @@ var init_itemGrid = __esm(async () => {
   LEGACY_STASH = { columns: 6, rows: 8 };
   SHARED_TABS = ["shared1", "shared2", "shared3", "shared4", "shared5", "shared6"];
   NEW_SHARED_TABS = ["shared4", "shared5", "shared6"];
-  STASH_TABS = ["personal", ...SHARED_TABS];
+  STASH_TABS = ["personal", ...SHARED_TABS, GEMS_TAB];
   STASH_PAGES = [...STASH_TABS, "uniques"];
   STORE_PAGE = { columns: 10, rows: 10 };
 });
@@ -59720,9 +59727,51 @@ var init_lootFilter = __esm(() => {
   PRESET_ASK = { click: "Press again to replace all your lines", tap: "Tap again to replace all your lines" };
 });
 
+// src/sim/gemsTab.ts
+function inventoryJewels(save, cls) {
+  return (save.inventoryByClass[cls] ?? []).filter(isJewel);
+}
+function collectJewels(save, cls) {
+  const bag = save.inventoryByClass[cls] ?? [];
+  const moved = [];
+  for (const jewel of bag.filter(isJewel)) {
+    const cell = roomFor2(save.stashTabs[GEMS_TAB] ?? [], jewel, STASH);
+    if (!cell)
+      break;
+    const gems = save.stashTabs[GEMS_TAB] ??= [];
+    lift4(bag, jewel);
+    put2(gems, jewel, cell);
+    moved.push(jewel);
+  }
+  return moved;
+}
+var COLLECT_GEMS_BUTTON = "Put every jewel from your inventory in the Gems tab", GEMS_TAB_NOTE = "Only jewels go here", GEMS_TAB_FULL = "No room in the Gems tab", GEMS_NONE = "No jewels to collect", collectGemsLine = (count) => count <= 0 ? GEMS_NONE : count === 1 ? "1 jewel to collect" : `${count} jewels to collect`, collectGemsTapAgain = (count) => count > 0 ? "Tap again to collect them" : undefined, collectedGemsLine = (count) => count === 1 ? "1 jewel put in the Gems tab" : `${count} jewels put in the Gems tab`;
+var init_gemsTab = __esm(async () => {
+  await __promiseAll([
+    init_itemGrid(),
+    init_items()
+  ]);
+});
+
 // src/sim/character.ts
 function charmIdleLine(item, charms) {
   return isCharm(item) && charms && !charms.some((p) => p.item === item) ? CHARM_IDLE : null;
+}
+function stashNotePage(open) {
+  return open === "personal" || open === "gems" || open === "uniques" ? open : "shared";
+}
+function stashCollectChoice(stash) {
+  const gemsTab = stash.open === "gems";
+  const count = gemsTab ? stash.gems ?? 0 : stash.collect ?? 0;
+  return {
+    gemsTab,
+    count,
+    label: gemsTab ? "Collect gems" : "Collect",
+    buttonLine: gemsTab ? COLLECT_GEMS_BUTTON : COLLECT_BUTTON,
+    line: gemsTab ? collectGemsLine(count) : collectLine(count),
+    tapAgain: gemsTab ? collectGemsTapAgain(count) : collectTapAgain(count),
+    greyed: count === 0
+  };
 }
 function uniquesCount(kept, total = UNIQUE_SLOTS.length) {
   return `${kept} / ${total}`;
@@ -59840,10 +59889,11 @@ function renderCharacter(nodes, view, actions) {
     };
     const { wearGearSet, saveGearSet } = actions;
     const sets = wearGearSet && saveGearSet ? { wear: wearGearSet, save: saveGearSet } : undefined;
+    const collectGems = actions.collectGems;
     if (nodes.stashTabs$)
-      nodes.stashTabs$(stash, open, actions.collectAll, sets);
+      nodes.stashTabs$(stash, open, actions.collectAll, sets, collectGems);
     else
-      plainStashTabs(nodes.stashTabs, stash, open, actions.collectAll, sets);
+      plainStashTabs(nodes.stashTabs, stash, open, actions.collectAll, sets, collectGems);
     nodes.stash.onwheel = nodes.stashTabs.onwheel = (e) => stashWheel(e, stash.open, open);
     showUniquesBar(nodes.stash, tab === "uniques");
     const searchStash = () => markSearch(grid, stash, view, nodes.stashTabs);
@@ -59905,7 +59955,7 @@ function scrollsWithin(target, root) {
   }
   return false;
 }
-function plainStashTabs(node, stash, open, collect, sets) {
+function plainStashTabs(node, stash, open, collect, sets, collectGems) {
   const tabs = STASH_PAGES.map((tab) => {
     const button = document.createElement("button");
     button.dataset.stashTab = tab;
@@ -59917,17 +59967,22 @@ function plainStashTabs(node, stash, open, collect, sets) {
     };
     return button;
   });
-  const collecting = collect ? [document.createElement("button")] : [];
+  const choice = stashCollectChoice(stash);
+  const collecting = choice.gemsTab ? collectGems ? [document.createElement("button")] : [] : collect ? [document.createElement("button")] : [];
   for (const button of collecting) {
     button.className = "stash-collect";
-    button.textContent = "Collect";
-    button.title = `${COLLECT_BUTTON}: ${collectLine(stash.collect ?? 0)}`;
-    const again = collectTapAgain(stash.collect ?? 0);
+    button.textContent = choice.label;
+    button.title = `${choice.buttonLine}: ${choice.line}`;
+    button.classList.toggle("greyed", choice.greyed);
+    const again = choice.tapAgain;
     button.onclick = (e) => {
       e.stopPropagation();
       if (again && e.pointerType === "touch" && button.textContent !== again)
         return void (button.textContent = again);
-      collect();
+      if (choice.gemsTab)
+        collectGems();
+      else
+        collect();
     };
   }
   node.replaceChildren(...tabs, ...stash.open === "uniques" ? [div("stash-page", uniquesCount(stash.uniques.size))] : [], ...collecting, ...plainGearSets(stash, sets));
@@ -61295,7 +61350,7 @@ function hoverAt(x, y) {
     previewOff();
 }
 function showStack(tile, item) {
-  if (!isEssence(item) || stackCount(item) < 2)
+  if (!isStackable(item) || stackCount(item) < 2)
     return;
   tile.append(div("stack-count", String(stackCount(item))));
 }
@@ -61473,7 +61528,8 @@ var init_character = __esm(async () => {
     init_gearSets(),
     init_stashSearch(),
     init_stashWheel(),
-    init_uniquesTab()
+    init_uniquesTab(),
+    init_gemsTab()
   ]);
   STASH_TAB_LABELS = {
     personal: "Personal",
@@ -61483,9 +61539,10 @@ var init_character = __esm(async () => {
     shared4: "4",
     shared5: "5",
     shared6: "6",
+    gems: "Gems",
     uniques: "Uniques"
   };
-  STASH_TAB_NOTES = { personal: "Only this hero can reach it", shared: "Every hero can reach it" };
+  STASH_TAB_NOTES = { personal: "Only this hero can reach it", shared: "Every hero can reach it", gems: GEMS_TAB_NOTE };
   tiles = new WeakMap;
   hand = {
     node: null,
@@ -65400,10 +65457,10 @@ class D2Hud {
     });
     panel.append(title, ...blanks, this.closeButton(STASH_CLOSE));
   }
-  stashTabs(node, stash, open, collect, sets) {
-    this.recycleTexts(node, () => this.drawStashTabs(node, stash, open, collect, sets));
+  stashTabs(node, stash, open, collect, sets, collectGems) {
+    this.recycleTexts(node, () => this.drawStashTabs(node, stash, open, collect, sets, collectGems));
   }
-  drawStashTabs(node, stash, open, collect, sets) {
+  drawStashTabs(node, stash, open, collect, sets, collectGems) {
     const tabs = STASH_TAB_RECTS;
     const buttons = STASH_PAGES.map((tab, i) => {
       const button = document.createElement("button");
@@ -65431,18 +65488,20 @@ class D2Hud {
     if (uniques)
       note.append(this.canvas(uniquesCount(stash.uniques.size), "font16", "gold", { shadow: true }));
     else {
-      const words = STASH_TAB_NOTES[stash.open === "personal" ? "personal" : "shared"];
+      const page = stashNotePage(stash.open);
+      const words = STASH_TAB_NOTES[page === "uniques" ? "shared" : page];
       const font = this.ui.fonts.font16 && this.ui.fonts.font16.width(words) > STASH_NOTE[2] ? "font8" : "font16";
       note.append(this.canvas(words, font, "grey"));
     }
-    const count = stash.collect ?? 0;
+    const choice = stashCollectChoice(stash);
     const lines = () => [
-      { text: COLLECT_BUTTON, color: "white" },
-      { text: collectLine(count), color: "grey" }
+      { text: choice.buttonLine, color: "white" },
+      { text: choice.line, color: "grey" }
     ];
-    const button = collect ? this.textButton(STASH_COLLECT, "Collect", lines, collect, collectTapAgain(count)) : null;
+    const action = choice.gemsTab ? collectGems : collect;
+    const button = action ? this.textButton(STASH_COLLECT, choice.label, lines, action, choice.tapAgain) : null;
     button?.classList.add("stash-collect");
-    button?.classList.toggle("greyed", count === 0);
+    button?.classList.toggle("greyed", choice.greyed);
     const frame = div3("stash-collect-frame");
     place2(frame, STASH_COLLECT_FRAME);
     node.replaceChildren(...buttons, note, ...button ? [frame, button] : [], ...uniques ? [] : this.gearSetButtons(stash, sets));
@@ -66947,7 +67006,6 @@ var init_d2hud = __esm(async () => {
   init_skillMods();
   await __promiseAll([
     init_belt(),
-    init_uniquesTab(),
     init_gearSets(),
     init_character(),
     init_itemGrid(),
@@ -67063,10 +67121,10 @@ var init_d2hud = __esm(async () => {
   STASH_MORE = (STASH_ROWS - STASH_ROWS_BEFORE) * STASH_GRID.cell;
   STASH_TOP = 60 - STASH_MORE;
   STASH_TITLE = [0, 4, 320, 22];
-  STASH_TAB_WIDE = { personal: 60, uniques: 56 };
+  STASH_TAB_WIDE = { personal: 60, gems: 46, uniques: 56 };
   STASH_TAB_RECTS = (() => {
     const wide = Object.values(STASH_TAB_WIDE).reduce((sum, width) => sum + width, 0);
-    const narrow = Math.floor((STASH_COLS * STASH_GRID.cell - wide - (STASH_PAGES.length - 1) * STASH_TAB_GAP) / (STASH_PAGES.length - 2));
+    const narrow = Math.floor((STASH_COLS * STASH_GRID.cell - wide - (STASH_PAGES.length - 1) * STASH_TAB_GAP) / (STASH_PAGES.length - Object.keys(STASH_TAB_WIDE).length));
     let x = STASH_GRID.x;
     return STASH_PAGES.map((page) => {
       const width = STASH_TAB_WIDE[page] ?? narrow;
@@ -68885,7 +68943,7 @@ class Hud {
       stash: this.stash,
       stashTabs: this.stashTabs,
       ...d2 && {
-        stashTabs$: (stash, open, collect, sets) => d2.stashTabs(this.stashTabs, stash, open, collect, sets),
+        stashTabs$: (stash, open, collect, sets, collectGems) => d2.stashTabs(this.stashTabs, stash, open, collect, sets, collectGems),
         text$: (words, color, width) => d2.canvas(words, "font8", color, { maxWidth: width })
       }
     };
@@ -76766,7 +76824,7 @@ function setSold(save, sold) {
 function buybackRoom(save, sold, buyer) {
   if (isEssence(sold.item))
     return { count: true };
-  const grids = (buyer ? ["inventory"] : ["inventory", ...STASH_TABS]).filter((grid) => !isBound(sold.item) || boundGrid(grid));
+  const grids = (buyer ? ["inventory"] : ["inventory", ...STASH_TABS]).filter((grid) => gridAccepts(grid, sold.item) && (!isBound(sold.item) || boundGrid(grid)));
   const cls = buyer ?? sold.cls;
   for (const grid of grids) {
     const items = gridItems(save, cls, grid);
@@ -77860,6 +77918,8 @@ function keepGear(save, cls, gear) {
     delete item.at;
     let place = null;
     for (const grid of ["inventory", ...STASH_TABS]) {
+      if (!gridAccepts(grid, item))
+        continue;
       const items = gridItems(save, cls, grid);
       const cell = roomFor2(items, item, gridSize(grid));
       if (!cell)
@@ -79179,6 +79239,7 @@ function readStashTabs(save, raw, strict) {
   if (strict && unknown)
     return refused;
   const tabs = {};
+  const strays = [];
   let changed = unknown;
   for (const id of STASH_TAB_IDS) {
     if (!Object.hasOwn(raw, id))
@@ -79200,6 +79261,19 @@ function readStashTabs(save, raw, strict) {
       if (item)
         items.push(item);
     }
+    if (id === GEMS_TAB) {
+      const kept = items.filter((item) => stashTabAccepts(GEMS_TAB, item));
+      if (kept.length !== items.length) {
+        if (strict)
+          return refused;
+        for (const item of items)
+          if (!stashTabAccepts(GEMS_TAB, item))
+            strays.push(item);
+        items.length = 0;
+        items.push(...kept);
+        changed = true;
+      }
+    }
     settle2(items, STASH);
     if (JSON.stringify(items) !== JSON.stringify(list))
       changed = true;
@@ -79207,6 +79281,10 @@ function readStashTabs(save, raw, strict) {
       tabs[id] = items;
   }
   save.stashTabs = tabs;
+  for (const item of strays) {
+    delete item.at;
+    stashShared(save, item);
+  }
   return { error: null, changed };
 }
 function readUniques(save, raw, strict) {
@@ -79280,7 +79358,7 @@ function putBackTo(save, gearOf = heroGear(save)) {
     keepUnique(save, item);
     return { worn: false };
   }
-  if ("grid" in from) {
+  if ("grid" in from && gridAccepts(from.grid, item)) {
     const items = gridItems(save, cls, from.grid);
     const own = dropAt(items, item, from, gridSize(from.grid));
     if (own.fits && !own.swap) {
@@ -79291,6 +79369,8 @@ function putBackTo(save, gearOf = heroGear(save)) {
   const home = "grid" in from ? from.grid : "inventory";
   const went = (grid) => ("grid" in from) && grid === from.grid ? { worn: false } : { worn: false, aside: grid };
   for (const grid of new Set([home, "inventory", ...STASH_TABS])) {
+    if (!gridAccepts(grid, item))
+      continue;
     const items = gridItems(save, cls, grid);
     const cell = roomFor2(items, item, gridSize(grid));
     if (cell) {
@@ -79298,8 +79378,9 @@ function putBackTo(save, gearOf = heroGear(save)) {
       return went(grid);
     }
   }
+  const fallback = home === "inventory" || gridAccepts(home, item) ? home : "personal";
   delete item.at;
-  (home === "inventory" ? bag : gridItems(save, cls, home)).push(item);
+  (fallback === "inventory" ? bag : gridItems(save, cls, fallback)).push(item);
   return { worn: false, aside: null };
 }
 function putBackLine(name, aside) {
@@ -79311,6 +79392,8 @@ function putBackLine(name, aside) {
     return `${name} went to the Charms window`;
   if (aside === "personal")
     return `${name} went to your personal stash tab`;
+  if (aside === GEMS_TAB)
+    return `${name} went to the Gems tab`;
   return `${name} went to the stash, shared tab ${SHARED_TABS.indexOf(aside) + 1}`;
 }
 function readEquipped(set) {
@@ -79863,7 +79946,7 @@ function applyRunPowerUps(save, run) {
       POWER_UPS[id].applyRun?.(run, rank);
   }
 }
-var CHARSI_REGEN = 0.25, CHARSI_FRW = 5, CHARSI_FCR = 4, CHARSI_SELL = 10, CHARSI_POTIONS = 10, CHARSI_EXPERIENCE = 2, CHARSI_PIERCE = 2, CHARSI_MERC_LIFE = 6, CHARSI_MERC_RESIST = 5, CHARSI_MERC_DEFENSE = 10, POWER_UPS, POWER_UP_IDS, powerUpCost = (id, rank) => Math.round(POWER_UPS[id].baseCost * SimMath.pow(rank + 1, COST_GROWTH) / 10) * 10, COST_GROWTH = 1.5, EXTRA_SHARE2 = 0.2, EXTRA_COST_STEP = 4, MAX_EXTRA_RANKS2 = 999, ENDLESS_IDS, extraRankWorth = (k) => EXTRA_SHARE2 / Math.sqrt(k), extraRankCost = (id, k) => Math.round(powerUpCost(id, POWER_UPS[id].maxRank - 1) * (1 + k / EXTRA_COST_STEP) ** 2 / 10) * 10, extraRanks = (save, id) => save.extraRanks?.[id] ?? 0, NOT_IN_HARDCORE = "Not in Hardcore", notInHardcore = (save, id) => id === "resurrect" && save.mode === "hc", charsiRevives = (save) => notInHardcore(save, "resurrect") ? 0 : save.ranks.resurrect ?? 0, revivesLine = (save, left) => charsiRevives(save) > 0 ? `Resurrects left: ${left}` : "", MAX_BULK_RANKS = 999, effectiveRank = (save, id) => notInHardcore(save, id) ? 0 : (save.ranks[id] ?? 0) + extraWorth2(extraRanks(save, id)), STOCK_SIZE = 6, STOCK_RARES = 2, STOCK_FIRST_MINUTE = 5, BUY_MARKUP = 4, buyPrice = (item) => Math.round(sellPrice(item) * BUY_MARKUP), vendorPrice = (save, cls, price) => Math.round(price * (100 - vendorDiscount(save, cls)) / 100), STOCK_TRIES = 20, MAX_RUN_MINUTES, GAMBLE_SIZE = 12, GAMBLE_PRICE_LEVELS = 40, gamblePrice = (item, clvl) => Math.round(baseCost(item) * (1 + clvl / GAMBLE_PRICE_LEVELS) / 10) * 10, IMBUE_GAMBLES = 3, IMBUE_GROWTH = 1.5, MAX_IMBUES = 1e5, MAX_SOLD, charsiPays = (save, item) => Math.min(item.paid ?? Infinity, Math.round(sellPrice(item) * (1 + CHARSI_SELL / 100 * effectiveRank(save, "sellPrice")))), RETIRED_WHYS, MAX_RETIRED = 32, standsFurther = (kept, run) => run.run.level > kept.run.level || run.run.level === kept.run.level && run.run.xp > kept.run.xp, SNAPSHOT_STARTS, snapshotSlot = (snapshot) => nextDifficulty(snapshot.difficulty) ?? "terror", RESET_PRICE_FIRST = 1000, RESET_PRICE_STEP = 1000, RESET_PRICE_CAP = 20000, tomesAt = (stands) => DIFFICULTIES.indexOf(stands.difficulty) + (stands.run.terror !== undefined || stands.act - 1 >= 2 ? 1 : 0), startDifficulty = (start) => start === "terror" ? "hell" : start, isDryCount = (raw) => typeof raw === "number" && Number.isInteger(raw) && raw >= 0 && raw < 1e6, startLevel = (save, cls) => keptHero(save, cls)?.run.level ?? 1, startOpen = (save, cls, start) => start === "terror" ? !!terrorOf(save, cls) : unlockedDifficulties(save, cls).includes(start), runAside = (cls) => `unreadable/run/${cls}`, keptAside = (cls) => `unreadable/kept/${cls}`, snapshotAside = (cls, start) => `unreadable/snapshot/${cls}/${start}`, retiredAside = (cls, n) => `unreadable/retired/${cls}/${n}`, HERO_KEYS2, RETIRED_KEYS, copyRank = (c) => c.kind === "run" ? c.hero.run.terror !== undefined ? 3 : DIFFICULTIES.indexOf(c.hero.difficulty) : SNAPSHOT_STARTS.indexOf(c.kind) + 1, harder = (a, b) => a === undefined || DIFFICULTIES.indexOf(b) > DIFFICULTIES.indexOf(a) ? b : a, furthest = (copies) => copies.reduce((best, c) => !best || aheadOf(c, best) ? c : best, null), retiredStanding = (hero) => (hero.run ?? hero.kept).run, retiredPastAside = (cls, n) => `retired-past/${cls}/${n}`, canRestart = (save, cls) => !!keptHero(save, cls) && !!campSelf(save, cls) && !savedRun(save, cls), livingHeroes = (save) => CLASSES5.filter((cls) => !!(heroOf(save, cls)?.kept || heroOf(save, cls)?.run)), unrankedWhy = (save, cls) => save.mode === "hc" ? heroOf(save, cls)?.unranked ?? null : null, glowing = (save, cls, whose = "hero") => !!recordOf(save, cls, whose)?.glow, saveKey = () => saveKeys().save, SAVE_VERSION = 26, GOD_TIER_VERSION = 23, HELLFORGE_CLEAN_VERSION = 25, ESSENCE_COUNT_VERSION = 21, TIER_BOX_VERSION = 22, FORGE_CAP_VERSION = 19, SLOTS4, CLASSES5, STASH_TAB_IDS, MAX_TAB_ITEMS, heroName = (cls) => ROSTER.find((entry) => entry.id === cls)?.name ?? cls, START_NAMES, furtherAlong = (a, b) => a.level > b.level || a.level === b.level && a.xp > b.xp, NEWER_ASIDE = "newer", isRawItem = (value) => typeof value.id === "string" && typeof value.base === "string" && typeof value.rarity === "string", DROPPED_BELOW, WARLOCK_VERSION = 26, SIEGE_RUN_VERSION = 20, sortedJson = (value) => JSON.stringify(value, (_k, v) => isRecord14(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, v[k]])) : v), COPY_OVER, problemsOf, markProblems = (save) => {
+var CHARSI_REGEN = 0.25, CHARSI_FRW = 5, CHARSI_FCR = 4, CHARSI_SELL = 10, CHARSI_POTIONS = 10, CHARSI_EXPERIENCE = 2, CHARSI_PIERCE = 2, CHARSI_MERC_LIFE = 6, CHARSI_MERC_RESIST = 5, CHARSI_MERC_DEFENSE = 10, POWER_UPS, POWER_UP_IDS, powerUpCost = (id, rank) => Math.round(POWER_UPS[id].baseCost * SimMath.pow(rank + 1, COST_GROWTH) / 10) * 10, COST_GROWTH = 1.5, EXTRA_SHARE2 = 0.2, EXTRA_COST_STEP = 4, MAX_EXTRA_RANKS2 = 999, ENDLESS_IDS, extraRankWorth = (k) => EXTRA_SHARE2 / Math.sqrt(k), extraRankCost = (id, k) => Math.round(powerUpCost(id, POWER_UPS[id].maxRank - 1) * (1 + k / EXTRA_COST_STEP) ** 2 / 10) * 10, extraRanks = (save, id) => save.extraRanks?.[id] ?? 0, NOT_IN_HARDCORE = "Not in Hardcore", notInHardcore = (save, id) => id === "resurrect" && save.mode === "hc", charsiRevives = (save) => notInHardcore(save, "resurrect") ? 0 : save.ranks.resurrect ?? 0, revivesLine = (save, left) => charsiRevives(save) > 0 ? `Resurrects left: ${left}` : "", MAX_BULK_RANKS = 999, effectiveRank = (save, id) => notInHardcore(save, id) ? 0 : (save.ranks[id] ?? 0) + extraWorth2(extraRanks(save, id)), STOCK_SIZE = 6, STOCK_RARES = 2, STOCK_FIRST_MINUTE = 5, BUY_MARKUP = 4, buyPrice = (item) => Math.round(sellPrice(item) * BUY_MARKUP), vendorPrice = (save, cls, price) => Math.round(price * (100 - vendorDiscount(save, cls)) / 100), STOCK_TRIES = 20, MAX_RUN_MINUTES, GAMBLE_SIZE = 12, GAMBLE_PRICE_LEVELS = 40, gamblePrice = (item, clvl) => Math.round(baseCost(item) * (1 + clvl / GAMBLE_PRICE_LEVELS) / 10) * 10, IMBUE_GAMBLES = 3, IMBUE_GROWTH = 1.5, MAX_IMBUES = 1e5, MAX_SOLD, charsiPays = (save, item) => Math.min(item.paid ?? Infinity, Math.round(sellPrice(item) * (1 + CHARSI_SELL / 100 * effectiveRank(save, "sellPrice")))), gridAccepts = (grid, item) => !isStashTab(grid) || stashTabAccepts(grid, item), RETIRED_WHYS, MAX_RETIRED = 32, standsFurther = (kept, run) => run.run.level > kept.run.level || run.run.level === kept.run.level && run.run.xp > kept.run.xp, SNAPSHOT_STARTS, snapshotSlot = (snapshot) => nextDifficulty(snapshot.difficulty) ?? "terror", RESET_PRICE_FIRST = 1000, RESET_PRICE_STEP = 1000, RESET_PRICE_CAP = 20000, tomesAt = (stands) => DIFFICULTIES.indexOf(stands.difficulty) + (stands.run.terror !== undefined || stands.act - 1 >= 2 ? 1 : 0), startDifficulty = (start) => start === "terror" ? "hell" : start, isDryCount = (raw) => typeof raw === "number" && Number.isInteger(raw) && raw >= 0 && raw < 1e6, startLevel = (save, cls) => keptHero(save, cls)?.run.level ?? 1, startOpen = (save, cls, start) => start === "terror" ? !!terrorOf(save, cls) : unlockedDifficulties(save, cls).includes(start), runAside = (cls) => `unreadable/run/${cls}`, keptAside = (cls) => `unreadable/kept/${cls}`, snapshotAside = (cls, start) => `unreadable/snapshot/${cls}/${start}`, retiredAside = (cls, n) => `unreadable/retired/${cls}/${n}`, HERO_KEYS2, RETIRED_KEYS, copyRank = (c) => c.kind === "run" ? c.hero.run.terror !== undefined ? 3 : DIFFICULTIES.indexOf(c.hero.difficulty) : SNAPSHOT_STARTS.indexOf(c.kind) + 1, harder = (a, b) => a === undefined || DIFFICULTIES.indexOf(b) > DIFFICULTIES.indexOf(a) ? b : a, furthest = (copies) => copies.reduce((best, c) => !best || aheadOf(c, best) ? c : best, null), retiredStanding = (hero) => (hero.run ?? hero.kept).run, retiredPastAside = (cls, n) => `retired-past/${cls}/${n}`, canRestart = (save, cls) => !!keptHero(save, cls) && !!campSelf(save, cls) && !savedRun(save, cls), livingHeroes = (save) => CLASSES5.filter((cls) => !!(heroOf(save, cls)?.kept || heroOf(save, cls)?.run)), unrankedWhy = (save, cls) => save.mode === "hc" ? heroOf(save, cls)?.unranked ?? null : null, glowing = (save, cls, whose = "hero") => !!recordOf(save, cls, whose)?.glow, saveKey = () => saveKeys().save, SAVE_VERSION = 27, GOD_TIER_VERSION = 23, HELLFORGE_CLEAN_VERSION = 25, ESSENCE_COUNT_VERSION = 21, TIER_BOX_VERSION = 22, FORGE_CAP_VERSION = 19, SLOTS4, CLASSES5, STASH_TAB_IDS, MAX_TAB_ITEMS, heroName = (cls) => ROSTER.find((entry) => entry.id === cls)?.name ?? cls, START_NAMES, furtherAlong = (a, b) => a.level > b.level || a.level === b.level && a.xp > b.xp, NEWER_ASIDE = "newer", isRawItem = (value) => typeof value.id === "string" && typeof value.base === "string" && typeof value.rarity === "string", DROPPED_BELOW, WARLOCK_VERSION = 26, SIEGE_RUN_VERSION = 20, sortedJson = (value) => JSON.stringify(value, (_k, v) => isRecord14(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, v[k]])) : v), COPY_OVER, problemsOf, markProblems = (save) => {
   let found = problemsOf.get(save);
   if (!found)
     problemsOf.set(save, found = saveProblems(save));
@@ -80117,7 +80200,7 @@ once more per run, per rank`,
   RETIRED_KEYS = [...HERO_KEYS2, "reached", "why", "playOut"];
   SLOTS4 = ["weapon", "head", "amulet", "shield", "body", "gloves", "ring1", "ring2", "belt", "boots"];
   CLASSES5 = Object.keys(CLASS_TREES);
-  STASH_TAB_IDS = [...SHARED_TABS, ...CLASSES5];
+  STASH_TAB_IDS = [...SHARED_TABS, GEMS_TAB, ...CLASSES5];
   MAX_TAB_ITEMS = STASH_COLS * STASH_ROWS + SLOTS4.length;
   START_NAMES = { nightmare: "Nightmare", hell: "Hell", terror: "the Terror tiers" };
   DROPPED_BELOW = [
@@ -80125,7 +80208,8 @@ once more per run, per rank`,
     { version: 13, dropped: (item) => item.type === "charm" },
     { version: 14, dropped: (item) => item.rarity === "runeword" },
     { version: 16, dropped: (_, path) => path[0] === "stashTabs" && Number(path[2]) >= STASH_COLS * STASH_ROWS_BEFORE + SLOTS4.length },
-    { version: 18, dropped: (_, path) => path[0] === "stashTabs" && NEW_SHARED_TABS.includes(path[1]) }
+    { version: 18, dropped: (_, path) => path[0] === "stashTabs" && NEW_SHARED_TABS.includes(path[1]) },
+    { version: 27, dropped: (_, path) => path[0] === "stashTabs" && path[1] === GEMS_TAB }
   ];
   COPY_OVER = { none: "had none", unreadable: "had one that couldn't be read", empty: "had one holding nothing" };
   problemsOf = new WeakMap;
@@ -88856,13 +88940,32 @@ function byId(lists, id, cell) {
   return found[0] ?? null;
 }
 function stacksTake(items, item) {
-  if (!isEssence(item))
+  if (!isStackable(item))
     return false;
   let room = 0;
   for (const stack of items)
     if (stack !== item && sameStack(stack, item) && stackCount(stack) < STACK_MOST)
       room += STACK_MOST - stackCount(stack);
   return room >= stackCount(item);
+}
+function stashRoute(save, item, page) {
+  if (page === "uniques")
+    return isJewel(item) ? roomFor2(save.stashTabs[GEMS_TAB] ?? [], item, STASH) ? GEMS_TAB : "tabRoom" : "uniques";
+  if (page === GEMS_TAB) {
+    if (stashTabAccepts(GEMS_TAB, item))
+      return GEMS_TAB;
+    if (isBound(item))
+      return "personal";
+    for (const tab of SHARED_TABS) {
+      const list = save.stashTabs[tab] ?? [];
+      if (roomFor2(list, item, STASH) || stacksTake(list, item))
+        return tab;
+    }
+    return "tabRoom";
+  }
+  if (isJewel(item) && roomFor2(save.stashTabs[GEMS_TAB] ?? [], item, STASH))
+    return GEMS_TAB;
+  return page;
 }
 function listOf(save, cls, grid) {
   if (grid === "charms")
@@ -88945,6 +89048,7 @@ var init_saveActions = __esm(async () => {
     init_mercView(),
     init_forge2(),
     init_essences(),
+    init_gemsTab(),
     init_forgeAnvil(),
     init_paperDoll(),
     init_questItems(),
@@ -89029,6 +89133,8 @@ var init_saveActions = __esm(async () => {
         intoCount(save, held.item);
         return done3({ item: held.item, into: true });
       }
+      if (name === GEMS_TAB && !isJewel(held.item))
+        return no("jewels");
       if (!drop.fits)
         return no("fit");
       if (drop.swap) {
@@ -89163,7 +89269,10 @@ var init_saveActions = __esm(async () => {
       if (!item)
         return no("gone");
       const carried = gridItems(save, cls, "inventory");
-      if (page === "uniques") {
+      const target = stashRoute(save, item, page);
+      if (target === "tabRoom")
+        return no("tabRoom");
+      if (target === "uniques") {
         if (!uniqueSlot(item))
           return no("unique");
         if (!placeFree(save, item))
@@ -89173,9 +89282,9 @@ var init_saveActions = __esm(async () => {
         lift4(carried, item);
         return done3({ item });
       }
-      if (isBound(item) && !boundGrid(page))
+      if (isBound(item) && !boundGrid(target))
         return no("bound");
-      const tab = gridItems(save, cls, page);
+      const tab = gridItems(save, cls, target);
       if (stacksTake(tab, item)) {
         fillStacks(tab, item);
         lift4(carried, item);
@@ -89223,23 +89332,40 @@ var init_saveActions = __esm(async () => {
         return done3({ item: held.item, into: true });
       }
       if (fromStash(held.from)) {
-        const carried = gridItems(save, cls, "inventory");
-        const cell = roomFor2(carried, held.item, INVENTORY);
+        const existing = save.inventoryByClass[cls] ?? [];
+        if (stacksTake(existing, held.item)) {
+          fillStacks(gridItems(save, cls, "inventory"), held.item);
+          delete save.cursor;
+          return done3({ item: held.item });
+        }
+        const cell = roomFor2(existing, held.item, INVENTORY);
         if (!cell)
           return no("full");
+        const carried = gridItems(save, cls, "inventory");
         delete save.cursor;
+        fillStacks(carried, held.item);
         put2(carried, held.item, cell);
         return done3({ item: held.item });
       }
-      if (page === "uniques")
+      const target = stashRoute(save, held.item, page);
+      if (target === "tabRoom")
+        return no("tabRoom");
+      if (target === "uniques")
         return STEPS2.keepHeld(save, { kind: "keepHeld", cls }, heroGear(save), {});
-      if (isBound(held.item) && (!boundGrid(page) || held.cls !== cls))
+      if (isBound(held.item) && (!boundGrid(target) || held.cls !== cls))
         return no("bound");
-      const tab = gridItems(save, cls, page);
-      const cell = roomFor2(tab, held.item, STASH);
+      const existing = listOf(save, cls, target);
+      if (stacksTake(existing, held.item)) {
+        fillStacks(gridItems(save, cls, target), held.item);
+        delete save.cursor;
+        return done3({ item: held.item });
+      }
+      const cell = roomFor2(existing, held.item, STASH);
       if (!cell)
         return no("tabRoom");
+      const tab = gridItems(save, cls, target);
       delete save.cursor;
+      fillStacks(tab, held.item);
       put2(tab, held.item, cell);
       return done3({ item: held.item });
     },
@@ -89287,6 +89413,14 @@ var init_saveActions = __esm(async () => {
         return no("nothing");
       const went = collectAll(save, [gridItems(save, cls, "inventory")]);
       return done3({ item: went[0], count: went.length });
+    },
+    collectGems(save, { cls }) {
+      if (inventoryJewels(save, cls).length === 0)
+        return no("nothing");
+      const moved = collectJewels(save, cls);
+      if (!moved.length)
+        return no("tabRoom");
+      return done3({ item: moved[0], count: moved.length });
     },
     sortGrid(save, { cls, grid, mode }) {
       if (grid !== "inventory" && grid !== "charms" && !STASH_TABS.includes(grid))
@@ -89596,6 +89730,10 @@ var init_saveActions = __esm(async () => {
         return no("rule");
       if (!addModPoint(save, cls))
         return no("rule");
+      if (stackCount(item) > 1) {
+        setCount(item, stackCount(item) - 1);
+        return done3({ item });
+      }
       for (const bag of bags)
         if (bag && lift4(bag, item))
           break;
@@ -89838,7 +89976,7 @@ var init_saveActions = __esm(async () => {
         return no("craft:none");
       const inventory = gridItems(save, cls, "inventory");
       if (!stow2(inventory, [item], INVENTORY)) {
-        const tab = STASH_TABS.find((t) => stow2(gridItems(save, cls, t), [item], STASH));
+        const tab = STASH_TABS.find((t) => stashTabAccepts(t, item) && stow2(gridItems(save, cls, t), [item], STASH));
         if (!tab)
           return no("room");
       }
@@ -91781,6 +91919,7 @@ var init_actionCheck = __esm(async () => {
     keepHeld: (v) => oneOf(CLASS_LIST3, v.cls) ? { kind: "keepHeld", cls: v.cls } : null,
     swapTwin: (v) => oneOf(CLASS_LIST3, v.cls) && id(v.item) ? { kind: "swapTwin", cls: v.cls, item: v.item } : null,
     collectAll: (v) => oneOf(CLASS_LIST3, v.cls) ? { kind: "collectAll", cls: v.cls } : null,
+    collectGems: (v) => oneOf(CLASS_LIST3, v.cls) ? { kind: "collectGems", cls: v.cls } : null,
     sortGrid: (v) => oneOf(CLASS_LIST3, v.cls) && oneOf(GRIDS, v.grid) && oneOf(SORT_MODES, v.mode) ? { kind: "sortGrid", cls: v.cls, grid: v.grid, mode: v.mode } : null,
     liftToUse: (v) => oneOf(CLASS_LIST3, v.cls) && id(v.item) && bool(v.stash) ? { kind: "liftToUse", cls: v.cls, item: v.item, stash: v.stash } : null,
     putBack: () => ({ kind: "putBack" }),
@@ -112931,6 +113070,21 @@ save: ${save}`, charsi: charsiContext(this.save) };
       return true;
     }
     const carried = this.inventoryOf(this.world.player.cls);
+    const announce = () => {
+      if (item.rarity === "rare" || item.rarity === "set" || item.rarity === "runeword" || item.rarity === "unique")
+        this.hud.banner(trItem(item.name, item.rarity, item.base), item.rarity);
+    };
+    if (isStackable(item)) {
+      const before = stackCount(item);
+      const left = fillStacks(carried, item);
+      if (left < before) {
+        writeSave(this.save);
+        if (left === 0) {
+          announce();
+          return true;
+        }
+      }
+    }
     const cell = roomFor2(carried, item, INVENTORY);
     if (!cell)
       return false;
@@ -112939,8 +113093,7 @@ save: ${save}`, charsi: charsiContext(this.save) };
     itemWarmer.warm([item], this.warmArt());
     const hint = inventoryHintDue(this.save, item, this.world.player.cls);
     writeSave(this.save);
-    if (item.rarity === "rare" || item.rarity === "set" || item.rarity === "runeword" || item.rarity === "unique")
-      this.hud.banner(trItem(item.name, item.rarity, item.base), item.rarity);
+    announce();
     if (hint)
       this.hud.hintInventory();
     return true;
@@ -113277,6 +113430,8 @@ save: ${save}`, charsi: charsiContext(this.save) };
               return this.refuseTwin(cls);
             if (r.error === "bound")
               return this.refuseBound(cls);
+            if (r.error === "jewels")
+              return this.hud.refuse(GEMS_TAB_NOTE);
             if (r.error === "tabRoom")
               return this.hud.refuse("No room in this tab");
             return;
@@ -113305,6 +113460,14 @@ save: ${save}`, charsi: charsiContext(this.save) };
           this.hud.charLine(collectedLine(r.done.count));
           refresh();
         },
+        collectGems: () => {
+          const r = this.act({ kind: "collectGems", cls });
+          if (!r.ok)
+            return this.hud.refuse(r.error === "tabRoom" ? GEMS_TAB_FULL : GEMS_NONE);
+          this.landed(r.done.item);
+          this.hud.charLine(collectedGemsLine(r.done.count));
+          refresh();
+        },
         swapTwin: (twin) => this.swapIn(cls, twin, refresh),
         keepAll: (item, choice) => {
           const [call, ...args] = lootCommand(this.save.lootFilter ?? {}, withTwinChoice(this.save.lootFilter ?? {}, item, choice));
@@ -113317,7 +113480,7 @@ save: ${save}`, charsi: charsiContext(this.save) };
             return;
           const toBag = fromStash(held.from);
           const page = toBag ? "personal" : this.openStashTab(cls);
-          if (!toBag && page === "uniques")
+          if (!toBag && page === "uniques" && !isJewel(held.item))
             return keepHeld();
           const r = this.act({ kind: "moveHeld", cls, page });
           if (!r.ok) {
@@ -113325,6 +113488,8 @@ save: ${save}`, charsi: charsiContext(this.save) };
               return this.inventoryFull(cls, () => this.hud.refuse("Your inventory is full"));
             if (r.error === "bound")
               return this.refuseBound(cls);
+            if (r.error === "jewels")
+              return this.hud.refuse(GEMS_TAB_NOTE);
             if (r.error === "tabRoom")
               return this.hud.refuse("No room in this tab");
             return;
@@ -113375,6 +113540,8 @@ save: ${save}`, charsi: charsiContext(this.save) };
         if (!r.ok) {
           if (r.error === "bound")
             return this.refuseBound(cls);
+          if (r.error === "jewels")
+            return this.hud.refuse(GEMS_TAB_NOTE);
           if (r.error === "charm" || r.error === "one")
             return this.refuseCharm(cls, r.error);
           if (r.error.startsWith("socket:"))
@@ -113675,7 +113842,10 @@ save: ${save}`, charsi: charsiContext(this.save) };
     if (this.runOwns) {
       if (!addModPoint(this.save, cls))
         return full();
-      lift4(this.save.inventoryByClass[cls] ?? [], item) || Object.values(this.save.stashTabs).some((tab) => tab && lift4(tab, item));
+      if (stackCount(item) > 1)
+        setCount(item, stackCount(item) - 1);
+      else
+        lift4(this.save.inventoryByClass[cls] ?? [], item) || Object.values(this.save.stashTabs).some((tab) => tab && lift4(tab, item));
     } else {
       const r = this.act({ kind: "readCodex", cls, item: item.id });
       if (!r.ok)
@@ -114244,7 +114414,7 @@ save: ${save}`, charsi: charsiContext(this.save) };
     const held = this.save.cursor?.cls === cls ? this.save.cursor : null;
     const heldGoes = held ? fromStash(held.from) ? "inventory" : "stash" : undefined;
     const gearSets = this.camp ? gearSetsOf(this.save, cls).map((set) => set ? setSize(set) : null) : undefined;
-    return { open: this.openStashTab(cls), tabs, uniques: uniquesKept(this.save), collect: toCollect(this.save, carried).length, better: betterTwins(this.save, reach), filter: this.save.lootFilter, heldGoes, ...gearSets && { gearSets } };
+    return { open: this.openStashTab(cls), tabs, uniques: uniquesKept(this.save), collect: toCollect(this.save, carried).length, gems: inventoryJewels(this.save, cls).length, better: betterTwins(this.save, reach), filter: this.save.lootFilter, heldGoes, ...gearSets && { gearSets } };
   }
   openStashTab(cls) {
     return this.stashTab ??= firstStashTab(this.save, cls);
@@ -114760,6 +114930,7 @@ var init_Game = __esm(async () => {
     init_itemWarm(),
     init_itemGrid(),
     init_uniquesTab(),
+    init_gemsTab(),
     init_gearSets(),
     init_buildKept(),
     init_lighting(),

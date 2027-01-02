@@ -40,8 +40,8 @@ beforeEach(() => {
 describe('six shared tabs', () => {
   test("the personal tab, six shared ones and the Uniques tab, each shared one 10×12 and numbered on its button", () => {
     expect(SHARED_TABS).toEqual(['shared1', 'shared2', 'shared3', 'shared4', 'shared5', 'shared6']);
-    expect(STASH_TABS).toEqual(['personal', ...SHARED_TABS]);
-    expect(STASH_PAGES).toEqual(['personal', ...SHARED_TABS, 'uniques']);
+    expect(STASH_TABS).toEqual(['personal', ...SHARED_TABS, 'gems']);
+    expect(STASH_PAGES).toEqual(['personal', ...SHARED_TABS, 'gems', 'uniques']);
     expect([STASH.columns, STASH.rows]).toEqual([10, 12]);
     expect(SHARED_TABS.map((tab) => STASH_TAB_LABELS[tab])).toEqual(['1', '2', '3', '4', '5', '6']);
     expect(putBackLine('Fine Ring', 'shared6')).toBe('Fine Ring went to the stash, shared tab 6');
@@ -57,7 +57,7 @@ describe('six shared tabs', () => {
     for (const tab of NEW_SHARED_TABS) expect(save.stashTabs[tab] ?? [], tab).toEqual([]);
     // Written back as this version, nothing moved.
     const back = JSON.parse(localStorage.getItem(KEY)!) as Raw;
-    expect(back.version).toBe(26);
+    expect(back.version).toBe(27);
     expect(Object.keys(back.stashTabs).sort()).toEqual(['shared1', 'shared2', 'shared3', 'sorceress']);
   });
 
@@ -67,7 +67,7 @@ describe('six shared tabs', () => {
     const loaded = loadSave('sorceress');
     for (const tab of SHARED_TABS) expect(cells(loaded.stashTabs[tab]), tab).toEqual(cells(tabs[tab]));
     const code = await saveCode(loaded);
-    expect((await codeJson(code)).version).toBe(26);
+    expect((await codeJson(code)).version).toBe(27);
     const read = await readSaveCode(code);
     if (!('save' in read)) throw new Error(read.error);
     for (const tab of SHARED_TABS) expect(cells(read.save.stashTabs[tab]), tab).toEqual(cells(tabs[tab]));
@@ -98,7 +98,7 @@ describe('played by a build from before (a rollback, an older desktop app)', () 
   test('loses nothing: the three tabs it dropped come back, and what it did on the others stands', () => {
     const tabs = sixTabs();
     const newer = stored(tabs);
-    expect(newer.version).toBe(26);
+    expect(newer.version).toBe(27);
     // What a version 16 build wrote back: shared4-6 dropped as tab ids it doesn't know. It moved shared1's ring to
     // shared2 and found one of its own.
     const older = structuredClone(newer);

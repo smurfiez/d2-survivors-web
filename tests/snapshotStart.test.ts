@@ -492,7 +492,7 @@ describe("the death screen's best time (HOR-488)", () => {
 describe('the save and its codes', () => {
   /** A save with the sorceress's Nightmare and Hell heroes, and the amazon's Nightmare one. */
   function withSnapshots() {
-    const save = current({ version: 26, unlocked: { sorceress: 'hell', amazon: 'nightmare' }, gold: 50 });
+    const save = current({ version: 27, unlocked: { sorceress: 'hell', amazon: 'nightmare' }, gold: 50 });
     const nightmare = normalSorceress().snapshot;
     bankHero(save, nightmare);
     const hell: SavedRun = { ...nightmare, difficulty: 'nightmare', time: 3700, build: { ...nightmare.build, slots: 8 }, run: { ...nightmare.run, continuedAt: 1815, pastBaal: 1 } };
@@ -514,9 +514,9 @@ describe('the save and its codes', () => {
     const { version: _, ...rest } = current({ gold: 30, unlocked: { sorceress: 'hell' } });
     store({ ...rest, version: 6 });
     const save = loadSave('sorceress');
-    expect(save).toEqual(current({ version: 26, gold: 30, unlocked: { sorceress: 'hell' } }));
+    expect(save).toEqual(current({ version: 27, gold: 30, unlocked: { sorceress: 'hell' } }));
     expect(save.heroes).toBeUndefined();
-    expect(stored().version).toBe(26);
+    expect(stored().version).toBe(27);
     expect(heroStart(save, 'sorceress', 'hell')).toBeNull();
   });
 

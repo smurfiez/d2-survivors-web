@@ -42,7 +42,7 @@ const CLASSES: ClassName[] = ['amazon', 'assassin', 'necromancer', 'barbarian', 
 
 /** An empty save of this version. */
 const emptySave = (changes: Partial<Save> = {}): Save => ({
-  version: 26,
+  version: 27,
   gold: 0,
   ranks: {},
   bestTimes: { normal: 0, nightmare: 0, hell: 0 },
@@ -928,7 +928,7 @@ describe('save version 9: the record', () => {
     expect(save.gold).toBe(4321);
     expect(save.unlocked.barbarian).toBe('hell');
     expect(save.cain).toBeUndefined();
-    expect((JSON.parse(localStorage.getItem(KEY)!) as Save).version).toBe(26);
+    expect((JSON.parse(localStorage.getItem(KEY)!) as Save).version).toBe(27);
   });
 
   test('a save code carries the record there and back; an unknown id in a code is dropped, the rest kept', async () => {

@@ -13,9 +13,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { ClassName } from '../src/game/classes/kit.ts';
 import type { CharacterActions } from '../src/game/character.ts';
-import { INVENTORY, roomFor, settle, SHARED_TABS, STASH, STASH_PAGES, STASH_TABS, stow, type Cell, type GridName, type StashPage } from '../src/game/itemGrid.ts';
+import { GEMS_TAB, INVENTORY, roomFor, settle, SHARED_TABS, STASH, STASH_PAGES, STASH_TABS, stashTabAccepts, stow, type Cell, type GridName, type StashPage } from '../src/game/itemGrid.ts';
 import { useItemStats, type ItemStatData } from '../src/game/itemStats.ts';
-import { itemSize, makeRuneword, makeSetItem, makeUnique, setItemList, uniqueList, type Item } from '../src/game/items.ts';
+import { isJewel, itemSize, JEWEL, makeRuneword, makeSetItem, makeUnique, setItemList, uniqueList, type Item } from '../src/game/items.ts';
 import { gridItems, importSave, loadSave, readSaveCode, saveCode, stashTab, writeSave, type Save } from '../src/game/meta.ts';
 import { RUNEWORDS } from '../src/game/runewordList.ts';
 import { commit, type ActionBody, type ActionResult } from '../src/game/saveActions.ts';
@@ -61,9 +61,11 @@ const OTHER_MAKERS: (() => Item)[] = [
   () => ({ id: '', base: 'Grand Charm', type: 'charm', rarity: 'magic', name: 'Grand Charm', level: 40, mods: [{ stat: 'life', value: 20 }] }) as Item,
   () => ({ id: '', base: 'Small Charm', type: 'charm', rarity: 'magic', name: 'Small Charm', level: 40, mods: [{ stat: 'life', value: 5 }] }) as Item,
   () => ({ id: '', base: 'Ring', type: 'ring', rarity: 'magic', name: 'Ring', level: 3, mods: [] }) as Item,
+  () => ({ id: '', base: JEWEL, type: 'jewel', rarity: 'magic', name: 'Jewel', level: 40, mods: [{ stat: 'strength', value: 5 }] }) as Item,
 ];
 const MAKERS = [...RUNEWORD_MAKERS, ...OTHER_MAKERS];
 const filler = () => fresh({ id: '', base: 'Ring', type: 'ring', rarity: 'magic', name: 'Ring', level: 3, mods: [] } as Item);
+const gemFiller = () => fresh({ id: '', base: JEWEL, type: 'jewel', rarity: 'magic', name: 'Jewel', level: 40, mods: [{ stat: 'strength', value: 5 }] } as Item);
 
 // ——— Where every item is ———
 
@@ -133,9 +135,9 @@ function emptyCamp(): Save {
   return save;
 }
 
-/** `list` (a grid of `size`) filled with rings till no cell is free. */
-function fill(list: Item[], size: typeof STASH) {
-  for (let ring = filler(); roomFor(list, ring, size); ring = filler()) stow(list, [ring], size);
+/** `list` (a grid of `size`) filled with rings (or `make`'s items) till no cell is free. */
+function fill(list: Item[], size: typeof STASH, make: () => Item = filler) {
+  for (let item = make(); roomFor(list, item, size); item = make()) stow(list, [item], size);
 }
 
 const idsOf = (save: Save) => new Set(placesOf(save).keys());
@@ -154,7 +156,7 @@ describe('each path from the inventory to the stash or the Collection (HOR-7713)
       stow(gridItems(save, CLS, 'inventory'), [item], INVENTORY);
       const all = idsOf(save);
       ok(run(save, { kind: 'toStash', cls: CLS, item: item.id, page }));
-      expect(placesOf(save).get(item.id)).toEqual([page === 'uniques' ? 'uniques' : `stash:${page === 'personal' ? CLS : page}`]);
+      expect(placesOf(save).get(item.id)).toEqual([page === 'uniques' ? 'uniques' : `stash:${page === 'personal' ? CLS : page === 'gems' ? 'shared1' : page}`]);
       holdsAll(save, all, page);
       holdsAll(reread(save), all, `${page}, read back`);
     }
@@ -170,7 +172,7 @@ describe('each path from the inventory to the stash or the Collection (HOR-7713)
       holdsAll(save, all, `${page}: in the hand`);
       ok(run(save, { kind: 'moveHeld', cls: CLS, page }));
       expect(save.cursor).toBeUndefined();
-      expect(placesOf(save).get(item.id)).toEqual([page === 'uniques' ? 'uniques' : `stash:${page === 'personal' ? CLS : page}`]);
+      expect(placesOf(save).get(item.id)).toEqual([page === 'uniques' ? 'uniques' : `stash:${page === 'personal' ? CLS : page === 'gems' ? 'shared1' : page}`]);
       holdsAll(reread(save), all, `${page}, read back`);
     }
   });
@@ -315,8 +317,9 @@ describe('random items through every path, full tabs and empty (HOR-7713)', () =
     for (const tab of STASH_TABS) {
       const list = stashTab(save, CLS, tab);
       const r = random.next();
-      if (r < 0.3) fill(list, STASH);
-      else if (r < 0.6) for (let i = 0; i < 3; i++) stow(list, [fresh(pick(MAKERS)())], STASH);
+      const make = tab === GEMS_TAB ? gemFiller : () => fresh(pick(MAKERS)());
+      if (r < 0.3) fill(list, STASH, make);
+      else if (r < 0.6) for (let i = 0; i < 3; i++) stow(list, [make()], STASH);
     }
     if (random.next() < 0.3) fill(bag, INVENTORY);
     return save;
@@ -340,16 +343,16 @@ describe('random items through every path, full tabs and empty (HOR-7713)', () =
       for (let step = 0; step < 25; step++) {
         const reach = reachable(save);
         const one = pick(reach);
-        const page = pick(STASH_PAGES);
+        const page = pick(STASH_PAGES.filter((p) => p !== 'gems' || isJewel(one?.item ?? filler())));
         const roll = random.next();
         let body: ActionBody;
         if (save.cursor) {
           // In the hand: the Stash button, a tap on a tab's cell or the Uniques list, or the stash closed.
           const cell: Cell = { x: Math.floor(random.next() * STASH.columns), y: Math.floor(random.next() * STASH.rows) };
-          const grid = pick(STASH_TABS);
+          const grid = pick(STASH_TABS.filter((tab) => stashTabAccepts(tab, save.cursor!.item)));
           body =
             roll < 0.3
-              ? { kind: 'moveHeld', cls: CLS, page }
+              ? { kind: 'moveHeld', cls: CLS, page: isJewel(save.cursor!.item) || page !== 'gems' ? page : 'shared1' }
               : roll < 0.55
                 ? { kind: 'putDown', cls: CLS, grid, cell }
                 : roll < 0.7

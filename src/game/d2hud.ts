@@ -4,10 +4,9 @@
 import { BELT_COLUMNS, beltLines, HEALING_POTIONS, type Belt, type BeltPotion } from './belt.ts';
 import { language, tr } from './lang/index.ts';
 import { cardKey, withKey, type KeyAction } from './keys.ts';
-import { COLLECT_BUTTON, collectLine, collectTapAgain } from './uniquesTab.ts';
 import { GEAR_SET_EMPTY, GEAR_SET_FILL, GEAR_SET_KEEP, GEAR_SET_WEAR, gearSetCount, gearSetName } from './gearSets.ts';
 import type { KeyRow } from './pandemonium.ts';
-import { CHARMS_EMPTY, diffNumbers, DRAG_PX, endCompare, holdForAll, onCompareBox, pointHints, runSortGrid, sortButtonLines, STASH_TAB_LABELS, STASH_TAB_NOTES, statPlus, uniquesCount, type Change, type CharacterView, type GearSetButtons, type StashView } from './character.ts';
+import { CHARMS_EMPTY, diffNumbers, DRAG_PX, endCompare, holdForAll, onCompareBox, pointHints, runSortGrid, sortButtonLines, STASH_TAB_LABELS, STASH_TAB_NOTES, stashCollectChoice, stashNotePage, statPlus, uniquesCount, type Change, type CharacterView, type GearSetButtons, type StashView } from './character.ts';
 import { CHARMS, STASH_PAGES, type GridName, type StashPage } from './itemGrid.ts';
 import { isLarzuk, STASH_COLS, STASH_ROWS, STASH_ROWS_BEFORE, type Item } from './items.ts';
 import type { EssenceCount } from './essences.ts';
@@ -260,10 +259,10 @@ const STASH_TITLE: Rect = [0, 4, 320, 22];
 // rest, each named by its number (character.ts STASH_TAB_LABELS); 2px between them, across the grid's width (16 to
 // 306). A name too wide for its tab's font16 takes font8.
 const STASH_TAB_GAP = 2;
-const STASH_TAB_WIDE: Partial<Record<StashPage, number>> = { personal: 60, uniques: 56 };
-const STASH_TAB_RECTS = (() => {
+const STASH_TAB_WIDE: Partial<Record<StashPage, number>> = { personal: 60, gems: 46, uniques: 56 };
+export const STASH_TAB_RECTS = (() => {
   const wide = Object.values(STASH_TAB_WIDE).reduce((sum, width) => sum + width, 0);
-  const narrow = Math.floor((STASH_COLS * STASH_GRID.cell - wide - (STASH_PAGES.length - 1) * STASH_TAB_GAP) / (STASH_PAGES.length - 2));
+  const narrow = Math.floor((STASH_COLS * STASH_GRID.cell - wide - (STASH_PAGES.length - 1) * STASH_TAB_GAP) / (STASH_PAGES.length - Object.keys(STASH_TAB_WIDE).length));
   let x = STASH_GRID.x;
   return STASH_PAGES.map((page) => {
     const width = STASH_TAB_WIDE[page] ?? narrow;
@@ -2828,11 +2827,11 @@ export class D2Hud {
    * sockets, on every tab, the Collect button (HOR-3896, `collect`), in one gold frame (HOR-4800): every unique, set
    * item and runeword the Uniques tab lacks into it, greyed while there's none to put in.
    */
-  stashTabs(node: HTMLElement, stash: StashView, open: (tab: StashPage) => void, collect?: () => void, sets?: GearSetButtons) {
-    this.recycleTexts(node, () => this.drawStashTabs(node, stash, open, collect, sets));
+  stashTabs(node: HTMLElement, stash: StashView, open: (tab: StashPage) => void, collect?: () => void, sets?: GearSetButtons, collectGems?: () => void) {
+    this.recycleTexts(node, () => this.drawStashTabs(node, stash, open, collect, sets, collectGems));
   }
 
-  private drawStashTabs(node: HTMLElement, stash: StashView, open: (tab: StashPage) => void, collect?: () => void, sets?: GearSetButtons) {
+  private drawStashTabs(node: HTMLElement, stash: StashView, open: (tab: StashPage) => void, collect?: () => void, sets?: GearSetButtons, collectGems?: () => void) {
     const tabs = STASH_TAB_RECTS;
     const buttons = STASH_PAGES.map((tab, i) => {
       const button = document.createElement('button');
@@ -2859,18 +2858,20 @@ export class D2Hud {
     place(note, uniques ? UNIQUES_COUNT : STASH_NOTE);
     if (uniques) note.append(this.canvas(uniquesCount(stash.uniques.size), 'font16', 'gold', { shadow: true }));
     else {
-      const words = STASH_TAB_NOTES[stash.open === 'personal' ? 'personal' : 'shared'];
+      const page = stashNotePage(stash.open);
+      const words = STASH_TAB_NOTES[page === 'uniques' ? 'shared' : page];
       const font = this.ui.fonts.font16 && this.ui.fonts.font16.width(words) > STASH_NOTE[2] ? 'font8' : 'font16';
       note.append(this.canvas(words, font, 'grey'));
     }
-    const count = stash.collect ?? 0;
+    const choice = stashCollectChoice(stash);
     const lines = (): HoverLine[] => [
-      { text: COLLECT_BUTTON, color: 'white' },
-      { text: collectLine(count), color: 'grey' },
+      { text: choice.buttonLine, color: 'white' },
+      { text: choice.line, color: 'grey' },
     ];
-    const button = collect ? this.textButton(uniques ? STASH_COLLECT_FULL : STASH_COLLECT, 'Collect', lines, collect, collectTapAgain(count)) : null;
+    const action = choice.gemsTab ? collectGems : collect;
+    const button = action ? this.textButton(uniques ? STASH_COLLECT_FULL : STASH_COLLECT, choice.label, lines, action, choice.tapAgain) : null;
     button?.classList.add('stash-collect');
-    button?.classList.toggle('greyed', count === 0);
+    button?.classList.toggle('greyed', choice.greyed);
     const frame = div('stash-collect-frame');
     place(frame, uniques ? STASH_COLLECT_FULL_FRAME : STASH_COLLECT_FRAME);
     const sort = uniques ? null : this.sortStone(STASH_SORT, 'Sort', stash.open as GridName);

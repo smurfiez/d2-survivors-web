@@ -74,6 +74,7 @@ import { CHARMS, fromStash as heldFromStash, INVENTORY, lift, put, roomFor, sett
 import type { SortMode } from './gridSort.ts';
 import { canRepeatAutoTemper, nextAutoTemperStep, repeatAutoTemperLabel, type AutoTemperConfig, type AutoTemperProgress, type LastAutoTemper } from './autoTemper.ts';
 import { betterTwins, collectedLine, collectionLine, isEthUpgrade, isKept, keepsTwin, keptCopy, lacks, NOTHING_TO_COLLECT, rollPerfection, SWAPPED_IN_PLACE, SWAPPED_TO_HAND, toCollect, uniqueSlot, uniquesKept } from './uniquesTab.ts';
+import { collectedGemsLine, GEMS_NONE, GEMS_TAB_FULL, GEMS_TAB_NOTE, inventoryJewels } from './gemsTab.ts';
 import { GEAR_SET_NO_ROOM, gearSetLines, gearSetsOf, setSize } from './gearSets.ts';
 import { RESTORED, restorable } from './buildKept.ts';
 import { areaAmbient, campLight, Lighting, useDrawnShift } from './lighting.ts';
@@ -107,10 +108,13 @@ import {
   isCharm,
   isEssence,
   isLarzuk,
+  isStackable,
   isJewel,
   isWirtsLeg,
   makeUberCharm,
   stackCount,
+  setCount,
+  fillStacks,
   newId,
   useIdClock,
   SOCKET_REFUSALS,
@@ -11814,6 +11818,22 @@ export class Game {
       return true;
     }
     const carried = this.inventoryOf(this.world.player.cls);
+    // A stackable find (the Horadric Codex as the essences) joins its stacks with room first: whole, it is saved and
+    // done; a remainder still needs a cell as before.
+    const announce = () => {
+      if (item.rarity === 'rare' || item.rarity === 'set' || item.rarity === 'runeword' || item.rarity === 'unique') this.hud.banner(trItem(item.name, item.rarity, item.base), item.rarity);
+    };
+    if (isStackable(item)) {
+      const before = stackCount(item);
+      const left = fillStacks(carried, item);
+      if (left < before) {
+        writeSave(this.save);
+        if (left === 0) {
+          announce();
+          return true;
+        }
+      }
+    }
     const cell = roomFor(carried, item, INVENTORY);
     if (!cell) return false;
     put(carried, item, cell);
@@ -11821,7 +11841,7 @@ export class Game {
     itemWarmer.warm([item], this.warmArt());
     const hint = inventoryHintDue(this.save, item, this.world.player.cls);
     writeSave(this.save);
-    if (item.rarity === 'rare' || item.rarity === 'set' || item.rarity === 'runeword' || item.rarity === 'unique') this.hud.banner(trItem(item.name, item.rarity, item.base), item.rarity);
+    announce();
     // The first gear a new player could wear: one line pointing to the inventory, once a save (HOR-413).
     if (hint) this.hud.hintInventory();
     return true;
@@ -12266,6 +12286,7 @@ export class Game {
             if (r.error === 'unique') return this.refuseUnique(cls);
             if (r.error === 'twin') return this.refuseTwin(cls);
             if (r.error === 'bound') return this.refuseBound(cls);
+            if (r.error === 'jewels') return this.hud.refuse(GEMS_TAB_NOTE);
             if (r.error === 'tabRoom') return this.hud.refuse('No room in this tab');
             return;
           }
@@ -12296,6 +12317,15 @@ export class Game {
           this.hud.charLine(collectedLine(r.done.count!));
           refresh();
         },
+        // The Gems tab's Collect gems button (2027-01-02): every jewel in the inventory into the Gems tab, in inventory
+        // order, until it is full; what doesn't fit stays in the inventory. Refused with the empty or full line.
+        collectGems: () => {
+          const r = this.act({ kind: 'collectGems', cls });
+          if (!r.ok) return this.hud.refuse(r.error === 'tabRoom' ? GEMS_TAB_FULL : GEMS_NONE);
+          this.landed(r.done.item!);
+          this.hud.charLine(collectedGemsLine(r.done.count!));
+          refresh();
+        },
         // A twin that rolls better than the kept copy (HOR-3896), from its card's Swap: in, the kept one in its cell.
         swapTwin: (twin: Item) => this.swapIn(cls, twin, refresh),
         // A kept card's KEEP or SELL (HOR-5272, HOR-9330): the LOOT FILTER keeps every copy of it found, sells every one,
@@ -12314,11 +12344,12 @@ export class Game {
           if (!held) return;
           const toBag = heldFromStash(held.from);
           const page = toBag ? 'personal' : this.openStashTab(cls);
-          if (!toBag && page === 'uniques') return keepHeld();
+          if (!toBag && page === 'uniques' && !isJewel(held.item)) return keepHeld();
           const r = this.act({ kind: 'moveHeld', cls, page });
           if (!r.ok) {
             if (r.error === 'full') return this.inventoryFull(cls, () => this.hud.refuse('Your inventory is full'));
             if (r.error === 'bound') return this.refuseBound(cls);
+            if (r.error === 'jewels') return this.hud.refuse(GEMS_TAB_NOTE);
             if (r.error === 'tabRoom') return this.hud.refuse('No room in this tab');
             return;
           }
@@ -12372,6 +12403,7 @@ export class Game {
         const r = this.act({ kind: 'putDown', cls, grid: name, cell, ...(socket !== undefined && { socket }) });
         if (!r.ok) {
           if (r.error === 'bound') return this.refuseBound(cls);
+          if (r.error === 'jewels') return this.hud.refuse(GEMS_TAB_NOTE);
           if (r.error === 'charm' || r.error === 'one') return this.refuseCharm(cls, r.error);
           if (r.error.startsWith('socket:')) return this.refuseSocket(cls, r.error.slice('socket:'.length) as SocketRefusal);
           return;
@@ -12748,7 +12780,8 @@ export class Game {
     };
     if (this.runOwns) {
       if (!addModPoint(this.save, cls)) return full();
-      lift(this.save.inventoryByClass[cls] ?? [], item) || Object.values(this.save.stashTabs).some((tab) => tab && lift(tab, item));
+      if (stackCount(item) > 1) setCount(item, stackCount(item) - 1);
+      else lift(this.save.inventoryByClass[cls] ?? [], item) || Object.values(this.save.stashTabs).some((tab) => tab && lift(tab, item));
     } else {
       // In the camp a save action (HOR-7599, saveActions.ts readCodex): refused at the most points (`rule`).
       const r = this.act({ kind: 'readCodex', cls, item: item.id });
@@ -13504,7 +13537,7 @@ export class Game {
     const heldGoes = held ? (heldFromStash(held.from) ? 'inventory' : 'stash') : undefined;
     // Her gear sets (HOR-8608), in the camp alone: a smith's mid-run stash has none, so no run's replay meets one.
     const gearSets = this.camp ? gearSetsOf(this.save, cls).map((set) => (set ? setSize(set) : null)) : undefined;
-    return { open: this.openStashTab(cls), tabs, uniques: uniquesKept(this.save), collect: toCollect(this.save, carried).length, better: betterTwins(this.save, reach), filter: this.save.lootFilter, heldGoes, ...(gearSets && { gearSets }) };
+    return { open: this.openStashTab(cls), tabs, uniques: uniquesKept(this.save), collect: toCollect(this.save, carried).length, gems: inventoryJewels(this.save, cls).length, better: betterTwins(this.save, reach), filter: this.save.lootFilter, heldGoes, ...(gearSets && { gearSets }) };
   }
 
   /**

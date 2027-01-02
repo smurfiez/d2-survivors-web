@@ -72,7 +72,7 @@ import { RUNES, RUNEWORDS as CLASSIC_RUNEWORDS, TERROR_RUNE_LEVEL, TOP_RUNES, ty
 import { D2R_SHARED_UNIQUES } from './d2rItems.ts';
 import { D2R_UNIQUES, GRIMOIRE_UNIQUES, GRIMOIRES, WARLOCK_RUNEWORDS, WARLOCK_SET_ITEMS } from './classes/warlockItems.ts';
 import { installedClasses, warlockInstalled, warlockPoolsAside, withoutWarlockPools } from './classes/warlockInstalled.ts';
-import { describeQuestItem, isBound, isQuestItem, questItemSize, readQuestItem } from './questItems.ts';
+import { describeQuestItem, isBound, isCodex, isQuestItem, questItemSize, readQuestItem } from './questItems.ts';
 import type { QuestId } from './quests.ts';
 import { ROLL_MARGIN } from '../leaderboard/rolls.ts';
 import { FORGEABLE, readForge, type ForgeState } from '../leaderboard/forge.ts';
@@ -378,7 +378,7 @@ export interface Item {
   sockets?: number;
   /** The jewels in its sockets (HOR-4663), in the order they went in, each an item of its own; never more than `sockets`. */
   socketed?: Item[];
-  /** A stack's size (HOR-4663): Larzuk's Essence alone stacks, up to STACK_MOST. None is one. */
+  /** A stack's size (HOR-4663): essences and the Horadric Codex stack, up to STACK_MOST. None is one. */
   count?: number;
   /**
    * What Charsi's Forge did to it (HOR-6256): its tempers and its upgrade. Its lines as rolled stay in
@@ -5532,6 +5532,7 @@ export function readItem(value: unknown): Item | null {
     if (jewels.length) item.socketed = jewels as Item[];
   }
   if (known.type === 'essence' && Number.isInteger(count) && (count as number) > 1) item.count = Math.min(count as number, STACK_MOST);
+  // (A quest item's Codex count is read by questItems.ts readQuestItem.)
   // HOR-6256: what Charsi's Forge did to it, on gear the Forge takes. One that doesn't read is dropped, never the item:
   // the leaderboard service holds every try (leaderboard/forge.ts), and its record puts the item's back.
   const forged = forge === undefined || !FORGEABLE(known.type) ? null : readForge(forge);
@@ -6035,7 +6036,11 @@ function describeRolled(
       price: 0,
     };
   }
-  if (isQuestItem(item)) return describeQuestItem(item);
+  if (isQuestItem(item)) {
+    const box = describeQuestItem(item);
+    // A Codex's box opens with its stack's Quantity line, as the essences' do (2027-01-02), in D2's own words.
+    return isCodex(item) ? { ...box, lines: [quantityLine(item), ...box.lines] } : box;
+  }
   const base = BASE_BY_NAME.get(item.base);
   const baseCls = base?.cls;
   if (item.stats && base && hasItemStats()) {
@@ -6285,10 +6290,15 @@ function socketedLines(item: Item, cls?: ClassName, clvl = 1): ItemLine[] {
     .map((line) => ({ ...line, added: true as const }));
 }
 
+/** D2's "Quantity:" line on a stack (HOR-4663, HOR-2581 for the Codex), in D2's own words where the tables have them. */
+function quantityLine(item: Item): ItemLine {
+  return { text: `${itemString('ItemStats1i') || 'Quantity:'} ${stackCount(item)}`, implicit: true, unusable: false };
+}
+
 /** D2's "Quantity:" line on a stack (HOR-4663), and Larzuk's words under it on his Essence, or what the others pay for. */
 function stackLines(item: Item): ItemLine[] {
-  if (!isEssence(item)) return [];
-  const quantity: ItemLine = { text: `${itemString('ItemStats1i') || 'Quantity:'} ${stackCount(item)}`, implicit: true, unusable: false };
+  if (!isStackable(item)) return [];
+  const quantity = quantityLine(item);
   const use = ESSENCE_PAYS[item.base as EssenceBase];
   if (use) return [quantity, { text: use, implicit: true, unusable: false }];
   if (!isLarzuk(item)) return [quantity];
@@ -8326,8 +8336,10 @@ export const isJewel = (item: Pick<Item, 'type'>) => item.type === 'jewel';
 export const isEssence = (item: Pick<Item, 'type'>) => item.type === 'essence';
 /** Larzuk's Essence (HOR-4663): right-clicked, it gives an item Larzuk's sockets. */
 export const isLarzuk = (item: Pick<Item, 'type' | 'base'>) => isEssence(item) && item.base === ESSENCE;
-/** Whether `a` and `b` stack together: essences of one kind. */
-export const sameStack = (a: Pick<Item, 'type' | 'base'>, b: Pick<Item, 'type' | 'base'>) => isEssence(a) && isEssence(b) && a.base === b.base;
+/** Whether `item` stacks with its own kind (HOR-4663): an essence or the Horadric Codex. */
+export const isStackable = (item: Pick<Item, 'type' | 'base'>) => isEssence(item) || isCodex(item);
+/** Whether `a` and `b` stack together: essences of one kind, or two Horadric Codexes. */
+export const sameStack = (a: Pick<Item, 'type' | 'base'>, b: Pick<Item, 'type' | 'base'>) => (isEssence(a) && isEssence(b) && a.base === b.base) || (isCodex(a) && isCodex(b));
 
 /**
  * The most a stack holds (HOR-4663): 99 of an essence (the owner, 5 Nov: "i think the 20 cap is too low, should be 99";
@@ -8345,13 +8357,13 @@ export function setCount(item: Item, count: number) {
 }
 
 /**
- * `item`, a stack of an essence, joined into the stacks of its kind among `items` that have room (HOR-4663, HOR-6256:
- * never Larzuk's with Charsi's), as a D2 pickup joins a stack: in place, the first first. What's left of it, 0 when it
- * all went in.
+ * `item`, a stack of an essence or a Horadric Codex, joined into the stacks of its kind among `items` that have room
+ * (HOR-4663, HOR-6256: never Larzuk's with Charsi's), as a D2 pickup joins a stack: in place, the first first. What's
+ * left of it, 0 when it all went in.
  */
 export function fillStacks(items: readonly Item[], item: Item): number {
   let left = stackCount(item);
-  if (!isEssence(item)) return left;
+  if (!isStackable(item)) return left;
   for (const stack of items) {
     if (left === 0) break;
     if (stack === item || !sameStack(stack, item) || stackCount(stack) >= STACK_MOST) continue;
@@ -8365,7 +8377,7 @@ export function fillStacks(items: readonly Item[], item: Item): number {
 
 /** One taken off the stack `stack` (HOR-4663), the new item that one is; the stack keeps the rest. Null for one alone. */
 export function takeOne(stack: Item): Item | null {
-  if (!isEssence(stack) || stackCount(stack) < 2) return null;
+  if (!isStackable(stack) || stackCount(stack) < 2) return null;
   setCount(stack, stackCount(stack) - 1);
   return { ...stack, id: newId(), count: undefined, at: undefined };
 }

@@ -13,7 +13,7 @@ import type { World } from '../src/game/types.ts';
 const KEY = 'd2-survivors/save/v1';
 
 const save = (changes: Partial<Save> = {}): Save => ({
-  version: 26,
+  version: 27,
   gold: 0,
   ranks: {},
   bestTimes: { normal: 0, nightmare: 0, hell: 0 },

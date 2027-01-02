@@ -415,13 +415,13 @@ describe('the save (docs/reference/saves.md)', () => {
         const code = await saveCode(save);
         const raw = await codeJson(code);
         // Since HOR-6177 every code says this build's 16, past the 15 a set put away said before it.
-        expect(raw.version).toBe(26);
+        expect(raw.version).toBe(27);
         expect(previousReads(raw)).toBe(false);
         const read = await readSaveCode(code);
         if (!('save' in read)) throw new Error(read.error);
         expect(json(read.save.weaponSets)).toEqual(json(save.weaponSets));
         expect(json(read.save.equippedByClass)).toEqual(json(save.equippedByClass));
-        expect(read.save.version).toBe(26);
+        expect(read.save.version).toBe(27);
         expect(read.save.leaderboard?.edited).toBeFalsy();
       }
     });
@@ -437,7 +437,7 @@ describe('the save (docs/reference/saves.md)', () => {
       for (const save of [withSets(null), swappedEmpty]) {
         const code = await saveCode(save);
         const raw = await codeJson(code);
-        expect(raw.version).toBe(26);
+        expect(raw.version).toBe(27);
         expect(previousReads(raw)).toBe(false);
         const read = await readSaveCode(code);
         if (!('save' in read)) throw new Error(read.error);

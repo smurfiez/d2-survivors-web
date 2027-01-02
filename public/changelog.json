@@ -1,5 +1,14 @@
 [
   {
+    "build": "20270102.1",
+    "date": "2027-01-02",
+    "at": "2027-01-02T12:00:00.000Z",
+    "lines": [
+      { "kind": "new", "text": "Horadric Codexes now stack up to 99, and reading one takes a single book off the stack" },
+      { "kind": "new", "text": "The stash has a dedicated Gems tab for jewels, and its Collect gems button moves every jewel from your inventory into it" }
+    ]
+  },
+  {
     "build": "20270101.2",
     "date": "2027-01-01",
     "at": "2027-01-01T12:00:00.000Z",

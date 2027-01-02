@@ -48,7 +48,7 @@ const stored = () => JSON.parse(localStorage.getItem(KEY)!);
 
 /** A save as this version writes it, with `changes`. */
 const current = (changes: Partial<Save> = {}): Save => ({
-  version: 26,
+  version: 27,
   gold: 0,
   ranks: {},
   bestTimes: { normal: 0, nightmare: 0, hell: 0 },
@@ -369,7 +369,7 @@ describe('the save and its codes', () => {
     expect(loaded.terror).toEqual(save.terror);
     expect(keptHero(loaded, 'sorceress')).toEqual(hero);
     expect(savedRun(loaded, 'sorceress')?.run.terror).toBe(2);
-    expect(stored().version).toBe(26);
+    expect(stored().version).toBe(27);
   });
 
   test('a save code carries them to another browser, and back again the same', async () => {

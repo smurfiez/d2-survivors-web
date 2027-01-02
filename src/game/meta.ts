@@ -54,6 +54,7 @@ import { gravesHeld, loadedGen, nextGen, notePlayedBack, playedBack, savedGen } 
 import {
   CHARMS,
   dropAt,
+  GEMS_TAB,
   INVENTORY,
   isStashTab,
   laysOut,
@@ -67,6 +68,7 @@ import {
   STASH,
   STASH_TABS,
   STORE_PAGE,
+  stashTabAccepts,
   type Cell,
   type GridName,
   type GridSize,
@@ -984,16 +986,19 @@ function setSold(save: Save, sold: SoldItem[]) {
   else delete save.sold;
 }
 
+/** Whether `item` may be placed on `grid`: any inventory or Charms, a stash tab by its own rule (stashTabAccepts). */
+const gridAccepts = (grid: GridName, item: Pick<Item, 'type'>) => !isStashTab(grid) || stashTabAccepts(grid, item);
+
 /**
  * Where `sold` goes once bought back by `buyer`: the inventory of the hero she trades with, or with none (the menu's
- * window) the seller's, else the seller's stash, its personal tab and then the shared ones (HOR-405). Null with no room
- * for it.
+ * window) the seller's, else the seller's stash, its personal tab and then the shared ones (HOR-405); a jewel may use
+ * the Gems tab, nothing else does. Null with no room for it.
  */
 export function buybackRoom(save: Save, sold: SoldItem, buyer: ClassName | null): { items: Item[]; cell: Cell } | { count: true; items?: undefined } | null {
   // An essence comes back into the count (HOR-8315), which always has room.
   if (isEssence(sold.item)) return { count: true };
   // A spent quest item's copy sold (HOR-2982) comes back where a quest item lies: an inventory or a personal tab.
-  const grids = (buyer ? ['inventory' as const] : ['inventory' as const, ...STASH_TABS]).filter((grid) => !isBound(sold.item) || boundGrid(grid));
+  const grids = (buyer ? ['inventory' as const] : ['inventory' as const, ...STASH_TABS]).filter((grid) => gridAccepts(grid, sold.item) && (!isBound(sold.item) || boundGrid(grid)));
   const cls = buyer ?? sold.cls;
   for (const grid of grids) {
     const items = gridItems(save, cls, grid);
@@ -2944,8 +2949,8 @@ export interface Save {
   lifeCalls?: LifeCallOut[];
 }
 
-/** A tab of the stash as the save keys it (HOR-405): a hero's personal tab by its class, a shared one by its own id. */
-export type StashTabId = ClassName | SharedTab;
+/** A tab of the stash as the save keys it (HOR-405, 2027-01-02): a hero's personal tab by its class, a shared one by its own id, or the Gems tab. */
+export type StashTabId = ClassName | SharedTab | typeof GEMS_TAB;
 export type StashTabs = Partial<Record<StashTabId, Item[]>>;
 
 /** An item in the hand: `cls`'s, picked up from `from`. */
@@ -3034,8 +3039,12 @@ const saveKey = () => saveKeys().save;
  * before reads as it is, each charm on its cell. The bump is for the builds before, as 16's was for the stash's rows:
  * one meets a charm on the three new columns as a window its 5×4 can't lay out, so it meets the save as a newer
  * build's and keeps it aside whole (HOR-1252), and online its page stops (the release raises the minimum build).
+ * 27 (2027-01-02): the stash has a Gems tab (`stashTabs.gems`), a 10×12 account-wide tab of jewels alone, and the
+ * Horadric Codex stacks to 99 (`Item.count`). An older build reads the Gems tab as a tab id it doesn't know and drops
+ * it, items and all; it keeps a version 27 save aside first, and this one brings its jewels back (DROPPED_BELOW). A
+ * version 26 or older save reads as it is, with an empty Gems tab and single Codexes.
  */
-export const SAVE_VERSION = 26;
+export const SAVE_VERSION = 27;
 /** The first version whose god tiers are marked (HOR-9015): an older save's are marked as it loads. */
 export const GOD_TIER_VERSION = 23;
 /** The first version whose Clean takes the god tier's mark off (HOR-9247): an older save's Cleaned items are unmarked as it loads. */
@@ -3048,8 +3057,8 @@ export const TIER_BOX_VERSION = 22;
 const FORGE_CAP_VERSION = 19;
 const SLOTS: EquipSlot[] = ['weapon', 'head', 'amulet', 'shield', 'body', 'gloves', 'ring1', 'ring2', 'belt', 'boots'];
 const CLASSES = Object.keys(CLASS_TREES) as ClassName[];
-/** Every tab id a save may list: the shared tabs, and a personal tab for each class. */
-const STASH_TAB_IDS: readonly StashTabId[] = [...SHARED_TABS, ...CLASSES];
+/** Every tab id a save may list: the shared tabs, the Gems tab, and a personal tab for each class. */
+const STASH_TAB_IDS: readonly StashTabId[] = [...SHARED_TABS, GEMS_TAB, ...CLASSES];
 /** The most items a tab may list: one a cell, plus a set's worth that a version 1 upgrade may put past its room. */
 const MAX_TAB_ITEMS = STASH_COLS * STASH_ROWS + SLOTS.length;
 
@@ -3114,6 +3123,7 @@ export function keepGear(save: Save, cls: ClassName, gear: Item[]): 'inventory' 
     delete item.at;
     let place: GridName | null = null;
     for (const grid of ['inventory', ...STASH_TABS] as GridName[]) {
+      if (!gridAccepts(grid, item)) continue;
       const items = gridItems(save, cls, grid);
       const cell = roomFor(items, item, gridSize(grid));
       if (!cell) continue;
@@ -3330,6 +3340,8 @@ const DROPPED_BELOW: { version: number; dropped: (item: Record<string, unknown>,
   { version: 16, dropped: (_, path) => path[0] === 'stashTabs' && Number(path[2]) >= STASH_COLS * STASH_ROWS_BEFORE + SLOTS.length },
   // HOR-7065: an item on a shared tab past version 17's three, whose ids it doesn't know and drops whole.
   { version: 18, dropped: (_, path) => path[0] === 'stashTabs' && NEW_SHARED_TABS.includes(path[1] as SharedTab) },
+  // 2027-01-02: an item on the Gems tab, a tab id a version 26 build doesn't know and drops whole.
+  { version: 27, dropped: (_, path) => path[0] === 'stashTabs' && path[1] === GEMS_TAB },
 ];
 
 /**
@@ -4858,8 +4870,10 @@ function oldStashInto(save: Save, items: Item[]) {
  * The stash's tabs from a save (HOR-405): only the tab ids this version knows (STASH_TAB_IDS), each a list of at most
  * MAX_TAB_ITEMS items, each item a clean copy readItem accepts. An imported save (`strict`) is refused over anything
  * else: a tab id it doesn't know (`__proto__` among them), a tab that isn't a list or lists too many, an item readItem
- * refuses. A tab whose items don't lay out (one over another, or one with no room left) is settled, imported or not (HOR-902). A stored save keeps what of it makes sense, and settle
- * moves an item off its grid or over another to the first free cell. `changed`: what was read isn't what was stored.
+ * refuses, or a non-jewel on the Gems tab (2027-01-02: jewels alone lie there). A stored save keeps what of it makes
+ * sense: a non-jewel on the Gems tab moves to the shared stash, never lost. A tab whose items don't lay out (one over
+ * another, or one with no room left) is settled, imported or not (HOR-902), and settle moves an item off its grid or over
+ * another to the first free cell. `changed`: what was read isn't what was stored.
  */
 function readStashTabs(save: Save, raw: unknown, strict: boolean): { error: string | null; changed: boolean } {
   if (raw === undefined) return { error: null, changed: false };
@@ -4868,6 +4882,7 @@ function readStashTabs(save: Save, raw: unknown, strict: boolean): { error: stri
   const unknown = Object.keys(raw).some((key) => !STASH_TAB_IDS.includes(key as StashTabId));
   if (strict && unknown) return refused;
   const tabs: StashTabs = {};
+  const strays: Item[] = [];
   let changed = unknown;
   for (const id of STASH_TAB_IDS) {
     if (!Object.hasOwn(raw, id)) continue;
@@ -4885,14 +4900,30 @@ function readStashTabs(save: Save, raw: unknown, strict: boolean): { error: stri
       if (strict && (!item || offGrid)) return { error: item ? NOT_A_SAVE : UNKNOWN_GEAR, changed: true };
       if (item) items.push(item);
     }
+    // The Gems tab takes jewels alone: an imported save is refused over anything else, a stored one moves the stray
+    // to the shared stash below, never lost.
+    if (id === GEMS_TAB) {
+      const kept = items.filter((item) => stashTabAccepts(GEMS_TAB, item));
+      if (kept.length !== items.length) {
+        if (strict) return refused;
+        for (const item of items) if (!stashTabAccepts(GEMS_TAB, item)) strays.push(item);
+        items.length = 0;
+        items.push(...kept);
+        changed = true;
+      }
+    }
     // A tab that doesn't lay out (items over one another, or one with no free cell left on a crowded tab) is settled as a
     // stored save's is, not refused (HOR-902): a player's code was refused whole over The Oculus, kept loose on a tab
-    // whose 20 items left no free 1×3 column. Each item stays: one with no room waits loose, as the game keeps it.
+    // whose 20 items left no free 1x3 column. Each item stays: one with no room waits loose, as the game keeps it.
     settle(items, STASH);
     if (JSON.stringify(items) !== JSON.stringify(list)) changed = true;
     if (items.length > 0) tabs[id] = items;
   }
   save.stashTabs = tabs;
+  for (const item of strays) {
+    delete item.at;
+    stashShared(save, item);
+  }
   return { error: null, changed };
 }
 
@@ -5020,7 +5051,7 @@ export function putBackTo(save: Save, gearOf: DollGear = heroGear(save)): PutBac
     return { worn: false };
   }
   // Its own cells first, if nothing has been put down over them since.
-  if ('grid' in from) {
+  if ('grid' in from && gridAccepts(from.grid, item)) {
     const items = gridItems(save, cls, from.grid);
     const own = dropAt(items, item, from, gridSize(from.grid));
     if (own.fits && !own.swap) {
@@ -5028,11 +5059,13 @@ export function putBackTo(save: Save, gearOf: DollGear = heroGear(save)): PutBac
       return { worn: false };
     }
   }
-  // Else its own grid's first free cell, then the inventory's, then the stash's tabs' (HOR-405).
+  // Else its own grid's first free cell, then the inventory's, then the stash's tabs' (HOR-405); a non-jewel never
+  // lands on the Gems tab.
   const home: GridName = 'grid' in from ? from.grid : 'inventory';
   // Its own grid isn't aside; any grid is for one off a slot or the Uniques tab.
   const went = (grid: GridName): PutBack => ('grid' in from && grid === from.grid ? { worn: false } : { worn: false, aside: grid });
   for (const grid of new Set<GridName>([home, 'inventory', ...STASH_TABS])) {
+    if (!gridAccepts(grid, item)) continue;
     const items = gridItems(save, cls, grid);
     const cell = roomFor(items, item, gridSize(grid));
     if (cell) {
@@ -5040,8 +5073,9 @@ export function putBackTo(save: Save, gearOf: DollGear = heroGear(save)): PutBac
       return went(grid);
     }
   }
+  const fallback: GridName = home === 'inventory' || gridAccepts(home, item) ? home : 'personal';
   delete item.at;
-  (home === 'inventory' ? bag : gridItems(save, cls, home)).push(item);
+  (fallback === 'inventory' ? bag : gridItems(save, cls, fallback)).push(item);
   return { worn: false, aside: null };
 }
 
@@ -5054,6 +5088,7 @@ export function putBackLine(name: string, aside: GridName | null): string {
   if (aside === 'inventory') return `${name} went to your inventory`;
   if (aside === 'charms') return `${name} went to the Charms window`;
   if (aside === 'personal') return `${name} went to your personal stash tab`;
+  if (aside === GEMS_TAB) return `${name} went to the Gems tab`;
   return `${name} went to the stash, shared tab ${SHARED_TABS.indexOf(aside) + 1}`;
 }
 

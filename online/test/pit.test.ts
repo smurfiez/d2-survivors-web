@@ -247,7 +247,7 @@ describe("a Pit tier's run online (HOR-8179)", () => {
     expect(p.rows('SELECT pit_loot FROM runs')[0].pit_loot).toBeNull();
     // Its end settled, the next load brings the save up (version 22's migration, then 23's, 24's and 25's), with all the run found.
     const kept = (await p.load()).save;
-    expect(kept.version).toBe(26);
+    expect(kept.version).toBe(27);
     expect(kept.gold).toBe(120);
     expect(kept.inventoryByClass[CLS].filter((it: Save) => it.base === 'Short Sword').map((it: Save) => it.id)).toEqual([found.id, id('boss', 0)]);
     // Its essences off the grid into the count, as version 21 moves them (essences.ts moveEssencesIn).

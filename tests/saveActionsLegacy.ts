@@ -8,7 +8,7 @@ import { heldBound, spentCopy, takeMalus } from '../src/game/cainRewards.ts';
 import { buyPotion, type AkaraPotion } from '../src/game/akaraWares.ts';
 import { beltRows } from '../src/game/belt.ts';
 import { hire, hireable, takeBack, type MercType } from '../src/game/hire.ts';
-import { CHARMS, dropAt, fromStash as heldFromStash, INVENTORY, lift, put, roomFor, STASH, STASH_TABS, stow, type Cell, type GridName, type Origin, type StashPage } from '../src/game/itemGrid.ts';
+import { CHARMS, dropAt, fromStash as heldFromStash, GEMS_TAB, INVENTORY, lift, put, roomFor, SHARED_TABS, STASH, STASH_TABS, stashTabAccepts, stow, type Cell, type GridName, type Origin, type StashPage, type StashTab } from '../src/game/itemGrid.ts';
 import { intoCount } from '../src/game/essences.ts';
 import { ESSENCE, fillStacks, hasEmptySocket, isEssence, isJewel, isWirtsLeg, larzukSockets, replaceJewel, sameStack, setCount, socketJewel, socketRefusal, STACK_MOST, stackCount, takeOne, type EquipSlot, type Item } from '../src/game/items.ts';
 import { isCodex } from '../src/game/questItems.ts';
@@ -94,6 +94,18 @@ function socketWith(save: Save, held: Held, target: Item, change: (fn: () => voi
   return 'done';
 }
 
+/** New routing (2027-01-02): jewels to the Gems tab, non-jewels off the Gems page to a numbered shared tab. */
+function stashRoute(save: Save, item: Item, page: StashPage): StashTab | 'uniques' | 'tabRoom' {
+  if (page === 'uniques') return isJewel(item) ? (roomFor(save.stashTabs[GEMS_TAB] ?? [], item, STASH) ? GEMS_TAB : 'tabRoom') : 'uniques';
+  if (page === GEMS_TAB) {
+    if (stashTabAccepts(GEMS_TAB, item)) return GEMS_TAB;
+    for (const tab of SHARED_TABS) if (roomFor(save.stashTabs[tab] ?? [], item, STASH)) return tab;
+    return 'tabRoom';
+  }
+  if (isJewel(item) && roomFor(save.stashTabs[GEMS_TAB] ?? [], item, STASH)) return GEMS_TAB;
+  return page;
+}
+
 export const legacy = {
   pickUp(save: Save, cls: ClassName, id: string, from: Origin): boolean {
     if (save.cursor) return false;
@@ -160,6 +172,7 @@ export const legacy = {
       intoCount(save, held.item);
       return true;
     }
+    if (name === GEMS_TAB && !isJewel(held.item)) return false;
     const items = gridItems(save, cls, name);
     const drop = dropAt(items, held.item, cell, gridSize(name));
     if (!drop.fits) return false;
@@ -236,14 +249,16 @@ export const legacy = {
   },
 
   toStash(save: Save, cls: ClassName, item: Item, page: StashPage): boolean {
-    if (page === 'uniques') {
+    const target = stashRoute(save, item, page);
+    if (target === 'tabRoom') return false;
+    if (target === 'uniques') {
       if (!uniqueSlot(item) || !placeFree(save, item)) return false;
       lift(carried(save, cls), item);
       keepUnique(save, item);
       return true;
     }
-    if (isBound(item) && !boundGrid(page)) return false;
-    const tab = gridItems(save, cls, page);
+    if (isBound(item) && !boundGrid(target)) return false;
+    const tab = gridItems(save, cls, target);
     if (isEssence(item) && fillStacks(tab, item) === 0) {
       lift(carried(save, cls), item);
       return true;
@@ -285,9 +300,11 @@ export const legacy = {
       put(carried(save, cls), held.item, cell);
       return true;
     }
-    if (page === 'uniques') return legacy.keepHeld(save, cls);
-    if (isBound(held.item) && (!boundGrid(page) || held.cls !== cls)) return false;
-    const tab = gridItems(save, cls, page);
+    const target = stashRoute(save, held.item, page);
+    if (target === 'tabRoom') return false;
+    if (target === 'uniques') return legacy.keepHeld(save, cls);
+    if (isBound(held.item) && (!boundGrid(target) || held.cls !== cls)) return false;
+    const tab = gridItems(save, cls, target);
     const cell = roomFor(tab, held.item, STASH);
     if (!cell) return false;
     delete save.cursor;

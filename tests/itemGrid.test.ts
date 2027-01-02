@@ -313,7 +313,7 @@ describe('saves (HOR-181)', () => {
       { x: 0, y: 0 },
       { x: 0, y: 3 },
     ]);
-    expect(stored().version).toBe(26);
+    expect(stored().version).toBe(27);
     expect(stored().stash).toBeUndefined();
     expect(stored().inventoryByClass.paladin[2].at).toEqual({ x: 2, y: 0 });
     // Moved, it stays where it was put.

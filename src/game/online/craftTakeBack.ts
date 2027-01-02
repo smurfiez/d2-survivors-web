@@ -4,7 +4,7 @@
 // craftProven); a refusal takes it back from wherever it lies (online/src/replays.ts applyCraftTakes), and gives it back
 // once the run is cleared. Pure: each works on a copy of the save.
 import type { ClassName } from '../classes/kit.ts';
-import { INVENTORY, STASH, STASH_TABS, stow } from '../itemGrid.ts';
+import { INVENTORY, STASH, STASH_TABS, stashTabAccepts, stow } from '../itemGrid.ts';
 import type { Item } from '../items.ts';
 import { gridItems, soldOff, type Save } from '../meta.ts';
 import { itemsOf } from './runPatch.ts';
@@ -18,7 +18,7 @@ const BUY_BACK = "Charsi's Buy Back";
 
 function stowFor(save: Save, cls: ClassName, item: Item): boolean {
   if (stow(gridItems(save, cls, 'inventory'), [item], INVENTORY)) return true;
-  return STASH_TABS.some((tab) => stow(gridItems(save, cls, tab), [item], STASH));
+  return STASH_TABS.some((tab) => stashTabAccepts(tab, item) && stow(gridItems(save, cls, tab), [item], STASH));
 }
 
 /**

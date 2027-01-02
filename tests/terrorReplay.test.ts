@@ -62,7 +62,7 @@ const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
 /** A save as this version writes it. */
 const current = (): Save => ({
-  version: 26,
+  version: 27,
   gold: 0,
   ranks: {},
   bestTimes: { normal: 0, nightmare: 0, hell: 0 },

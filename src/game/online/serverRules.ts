@@ -8,7 +8,7 @@ import { craftUnlocked, craftWonBy, type CraftRecord } from '../craftSave.ts';
 import type { ClassName } from '../classes/kit.ts';
 import type { Difficulty } from '../difficulty.ts';
 import { useItemStats, type ItemStatData } from '../itemStats.ts';
-import { canEquip, fitsSlot, handsFit, isEssence, makingIds, STACK_MOST, type EquipSlot, type Item } from '../items.ts';
+import { canEquip, fitsSlot, handsFit, isEssence, makingIds, STACK_MOST, stackCount, type EquipSlot, type Item } from '../items.ts';
 import { isCodex } from '../questItems.ts';
 import { stableJson } from '../../../online/src/saveHash.ts';
 import { itemsOf, ruleFault, type RunTaken } from './runPatch.ts';
@@ -67,10 +67,11 @@ export function grantLooks(save: Save, grant: Grant) {
 /**
  * Why what a run's batch wrote of its own hero's records is none play writes there, or null (HOR-7484, HOR-7598; the
  * places a run writes at all, and the plain rules of each, are runPatch.ts forbidden's and ruleFault's):
- * - **Skill Modifier points** (skillModSave.ts) rise one for each Horadric Codex read (Game.ts readCodex, which lifts it
- *   from her bag or the stash), so by no more than the Codexes the save no longer holds, or, over the whole run, those
- *   it started with and the one it found (`run`, runReadCodexes: HOR-7684); and no more options are on than she has
- *   points. A batch wrote all ten at once, ranked, and no replay compares them.
+ * - **Skill Modifier points** (skillModSave.ts) rise one for each Horadric Codex read (Game.ts readCodex, which takes
+ *   one off a stack or lifts the last book from her bag or the stash), so by no more than the Codex count the save
+ *   no longer holds, or, over the whole run, those it started with and the one it found (`run`, runReadCodexes:
+ *   HOR-7684); and no more options are on than she has points. A batch wrote all ten at once, ranked, and no replay
+ *   compares them.
  * - **Her hirelings** (hire.ts): hiring and taking one back are Kashya's, the camp's save actions, so a run hires none,
  *   names none anew and changes none fighting for her. He falls in a run, and a window mid-run resurrects him (paid
  *   from the bank, a batch's gold), so his death comes and goes.
@@ -86,8 +87,8 @@ export function runWriteFault(before: Save, after: Save, cls: ClassName, run?: R
   if (plain) return plain;
   const raised = modPoints(after, cls) - modPoints(before, cls);
   if (raised > 0) {
-    const kept = codexesOf(after);
-    const read = [...codexesOf(before)].filter((id) => !kept.has(id)).length;
+    // Total Codex count, not per-id: splitting a stack into a new id is no read (2027-01-02).
+    const read = Math.max(0, codexCountOf(before) - codexCountOf(after));
     if (raised > read && !runReadCodexes(after, cls, run)) return `skillMods.${cls}.points (${raised} more, ${read} Codex read)`;
   }
   const mods = after.skillMods?.[cls];
@@ -148,23 +149,27 @@ export function runTaken(start: Save | null, cls: ClassName, take: RunCodexes['t
 /** `cls`'s Skill Modifier points in `save` (skillModSave.ts). */
 const modPoints = (save: Save | null, cls: ClassName) => save?.skillMods?.[cls]?.points ?? 0;
 
-/** The ids of the Horadric Codexes `save` holds, wherever they lie. */
-const codexesOf = (save: Save | null) => new Set([...itemsOf(save)].filter(([, { item }]) => isCodex(item as unknown as Item)).map(([id]) => id));
+/** How many Horadric Codexes `save` holds in all, wherever they lie and in whatever stacks (items.ts stackCount). */
+const codexCountOf = (save: Save | null) => {
+  let n = 0;
+  if (!save) return n;
+  for (const [, { item }] of itemsOf(save)) {
+    if (isCodex(item as unknown as Pick<Item, 'type' | 'base'>)) n += stackCount(item as unknown as Pick<Item, 'count'>);
+  }
+  return n;
+};
 
 /**
- * Whether the Skill Modifier points `cls` has gained since her run began are each a Codex read in it (HOR-7684): one the
- * start save held and `after` doesn't, or the one the run found that `after` doesn't hold. A Codex dropped, picked up and
- * read between two batches lies in no save the server holds, and a batch's own count (runWriteFault) saw a point with no
- * Codex read: the run was ended for it. A run finds one Codex at most (codexDrop.ts: never two in a run), so its events
- * count no more than one; a claimed find the run never had is the replay's to refuse (replayJob.ts judge).
+ * Whether the Skill Modifier points `cls` has gained since her run began are each a Codex read in it (HOR-7684): the
+ * start save's total Codex count plus the one the run found, less what `after` still holds. Counted in total, not by
+ * id, so splitting a stack into a new id is no read (2027-01-02). A Codex dropped, picked up and read between two batches
+ * lies in no save the server holds, and a batch's own count (runWriteFault) saw a point with no Codex read: the run was
+ * ended for it. A run finds one Codex at most (codexDrop.ts: never two in a run), so its events count no more than one;
+ * a claimed find the run never had is the replay's to refuse (replayJob.ts judge).
  */
 function runReadCodexes(after: Save, cls: ClassName, run: RunCodexes | undefined): boolean {
   if (!run?.start || run.found < 1) return false;
-  const started = codexesOf(run.start);
-  const held = codexesOf(after);
-  const gone = [...started].filter((id) => !held.has(id)).length;
-  const foundHeld = [...held].filter((id) => !started.has(id)).length;
-  const read = gone + Math.max(0, 1 - foundHeld);
+  const read = Math.max(0, codexCountOf(run.start) + run.found - codexCountOf(after));
   return modPoints(after, cls) - modPoints(run.start, cls) <= read;
 }
 
@@ -229,6 +234,10 @@ function layoutFault(before: Save, after: Save, cls: ClassName): string | null {
       (fault, tab) => fault ?? check(`stashTabs.${tab}`, (s) => s.stashTabs?.[tab as keyof Save['stashTabs']], (s) => grid(s.stashTabs?.[tab as keyof Save['stashTabs']], STASH)),
       null,
     ) ??
+    check('stashTabs.gems', (s) => s.stashTabs?.gems, (s) => {
+      const items = s.stashTabs?.gems;
+      return items && (items.some((it) => it.type !== 'jewel') || !laysOut(items, STASH)) ? 'cells' : null;
+    }) ??
     check(`mercs.${cls}`, (s) => s.mercs?.[cls], (s) => {
       const merc = activeMerc(s, cls);
       const doll = merc && hirelingDoll(s, cls, mercOwner(merc.type), hirelings);

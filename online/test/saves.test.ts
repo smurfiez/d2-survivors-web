@@ -700,6 +700,29 @@ describe("the camp's own changes through the account object (HOR-7599)", () => {
     expect(bag(kept).some((it: Save) => it.id === another.id)).toBe(true);
   });
 
+  it('a stacked Horadric Codex is read one book at a time, and kept whole at the most points', async () => {
+    const save = fresh();
+    const codex = { ...codexItem(), id: 'codexstack000001', count: 3, at: { x: 0, y: 0 } };
+    save.inventoryByClass[CLS] = [codex];
+    const { copy, act } = await withSave(save);
+    await act([{ kind: 'readCodex', cls: CLS, item: codex.id }]);
+    expect(copy.skillMods[CLS].points).toBe(1);
+    expect(bag(copy).find((it: Save) => it.id === codex.id)?.count).toBe(2);
+    await act([{ kind: 'readCodex', cls: CLS, item: codex.id }]);
+    expect(copy.skillMods[CLS].points).toBe(2);
+    expect(bag(copy).some((it: Save) => it.id === codex.id)).toBe(true);
+    await act([{ kind: 'readCodex', cls: CLS, item: codex.id }]);
+    expect(copy.skillMods[CLS].points).toBe(3);
+    expect(bag(copy).some((it: Save) => it.id === codex.id)).toBe(false);
+    const full = fresh();
+    const kept = { ...codexItem(), id: 'codexstack000002', count: 4, at: { x: 0, y: 0 } };
+    full.inventoryByClass[CLS] = [kept];
+    full.skillMods = { [CLS]: { points: 10, on: {} } };
+    const { copy: keptCopy, refused: refusedFull } = await withSave(full);
+    await refusedFull({ kind: 'readCodex', cls: CLS, item: kept.id }, 'rule');
+    expect(bag(keptCopy).find((it: Save) => it.id === kept.id)?.count).toBe(4);
+  });
+
   it('a Skill Modifier option put on with a point free, taken off; none free, or an option not the skill\'s, refused', async () => {
     const save = fresh();
     save.skillMods = { [CLS]: { points: 1, on: {} } };

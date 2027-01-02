@@ -9,7 +9,7 @@ import { screenRect } from './screenRect.ts';
 import { dropTap } from './dropGuard.ts';
 import { CHARMS, cellAtPoint, dropAt, INVENTORY, STASH, STASH_PAGES, type Cell, type GridName, type GridSize, type Origin, type Placement, type StashPage, type StashTab } from './itemGrid.ts';
 import { itemTempersOn, temperMark } from './forgeView.ts';
-import { canEquip, CHARM_LINE, describeItem, isActive, isCharm, isEssence, isJewel, isWirtsLeg, itemClasses, itemSize, runewordBaseType, runewordBaseTypes, runewordPicture, sellPrice, socketAt, socketFill, socketSpots, stackCount, type EquipSlot, type Item, type ItemLine, type Wearer } from './items.ts';
+import { canEquip, CHARM_LINE, describeItem, isActive, isCharm, isEssence, isJewel, isStackable, isWirtsLeg, itemClasses, itemSize, runewordBaseType, runewordBaseTypes, runewordPicture, sellPrice, socketAt, socketFill, socketSpots, stackCount, type EquipSlot, type Item, type ItemLine, type Wearer } from './items.ts';
 import { faultLine, itemFault } from './saveCheck.ts';
 import type { EssenceCount } from './essences.ts';
 import { collectionToCompare, layoutCompare, placeItemBox, wornToCompare, type Area } from './itemCompare.ts';
@@ -29,6 +29,7 @@ import { inputMode } from './padPrompts.ts';
 import { stepTab, wheelStep, WHEEL_START } from './stashWheel.ts';
 import { clickedTwinChoice, heldTwinChoice, KEEP_ALL_CLICK, KEEP_ALL_OFF, KEEP_ALL_ON, SELL_ALL_CLICK, SELL_ALL_ON, TWIN_CHOICE_TAP, TWIN_CHOICE_WORDS, TWIN_LABELS, twinChoice, twinLine, type LootFilter, type TwinChoice } from './lootFilter.ts';
 import { BASE_TYPE_LABELS, basesLine, COLLECT_BUTTON, collectLine, collectionTone, collectTapAgain, keepKey, KEPT_COPY, keptOn, matches, NOT_IN_COLLECTION, rollsBetter, runewordBases, slotKey, UNIQUES_SEARCH_HINT, UNIQUE_CATEGORIES, UNIQUE_SLOTS, uniqueSlot, type UniqueCategory, type UniqueSlot } from './uniquesTab.ts';
+import { COLLECT_GEMS_BUTTON, GEMS_TAB_NOTE, collectGemsLine, collectGemsTapAgain } from './gemsTab.ts';
 import type { SortMode } from './gridSort.ts';
 
 export interface CharacterView {
@@ -166,6 +167,8 @@ export interface CharacterActions {
   keepHeld?: () => void;
   /** The stash's Collect button (HOR-3896): every unique, set item and runeword the Uniques tab lacks into it. */
   collectAll?: () => void;
+  /** The Gems tab's Collect gems button (2027-01-02): every jewel in the inventory into the Gems tab. */
+  collectGems?: () => void;
   /** The Sort/Compact/Arrange buttons (QoL suite #11): sort or compact the inventory, Charms window or a stash tab. */
   sortGrid?: (grid: GridName, mode: SortMode) => void;
   /** A kept card's Swap (HOR-3896): `twin`, rolling better, into the Uniques tab, the kept one into the cell it left. */
@@ -273,6 +276,8 @@ export interface StashView {
   uniques: Map<string, Item[]>;
   /** How many items the Collect button would put on the Uniques tab (HOR-3896, uniquesTab.ts toCollect); none greys it. */
   collect?: number;
+  /** How many jewels the inventory holds for the Gems tab's Collect gems button (2027-01-02); none greys it. */
+  gems?: number;
   /**
    * The twins in the inventory or a tab she reaches that roll better than the copy kept (uniquesTab.ts betterTwins), by
    * the kept copy's key (keepKey, HOR-3896): the kept one's card offers to swap.
@@ -305,11 +310,43 @@ export const STASH_TAB_LABELS: Record<StashPage, string> = {
   shared4: '4',
   shared5: '5',
   shared6: '6',
+  gems: 'Gems',
   uniques: 'Uniques',
 };
 
 /** What the open tab is for, under the stash's grid. */
-export const STASH_TAB_NOTES: Record<'personal' | 'shared', string> = { personal: 'Only this hero can reach it', shared: 'Every hero can reach it' };
+export const STASH_TAB_NOTES: Record<'personal' | 'shared' | 'gems', string> = { personal: 'Only this hero can reach it', shared: 'Every hero can reach it', gems: GEMS_TAB_NOTE };
+
+/** Which STASH_TAB_NOTES line the open stash page shows (2027-01-02): the Gems tab has its own, the numbered ones share. */
+export function stashNotePage(open: StashPage): 'personal' | 'shared' | 'gems' | 'uniques' {
+  return open === 'personal' || open === 'gems' || open === 'uniques' ? open : 'shared';
+}
+
+/** The stash's big collect button for the open page (2027-01-02): Collect gems on the Gems tab, Collect for the Uniques tab. */
+export interface StashCollectChoice {
+  gemsTab: boolean;
+  count: number;
+  label: 'Collect gems' | 'Collect';
+  buttonLine: string;
+  line: string;
+  tapAgain?: string;
+  greyed: boolean;
+}
+
+/** What the stash's big stone says and does for `stash`'s open page: its label, lines, count, greyed and touch second tap. */
+export function stashCollectChoice(stash: Pick<StashView, 'open' | 'gems' | 'collect'>): StashCollectChoice {
+  const gemsTab = stash.open === 'gems';
+  const count = gemsTab ? (stash.gems ?? 0) : (stash.collect ?? 0);
+  return {
+    gemsTab,
+    count,
+    label: gemsTab ? 'Collect gems' : 'Collect',
+    buttonLine: gemsTab ? COLLECT_GEMS_BUTTON : COLLECT_BUTTON,
+    line: gemsTab ? collectGemsLine(count) : collectLine(count),
+    tapAgain: gemsTab ? collectGemsTapAgain(count) : collectTapAgain(count),
+    greyed: count === 0,
+  };
+}
 
 /** How many of D2's uniques the Uniques tab keeps (HOR-846), of them all or of a category's `total`. */
 export function uniquesCount(kept: number, total = UNIQUE_SLOTS.length) {
@@ -469,7 +506,7 @@ export function renderCharacter(
      * Draws them on D2's panel art, the Uniques tab's count (HOR-846) and the Collect button (HOR-3896, `collect`); plain
      * buttons without it.
      */
-    stashTabs$?: (stash: StashView, open: (tab: StashPage) => void, collect?: () => void, sets?: GearSetButtons) => void;
+    stashTabs$?: (stash: StashView, open: (tab: StashPage) => void, collect?: () => void, sets?: GearSetButtons, collectGems?: () => void) => void;
     /** Prints a line in D2's small font, gold or grey, at most `width` wide: the Uniques tab's cards (HOR-846). */
     text$?: TextPrinter;
     tooltip: HTMLElement;
@@ -567,8 +604,9 @@ export function renderCharacter(
     };
     const { wearGearSet, saveGearSet } = actions;
     const sets: GearSetButtons | undefined = wearGearSet && saveGearSet ? { wear: wearGearSet, save: saveGearSet } : undefined;
-    if (nodes.stashTabs$) nodes.stashTabs$(stash, open, actions.collectAll, sets);
-    else plainStashTabs(nodes.stashTabs, stash, open, actions.collectAll, sets);
+    const collectGems = actions.collectGems;
+    if (nodes.stashTabs$) nodes.stashTabs$(stash, open, actions.collectAll, sets, collectGems);
+    else plainStashTabs(nodes.stashTabs, stash, open, actions.collectAll, sets, collectGems);
     // The mouse wheel steps through the tabs (HOR-8671), over the open tab and over the tabs themselves.
     nodes.stash.onwheel = nodes.stashTabs.onwheel = (e) => stashWheel(e, stash.open, open);
     showUniquesBar(nodes.stash, tab === 'uniques');
@@ -697,7 +735,7 @@ function scrollsWithin(target: EventTarget | null, root: HTMLElement) {
  * The stash's tabs as plain buttons, without D2's panel art: the open one pressed; on the Uniques tab, its count; and
  * the Collect button (HOR-3896).
  */
-function plainStashTabs(node: HTMLElement, stash: StashView, open: (tab: StashPage) => void, collect?: () => void, sets?: GearSetButtons) {
+export function plainStashTabs(node: HTMLElement, stash: StashView, open: (tab: StashPage) => void, collect?: () => void, sets?: GearSetButtons, collectGems?: () => void) {
   const tabs = STASH_PAGES.map((tab) => {
     const button = document.createElement('button');
     button.dataset.stashTab = tab;
@@ -709,17 +747,20 @@ function plainStashTabs(node: HTMLElement, stash: StashView, open: (tab: StashPa
     };
     return button;
   });
-  const collecting = collect ? [document.createElement('button')] : [];
+  const choice = stashCollectChoice(stash);
+  const collecting = choice.gemsTab ? (collectGems ? [document.createElement('button')] : []) : collect ? [document.createElement('button')] : [];
   for (const button of collecting) {
     button.className = 'stash-collect';
-    button.textContent = 'Collect';
-    button.title = `${COLLECT_BUTTON}: ${collectLine(stash.collect ?? 0)}`;
+    button.textContent = choice.label;
+    button.title = `${choice.buttonLine}: ${choice.line}`;
+    button.classList.toggle('greyed', choice.greyed);
     // A finger has no title to read: its first tap asks, as D2's button's box does (HOR-4615), and a second puts them in.
-    const again = collectTapAgain(stash.collect ?? 0);
+    const again = choice.tapAgain;
     button.onclick = (e) => {
       e.stopPropagation();
       if (again && (e as PointerEvent).pointerType === 'touch' && button.textContent !== again) return void (button.textContent = again);
-      collect!();
+      if (choice.gemsTab) collectGems!();
+      else collect!();
     };
   }
   // QoL suite #11: Sort beside Collect, hidden on the Uniques tab.
@@ -2598,7 +2639,7 @@ const socketArt: {
  * of Exile's and D2R's shared stash draw it, since a stack's size matters while it's used.
  */
 function showStack(tile: HTMLElement, item: Item) {
-  if (!isEssence(item) || stackCount(item) < 2) return;
+  if (!isStackable(item) || stackCount(item) < 2) return;
   tile.append(div('stack-count', String(stackCount(item))));
 }
 

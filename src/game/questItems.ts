@@ -12,7 +12,7 @@
 import type { StashTab } from './itemGrid.ts';
 import { TOUCH } from './config.ts';
 import { keyNote } from './keys.ts';
-import { newId, type Item, type ItemLine } from './items.ts';
+import { newId, STACK_MOST, type Item, type ItemLine } from './items.ts';
 import { isQuestId, questDef, type QuestId, type QuestReward } from './quests.ts';
 
 /**
@@ -159,13 +159,14 @@ const ITEM_ID = /^[\w-]{1,32}$/;
  * name, and a known quest whose reward it is (or none). Its cell is kept by the caller (items.ts readItem).
  */
 export function readQuestItem(value: Record<string, unknown>): Item | null {
-  const { id, base, type, rarity, name, level, mods, stats, defense, quest } = value;
+  const { id, base, type, rarity, name, level, mods, stats, defense, quest, count } = value;
   const kind = typeof base === 'string' ? KIND_BY_CODE.get(base) : undefined;
   if (!kind || type !== 'quest' || rarity !== 'unique' || name !== QUEST_ITEMS[kind].name) return null;
   if (typeof id !== 'string' || !ITEM_ID.test(id) || level !== 0 || !Array.isArray(mods) || mods.length || stats !== undefined || defense !== undefined) return null;
   if (quest !== undefined && !(isQuestId(quest) && questDef(quest).reward === kind)) return null;
   const item: Item = { id, base: QUEST_ITEMS[kind].code, type: 'quest', rarity: 'unique', name: QUEST_ITEMS[kind].name, level: 0, mods: [] };
   if (quest !== undefined) item.quest = quest;
+  if (kind === 'codex' && Number.isInteger(count) && (count as number) > 1) item.count = Math.min(count as number, STACK_MOST);
   return item;
 }
 

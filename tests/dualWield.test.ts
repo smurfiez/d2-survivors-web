@@ -307,7 +307,7 @@ describe('the two-weapon skills use both hands (HOR-374)', () => {
 
 describe('saves with a weapon in each hand (HOR-374)', () => {
   const save = (equippedByClass: Save['equippedByClass']): Save => ({
-    version: 26,
+    version: 27,
     gold: 0,
     ranks: {},
     bestTimes: { normal: 0, nightmare: 0, hell: 0 },

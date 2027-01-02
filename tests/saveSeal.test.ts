@@ -11,7 +11,7 @@ import type { Item } from '../src/game/items.ts';
 const KEY = 'd2-survivors/save/v1';
 const hex = (bytes: Uint8Array) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 const empty = (changes: Partial<Save> = {}): Save => ({
-  version: 26,
+  version: 27,
   gold: 0,
   ranks: {},
   bestTimes: { normal: 0, nightmare: 0, hell: 0 },
@@ -106,7 +106,7 @@ describe('a stored save', () => {
     const save = loadSave('sorceress');
     expect(save.leaderboard?.edited).toBeUndefined();
     const stored = JSON.parse(localStorage.getItem(KEY)!);
-    expect([stored.version, sealState(stored), stored.gold]).toEqual([26, "sealed", 40]);
+    expect([stored.version, sealState(stored), stored.gold]).toEqual([27, "sealed", 40]);
     // One holding what no play gives is marked.
     localStorage.setItem(KEY, JSON.stringify({ ...empty({ stashTabs: { shared1: [ring(999)] } }), version: 10 }));
     expect(loadSave('sorceress').leaderboard?.edited).toBe(true);

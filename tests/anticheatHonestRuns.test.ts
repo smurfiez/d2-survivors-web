@@ -61,6 +61,7 @@ const HONEST_ACTIONS: Record<ActionKind, Record<string, unknown>> = {
   swapWeapons: { kind: 'swapWeapons', cls: CLS, from: 'world' },
   useQuest: { kind: 'useQuest', cls: CLS, item: 'item-1' },
   useToken: { kind: 'useToken', cls: CLS, item: 'item-1' },
+  collectGems: { kind: 'collectGems', cls: CLS },
   readCodex: { kind: 'readCodex', cls: CLS, item: 'item-1' },
   setSkillMod: { kind: 'setSkillMod', cls: CLS, skill: 'fireball', option: null },
   wearWings: { kind: 'wearWings', cls: CLS, on: true },

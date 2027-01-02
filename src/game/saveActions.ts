@@ -38,7 +38,7 @@ import { fillsSet, swapRefused, swapWeapons, type SwapFrom } from './weaponSwap.
 import { openRedraft, redraftStep, type OpenRedraft, type OpenRedrafts, type RedraftAfter } from './redraftSteps.ts';
 import type { Difficulty } from './difficulty.ts';
 import { activeMerc, hire, hireable, resurrect, takeBack, type MercType } from './hire.ts';
-import { dropAt, fromStash as heldFromStash, INVENTORY, CHARMS, lift, put, roomFor, STASH, STASH_TABS, stow, type Cell, type GridName, type Origin, type StashPage } from './itemGrid.ts';
+import { dropAt, fromStash as heldFromStash, GEMS_TAB, INVENTORY, CHARMS, lift, put, roomFor, SHARED_TABS, STASH, STASH_TABS, stashTabAccepts, stow, type Cell, type GridName, type Origin, type StashPage, type StashTab } from './itemGrid.ts';
 import {
   DESTRUCTION_ESSENCE,
   gearTotals,
@@ -50,6 +50,7 @@ import {
   isGambleSlot,
   isEssence,
   isLarzuk,
+  isStackable,
   isJewel,
   isWirtsLeg,
   larzukSockets,
@@ -125,6 +126,7 @@ import {
 import { withPick } from './mercView.ts';
 import { forgeable, itemCapLines, itemTemperLines, takeForge } from './forge.ts';
 import { countStack, dropStack, intoCount } from './essences.ts';
+import { collectJewels, inventoryJewels } from './gemsTab.ts';
 import { anvilItems, essencesOf, forgePrice, payOwed, spendEssences } from './forgeAnvil.ts';
 import { forgeTry, type ForgeAct, type ForgeRefusal, type HellforgeOutcome } from '../leaderboard/forge.ts';
 import { HERO, ownerOf, slotOrigin, type GearOwner } from './paperDoll.ts';
@@ -157,6 +159,7 @@ export type ActionBody =
   | { kind: 'keepHeld'; cls: ClassName }
   | { kind: 'swapTwin'; cls: ClassName; item: string }
   | { kind: 'collectAll'; cls: ClassName }
+  | { kind: 'collectGems'; cls: ClassName }
   | { kind: 'sortGrid'; cls: ClassName; grid: GridName; mode: SortMode }
   | { kind: 'liftToUse'; cls: ClassName; item: string; stash: boolean }
   | { kind: 'putBack' }
@@ -280,6 +283,8 @@ export type Refusal =
   | 'room'
   /** Nothing to do (Collect with nothing missing). */
   | 'nothing'
+  /** Only jewels go on the Gems tab (2027-01-02). */
+  | 'jewels'
   /** Not open to the save yet (a hireling's type). */
   | 'shut'
   /** The game's rule for it says no (meta.ts and the rest return false or null). */
@@ -543,12 +548,34 @@ function byId(lists: readonly (readonly Item[] | undefined)[], id: string, cell?
   return found[0] ?? null;
 }
 
-/** Whether the stacks in `items` take the whole of Larzuk's Essence `item` (items.ts fillStacks would leave none). */
+/** Whether the stacks in `items` take the whole of the stackable `item` (items.ts fillStacks would leave none). */
 function stacksTake(items: readonly Item[], item: Item): boolean {
-  if (!isEssence(item)) return false;
+  if (!isStackable(item)) return false;
   let room = 0;
   for (const stack of items) if (stack !== item && sameStack(stack, item) && stackCount(stack) < STACK_MOST) room += STACK_MOST - stackCount(stack);
   return room >= stackCount(item);
+}
+
+/**
+ * Where `item` goes when moved into the stash with `page` open (2027-01-02): D2R's routing to the Gems tab. A jewel
+ * goes to the Gems tab whenever it has room, whichever page is open (from Uniques, no room is a refusal); a non-jewel
+ * sent to the Gems page goes to the first numbered shared tab with room. Read-only room checks: a refusal leaves the
+ * save byte-for-byte unchanged.
+ */
+function stashRoute(save: Save, item: Item, page: StashPage): StashTab | 'uniques' | 'tabRoom' {
+  if (page === 'uniques') return isJewel(item) ? (roomFor(save.stashTabs[GEMS_TAB] ?? [], item, STASH) ? GEMS_TAB : 'tabRoom') : 'uniques';
+  if (page === GEMS_TAB) {
+    if (stashTabAccepts(GEMS_TAB, item)) return GEMS_TAB;
+    // A bound quest item goes to the hero's own tab, the only one it may lie on (boundGrid, HOR-1636).
+    if (isBound(item)) return 'personal';
+    for (const tab of SHARED_TABS) {
+      const list = save.stashTabs[tab] ?? [];
+      if (roomFor(list, item, STASH) || stacksTake(list, item)) return tab;
+    }
+    return 'tabRoom';
+  }
+  if (isJewel(item) && roomFor(save.stashTabs[GEMS_TAB] ?? [], item, STASH)) return GEMS_TAB;
+  return page;
 }
 
 /** `cls`'s grid `grid` as it lies, for looking only: none made where the save has none yet. */
@@ -684,6 +711,7 @@ export const STEPS: { [K in ActionKind]: StepFn<K> } = {
       intoCount(save, held.item);
       return done({ item: held.item, into: true });
     }
+    if (name === GEMS_TAB && !isJewel(held.item)) return no('jewels');
     if (!drop.fits) return no('fit');
     if (drop.swap) {
       const into = socketWith(save, held, drop.swap, socket);
@@ -796,12 +824,16 @@ export const STEPS: { [K in ActionKind]: StepFn<K> } = {
     return done({ item, gear: gearChanged(save, cls, HERO) });
   },
 
-  // Ctrl-click (HOR-145, HOR-405): an inventory item into the stash's open tab, the Uniques tab into its place.
+  // Ctrl-click (HOR-145, HOR-405): an inventory item into the stash's open tab, the Uniques tab into its place, with
+  // D2R's routing to the Gems tab (2027-01-02): a jewel goes to Gems whenever there is room, a non-jewel sent to Gems
+  // to the first numbered shared tab with room.
   toStash(save, { cls, item: id, page }) {
     const item = byId([listOf(save, cls, 'inventory')], id);
     if (!item) return no('gone');
     const carried = gridItems(save, cls, 'inventory');
-    if (page === 'uniques') {
+    const target = stashRoute(save, item, page);
+    if (target === 'tabRoom') return no('tabRoom');
+    if (target === 'uniques') {
       if (!uniqueSlot(item)) return no('unique');
       if (!placeFree(save, item)) return no(betterTwin(save, item) ? 'better' : 'twin');
       // Onto the tab first, off the inventory once it lies there (HOR-7713): never off one and onto neither.
@@ -809,8 +841,8 @@ export const STEPS: { [K in ActionKind]: StepFn<K> } = {
       lift(carried, item);
       return done({ item });
     }
-    if (isBound(item) && !boundGrid(page)) return no('bound');
-    const tab = gridItems(save, cls, page);
+    if (isBound(item) && !boundGrid(target)) return no('bound');
+    const tab = gridItems(save, cls, target);
     // Larzuk's Essence joins the stacks there with room first (HOR-4663): whole, or what they don't take into a cell,
     // checked before a stack is touched.
     if (stacksTake(tab, item)) {
@@ -850,7 +882,8 @@ export const STEPS: { [K in ActionKind]: StepFn<K> } = {
     return done({ item });
   },
 
-  // A phone's Stash or Inventory button (HOR-2256): the item in hand across, as Ctrl-click moves one.
+  // A phone's Stash or Inventory button (HOR-2256): the item in hand across, as Ctrl-click moves one, with D2R's
+  // routing to the Gems tab (2027-01-02).
   moveHeld(save, { cls, page }) {
     const held = save.cursor;
     if (!held) return no('empty');
@@ -860,19 +893,35 @@ export const STEPS: { [K in ActionKind]: StepFn<K> } = {
       return done({ item: held.item, into: true });
     }
     if (heldFromStash(held.from)) {
-      const carried = gridItems(save, cls, 'inventory');
-      const cell = roomFor(carried, held.item, INVENTORY);
+      const existing = save.inventoryByClass[cls] ?? [];
+      if (stacksTake(existing, held.item)) {
+        fillStacks(gridItems(save, cls, 'inventory'), held.item);
+        delete save.cursor;
+        return done({ item: held.item });
+      }
+      const cell = roomFor(existing, held.item, INVENTORY);
       if (!cell) return no('full');
+      const carried = gridItems(save, cls, 'inventory');
       delete save.cursor;
+      fillStacks(carried, held.item);
       put(carried, held.item, cell);
       return done({ item: held.item });
     }
-    if (page === 'uniques') return STEPS.keepHeld(save, { kind: 'keepHeld', cls }, heroGear(save), {});
-    if (isBound(held.item) && (!boundGrid(page) || held.cls !== cls)) return no('bound');
-    const tab = gridItems(save, cls, page);
-    const cell = roomFor(tab, held.item, STASH);
+    const target = stashRoute(save, held.item, page);
+    if (target === 'tabRoom') return no('tabRoom');
+    if (target === 'uniques') return STEPS.keepHeld(save, { kind: 'keepHeld', cls }, heroGear(save), {});
+    if (isBound(held.item) && (!boundGrid(target) || held.cls !== cls)) return no('bound');
+    const existing = listOf(save, cls, target) as Item[];
+    if (stacksTake(existing, held.item)) {
+      fillStacks(gridItems(save, cls, target), held.item);
+      delete save.cursor;
+      return done({ item: held.item });
+    }
+    const cell = roomFor(existing, held.item, STASH);
     if (!cell) return no('tabRoom');
+    const tab = gridItems(save, cls, target);
     delete save.cursor;
+    fillStacks(tab, held.item);
     put(tab, held.item, cell);
     return done({ item: held.item });
   },
@@ -924,6 +973,15 @@ export const STEPS: { [K in ActionKind]: StepFn<K> } = {
     if (toCollect(save, listOf(save, cls, 'inventory')).length === 0) return no('nothing');
     const went = collectAll(save, [gridItems(save, cls, 'inventory')]);
     return done({ item: went[0], count: went.length });
+  },
+
+  // The Gems tab's Collect gems button (2027-01-02): every jewel in the hero's inventory into the Gems tab, in
+  // inventory order, until it is full; what doesn't fit stays in the inventory. Refused with none in the bag or no room.
+  collectGems(save, { cls }) {
+    if (inventoryJewels(save, cls).length === 0) return no('nothing');
+    const moved = collectJewels(save, cls);
+    if (!moved.length) return no('tabRoom');
+    return done({ item: moved[0], count: moved.length });
   },
 
   // Sort or compact one of the hero's grids (gridSort.ts): inventory, Charms window or a stash tab. Refused with the
@@ -1245,13 +1303,18 @@ export const STEPS: { [K in ActionKind]: StepFn<K> } = {
   },
 
   // A Horadric Codex read in the camp (HOR-2907, HOR-7599): one more Skill Modifier Point (skillModSave.ts addModPoint),
-  // the Codex gone from her inventory or a stash tab. Refused at the most points (`rule`), the Codex kept.
+  // one book off a stack or the Codex gone from her inventory or a stash tab. Refused at the most points (`rule`), the
+  // stack kept.
   readCodex(save, { cls, item: id }) {
     const bags = [save.inventoryByClass[cls], ...Object.values(save.stashTabs)];
     const item = byId(bags, id);
     if (!item) return no('gone');
     if (!isCodex(item)) return no('rule');
     if (!addModPoint(save, cls)) return no('rule');
+    if (stackCount(item) > 1) {
+      setCount(item, stackCount(item) - 1);
+      return done({ item });
+    }
     for (const bag of bags) if (bag && lift(bag, item)) break;
     return done();
   },
@@ -1532,7 +1595,7 @@ export const STEPS: { [K in ActionKind]: StepFn<K> } = {
     if (!item) return no('craft:none');
     const inventory = gridItems(save, cls, 'inventory');
     if (!stow(inventory, [item], INVENTORY)) {
-      const tab = STASH_TABS.find((t) => stow(gridItems(save, cls, t), [item], STASH));
+      const tab = STASH_TABS.find((t) => stashTabAccepts(t, item) && stow(gridItems(save, cls, t), [item], STASH));
       if (!tab) return no('room');
     }
     record.claimed = item.id;

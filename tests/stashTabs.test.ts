@@ -21,7 +21,7 @@ const bow = (at?: At) => item('Short Bow', 'weapon', at);
 
 /** A save as this version writes it. */
 const current = (changes: Partial<Save> = {}): Save => ({
-  version: 26,
+  version: 27,
   gold: 10,
   ranks: {},
   bestTimes: { normal: 0, nightmare: 0, hell: 0 },
@@ -77,7 +77,7 @@ describe('an old save (HOR-405)', () => {
     expect(cells(save.stashTabs.shared1)).toEqual(cells(stash));
     expect(save.stashTabs).toEqual({ shared1: stash });
     // Written back as version 9, without the old field.
-    expect(stored().version).toBe(26);
+    expect(stored().version).toBe(27);
     expect(stored().stash).toBeUndefined();
     expect(stored().stashTabs.shared1).toEqual(stash);
   });

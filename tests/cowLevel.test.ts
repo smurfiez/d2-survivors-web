@@ -21,7 +21,7 @@ const NOT_A_SAVE = "That code doesn't hold a save D2 Survivors can use.";
 
 /** An empty save as this version writes it, with `changes`. */
 const save = (changes: Partial<Save> = {}): Save => ({
-  version: 26,
+  version: 27,
   gold: 0,
   ranks: {},
   bestTimes: { normal: 0, nightmare: 0, hell: 0 },

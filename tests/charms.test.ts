@@ -121,7 +121,7 @@ describe('the save keeps it, from version 13', () => {
     (save.charmsByClass ??= {}).necromancer = [small];
     writeSave(save);
     const back = loadSave('amazon');
-    expect(back.version).toBe(26);
+    expect(back.version).toBe(27);
     expect(charmsOf(back, 'necromancer').map((i) => [i.id, i.at])).toEqual([[small.id, { x: 4, y: 2 }]]);
     expect(hasProgress(back)).toBe(true);
     expect(saveSummary(back).gear).toBe(1);

@@ -240,11 +240,15 @@ export function nextAction(save: Save, p: ReturnType<typeof picker>, { forge = f
       const kind = p.pick(['putDown', 'putDown', 'putDown', 'wear', 'wear', 'moveHeld', 'putBack'] as const);
       const socket = p.pick([undefined, 0, 1]);
       if (kind === 'putDown') {
-        const grid = p.pick(['inventory', 'personal', SHARED_TABS[0]] as GridName[]);
+        const grids: GridName[] = [...(['inventory', 'personal', SHARED_TABS[0]] as GridName[]), ...(isJewel(held.item) ? (['gems'] as GridName[]) : [])];
+        const grid = p.pick(grids);
         return { kind, cls, grid, cell: onItem(grid), ...(socket !== undefined && { socket }) };
       }
       if (kind === 'wear') return { kind, cls, owner: HERO, slot: p.pick(SLOTS), ...(socket !== undefined && { socket }) };
-      if (kind === 'moveHeld') return { kind, cls, page: p.pick(['personal', SHARED_TABS[0]] as StashPage[]) };
+      if (kind === 'moveHeld') {
+        const pages: StashPage[] = ['personal', SHARED_TABS[0], ...(isJewel(held.item) ? (['gems'] as StashPage[]) : [])];
+        return { kind, cls, page: p.pick(pages) };
+      }
       return { kind };
     }
     const kind = p.pick(['putDown', 'putDown', 'putDown', 'wear', 'moveHeld', 'putBack', 'sellHeld', 'keepHeld', 'discardHeld'] as const);
@@ -273,8 +277,12 @@ export function nextAction(save: Save, p: ReturnType<typeof picker>, { forge = f
     }
     case 'unequip':
       return { kind, cls, owner: HERO, slot: p.pick(SLOTS) };
-    case 'toStash':
-      return carried.length ? { kind, cls, item: p.pick(carried).id, page: p.pick(['personal', SHARED_TABS[0], SHARED_TABS[1], 'uniques'] as StashPage[]) } : fallback;
+    case 'toStash': {
+      if (!carried.length) return fallback;
+      const item = p.pick(carried);
+      const pages: StashPage[] = ['personal', SHARED_TABS[0], SHARED_TABS[1], 'uniques', ...(isJewel(item) ? (['gems'] as StashPage[]) : [])];
+      return { kind, cls, item: item.id, page: p.pick(pages) };
+    }
     case 'fromStash':
       return stashed.length ? { kind, cls, item: p.pick(stashed).id } : fallback;
     case 'sell':

@@ -68,7 +68,7 @@ describe('the migration of a stored version 9 save', () => {
     const [h2, h3, h4, run] = [heroAt('normal', 48), heroAt('nightmare', 71), heroAt('hell', 95), runAt('nightmare', 66)];
     store(v9({ runs: { sorceress: run }, snapshots: { sorceress: { nightmare: h2, hell: h3, terror: h4 } } }));
     const save = load();
-    expect(save.version).toBe(26);
+    expect(save.version).toBe(27);
     expect(heroOf(save, 'sorceress')).toEqual({ kept: h4 });
     expect(savedRun(save, 'sorceress')).toBeNull();
     expect(campSelf(save, 'sorceress')?.run.level).toBe(95);
@@ -80,7 +80,7 @@ describe('the migration of a stored version 9 save', () => {
     expect(copiesIn(save).sort()).toEqual([h2, h3, h4, run].map((c) => JSON.stringify(c)).sort());
     // The stored save is version 11 now, without the old fields.
     const stored = JSON.parse(localStorage.getItem(KEY)!);
-    expect(stored.version).toBe(26);
+    expect(stored.version).toBe(27);
     expect(stored.runs).toBeUndefined();
     expect(stored.snapshots).toBeUndefined();
     // The camp says it once.

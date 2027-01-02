@@ -35,7 +35,7 @@ const shield = () => item('Buckler', 'shield');
 
 /** A save as this version writes it. */
 const current = (changes: Partial<Save> = {}): Save => ({
-  version: 26,
+  version: 27,
   gold: 0,
   ranks: {},
   bestTimes: { normal: 0, nightmare: 0, hell: 0 },
@@ -102,7 +102,7 @@ describe('loadSave', () => {
     expect(save.equippedByClass).toEqual({ amazon: { shield: shieldItem, ring1: ringItem }, sorceress: { weapon } });
     expect(save.gold).toBe(50);
     // Written back as version 9, without the old field.
-    expect(stored().version).toBe(26);
+    expect(stored().version).toBe(27);
     expect(stored().equipped).toBeUndefined();
   });
 
