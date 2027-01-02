@@ -140,6 +140,7 @@ function loadSw({
   registrationActive = null,
   root = null,
   getDirectory = null,
+  userAgent = undefined,
 } = {}) {
   let source = SW_SOURCE;
   if (manifest !== null) {
@@ -191,6 +192,9 @@ function loadSw({
   };
   if (getDirectory) sandbox.navigator = { storage: { getDirectory } };
   else if (root) sandbox.navigator = { storage: { getDirectory: async () => root } };
+  if (userAgent !== undefined) {
+    sandbox.navigator = { ...(sandbox.navigator ?? {}), userAgent };
+  }
   vm.createContext(sandbox);
   vm.runInContext(source, sandbox, { filename: "sw.js" });
 
@@ -839,6 +843,44 @@ test("/d2/* serves strictly from OPFS and never falls back to the network", asyn
   const devHit = await dev.dispatchFetch(getRequest("/d2/items.json"));
   assert.equal(devHit.status, 200);
   assert.equal(await responseBody(devHit), '{"items":1}');
+});
+
+test("/d2/* passes through to native interception in the Android shell", () => {
+  const state = { files: new Map(), dirs: new Set(["", "d2", "d2/g-1"]) };
+  state.files.set(
+    "d2/active.json",
+    enc.encode(JSON.stringify({ build: "b", manifestHash: "h", gen: "g-1", at: 1 })),
+  );
+  state.files.set("d2/g-1/classes.json", enc.encode("{}"));
+  const root = fakeDirHandle(state);
+  const manifest = {
+    cacheName: "d2s-shell-b-tag",
+    build: "b",
+    lockId: null,
+    urls: ["/play/"],
+  };
+  const android = loadSw({
+    manifest,
+    root,
+    userAgent: "Mozilla/5.0 (Linux; Android 13) D2SurvivorsAndroid/1.0.1",
+  });
+  assert.equal(
+    android.dispatchFetch(getRequest("/d2/classes.json")),
+    null,
+    "Android native store owns /d2/* even when OPFS has data",
+  );
+  assert.equal(android.calls.fetches.length, 0);
+
+  const browser = loadSw({
+    manifest,
+    root,
+    userAgent: "Mozilla/5.0 (Macintosh) Chrome/159.0.0.0",
+  });
+  assert.notEqual(
+    browser.dispatchFetch(getRequest("/d2/classes.json")),
+    null,
+    "non-Android browsers still intercept /d2/*",
+  );
 });
 
 test("/d2/* serves HTTP Range requests with 206, 416 and Accept-Ranges", async () => {

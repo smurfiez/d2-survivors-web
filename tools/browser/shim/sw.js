@@ -137,6 +137,19 @@ const notFound = () =>
     headers: { "content-type": "text/plain; charset=utf-8" },
   });
 
+// The Android shell serves the game's /d2/* tree from its app-private
+// filesDir/d2 store through WebViewClient/ServiceWorkerClient interception.
+// Its WebView has no OPFS generation, so this worker must let those requests
+// pass through to the native interception instead of answering them from an
+// empty OPFS root.
+function isAndroidShell() {
+  try {
+    return typeof navigator !== "undefined" && /D2SurvivorsAndroid\//.test(String(navigator.userAgent || ""));
+  } catch {
+    return false;
+  }
+}
+
 // Active generation record plus directory handles, reused across /d2/* requests.
 // Cleared on activate, on the d2s-opfs-changed message, and on any read miss.
 let d2Cache = null;
@@ -552,6 +565,7 @@ if (typeof self !== "undefined" && typeof self.addEventListener === "function") 
     }
     if (url.origin !== self.location.origin) return;
     if (url.pathname.startsWith("/d2/")) {
+      if (isAndroidShell()) return;
       event.respondWith(handleD2Asset(url.pathname, request));
       return;
     }
