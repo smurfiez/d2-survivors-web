@@ -33,7 +33,7 @@ import type { Save } from '../meta.ts';
 import { apply, type ActionBody, type ActionEnv } from '../saveActions.ts';
 import { diagnostics, integrityNote } from '../diagnostics.ts';
 import { redraftsAfter, type OpenRedrafts } from '../redraftSteps.ts';
-import { isTransientWsError, requestWsOfferSeed, turnsHash as turnsHashOf, type BatchAnswer, type OnlineClient, type OnlineNotice, type RunAsk, type RunEnded, type RunState, type RunTicket, type RunTrouble, type UpdateNotice } from './api.ts';
+import { isTransientWsError, requestWsOfferSeed, turnsHash as turnsHashOf, wsErrorCode, type BatchAnswer, type OnlineClient, type OnlineNotice, type RunAsk, type RunEnded, type RunState, type RunTicket, type RunTrouble, type UpdateNotice } from './api.ts';
 import type { UnrankedCause } from './unranked.ts';
 import { noteRunBegan, type ActDiag } from './pageSession.ts';
 import { diffSave } from './runPatch.ts';
@@ -423,6 +423,7 @@ export class OnlineRun {
   /** Server-stamped pause state over /ws-game: pause_start/pause_end around the game's clock stops. */
   private pauseChain: Promise<void> = Promise.resolve();
   private pauseResume: Promise<void> | null = null;
+  private pauseRpc: Promise<void> | null = null;
   private serverPaused = false;
   /** How it ended, once it has: nothing more is sent. */
   over: RunEnded | null = null;
@@ -725,6 +726,11 @@ export class OnlineRun {
           return seed;
         } catch (err) {
           lastError = err;
+          if (wsErrorCode(err, '') === 'run_paused' && attempt < 2) {
+            this.serverPaused = true;
+            await this.releasePause();
+            continue;
+          }
           if (!isTransientWsError(err) || attempt === 2) break;
         }
       }
@@ -839,6 +845,29 @@ export class OnlineRun {
     return kind === 'pause' ? 'menu' : 'panel';
   }
 
+  private async runPauseRpc(fn: () => Promise<void>) {
+    const rpc = fn();
+    this.pauseRpc = rpc;
+    try {
+      await rpc;
+    } finally {
+      if (this.pauseRpc === rpc) this.pauseRpc = null;
+    }
+  }
+
+  private async sendPauseEnd(ws: any) {
+    await this.runPauseRpc(async () => {
+      try {
+        await ws.pauseEnd(this.ticket.run);
+        this.serverPaused = false;
+      } catch (err) {
+        const code = wsErrorCode(err, '');
+        if (code === 'run_closed' || code === 'no_run') this.serverPaused = false;
+        // On transient WS failure, keep serverPaused = true so the next advancing batch retries pause_end.
+      }
+    });
+  }
+
   private queuePauseStart(kind: StopKind) {
     const ws = this.wsRun();
     if (!ws || typeof ws.pauseStart !== 'function') return;
@@ -846,11 +875,13 @@ export class OnlineRun {
     const flush = this.send({ keepalive: this.hid !== null });
     this.pauseChain = this.pauseChain.then(async () => {
       await flush.catch(() => undefined);
-      if (this.over) return;
-      try {
-        await ws.pauseStart(reason, this.ticket.run);
-        this.serverPaused = true;
-      } catch { /* a refused pause leaves the server clock running */ }
+      if (this.over || !this.stopped) return;
+      await this.runPauseRpc(async () => {
+        try {
+          await ws.pauseStart(reason, this.ticket.run);
+          this.serverPaused = true;
+        } catch { /* a refused pause leaves the server clock running */ }
+      });
     }).catch(() => undefined);
   }
 
@@ -859,19 +890,20 @@ export class OnlineRun {
     if (!ws || typeof ws.pauseEnd !== 'function') return;
     const next = this.pauseChain.then(async () => {
       if (!this.serverPaused) return;
-      this.serverPaused = false;
-      try { await ws.pauseEnd(this.ticket.run); } catch { /* best-effort */ }
+      await this.sendPauseEnd(ws);
     }).catch(() => undefined);
     this.pauseChain = next;
     this.pauseResume = next;
   }
 
   private async releasePause() {
+    if (this.pauseRpc) await this.pauseRpc;
     if (!this.serverPaused) return;
-    this.serverPaused = false;
     const ws = this.wsRun();
     if (ws && typeof ws.pauseEnd === 'function') {
-      try { await ws.pauseEnd(this.ticket.run); } catch { /* best-effort */ }
+      await this.sendPauseEnd(ws);
+    } else {
+      this.serverPaused = false;
     }
   }
 
@@ -880,10 +912,12 @@ export class OnlineRun {
     if (!ws || typeof ws.pauseStart !== 'function') return;
     const kind = this.stopped?.kind;
     if (!kind) return;
-    try {
-      await ws.pauseStart(this.pauseReason(kind), this.ticket.run);
-      this.serverPaused = true;
-    } catch { /* best-effort */ }
+    await this.runPauseRpc(async () => {
+      try {
+        await ws.pauseStart(this.pauseReason(kind), this.ticket.run);
+        this.serverPaused = true;
+      } catch { /* best-effort */ }
+    });
   }
 
   /**
@@ -1002,6 +1036,7 @@ export class OnlineRun {
     await Promise.resolve();
     if (this.confirmedSync) await this.confirmedSync;
     if (this.pauseResume) await this.pauseResume;
+    if (this.pauseRpc) await this.pauseRpc;
     // An end goes with the turns up to the world its checksum was taken from (takeEnd), however late it's sent.
     const count = this.ending?.tick !== undefined ? Math.max(0, Math.min(this.turns.length, this.ending.tick - this.ticks)) : this.turns.length;
     const advancesRun = count > 0 || !!extra.end || !!this.ending || this.leaving || !!extra.next;
@@ -1197,10 +1232,15 @@ export class OnlineRun {
       if (a.version !== undefined) this.sync.version = a.version;
       return this.post(extra);
     }
+    if (answer.status === 400 && a.error === 'run_paused') {
+      this.serverPaused = true;
+      await this.releasePause();
+      return this.unanswered();
+    }
     if (answer.status !== null && answer.status >= 500) this.serverFailing = true;
     if (answer.status === null || answer.status >= 500) return this.unanswered();
     // Refused for good (a bad batch, a session gone): the run gives up; the server ends it by its silence.
-    return this.giveUp();
+    return this.giveUp(a.error ?? String(answer.status));
   }
 
   /** No answer: kept, and sent again later; past the silence, the server has ended the run. */
@@ -1221,9 +1261,10 @@ export class OnlineRun {
     void this.reloadWhenAble();
   }
 
-  private giveUp() {
+  private giveUp(why = 'refused') {
     // The server refused a call (a session gone, a body too big): it never said the run ended, so its alarm ends it by
     // its silence and a Hardcore hero waits for her tail, which stays on the device for the next page (HOR-7484).
+    diagnostics.note('warn', `online run ${this.ticket.run}: batch refused (${why})`);
     if (this.mode === 'hardcore') this.keepTail();
     this.close({ reason: 'refused', ranked: false }, false);
     void this.reloadWhenAble();

@@ -742,3 +742,155 @@ test("initShim still sends worker_ready without dataHash when no D2 files are re
   assert.equal("dataHash" in frame, false);
   try { target.d2app?.wsTransport?.close?.(); } catch {}
 });
+
+test("ws transport wraps ws.send DOMException as transient ws_not_open and drops timed-out requests from retry", async () => {
+  const scheduled = [];
+  let failSend = false;
+  class FlakySocket {
+    static instances = [];
+    constructor(url) {
+      this.url = url;
+      this.readyState = 0;
+      this.sent = [];
+      FlakySocket.instances.push(this);
+    }
+    open() { this.readyState = 1; this.onopen?.(); }
+    send(data) {
+      const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+      if (failSend) throw new Error("Failed to execute 'send' on 'WebSocket': Still in CLOSING state.");
+      this.sent.push(bytes);
+      decodeFrameBytes(bytes).then((msg) => {
+        if (msg?.type === "auth") {
+          const reply = new TextEncoder().encode(JSON.stringify({ v: 1, type: "auth_ok", accountId: "acc", build: msg.build, lockId: msg.lockId, serverTime: 1 }));
+          queueMicrotask(() => this.onmessage?.({ data: reply }));
+        }
+      }).catch(() => {});
+    }
+    close(code = 1000, reason = "") { this.readyState = 3; this.onclose?.({ code, reason }); }
+  }
+  const ws = createWsTransport({
+    wsUrl: "ws://test/ws-game",
+    WebSocket: FlakySocket,
+    getAuth: () => ({ token: "tok", build: "b", lockId: "l", engineFamily: "browser" }),
+    schedule: (fn, ms) => { const id = scheduled.length + 1; scheduled.push({ id, fn, ms, cleared: false }); return id; },
+    clearSchedule: (id) => { const s = scheduled.find((x) => x.id === id); if (s) s.cleared = true; },
+  });
+  const p = ws.connect();
+  const sock1 = FlakySocket.instances.at(-1);
+  sock1.open();
+  await p;
+
+  // 1) A >4KiB frame whose ws.send throws a DOMException must reject with code "ws_not_open" and not stay in retry.
+  failSend = true;
+  await assert.rejects(
+    () => ws.request({ v: 1, type: "epoch_commit", runId: "r1", turnsB64: "A".repeat(6000) }),
+    (err) => err?.code === "ws_not_open",
+  );
+  assert.equal(ws.state.retry, 0);
+  failSend = false;
+
+  // 2) A request that times out must be removed from retry so reconnecting never replays it invisibly.
+  const timedOut = ws.request({ v: 1, type: "pause_start", runId: "r1", reason: "hidden" }, { timeoutMs: 30_000 });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(ws.state.retry, 1);
+  const timeoutTimer = scheduled.findLast((s) => !s.cleared && s.ms === 30_000);
+  assert.ok(timeoutTimer, "timeout timer scheduled");
+  timeoutTimer.fn();
+  await assert.rejects(() => timedOut, (err) => err?.code === "ws_timeout");
+  assert.equal(ws.state.retry, 0);
+
+  // Reconnect and confirm pause_start is NOT replayed.
+  sock1.close(1006, "dropped");
+  const reconnectTimer = scheduled.findLast((s) => !s.cleared);
+  assert.ok(reconnectTimer);
+  reconnectTimer.fn();
+  const sock2 = FlakySocket.instances.at(-1);
+  assert.notEqual(sock2, sock1);
+  sock2.open();
+  await new Promise((r) => setTimeout(r, 10));
+  const replayed = await Promise.all(sock2.sent.map((b) => decodeFrameBytes(b)));
+  assert.equal(replayed.some((m) => m.type === "pause_start"), false);
+  ws.close();
+});
+
+test("encodeFrame falls back to uncompressed bytes when CompressionStream throws", async () => {
+  const prev = globalThis.CompressionStream;
+  globalThis.CompressionStream = class BrokenCompressionStream {
+    constructor() { throw new Error("gzip broken"); }
+  };
+  try {
+    const msg = { v: 1, type: "epoch_commit", turnsB64: "B".repeat(6000) };
+    const encoded = await encodeFrame(msg);
+    assert.notEqual(encoded[0], WS_GZIP_PREFIX);
+    assert.deepEqual(await decodeFrameBytes(encoded), msg);
+  } finally {
+    globalThis.CompressionStream = prev;
+  }
+});
+
+test("ws transport cancels timed-out request awaiting connect and handles sendRaw failure asynchronously on auth_ok replay", async () => {
+  const scheduled = [];
+  const pushes = [];
+  let failReplaySend = false;
+  class DelayedConnectSocket {
+    static instances = [];
+    constructor(url) {
+      this.url = url;
+      this.readyState = 0;
+      this.sent = [];
+      DelayedConnectSocket.instances.push(this);
+    }
+    open() { this.readyState = 1; this.onopen?.(); }
+    send(data) {
+      const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+      if (failReplaySend) throw new Error("socket closed mid-replay");
+      this.sent.push(bytes);
+      decodeFrameBytes(bytes).then((msg) => {
+        if (msg?.type === "auth") {
+          const reply = new TextEncoder().encode(JSON.stringify({ v: 1, type: "auth_ok", accountId: "acc", build: msg.build, lockId: msg.lockId, serverTime: 1 }));
+          queueMicrotask(() => this.onmessage?.({ data: reply }));
+        }
+      }).catch(() => {});
+    }
+    close(code = 1000, reason = "") { this.readyState = 3; this.onclose?.({ code, reason }); }
+  }
+  const ws = createWsTransport({
+    wsUrl: "ws://test/ws-game",
+    WebSocket: DelayedConnectSocket,
+    getAuth: () => ({ token: "tok", build: "b", lockId: "l", engineFamily: "browser" }),
+    onPush: (m) => pushes.push(m),
+    schedule: (fn, ms) => { const id = scheduled.length + 1; scheduled.push({ id, fn, ms, cleared: false }); return id; },
+    clearSchedule: (id) => { const s = scheduled.find((x) => x.id === id); if (s) s.cleared = true; },
+  });
+
+  // Start request while disconnected (connect stays pending).
+  const req = ws.request({ v: 1, type: "pause_start", runId: "r1", reason: "hidden" }, { timeoutMs: 30_000 });
+  const sock1 = DelayedConnectSocket.instances.at(-1);
+  assert.ok(sock1);
+  const timeoutTimer = scheduled.find((s) => !s.cleared && s.ms === 30_000);
+  assert.ok(timeoutTimer);
+  // Time out BEFORE sock1 opens/authenticates.
+  timeoutTimer.fn();
+  await assert.rejects(() => req, (err) => err?.code === "ws_timeout");
+
+  // Now sock1 opens and authenticates: the timed-out pause_start must NOT be sent or queued in retry.
+  sock1.open();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(ws.state.retry, 0);
+  const sentMsgs = await Promise.all(sock1.sent.map((b) => decodeFrameBytes(b)));
+  assert.equal(sentMsgs.some((m) => m.type === "pause_start"), false);
+
+  // Queue a live small message in retry, then trigger auth_ok while send() throws synchronously: onPush(auth_ok) must still run.
+  const liveReq = ws.request({ v: 1, type: "pause_end", runId: "r1" }, { timeoutMs: 30_000 });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(ws.state.retry, 1);
+  const pushesBefore = pushes.length;
+  failReplaySend = true;
+  await ws.handleMessage({ data: new TextEncoder().encode(JSON.stringify({ v: 1, type: "auth_ok", accountId: "acc", build: "b", lockId: "l", serverTime: 2 })) });
+  failReplaySend = false;
+  assert.equal(pushes.length, pushesBefore + 1);
+  assert.equal(pushes.at(-1).type, "auth_ok");
+
+  ws.close();
+  await assert.rejects(() => liveReq, (err) => err?.code === "ws_closed");
+});

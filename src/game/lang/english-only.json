@@ -982,6 +982,7 @@
  "(display-mode: fullscreen)",
  "online run *: confirmed save action * refused (*)",
  "online run *: confirmed save reload failed (*)",
+ "online run *: batch refused (*)",
  "#d2s-sync-link a",
  "#stage, #frontend"
 ]

@@ -1025,4 +1025,278 @@ describe('wsRun transport epoch alignment and claimed summary', () => {
     expect(end.status).toBe(200);
     expect(finishes[0].summary.gold).toBeGreaterThan(0);
   });
+
+  test('rate_limited and failed keepalive sendNow return status null without skipping epochIdx', async () => {
+    const ws = fakeWs();
+    let sendNowResult = false;
+    (ws as any).sendNow = () => sendNowResult;
+    (globalThis as any).d2app = { wsRun: ws };
+    const transport = webTransport('http://127.0.0.1:8787', 'dev', 'localhost');
+    await transport.call('POST', '/v1/run/softcore/start', { cls: 'amazon', kind: 'run', difficulty: 'normal', tier: 0, data: 'd' });
+
+    // Failed keepalive sendNow must return transient status null and NOT advance epochIdx/ticks.
+    const dropped = await transport.call('POST', '/v1/run/softcore/batch', {
+      run: 'r1', n: 1, prev: 'c0', ticks: 60, count: 60, act: 1,
+      turns: encodeTurns(turns(60, 0)), patch: { base: 'h', ops: [] }, hash: 'h1', builtOn: 1, sum: 1, log: null, events: [],
+    }, true);
+    expect(dropped).toEqual({ status: null, body: { error: 'ws_not_open' } });
+    expect(ws.epochs).toHaveLength(0);
+
+    // Rate-limited epoch_commit maps to status null (retryable) without firing an immediate 0ms duplicate retry.
+    const realCommit = ws.commitEpoch;
+    let rateLimitedCalls = 0;
+    ws.commitEpoch = async () => {
+      rateLimitedCalls += 1;
+      throw Object.assign(new Error('rate_limited'), { code: 'rate_limited' });
+    };
+    const limited = await transport.call('POST', '/v1/run/softcore/batch', {
+      run: 'r1', n: 1, prev: 'c0', ticks: 60, count: 60, act: 1,
+      turns: encodeTurns(turns(60, 0)), patch: { base: 'h', ops: [] }, hash: 'h1', builtOn: 1, sum: 1, log: null, events: [],
+    });
+    expect(limited).toEqual({ status: null, body: { error: 'rate_limited' } });
+    expect(rateLimitedCalls).toBe(1);
+    ws.commitEpoch = realCommit;
+
+    // Subsequent normal send starts cleanly at epochIdx 0, tickStart 0.
+    const ok = await transport.call('POST', '/v1/run/softcore/batch', {
+      run: 'r1', n: 1, prev: 'c0', ticks: 60, count: 60, act: 1,
+      turns: encodeTurns(turns(60, 0)), patch: { base: 'h', ops: [] }, hash: 'h1', builtOn: 1, sum: 1, log: null, events: [],
+    });
+    expect(ok.status).toBe(200);
+    expect(ws.epochs).toHaveLength(1);
+    expect(ws.epochs[0]).toMatchObject({ epochIdx: 0, tickStart: 0, tickEnd: 60 });
+
+    // Failed keepalive sendNow('run_finish') must return status null and keep wsRunState alive instead of synthesizing 200 ended.
+    sendNowResult = false;
+    const droppedEnd = await transport.call('POST', '/v1/run/softcore/batch', {
+      run: 'r1', n: 2, prev: 'c0', ticks: 60, count: 0, act: 1, end: 'quit',
+      turns: '', patch: { base: 'h1', ops: [] }, hash: 'h1', builtOn: 1, sum: 1, log: null, events: [],
+    }, true);
+    expect(droppedEnd).toEqual({ status: null, body: { error: 'ws_not_open' } });
+    const droppedQuit = await transport.call('POST', '/v1/run/softcore/end', { run: 'r1' }, true);
+    expect(droppedQuit).toEqual({ status: null, body: { error: 'ws_not_open' } });
+    // Normal finish still succeeds afterwards because wsRunState was preserved.
+    const realEnd = await transport.call('POST', '/v1/run/softcore/end', { run: 'r1' });
+    expect(realEnd.status).toBe(200);
+  });
+
+  test('consecutive partial-epoch timeouts retain all partial boundaries across multi-retry batches', async () => {
+    const committed = new Map<number, { tickStart: number; tickEnd: number; turnsHash: string }>();
+    let dropAckOnIdx: number | null = 0;
+    const ws = {
+      async startRun() {
+        return { type: 'run_start_ack', runId: 'r-multi-partial', save: initialSave(), saveVersion: 1, saveRev: 0, seed0: 7, epochTicks: 300, pauseBudgetMs: 600_000 };
+      },
+      async requestOfferSeed(msg: any) { return { type: 'offer_seed', runId: msg.runId, seq: msg.seq, seed: 100 }; },
+      async commitEpoch(msg: any) {
+        const existing = committed.get(msg.epochIdx);
+        if (existing) {
+          if (existing.tickStart !== msg.tickStart || existing.tickEnd !== msg.tickEnd || existing.turnsHash !== msg.turnsHash) {
+            throw Object.assign(new Error('epoch_conflict'), { code: 'epoch_conflict' });
+          }
+          if (dropAckOnIdx === msg.epochIdx) {
+            throw Object.assign(new Error('ws_timeout'), { code: 'ws_timeout' });
+          }
+          return { type: 'epoch_seed', runId: msg.runId, epochIdx: msg.epochIdx, nextSeed: 50 + msg.epochIdx, saveVersion: 1 };
+        }
+        committed.set(msg.epochIdx, { tickStart: msg.tickStart, tickEnd: msg.tickEnd, turnsHash: msg.turnsHash });
+        if (dropAckOnIdx === msg.epochIdx) {
+          throw Object.assign(new Error('ws_timeout'), { code: 'ws_timeout' });
+        }
+        return { type: 'epoch_seed', runId: msg.runId, epochIdx: msg.epochIdx, nextSeed: 50 + msg.epochIdx, saveVersion: 1 };
+      },
+      async finishRun(_end: string, _summary: any, opts: any) { return { type: 'run_queued', runId: opts.runId, saveVersion: 2, saveRev: 1 }; },
+    };
+    (globalThis as any).d2app = { wsRun: ws };
+    const transport = webTransport('http://127.0.0.1:8787', 'dev', 'localhost');
+    await transport.call('POST', '/v1/run/softcore/start', { cls: 'amazon', kind: 'run', difficulty: 'normal', tier: 0, data: 'd' });
+
+    // Attempt 1: epoch 0 (30 ticks) commits on server but ack times out.
+    const a1 = await transport.call('POST', '/v1/run/softcore/batch', {
+      run: 'r-multi-partial', n: 1, prev: 'c0', ticks: 30, count: 30, act: 1,
+      turns: encodeTurns(turns(30, 0)), patch: { base: 'h', ops: [] }, hash: 'h1', builtOn: 1, sum: 1, log: null, events: [],
+    });
+    expect(a1).toEqual({ status: null, body: { error: 'ws_timeout' } });
+
+    // Attempt 2: 150 turns total -> epoch 0 (30) replays idempotently, epoch 1 (120) commits on server but ack times out.
+    dropAckOnIdx = 1;
+    const a2 = await transport.call('POST', '/v1/run/softcore/batch', {
+      run: 'r-multi-partial', n: 1, prev: 'c0', ticks: 150, count: 150, act: 1,
+      turns: encodeTurns(turns(150, 0)), patch: { base: 'h', ops: [] }, hash: 'h2', builtOn: 1, sum: 2, log: null, events: [],
+    });
+    expect(a2).toEqual({ status: null, body: { error: 'ws_timeout' } });
+
+    // Attempt 3: 200 turns total -> must replay epoch 0 (0->30), epoch 1 (30->150), and commit epoch 2 (150->200) cleanly!
+    dropAckOnIdx = null;
+    const a3 = await transport.call('POST', '/v1/run/softcore/batch', {
+      run: 'r-multi-partial', n: 1, prev: 'c0', ticks: 200, count: 200, act: 1,
+      turns: encodeTurns(turns(200, 0)), patch: { base: 'h', ops: [] }, hash: 'h3', builtOn: 1, sum: 3, log: null, events: [],
+    });
+    expect(a3.status).toBe(200);
+    expect(committed.get(0)).toMatchObject({ tickStart: 0, tickEnd: 30 });
+    expect(committed.get(1)).toMatchObject({ tickStart: 30, tickEnd: 150 });
+    expect(committed.get(2)).toMatchObject({ tickStart: 150, tickEnd: 200 });
+  });
+
+  test('partial-epoch timeout replays the exact lost epoch boundary before newer turns to avoid epoch_conflict', async () => {
+    const committed = new Map<number, { tickStart: number; tickEnd: number; turnsHash: string }>();
+    const sent: any[] = [];
+    let dropAckOnIdx: number | null = 1;
+    const ws = {
+      async startRun() {
+        return { type: 'run_start_ack', runId: 'r-partial', save: initialSave(), saveVersion: 1, saveRev: 0, seed0: 7, epochTicks: 300, pauseBudgetMs: 600_000 };
+      },
+      async requestOfferSeed(msg: any) { return { type: 'offer_seed', runId: msg.runId, seq: msg.seq, seed: 100 }; },
+      async commitEpoch(msg: any) {
+        sent.push(msg);
+        const existing = committed.get(msg.epochIdx);
+        if (existing) {
+          if (existing.tickStart !== msg.tickStart || existing.tickEnd !== msg.tickEnd || existing.turnsHash !== msg.turnsHash) {
+            throw Object.assign(new Error('epoch_conflict'), { code: 'epoch_conflict' });
+          }
+          if (dropAckOnIdx === msg.epochIdx) {
+            throw Object.assign(new Error('ws_timeout'), { code: 'ws_timeout' });
+          }
+          return { type: 'epoch_seed', runId: msg.runId, epochIdx: msg.epochIdx, nextSeed: 50 + msg.epochIdx, saveVersion: 1 };
+        }
+        committed.set(msg.epochIdx, { tickStart: msg.tickStart, tickEnd: msg.tickEnd, turnsHash: msg.turnsHash });
+        if (dropAckOnIdx === msg.epochIdx) {
+          // Simulate server committing the 30-tick partial epoch while the ack is lost on mobile (both attempts time out).
+          throw Object.assign(new Error('ws_timeout'), { code: 'ws_timeout' });
+        }
+        return { type: 'epoch_seed', runId: msg.runId, epochIdx: msg.epochIdx, nextSeed: 50 + msg.epochIdx, saveVersion: 1 };
+      },
+      async finishRun(_end: string, _summary: any, opts: any) { return { type: 'run_queued', runId: opts.runId, saveVersion: 2, saveRev: 1 }; },
+    };
+    (globalThis as any).d2app = { wsRun: ws };
+    const transport = webTransport('http://127.0.0.1:8787', 'dev', 'localhost');
+    await transport.call('POST', '/v1/run/softcore/start', { cls: 'amazon', kind: 'run', difficulty: 'normal', tier: 0, data: 'd' });
+
+    // Batch 1 has 330 turns: epoch 0 (300) commits, epoch 1 (30) commits on server but ack times out.
+    const t330 = turns(330, 0);
+    const first = await transport.call('POST', '/v1/run/softcore/batch', {
+      run: 'r-partial', n: 1, prev: 'c0', ticks: 330, count: 330, act: 1,
+      turns: encodeTurns(t330), patch: { base: 'h', ops: [] }, hash: 'h1', builtOn: 1, sum: 1, log: null, events: [],
+    });
+    expect(first).toEqual({ status: null, body: { error: 'ws_timeout' } });
+
+    // Client kept playing: retry batch now carries 450 turns (original 330 + 120 new).
+    dropAckOnIdx = null;
+    const t450 = turns(450, 0);
+    const retry = await transport.call('POST', '/v1/run/softcore/batch', {
+      run: 'r-partial', n: 1, prev: 'c0', ticks: 450, count: 450, act: 1,
+      turns: encodeTurns(t450), patch: { base: 'h', ops: [] }, hash: 'h2', builtOn: 1, sum: 2, log: null, events: [],
+    });
+    expect(retry.status).toBe(200);
+    expect(committed.get(0)).toMatchObject({ tickStart: 0, tickEnd: 300 });
+    expect(committed.get(1)).toMatchObject({ tickStart: 300, tickEnd: 330 });
+    expect(committed.get(2)).toMatchObject({ tickStart: 330, tickEnd: 450 });
+  });
+
+  test('OnlineRun awaits in-flight pauseStart and recovers from run_paused instead of calling giveUp', async () => {
+    let serverPaused = false;
+    let releasePauseStart!: () => void;
+    let notifyPauseStartEntered!: () => void;
+    const pauseStartEntered = new Promise<void>((resolve) => { notifyPauseStartEntered = resolve; });
+    let failFirstPauseEnd = true;
+    let pauseEndCalls = 0;
+    const epochs: any[] = [];
+    const ws = {
+      async startRun() {
+        return { type: 'run_start_ack', runId: 'r-pause-race', save: freshSave(false, 0), saveVersion: 1, saveRev: 0, seed0: 7, epochTicks: 300, pauseBudgetMs: 600_000 };
+      },
+      async requestOfferSeed(msg: any) { return { type: 'offer_seed', runId: msg.runId, seq: msg.seq, seed: 100 }; },
+      async pauseStart() {
+        notifyPauseStartEntered();
+        await new Promise<void>((resolve) => { releasePauseStart = resolve; });
+        serverPaused = true;
+        return { type: 'pause_ack', paused: true };
+      },
+      async pauseEnd() {
+        pauseEndCalls += 1;
+        if (failFirstPauseEnd) {
+          failFirstPauseEnd = false;
+          throw Object.assign(new Error('ws_timeout'), { code: 'ws_timeout' });
+        }
+        serverPaused = false;
+        return { type: 'pause_ack', paused: false };
+      },
+      async commitEpoch(msg: any) {
+        if (serverPaused) throw Object.assign(new Error('run_paused'), { code: 'run_paused' });
+        epochs.push(msg);
+        return { type: 'epoch_seed', runId: msg.runId, epochIdx: msg.epochIdx, nextSeed: 50 + msg.epochIdx, saveVersion: 1 };
+      },
+      async finishRun(_end: string, _summary: any, opts: any) { return { type: 'run_queued', runId: opts.runId, saveVersion: 2, saveRev: 1 }; },
+    };
+    (globalThis as any).d2app = { wsRun: ws };
+    const transport = webTransport('https://d2s.smurfiez.com', 'dev', 'd2s.smurfiez.com');
+    const client = new OnlineClient(transport);
+    const save = freshSave(false, 0);
+    const sync = new OnlineSync(client, 'softcore', save, 1, { reset: () => {}, changed: () => {}, trouble: () => {} });
+    const ticket = await OnlineRun.ticket(client, sync, { cls: 'amazon', kind: 'run', difficulty: 'normal', tier: 0, data: 'd' });
+    expect('run' in ticket).toBe(true);
+    if (!('run' in ticket)) return;
+    const ended: unknown[] = [];
+    const run = new OnlineRun(ticket, client, sync, { ended: (e) => ended.push(e), trouble: () => {} });
+
+    // Transition out of initial 'load' stop into play, then trigger stop('pause') so pauseStart enters flight.
+    run.stop(null);
+    run.stop('pause');
+    await pauseStartEntered;
+    // Now turn arrives and send() starts while pauseStart is still in flight; then pauseStart resolves.
+    run.turn({ move: { x: 0.5, y: 0 } } as any);
+    const sendPromise = run.send();
+    releasePauseStart();
+    await sendPromise;
+
+    // First pauseEnd timed out -> server remained paused -> epoch_commit got run_paused -> recovered via unanswered() + retry pauseEnd (NOT giveUp!).
+    expect(ended).toHaveLength(0);
+    expect(run.over).toBeNull();
+    expect(pauseEndCalls).toBeGreaterThanOrEqual(2);
+    expect(serverPaused).toBe(false);
+
+    // Next send commits cleanly.
+    await run.send();
+    expect(ended).toHaveLength(0);
+    expect(epochs).toHaveLength(1);
+    expect(epochs[0]).toMatchObject({ epochIdx: 0, tickStart: 0, tickEnd: 1 });
+  });
+
+  test('OnlineRun.requestOfferSeed recovers from run_paused when serverPaused was false', async () => {
+    let serverPaused = true;
+    let pauseEndCalls = 0;
+    const ws = {
+      async startRun() {
+        return { type: 'run_start_ack', runId: 'r-offer-pause', save: freshSave(false, 0), saveVersion: 1, saveRev: 0, seed0: 7, epochTicks: 300, pauseBudgetMs: 600_000 };
+      },
+      async requestOfferSeed(msg: any) {
+        if (msg.seq === 0) return { type: 'offer_seed', runId: msg.runId, seq: 0, seed: 100 };
+        if (serverPaused) throw Object.assign(new Error('run_paused'), { code: 'run_paused' });
+        return { type: 'offer_seed', runId: msg.runId, seq: msg.seq, seed: 777 };
+      },
+      async pauseEnd() {
+        pauseEndCalls += 1;
+        serverPaused = false;
+        return { type: 'pause_ack', paused: false };
+      },
+      async commitEpoch(msg: any) {
+        return { type: 'epoch_seed', runId: msg.runId, epochIdx: msg.epochIdx, nextSeed: 50 + msg.epochIdx, saveVersion: 1 };
+      },
+      async finishRun(_end: string, _summary: any, opts: any) { return { type: 'run_queued', runId: opts.runId, saveVersion: 2, saveRev: 1 }; },
+    };
+    (globalThis as any).d2app = { wsRun: ws };
+    const transport = webTransport('https://d2s.smurfiez.com', 'dev', 'd2s.smurfiez.com');
+    const client = new OnlineClient(transport);
+    const save = freshSave(false, 0);
+    const sync = new OnlineSync(client, 'softcore', save, 1, { reset: () => {}, changed: () => {}, trouble: () => {} });
+    const ticket = await OnlineRun.ticket(client, sync, { cls: 'amazon', kind: 'run', difficulty: 'normal', tier: 0, data: 'd' });
+    expect('run' in ticket).toBe(true);
+    if (!('run' in ticket)) return;
+    const run = new OnlineRun(ticket, client, sync, { ended: () => {}, trouble: () => {} });
+
+    const seed = await run.requestOfferSeed();
+    expect(seed).toBe(777);
+    expect(pauseEndCalls).toBe(1);
+    expect(serverPaused).toBe(false);
+  });
 });

@@ -6,13 +6,18 @@ const MAX_RETRY_BUFFER = 32;
 export async function encodeFrame(message, { gzip = typeof CompressionStream === "function" } = {}) {
   const bytes = new TextEncoder().encode(JSON.stringify(message));
   if (bytes.length <= GZIP_ABOVE || !gzip) return bytes;
-  const cs = new CompressionStream("gzip");
-  const stream = new Blob([bytes]).stream().pipeThrough(cs);
-  const zipped = new Uint8Array(await new Response(stream).arrayBuffer());
-  const out = new Uint8Array(zipped.length + 1);
-  out[0] = WS_GZIP_PREFIX;
-  out.set(zipped, 1);
-  return out;
+  try {
+    const cs = new CompressionStream("gzip");
+    const stream = new Blob([bytes]).stream().pipeThrough(cs);
+    const zipped = new Uint8Array(await new Response(stream).arrayBuffer());
+    const out = new Uint8Array(zipped.length + 1);
+    out[0] = WS_GZIP_PREFIX;
+    out.set(zipped, 1);
+    return out;
+  } catch (err) {
+    if (bytes.length <= WS_MAX_FRAME_BYTES) return bytes;
+    throw err;
+  }
 }
 export async function decodeFrameBytes(data, cap = WS_MAX_DECOMPRESSED_BYTES) {
   let bytes;
@@ -85,8 +90,14 @@ export function createWsTransport({ wsUrl, getAuth, onPush = () => {}, WebSocket
       if (doc && typeof doc.removeEventListener === "function") doc.removeEventListener("visibilitychange", onVisibilityChange);
     } catch {}
   }
+  function wsNotOpenError() {
+    return Object.assign(new Error("ws_not_open"), { code: "ws_not_open" });
+  }
+  function wsClosedError() {
+    return Object.assign(new Error("ws_closed"), { code: "ws_closed" });
+  }
   function sendRaw(message) {
-    if (!ws || ws.readyState !== 1) throw new Error("ws_not_open");
+    if (!ws || ws.readyState !== 1) return Promise.reject(wsNotOpenError());
     const wsRef = ws;
     // Small frames go out synchronously so a pagehide/visibility keepalive reaches the socket before teardown.
     try {
@@ -94,14 +105,25 @@ export function createWsTransport({ wsUrl, getAuth, onPush = () => {}, WebSocket
       if (typeof text === "string") {
         const bytes = new TextEncoder().encode(text);
         if (bytes.length <= GZIP_ABOVE) {
-          ws.send(bytes);
-          return Promise.resolve(bytes.length);
+          try {
+            ws.send(bytes);
+            return Promise.resolve(bytes.length);
+          } catch {
+            return Promise.reject(wsNotOpenError());
+          }
         }
       }
-    } catch { /* fall back to the async encoder */ }
+    } catch (err) {
+      if (err?.code === "ws_not_open") return Promise.reject(err);
+      /* fall back to the async encoder */
+    }
     return encodeFrame(message).then((bytes) => {
-      if (ws !== wsRef || ws.readyState !== 1) throw new Error("ws_not_open");
-      ws.send(bytes);
+      if (ws !== wsRef || ws.readyState !== 1) throw wsNotOpenError();
+      try {
+        ws.send(bytes);
+      } catch {
+        throw wsNotOpenError();
+      }
       return bytes.length;
     });
   }
@@ -163,7 +185,7 @@ export function createWsTransport({ wsUrl, getAuth, onPush = () => {}, WebSocket
     onPush(msg);
   }
   function connect() {
-    if (closed) return Promise.reject(new Error("ws_closed"));
+    if (closed) return Promise.reject(wsClosedError());
     if (ws && ws.readyState === 1 && authed) return Promise.resolve();
     if (connectPromise) return connectPromise;
     connectPromise = new Promise((resolve, reject) => {
@@ -182,7 +204,7 @@ export function createWsTransport({ wsUrl, getAuth, onPush = () => {}, WebSocket
       sock.onerror = () => {};
       sock.onclose = () => {
         clearSchedule(authTimer); authed = false; connectPromise = null;
-        authWaiters = authWaiters.filter((w) => { w.reject(new Error("ws_closed")); return false; });
+        authWaiters = authWaiters.filter((w) => { w.reject(wsClosedError()); return false; });
         if (!closed) {
           backoff = Math.min(maxBackoffMs, backoff * 2);
           if (!hiddenWithoutKeepAlive()) {
@@ -200,9 +222,10 @@ export function createWsTransport({ wsUrl, getAuth, onPush = () => {}, WebSocket
     connectPromise.catch(() => {});
     return connectPromise;
   }
-  async function send(message) {
+  async function send(message, { isCancelled } = {}) {
     const out = setReqId(message);
     if (!ws || ws.readyState !== 1 || !authed) await connect().catch(() => {});
+    if (isCancelled?.()) return out.reqId;
     noteRetry(out);
     await sendRaw(out);
     return out.reqId;
@@ -210,16 +233,22 @@ export function createWsTransport({ wsUrl, getAuth, onPush = () => {}, WebSocket
   async function request(message, { timeoutMs = 30_000 } = {}) {
     const out = setReqId(message);
     return new Promise((resolve, reject) => {
-      const timer = schedule(() => { if (pending.delete(out.reqId)) reject(Object.assign(new Error("ws_timeout"), { code: "ws_timeout" })); }, timeoutMs);
+      const timer = schedule(() => {
+        retry.delete(out.reqId);
+        if (pending.delete(out.reqId)) reject(Object.assign(new Error("ws_timeout"), { code: "ws_timeout" }));
+      }, timeoutMs);
       pending.set(out.reqId, { resolve: (m) => { clearSchedule(timer); resolve(m); }, reject: (e) => { clearSchedule(timer); reject(e); } });
-      send(out).catch((err) => { if (pending.delete(out.reqId)) { clearSchedule(timer); reject(err); } });
+      send(out, { isCancelled: () => !pending.has(out.reqId) }).catch((err) => {
+        retry.delete(out.reqId);
+        if (pending.delete(out.reqId)) { clearSchedule(timer); reject(err); }
+      });
     });
   }
   function close(code = 1000, reason = "client_close") {
     closed = true;
     if (reconnectTimer !== null) { clearSchedule(reconnectTimer); reconnectTimer = null; }
     detachConnectivityListeners();
-    for (const p of pending.values()) p.reject(new Error("ws_closed"));
+    for (const p of pending.values()) p.reject(wsClosedError());
     pending.clear();
     try { ws?.close(code, reason); } catch {}
   }

@@ -4,7 +4,7 @@ import { readTurns, TurnWriter } from "./ws-turn-codec.js";
 
 const EPOCH_TICKS = 300;
 const EMPTY_TURNS_HASH = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
-const WS_TRANSPORT_ERRORS = new Set(["ws_timeout", "ws_closed", "ws_not_open", "offline"]);
+const WS_TRANSPORT_ERRORS = new Set(["ws_timeout", "ws_closed", "ws_not_open", "offline", "rate_limited"]);
 
 function isTransientWsError(err) {
   const code = err && typeof err === "object" && typeof err.code === "string" ? err.code : err?.message;
@@ -144,8 +144,13 @@ export function createRunBridge(deps = {}) {
           hiddenPause = false;
           pauseChain = pauseChain.then(async () => {
             if (!serverPaused) return;
-            serverPaused = false;
-            try { await ws.pauseEnd(state.runId); } catch {}
+            try {
+              await ws.pauseEnd(state.runId);
+              serverPaused = false;
+            } catch (err) {
+              const code = wsErrorCode(err, "");
+              if (code === "run_closed" || code === "no_run") serverPaused = false;
+            }
           }).catch(() => {});
         }
       });
@@ -155,9 +160,14 @@ export function createRunBridge(deps = {}) {
   async function endPause(ws, runId) {
     await pauseChain;
     if (!serverPaused) return;
-    serverPaused = false;
     hiddenPause = false;
-    try { await ws.pauseEnd(runId); } catch {}
+    try {
+      await ws.pauseEnd(runId);
+      serverPaused = false;
+    } catch (err) {
+      const code = wsErrorCode(err, "");
+      if (code === "run_closed" || code === "no_run") serverPaused = false;
+    }
   }
 
   function snapshot(s) {
@@ -225,7 +235,7 @@ export function createRunBridge(deps = {}) {
     let lastError = null;
     for (let attempt = 0; attempt < 2; attempt++) {
       try { return await ws.commitEpoch(msg); }
-      catch (err) { lastError = err; if (attempt === 0 && isTransientWsError(err)) continue; throw err; }
+      catch (err) { lastError = err; if (attempt === 0 && isTransientWsError(err) && wsErrorCode(err) !== "rate_limited") continue; throw err; }
     }
     throw lastError;
   }

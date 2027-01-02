@@ -132,7 +132,7 @@ export function sameSite(page: string, server: string): boolean {
 /** SHA-256 of the empty turn stream's base64 (replayTurnsHash([])), used for the initial offer seed. */
 const EMPTY_TURNS_HASH = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
 /** Transport failures where a call may be retried (and the caller sees no server answer, status null). */
-const WS_TRANSPORT_ERRORS = new Set(['ws_timeout', 'ws_closed', 'ws_not_open', 'offline']);
+const WS_TRANSPORT_ERRORS = new Set(['ws_timeout', 'ws_closed', 'ws_not_open', 'offline', 'rate_limited']);
 
 /** The code an error carries, or its message where the transport throws a plain Error. */
 export function wsErrorCode(err: unknown, fallback = 'refused'): string {
@@ -179,6 +179,15 @@ interface WsSource {
   picking?: number;
 }
 
+interface WsRetryEpoch {
+  epochIdx: number;
+  tickStart: number;
+  span: number;
+  act: number;
+  actCompleted: boolean;
+  final: boolean;
+}
+
 interface WsRunState {
   mode: 'softcore' | 'hardcore';
   cls: string;
@@ -195,6 +204,8 @@ interface WsRunState {
   sourceSeq: number;
   offerSeq: number;
   nextActSeed?: number;
+  /** Exact boundaries of partial epochs committed or in-flight in the current batch, so retries match server idempotency instead of epoch_conflict. */
+  retryEpochs: Map<number, WsRetryEpoch>;
 }
 
 const EPOCH_TICKS = 300;
@@ -499,7 +510,7 @@ async function commitEpochMessage(ws: any, msg: Record<string, unknown>): Promis
       return await ws.commitEpoch(msg);
     } catch (err) {
       lastError = err;
-      if (attempt === 0 && isTransientWsError(err)) continue;
+      if (attempt === 0 && isTransientWsError(err) && wsErrorCode(err) !== 'rate_limited') continue;
       throw err;
     }
   }
@@ -540,9 +551,26 @@ async function commitEpochChunk(
     ...(actCompleted ? { actCompleted: true } : {}),
     ...(final ? { final: true } : {}),
   };
-  const res = fire && typeof ws.sendNow === 'function'
-    ? (ws.sendNow('epoch_commit', epochMsg), { type: 'epoch_seed' })
-    : await commitEpochMessage(ws, epochMsg);
+  const recordPartialRetry = () => {
+    if (chunk.length > 0 && chunk.length < EPOCH_TICKS) {
+      state.retryEpochs.set(state.epochIdx, { epochIdx: state.epochIdx, tickStart, span: chunk.length, act, actCompleted, final });
+    }
+  };
+  let res: any;
+  try {
+    if (fire && typeof ws.sendNow === 'function') {
+      if (!ws.sendNow('epoch_commit', epochMsg)) {
+        throw Object.assign(new Error('ws_not_open'), { code: 'ws_not_open' });
+      }
+      res = { type: 'epoch_seed' };
+    } else {
+      res = await commitEpochMessage(ws, epochMsg);
+    }
+  } catch (err) {
+    if (isTransientWsError(err)) recordPartialRetry();
+    throw err;
+  }
+  recordPartialRetry();
   state.epochIdx += 1;
   state.ticks = tickEnd;
   const version = serverVersion(res);
@@ -608,12 +636,31 @@ async function commitBatchTurns(
   const runEnd = batch.end !== undefined && batch.end !== null;
   const hasPatch = Array.isArray(batch.patch?.ops) && batch.patch.ops.length > 0;
   let actCompletedSent = false;
+  const flushRetryEpochs = async () => {
+    for (;;) {
+      const retry = state.retryEpochs.get(state.epochIdx);
+      if (
+        !retry
+        || retry.tickStart !== state.ticks
+        || retry.act !== state.pendingAct
+        || retry.span <= 0
+        || state.pendingTurns.length < retry.span
+      ) break;
+      const chunk = state.pendingTurns.splice(0, retry.span);
+      const segments = consumeSources(state, chunk);
+      const completed = retry.actCompleted;
+      if (completed) actCompletedSent = true;
+      await commitEpochChunk(ws, state, chunk, state.pendingAct, completed, retry.final, segments, fire);
+    }
+  };
+  await flushRetryEpochs();
   while (state.pendingTurns.length >= EPOCH_TICKS) {
     const chunk = state.pendingTurns.splice(0, EPOCH_TICKS);
     const segments = consumeSources(state, chunk);
     const completed = actEnd && state.pendingTurns.length === 0;
     if (completed) actCompletedSent = true;
     await commitEpochChunk(ws, state, chunk, state.pendingAct, completed, false, segments, fire);
+    await flushRetryEpochs();
   }
   if (actEnd) {
     if (state.pendingTurns.length > 0) {
@@ -778,6 +825,7 @@ async function wsRunCall(method: Method, path: string, body: unknown, build: str
         sources: [],
         sourceSeq: 0,
         offerSeq: 1,
+        retryEpochs: new Map(),
       };
       try {
         await ws.requestOfferSeed({ runId: wsRunState.runId, seq: 0, tick: 0, turnsHash: EMPTY_TURNS_HASH });
@@ -827,11 +875,14 @@ async function wsRunCall(method: Method, path: string, body: unknown, build: str
       const patchOps = zeroSourcePatches(state);
       const summary = claimedSummary(state.save, state.initialSave, state.cls);
       if (fire) {
-        ws.sendNow('run_finish', {
+        if (!ws.sendNow('run_finish', {
           runId: state.runId, endReason: 'quit', claimedSummary: summary,
           ...(patchOps ? { patch: patchOps } : {}),
-        });
+        })) {
+          throw Object.assign(new Error('ws_not_open'), { code: 'ws_not_open' });
+        }
         const version = state.version;
+        state.retryEpochs.clear();
         wsRunState = null;
         return emptyAnswer(200, { version });
       }
@@ -840,6 +891,7 @@ async function wsRunCall(method: Method, path: string, body: unknown, build: str
         ...(patchOps ? { patch: patchOps } : {}),
       });
       const version = serverVersion(ack) ?? state.version;
+      state.retryEpochs.clear();
       wsRunState = null;
       return emptyAnswer(200, { version });
     } catch (err) {
@@ -866,12 +918,15 @@ async function wsRunCall(method: Method, path: string, body: unknown, build: str
       const summary = claimedSummary(nextSave, state.initialSave, state.cls);
       const record = batch.end === 'won' && batch.record !== undefined ? batch.record : undefined;
       if (fire) {
-        ws.sendNow('run_finish', {
+        if (!ws.sendNow('run_finish', {
           runId: state.runId, endReason: String(batch.end), claimedSummary: summary,
           ...(patchOps ? { patch: patchOps } : {}),
           ...(record !== undefined ? { record } : {}),
-        });
+        })) {
+          throw Object.assign(new Error('ws_not_open'), { code: 'ws_not_open' });
+        }
         const version = state.version;
+        state.retryEpochs.clear();
         wsRunState = null;
         return emptyAnswer(200, {
           n: Number(batch.n), chain: String(batch.prev ?? ''), ticks: state.ticks, version,
@@ -892,9 +947,11 @@ async function wsRunCall(method: Method, path: string, body: unknown, build: str
         version, hash: String(batch.hash ?? ''), ranked: true,
         pauseLeft: 600_000, ended: { reason: batch.end, ranked: true, locked: false },
       };
+      state.retryEpochs.clear();
       wsRunState = null;
       return emptyAnswer(200, answer);
     }
+    state.retryEpochs.clear();
     state.save = nextSave;
     const answer: BatchAnswer = {
       n: Number(batch.n), chain: String(batch.prev ?? ''), ticks: state.ticks,
