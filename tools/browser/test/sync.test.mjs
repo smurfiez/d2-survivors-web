@@ -229,7 +229,7 @@ function fakeElement(id) {
   };
 }
 
-function makeSyncDom({ search = "", handheld = false, includeImport = true, canReturn = null } = {}) {
+function makeSyncDom({ search = "", handheld = false, windowsTouch = false, includeImport = true, canReturn = null } = {}) {
   const ids = [
     "mode-tabs",
     "back-to-game",
@@ -392,11 +392,13 @@ function makeSyncDom({ search = "", handheld = false, includeImport = true, canR
     navigator: {
       userAgent: handheld
         ? "Mozilla/5.0 (Linux; Android 15; Pixel 9) Mobile"
-        : "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)",
-      platform: handheld ? "Linux armv8l" : "MacIntel",
-      maxTouchPoints: handheld ? 5 : 0,
+        : windowsTouch
+          ? "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36"
+          : "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)",
+      platform: handheld ? "Linux armv8l" : windowsTouch ? "Win32" : "MacIntel",
+      maxTouchPoints: handheld ? 5 : windowsTouch ? 10 : 0,
     },
-    matchMedia: () => ({ matches: false }),
+    matchMedia: (query) => ({ matches: windowsTouch && query === "(pointer: coarse)" }),
     addEventListener(type, fn) {
       if (!windowListeners.has(type)) windowListeners.set(type, []);
       windowListeners.get(type).push(fn);
@@ -519,6 +521,18 @@ test("unified /setup desktop PLAY ON MOBILE opens Send with back-to-game and tab
   });
 });
 
+test("unified /setup keeps Send on a Windows touchscreen that reports a coarse-only pointer", async () => {
+  await withSyncDom({ search: "?mode=send&from=play", windowsTouch: true }, async ({ elements, sockets, classes }) => {
+    await waitForDom(() => sockets.length === 1 && elements.get("send-room").hidden === false);
+    assert.equal(classes.has("receive-only"), false);
+    assert.equal(elements.get("tab-send").hidden, false);
+    assert.equal(elements.get("mode-tabs").hidden, false);
+    assert.equal(elements.get("panel-send").hidden, false);
+    assert.equal(elements.get("tab-send").getAttribute("aria-selected"), "true");
+    assert.equal(elements.get("back-to-game").hidden, false);
+  });
+});
+
 test("unified /setup reveals back-to-game when the native state can return", async () => {
   await withSyncDom({ search: "", canReturn: true }, async ({ elements, sockets }) => {
     await waitForDom(() => elements.get("back-to-game").hidden === false);
@@ -528,7 +542,7 @@ test("unified /setup reveals back-to-game when the native state can return", asy
   });
 });
 
-test("isHandheldDevice detects Android/iOS UA, APK bridge and coarse-only pointer", () => {
+test("isHandheldDevice detects Android/iOS UA, APK bridge and coarse-only pointer, but never Windows desktops", () => {
   assert.equal(isHandheldDevice({ navigator: { userAgent: "Mozilla/5.0 (Linux; Android 15) Mobile" } }), true);
   assert.equal(isHandheldDevice({ navigator: { userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0)" } }), true);
   assert.equal(isHandheldDevice({ __d2sAndroid: {} }), true);
@@ -536,6 +550,11 @@ test("isHandheldDevice detects Android/iOS UA, APK bridge and coarse-only pointe
   assert.equal(isHandheldDevice({ navigator: { userAgent: "Desktop" }, matchMedia: mm(true, false) }), true);
   assert.equal(isHandheldDevice({ navigator: { userAgent: "Desktop" }, matchMedia: mm(false, true) }), false);
   assert.equal(isHandheldDevice({ navigator: { userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)" } }), false);
+  const windowsUa =
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36";
+  assert.equal(isHandheldDevice({ navigator: { userAgent: windowsUa, platform: "Win32" }, matchMedia: mm(true, false) }), false);
+  assert.equal(isHandheldDevice({ navigator: { userAgent: windowsUa, platform: "Win32" } }), false);
+  assert.equal(isHandheldDevice({ navigator: { userAgent: "Desktop", platform: "Win32" }, matchMedia: mm(true, false) }), false);
   assert.equal(isHandheldDevice({}), false);
 });
 

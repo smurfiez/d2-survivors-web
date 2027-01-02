@@ -121,6 +121,7 @@ export function addPlayOnMobileButton(source) {
   const phoneCheck =
     "(() => { try { if (globalThis.__d2sAndroid) return true; " +
     "if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent || ``)) return true; " +
+    "if (/Windows/i.test(navigator.userAgent || ``) || /^Win/i.test(String(navigator.platform || ``)) || String((navigator.userAgentData && navigator.userAgentData.platform) || ``).startsWith(`Windows`)) return false; " +
     "return matchMedia(`(pointer: coarse)`).matches && !matchMedia(`(pointer: fine)`).matches; } " +
     "catch { return false; } })()";
   return replaceExactlyOne(source, PLAY_MENU_SOURCE, "", "addPlayOnMobileButton", (match, indent, online, factory, nav, offline, ctx, list, sunset) => {

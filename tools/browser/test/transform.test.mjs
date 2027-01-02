@@ -184,7 +184,7 @@ test("addPlayOnMobileButton adds PLAY ON MOBILE under every menu branch and hide
     out.includes(
       "let v2129 = fn2128(`PLAY ONLINE`, v2126.playOnline ?? v2126.online);\n" +
         "let v2130 = fn2128(v2123.online ? `PLAY OFFLINE` : `PLAY`, v2126.offline);\n" +
-        "let __d2sPhone = (() => { try { if (globalThis.__d2sAndroid) return true; if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent || ``)) return true; return matchMedia(`(pointer: coarse)`).matches && !matchMedia(`(pointer: fine)`).matches; } catch { return false; } })();\n" +
+        "let __d2sPhone = (() => { try { if (globalThis.__d2sAndroid) return true; if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent || ``)) return true; if (/Windows/i.test(navigator.userAgent || ``) || /^Win/i.test(String(navigator.platform || ``)) || String((navigator.userAgentData && navigator.userAgentData.platform) || ``).startsWith(`Windows`)) return false; return matchMedia(`(pointer: coarse)`).matches && !matchMedia(`(pointer: fine)`).matches; } catch { return false; } })();\n" +
         "let v2131 = (v2123.online ? saveTransfer_Zi() ? [v2130, v2129, __d2sPhone ? null : fn2128(`PLAY ON MOBILE`, v2126.mobile)] : [v2129, v2130, __d2sPhone ? null : fn2128(`PLAY ON MOBILE`, v2126.mobile)] : [v2130, __d2sPhone ? null : fn2128(`PLAY ON MOBILE`, v2126.mobile)]).filter(Boolean);",
     ),
     out,

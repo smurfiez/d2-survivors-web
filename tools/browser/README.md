@@ -105,7 +105,8 @@ adds the setup bootstrap before `setup.js`. The unified screen has
 `#mode-tabs` (`#tab-import`, `#tab-send`, `#tab-receive`) and the Import, Send
 and Receive panels: desktop `/setup` defaults to Import (send signaling opens
 lazily only on entering Send), mobile/handheld defaults to Receive with Send
-hidden (`body.receive-only`), desktop **PLAY ON MOBILE** opens
+hidden (`body.receive-only`; Windows desktop browsers stay desktop even when a
+touchscreen reports a coarse-only pointer), desktop **PLAY ON MOBILE** opens
 `/setup?mode=send&from=play` on Send with `#back-to-game` visible, and
 `?sync=` opens Receive and joins the room. The legacy 2-tab `/shim/sync.html`
 stays functional and also gets runtime config injected.
@@ -315,7 +316,8 @@ Non-game data never touches a server; assets move device-to-device.
   ON MOBILE** entry `/setup?mode=send&from=play` opens Send directly with
   phone-specific copy and **Back to the game**, tabs still visible. Phones and
   the Android APK default to Receive, hide Send (`body.receive-only`) and never
-  open a send room. Signaling messages (small JSON only) are relayed by `/ws-signal`;
+  open a send room; Windows desktops (touchscreens included) remain senders.
+  Signaling messages (small JSON only) are relayed by `/ws-signal`;
   asset bytes go over an ordered WebRTC DataChannel (STUN only, no TURN),
   chunked to `min(pc.sctp.maxMessageSize, 65536)`, paused above 1 MB buffered
   and resumed at 256 KB, with META text -> binary -> EOF framing. The signaling

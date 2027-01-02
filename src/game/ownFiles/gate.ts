@@ -12,6 +12,7 @@
 //     app, and their Softcore save to download. No way into the game from there.
 // `?setup` opens the setup whatever was picked, and `?saves` SAVES alone (the plain page), with no game files.
 import { IN_APP } from './moved.ts';
+import { isHandheld } from '../device.ts';
 import { filesChoice, setFilesChoice, type FilesChoice } from './choice.ts';
 import { canImport, Importer, siteUrl } from './importer.ts';
 import type { PlainKind, Reach } from './plain.ts';
@@ -38,7 +39,7 @@ const CONTROLLED_AT_LOAD = typeof navigator !== 'undefined' && !!navigator.servi
 
 /** A phone or tablet: its browser can't pick a folder, and it holds no Diablo II install (HOR-495). */
 export function onPhone() {
-  return matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches;
+  return isHandheld();
 }
 
 export async function ownFilesGate(site: Promise<Site>): Promise<Entry> {

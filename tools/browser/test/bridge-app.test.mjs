@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createMirror } from "../shim/storage.js";
-import { installAppBridge } from "../shim/bridge-app.js";
+import { installAppBridge, isCoarseOnlyPointer, isHandheldTarget } from "../shim/bridge-app.js";
 
 const fakeTarget = () => ({
   closeCalled: false,
@@ -52,6 +52,27 @@ function makeMirror(initial = {}) {
   };
   return { mirror: createMirror(backend, timers), backend, pending, timers };
 }
+
+test("A Windows touchscreen desktop is never handheld even when its pointer reads coarse-only", () => {
+  const mm = (coarse) => (query) => ({ matches: query === "(pointer: coarse)" ? coarse : false });
+  const windows = {
+    navigator: {
+      userAgent:
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36",
+      platform: "Win32",
+      maxTouchPoints: 10,
+    },
+    matchMedia: mm(true),
+  };
+  assert.equal(isCoarseOnlyPointer(windows), false);
+  assert.equal(isHandheldTarget(windows), false);
+  const phone = {
+    navigator: { userAgent: "Mozilla/5.0 (Linux; Android 15) Mobile", maxTouchPoints: 5 },
+    matchMedia: mm(true),
+  };
+  assert.equal(isCoarseOnlyPointer(phone), true);
+  assert.equal(isHandheldTarget(phone), true);
+});
 
 test("persist is answered synchronously from the mirror", async () => {
   const backend = { loadAll: async () => ({}), put: async () => {} };

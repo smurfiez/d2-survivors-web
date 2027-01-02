@@ -7,6 +7,10 @@
       {
         "kind": "fix",
         "text": "Fixed abandoned runs being marked as failed and back-to-back replays using the previous screen's field of view"
+      },
+      {
+        "kind": "fix",
+        "text": "One thumb can keep steering while a second finger taps potions, buttons and panels"
       }
     ]
   },

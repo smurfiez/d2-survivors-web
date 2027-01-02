@@ -16,6 +16,7 @@ import { optionRows } from '../src/game/frontend/optionRows.ts';
 import { electrobunSignInCancel, signInUrl } from '../src/game/online/providerSignIn.ts';
 import { AUTHOR, AUTHOR_CREDIT, AUTHOR_URL, menuScreen, optionsScreen, titleScreen } from '../src/game/frontend/screens.ts';
 import { onSetupPage } from '../src/game/ownFiles/choice.ts';
+import { isHandheld } from '../src/game/device.ts';
 import { onlineScreen } from '../src/game/frontend/onlineScreen.ts';
 import { CLOSING } from '../src/game/online/lines.ts';
 
@@ -410,6 +411,24 @@ describe('Ko-fi removed and framara credit kept', () => {
     expect(nav.menu).not.toHaveBeenCalled();
     title.pointerDown!(790, 590, 2);
     expect(nav.menu).toHaveBeenCalledOnce();
+  });
+});
+
+describe('handheld detection', () => {
+  test('Windows touchscreen desktops are never handheld, even with a coarse-only pointer report', () => {
+    const coarseOnly = (q: string) => ({ matches: q === '(pointer: coarse)' });
+    const windows = {
+      navigator: {
+        userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36',
+        platform: 'Win32',
+        maxTouchPoints: 10,
+      },
+      matchMedia: coarseOnly,
+    };
+    expect(isHandheld(windows)).toBe(false);
+    expect(isHandheld({ navigator: { userAgent: 'Desktop', platform: 'Win32' }, matchMedia: coarseOnly })).toBe(false);
+    expect(isHandheld({ navigator: { userAgent: 'Desktop' }, matchMedia: coarseOnly })).toBe(true);
+    expect(isHandheld({ navigator: { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 19_1 like Mac OS X)' } })).toBe(true);
   });
 });
 

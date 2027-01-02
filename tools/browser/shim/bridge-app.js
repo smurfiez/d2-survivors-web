@@ -6,8 +6,22 @@
 
 const MAX_REPORT_BODY = 1_500_000;
 
+/** True on Windows desktops, including touchscreens that misreport a coarse-only pointer. */
+function isWindowsDesktop(target) {
+  try {
+    const nav = target?.navigator;
+    const ua = String(nav?.userAgent ?? "");
+    const platform = String(nav?.platform ?? "");
+    const uaDataPlatform = String(nav?.userAgentData?.platform ?? "");
+    return /Windows/i.test(ua) || /^Win/i.test(platform) || /^Windows/i.test(uaDataPlatform);
+  } catch {
+    return false;
+  }
+}
+
 /** True when the only available pointer is coarse (a phone). */
 export function isCoarseOnlyPointer(target) {
+  if (isWindowsDesktop(target)) return false;
   try {
     const mm = target?.matchMedia;
     if (typeof mm !== "function") return false;

@@ -37,8 +37,10 @@ import { askToKeepSave, exportDue } from './game/keepSave.ts';
 import { hostedFiles, readSite, useSite } from './game/site.ts';
 import './style.css';
 import { installNoContextMenu } from './noContextMenu.ts';
+import { installTouchClicks } from './game/touchClick.ts';
 
 installNoContextMenu();
+installTouchClicks();
 // First, so whatever goes wrong from here on is in Options' COPY DIAGNOSTICS (HOR-197).
 // The original's record (HOR-9404): one frozen object on globalThis, read by nothing in the game.
 markOrigin();

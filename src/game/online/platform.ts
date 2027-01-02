@@ -49,6 +49,10 @@ export function clientPlatform(scope: any = globalThis): ClientPlatform {
   const touch = typeof nav?.maxTouchPoints === 'number' ? nav.maxTouchPoints : 0;
   const family = platformFamily(ua, touch);
   if (family.endsWith('/ios') || family.endsWith('/android')) return 'mobile';
+  // Windows touchscreen desktops can report a coarse-only pointer even with a
+  // mouse/trackpad; a Windows browser is desktop web whatever the media query says.
+  const nativePlatform = String(nav?.platform ?? '');
+  if (/Windows/i.test(ua) || /^Win/i.test(nativePlatform)) return 'web';
   try {
     const mm = scope?.matchMedia;
     if (

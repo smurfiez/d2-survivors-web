@@ -54,5 +54,11 @@ describe('client platform for the admin console', () => {
     const mm = (coarse: boolean) => (q: string) => ({ matches: q.includes('coarse') ? coarse : false });
     expect(clientPlatform({ navigator: { userAgent: UA.macChrome }, matchMedia: mm(true) })).toBe('mobile');
     expect(clientPlatform({ navigator: { userAgent: UA.macChrome }, matchMedia: mm(false) })).toBe('web');
+    expect(
+      clientPlatform({ navigator: { userAgent: UA.windowsChrome, platform: 'Win32' }, matchMedia: mm(true) }),
+    ).toBe('web');
+    expect(
+      clientPlatform({ navigator: { userAgent: UA.windowsFirefox, platform: 'Win32' }, matchMedia: mm(true) }),
+    ).toBe('web');
   });
 });

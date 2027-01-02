@@ -124,6 +124,11 @@ export function isHandheldDevice(target = globalThis) {
     const platform = String(target?.navigator?.platform ?? "");
     const touchPoints = Number(target?.navigator?.maxTouchPoints ?? 0);
     if (platform === "MacIntel" && touchPoints > 1) return true;
+    // Windows touchscreen desktops can report a coarse-only pointer even with a
+    // mouse/trackpad (Edge/Chrome/Firefox), so a Windows browser is never a
+    // handheld whatever its pointer media queries say.
+    const uaDataPlatform = String(target?.navigator?.userAgentData?.platform ?? "");
+    if (/Windows/i.test(ua) || /^Win/i.test(platform) || /^Windows/i.test(uaDataPlatform)) return false;
   } catch {
     // ignore
   }
