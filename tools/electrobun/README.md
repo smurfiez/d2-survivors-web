@@ -33,9 +33,12 @@ Two layers enforce it:
    On Windows the preload reports lost WebGL contexts as GPU crashes; after
    two crashes in the same app version the main process remembers the fallback
    in `<userData>/gpu-fallback.json` and relaunches with Chromium's
-   `--disable-direct-composition` switch. A new app version tries
-   DirectComposition again; `D2S_DISABLE_DIRECT_COMPOSITION=1` or `0` forces
-   or suppresses the fallback for diagnosis.
+   `--disable-direct-composition` switch. AMD display adapters
+   (`MatchingDeviceId` `pci\ven_1002&...` in the Windows display-adapter class
+   registry key) relaunch with the switch on the first launch, because
+   DirectComposition crashes the GPU process on AMD drivers. A new app version
+   tries DirectComposition again; `D2S_DISABLE_DIRECT_COMPOSITION=1` or `0`
+   forces or suppresses the fallback for diagnosis.
 2. `src/bun/preload.js` is installed as the main-frame preload. It keeps
    `document.hidden === false` and `document.visibilityState === "visible"` so
    the game's `visibilitychange` handler never pauses the run, and it replaces

@@ -788,7 +788,8 @@ test("ships the PWA manifest, 192 icon and mobile web meta tags", () => {
     fs.readFileSync(path.join(REPO_ROOT, "public/manifest.json"), "utf8"),
   );
   assert.equal(manifest.id, "/play/");
-  assert.equal(manifest.orientation, "landscape");
+  // Setup pages stay in portrait; the play page's touch layer locks landscape itself (touch.js autoLandscape).
+  assert.equal("orientation" in manifest, false);
   assert.ok(
     manifest.icons.some((icon) => icon.src === "icon-192.png" && icon.sizes === "192x192"),
   );

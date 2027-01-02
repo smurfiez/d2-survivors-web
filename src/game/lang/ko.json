@@ -15470,6 +15470,7 @@
   "Loot filter affix rules no longer override selling magic or rare items and only pick up hidden matches": "아이템 필터 접사 규칙은 이제 마법·희귀 아이템 판매를 덮어쓰지 않고, 숨겨진 일치 아이템만 줍습니다",
   "Fixed abandoned runs being marked as failed and back-to-back replays using the previous screen's field of view": "버려진 진행이 실패로 처리되거나 연속된 리플레이가 이전 화면 시야를 물려받아 실패하던 문제를 고쳤습니다",
   "One thumb can keep steering while a second finger taps potions, buttons and panels": "한 손가락으로 계속 이동하면서 다른 손가락으로 물약, 버튼, 패널을 누를 수 있습니다",
+  "Setup can now be used in portrait, and the game switches to landscape when it opens": "설정 화면을 세로 모드에서 사용할 수 있으며, 게임에 들어가면 가로 모드로 전환됩니다",
   "The loot filter adds eight curated affix rules, roll quality, ethereal upgrade, three profiles, four saved slots and D2SF1 share codes": "아이템 필터에 엄선한 접사 규칙 8개, 굴림 품질, 무형 업그레이드, 프로필 3개, 저장 슬롯 4개, D2SF1 공유 코드가 추가됩니다",
   "Est. ~? essences for +1 (#% within budget)": "예상 정수 ~?개 (+1, 예산 내 확률 {0}%)",
   "Your belt already holds your mix": "벨트에 이미 저장한 물약 구성이 있습니다",

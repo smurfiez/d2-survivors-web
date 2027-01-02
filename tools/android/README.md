@@ -3,8 +3,9 @@
 A thin native Kotlin/Gradle WebView shell for `https://d2s.smurfiez.com/play/`
 (package `com.smurfiez.d2survivors`). It adds:
 
-- landscape-only gameplay (`sensorLandscape` on `/play*`, unspecified on
-  `/setup*` and `/shim/sync*`), immersive sticky fullscreen, cutout short edges
+- landscape-only gameplay (`sensorLandscape` requested on `/play*`, unspecified on
+  `/setup*` and `/shim/sync*`, with the activity manifest launched unspecified so
+  setup can be portrait), immersive sticky fullscreen, cutout short edges
   and keep-screen-on;
 - app-private `/d2/*` asset storage in `filesDir/d2/` (`active.json`,
   `g-<timestamp>/`, `.staging/`), served to the WebView and its service worker

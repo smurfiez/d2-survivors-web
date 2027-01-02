@@ -35,13 +35,14 @@
         android:theme="@style/Theme.D2Survivors"
         android:usesCleartextTraffic="false">
 
+        <!-- Orientation follows the page: MainActivity requests sensor landscape on /play and leaves setup and sync
+             unspecified so they can be portrait. -->
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density"
             android:exported="true"
             android:hardwareAccelerated="true"
             android:launchMode="singleTop"
-            android:screenOrientation="sensorLandscape"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

@@ -150,6 +150,24 @@ test("autoLandscape locks landscape from a gesture after requesting fullscreen",
   assert.doesNotThrow(() => autoLandscape({ defaultView: {} }));
 });
 
+test("installTouch leaves setup unlocked and locks landscape on the play page", async () => {
+  const calls = [];
+  const orientation = { type: "portrait-primary", lock: async (value) => { calls.push(value); } };
+  const setup = fakeDoc({ portrait: true, pathname: "/setup.html" });
+  setup.defaultView.screen = { orientation };
+  installTouch(setup);
+  assert.equal(setup.documentElement.classList.contains("d2s-play-page"), false);
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.deepEqual(calls, []);
+  const play = fakeDoc({ portrait: true, pathname: "/play/" });
+  play.defaultView.screen = { orientation };
+  installTouch(play);
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.ok(calls.includes("landscape"));
+});
+
 test("touch.css scopes the portrait blocker to play pages and drops destructive overrides", () => {
   assert.ok(TOUCH_CSS.includes("html.d2s-touch.d2s-play-page body.d2s-portrait::before"));
   assert.equal(/html\.d2s-touch\s+body\.d2s-portrait::before/.test(TOUCH_CSS), false);

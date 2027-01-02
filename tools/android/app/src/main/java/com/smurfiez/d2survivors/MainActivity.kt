@@ -307,6 +307,11 @@ class MainActivity : AppCompatActivity() {
                 super.onPageFinished(view, url)
                 updateOrientationForUrl(url)
             }
+
+            override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
+                super.doUpdateVisitedHistory(view, url, isReload)
+                updateOrientationForUrl(url)
+            }
         }
 
         webView.webChromeClient = object : WebChromeClient() {
@@ -343,6 +348,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         installPreloadAndBridge()
+        updateOrientationForUrl(BuildConfig.GAME_URL)
         webView.loadUrl(BuildConfig.GAME_URL)
     }
 

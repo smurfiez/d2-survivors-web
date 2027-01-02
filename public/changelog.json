@@ -11,6 +11,10 @@
       {
         "kind": "fix",
         "text": "One thumb can keep steering while a second finger taps potions, buttons and panels"
+      },
+      {
+        "kind": "fix",
+        "text": "Setup can now be used in portrait, and the game switches to landscape when it opens"
       }
     ]
   },

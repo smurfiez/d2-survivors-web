@@ -5,11 +5,42 @@
 // --disable-direct-composition switch) for this app version and relaunch with
 // it. The state is per app version so a release can try DirectComposition
 // again. D2S_DISABLE_DIRECT_COMPOSITION=1/0 overrides the remembered choice.
+//
+// AMD display adapters need DirectComposition off from the first launch, not
+// after two crashes: Chromium's DirectComposition path crashes the GPU process
+// on AMD drivers. The active adapter is read from the Windows display-adapter
+// class registry key before the GPU process starts.
+import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
 export const DISABLE_DIRECT_COMPOSITION_ARG = "--disable-direct-composition";
 export const GPU_CRASH_LIMIT = 2;
+const DISPLAY_ADAPTER_CLASS_KEY =
+  "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}";
+
+/** AMD's PCI vendor ID is 0x1002; adapters appear as MatchingDeviceId pci\ven_1002&dev_... */
+export function regOutputHasAmdAdapter(output: string): boolean {
+  return /ven_1002\b/i.test(output);
+}
+
+/** Synchronous Windows-only probe; any failure reads as "not AMD" so crashes still drive the fallback. */
+export function detectAmdGpuWindows(
+  platform: NodeJS.Platform = process.platform,
+  run: typeof execFileSync = execFileSync,
+): boolean {
+  if (platform !== "win32") return false;
+  try {
+    const output = run(
+      "reg.exe",
+      ["query", DISPLAY_ADAPTER_CLASS_KEY, "/s", "/v", "MatchingDeviceId"],
+      { encoding: "utf8", timeout: 5000, windowsHide: true, stdio: ["ignore", "pipe", "ignore"] },
+    );
+    return regOutputHasAmdAdapter(String(output));
+  } catch {
+    return false;
+  }
+}
 
 export interface GpuFallbackState {
   version: string;
@@ -27,6 +58,8 @@ export interface GpuFallbackOptions {
   relaunch: (args: readonly string[]) => string;
   log?: (message: string) => void;
   now?: () => number;
+  /** Override for tests; defaults to the Windows registry probe. */
+  detectAmdGpu?: () => boolean;
 }
 
 const freshState = (version: string): GpuFallbackState => ({
@@ -84,9 +117,10 @@ export function shouldRelaunchForDirectComposition(
   argv: readonly string[],
   env: NodeJS.ProcessEnv,
   state: GpuFallbackState,
+  amdGpu = false,
 ): boolean {
   if (platform !== "win32" || argv.includes(DISABLE_DIRECT_COMPOSITION_ARG)) return false;
-  return directCompositionOverride(env) ?? state.disableDirectComposition;
+  return directCompositionOverride(env) ?? (state.disableDirectComposition || amdGpu);
 }
 
 export function createGpuFallback(options: GpuFallbackOptions) {
@@ -97,6 +131,11 @@ export function createGpuFallback(options: GpuFallbackOptions) {
     ? readGpuFallbackState(options.statePath, options.version)
     : freshState(options.version);
   let relaunching = false;
+  let amdGpu: boolean | undefined;
+  const isAmdGpu = () => {
+    amdGpu ??= (options.detectAmdGpu ?? (() => detectAmdGpuWindows(options.platform)))();
+    return amdGpu;
+  };
 
   const relaunchWithFlag = (why: string): boolean => {
     if (relaunching) return true;
@@ -118,8 +157,9 @@ export function createGpuFallback(options: GpuFallbackOptions) {
     state: () => state,
     /** True when this launch requested a relaunch and must not create a window. */
     startup(): boolean {
-      if (!shouldRelaunchForDirectComposition(options.platform, options.argv, env, state)) return false;
-      return relaunchWithFlag("saved GPU fallback");
+      const amd = options.platform === "win32" && isAmdGpu();
+      if (!shouldRelaunchForDirectComposition(options.platform, options.argv, env, state, amd)) return false;
+      return relaunchWithFlag(amd ? "AMD display adapter" : "saved GPU fallback");
     },
     handleMessage(detail: unknown): boolean {
       if (!detail || typeof detail !== "object") return false;

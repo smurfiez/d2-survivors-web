@@ -480,7 +480,8 @@
   // --- GPU crash signal -----------------------------------------------------
   // A crashed GPU process loses the page's WebGL contexts. The main process
   // counts them and falls back to --disable-direct-composition after two on
-  // Windows. Collapse one crash's burst of context-lost events.
+  // Windows (and for AMD adapters on the first launch). Collapse one crash's
+  // burst of context-lost events.
   if (typeof window.addEventListener === "function") {
     let lastGpuLossAt = -Infinity;
     const clock = () => {

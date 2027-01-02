@@ -6,9 +6,11 @@ import { test } from "node:test";
 import {
   DISABLE_DIRECT_COMPOSITION_ARG,
   createGpuFallback,
+  detectAmdGpuWindows,
   directCompositionOverride,
   readGpuFallbackState,
   recordGpuCrash,
+  regOutputHasAmdAdapter,
   shouldRelaunchForDirectComposition,
 } from "../src/bun/gpu-fallback.ts";
 
@@ -127,6 +129,77 @@ test("D2S_DISABLE_DIRECT_COMPOSITION forces or suppresses the flag", () => {
       log: () => {},
     });
     assert.equal(failed.startup(), false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("AMD adapters force the flag on first launch on Windows", () => {
+  const dir = tmp();
+  try {
+    const statePath = join(dir, "gpu-fallback.json");
+    assert.equal(regOutputHasAmdAdapter("MatchingDeviceId    REG_SZ    pci\\ven_1002&dev_1638&subsys_00001002"), true);
+    assert.equal(regOutputHasAmdAdapter("MatchingDeviceId    REG_SZ    pci\\ven_10de&dev_2684&subsys_0000"), false);
+    assert.equal(regOutputHasAmdAdapter("MatchingDeviceId    REG_SZ    pci\\ven_8086&dev_46a6"), false);
+    assert.equal(regOutputHasAmdAdapter(""), false);
+
+    // The probe runs reg.exe once with the adapter class key; failures read as not-AMD.
+    let calls = 0;
+    const fakeRun = (_file, _args, _opts) => {
+      calls += 1;
+      return "MatchingDeviceId    REG_SZ    pci\\ven_1002&dev_1638";
+    };
+    assert.equal(detectAmdGpuWindows("win32", fakeRun), true);
+    assert.equal(calls, 1);
+    assert.equal(detectAmdGpuWindows("darwin", fakeRun), false);
+    const throwingRun = () => {
+      throw new Error("reg.exe missing");
+    };
+    assert.equal(detectAmdGpuWindows("win32", throwingRun), false);
+
+    const fresh = { version: "0.2.4", crashes: 0, disableDirectComposition: false, updatedAt: 0 };
+    assert.equal(shouldRelaunchForDirectComposition("win32", [], {}, fresh, true), true);
+    assert.equal(shouldRelaunchForDirectComposition("win32", [], { D2S_DISABLE_DIRECT_COMPOSITION: "0" }, fresh, true), false);
+    assert.equal(shouldRelaunchForDirectComposition("darwin", [], {}, fresh, true), false);
+
+    const relaunches = [];
+    const fallback = createGpuFallback({
+      platform: "win32",
+      version: "0.2.4",
+      statePath,
+      argv: ["bun", "main.js"],
+      env: {},
+      detectAmdGpu: () => true,
+      relaunch: (args) => {
+        relaunches.push([...args]);
+        return "ok";
+      },
+      log: () => {},
+    });
+    assert.equal(fallback.startup(), true);
+    assert.deepEqual(relaunches, [[DISABLE_DIRECT_COMPOSITION_ARG]]);
+    // Relaunched with the flag: no second relaunch.
+    assert.equal(createGpuFallback({
+      platform: "win32",
+      version: "0.2.4",
+      statePath,
+      argv: ["bun", "main.js", DISABLE_DIRECT_COMPOSITION_ARG],
+      env: {},
+      detectAmdGpu: () => true,
+      relaunch: () => "ok",
+      log: () => {},
+    }).startup(), false);
+    // Non-AMD detectors fall through to crash counting.
+    assert.equal(createGpuFallback({
+      platform: "win32",
+      version: "0.2.4",
+      statePath: join(dir, "non-amd.json"),
+      argv: ["bun", "main.js"],
+      env: {},
+      detectAmdGpu: () => false,
+      relaunch: () => "ok",
+      log: () => {},
+    }).startup(), false);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

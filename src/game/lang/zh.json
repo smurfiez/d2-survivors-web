@@ -13551,6 +13551,7 @@
   "Loot filter affix rules no longer override selling magic or rare items and only pick up hidden matches": "战利品过滤器的词缀规则不再覆盖魔法或稀有物品的出售，只拾取被隐藏的匹配物品",
   "Fixed abandoned runs being marked as failed and back-to-back replays using the previous screen's field of view": "修复了被放弃的进程被错误标记为失败，以及连续回放沿用上一个画面视野而导致失败的问题",
   "One thumb can keep steering while a second finger taps potions, buttons and panels": "一根手指可以继续移动，同时另一根手指可以点击药水、按钮和面板",
+  "Setup can now be used in portrait, and the game switches to landscape when it opens": "设置页面现在可以在竖屏下使用，进入游戏时会切换为横屏",
   "The loot filter adds eight curated affix rules, roll quality, ethereal upgrade, three profiles, four saved slots and D2SF1 share codes": "战利品过滤器新增八条精选词缀规则、数值品质、无形升级、三个配置、四个保存栏位和 D2SF1 分享代码",
   "Est. ~? essences for +1 (#% within budget)": "预计精华 ~? 个（+1，预算内 {0}%）",
   "Your belt already holds your mix": "腰带中已经有你保存的药剂组合",
