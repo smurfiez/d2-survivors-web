@@ -8,6 +8,6 @@ export default {
 		test: ["node", "--test", "test/"],
 	},
 	electrobun: {
-		version: "2.0.8",
+		version: "2.5.0-beta.5",
 	},
 };

@@ -30,6 +30,12 @@ Two layers enforce it:
    sandbox init crashes on some Windows 11 builds with "GPU process exited
    unexpectedly"; the window itself keeps `sandbox: true`). COPY DIAGNOSTICS'
    `renderer:` line shows the GPU or `SOFTWARE RENDERING`.
+   On Windows the preload reports lost WebGL contexts as GPU crashes; after
+   two crashes in the same app version the main process remembers the fallback
+   in `<userData>/gpu-fallback.json` and relaunches with Chromium's
+   `--disable-direct-composition` switch. A new app version tries
+   DirectComposition again; `D2S_DISABLE_DIRECT_COMPOSITION=1` or `0` forces
+   or suppresses the fallback for diagnosis.
 2. `src/bun/preload.js` is installed as the main-frame preload. It keeps
    `document.hidden === false` and `document.visibilityState === "visible"` so
    the game's `visibilitychange` handler never pauses the run, and it replaces
@@ -80,7 +86,7 @@ allow desktop loopback redirects (`D2S_ALLOW_DESKTOP_REDIRECT=1`).
 
 ## Native folder and file pickers
 
-Electrobun 2.0.8's macOS CEF build has no `CefDialogHandler`, so Chromium's own
+The macOS CEF build has no `CefDialogHandler`, so Chromium's own
 file choosers never resolve there: `showDirectoryPicker()` stays pending and
 `<input type=file>` never opens. The preload works around it without turning
 off the window sandbox:
@@ -103,7 +109,8 @@ off the window sandbox:
 ## Run locally
 
 Requires [Hutch](https://electrobun.dev/electrobun/guides/hutch/) on `PATH`
-(`hutch` 0.31.0 is pinned in `hutch.config.ts` with Electrobun 2.0.8).
+(`hutch` 0.31.0 is pinned in `hutch.config.ts` with Electrobun 2.5.0-beta.5,
+which bundles CEF 158.0.7 / Chromium 158.0.8127.108).
 
 1. Install dependencies and confirm the lockfile is unchanged:
 
@@ -187,7 +194,7 @@ Requires [Hutch](https://electrobun.dev/electrobun/guides/hutch/) on `PATH`
 | `test/preload.test.mjs` | Deterministic `node:test` coverage of the preload, picker handle and sign-in handoff. |
 | `scripts/check-release-tag.mjs` | CI gate: tag `electrobun/v<version>` equals `app.version`. |
 | `scripts/post-build.mjs` | macOS `postBuild` hook: `LSUIElement` `Info.plist` for every CEF helper bundle. |
-| `hutch.config.ts` / `hutch.lock` | Pinned Electrobun 2.0.8 build config and dependency lock. |
+| `hutch.config.ts` / `hutch.lock` | Pinned Electrobun 2.5.0-beta.5 build config and dependency lock. |
 
 ## GitHub Releases
 

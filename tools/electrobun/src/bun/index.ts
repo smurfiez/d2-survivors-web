@@ -1,4 +1,6 @@
 import type { ApplicationMenuItemConfig } from "electrobun/main";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 import {
   AUTH_ORIGINS,
@@ -7,6 +9,7 @@ import {
   resolveGameUrl,
 } from "../shared/game";
 import { createAuthBridge } from "./auth";
+import { createGpuFallback } from "./gpu-fallback.ts";
 import { createPickerBridge } from "./picker";
 import { createReplayBridge, hardenProcessArgs, isProductionBuild } from "./replay-bridge.ts";
 import { createShellUpdater } from "./updater.ts";
@@ -18,7 +21,33 @@ const WINDOW_TITLE = "D2 Survivors";
 const GAME_URL = resolveGameUrl();
 
 async function main(): Promise<void> {
-const { default: Electrobun, ApplicationMenu, BrowserWindow, BuildConfig, Screen, Updater, Utils } = await import("electrobun/main");
+const { default: Electrobun, ApplicationMenu, BrowserWindow, BuildConfig, PATHS, Screen, Updater, Utils } = await import("electrobun/main");
+
+// Application version for the GPU fallback state (Resources/version.json in
+// packaged builds, "dev" under hutch electrobun dev).
+function appVersion(): string {
+  try {
+    const parsed = JSON.parse(readFileSync(join(PATHS.RESOURCES_FOLDER, "version.json"), "utf8")) as { version?: unknown };
+    return typeof parsed.version === "string" && parsed.version ? parsed.version : "dev";
+  } catch {
+    return "dev";
+  }
+}
+
+const gpuFallback = createGpuFallback({
+  platform: process.platform,
+  version: appVersion(),
+  statePath: join(Utils.paths.userData, "gpu-fallback.json"),
+  argv: process.argv,
+  env: process.env,
+  relaunch: (args) => Utils.relaunch(args),
+  log: (line) => console.warn(`[gpu-fallback] ${line}`),
+});
+if (gpuFallback.startup()) {
+  // The relaunch owns shutdown; keep the worker alive until the process exits.
+  await new Promise<void>(() => {});
+  return;
+}
 
 // The desktop build's 4:3 content window: 90% of the primary display height,
 // clamped to 800x600 .. 1280x960.
@@ -77,6 +106,7 @@ Electrobun.events.on("host-message", (event: unknown) => {
   authBridge.handleMessage(detail);
   replayBridge.handleMessage(detail);
   shellUpdater.handleMessage(detail);
+  gpuFallback.handleMessage(detail);
 });
 
 // The game opens the wiki, Discord and Ko-fi with window.open(..., "_blank").

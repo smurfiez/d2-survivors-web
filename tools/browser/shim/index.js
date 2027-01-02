@@ -795,12 +795,13 @@ export async function initShim(options = {}) {
 
   const replayOpts = options.replay ?? {};
   const kitId = targetKitId(target);
+  const backgroundReplaysEnabled = !shouldDisableBackgroundReplays(target);
 
-  let manager;
+  let manager = null;
   let wsRuntime = null;
   let dataHashPromise = null;
   const announceWorkerReady = () => {
-    if (shouldDisableBackgroundReplays(target)) return;
+    if (!backgroundReplaysEnabled) return;
     if (!wsRuntime?.wsRun || typeof wsRuntime.wsRun.workerReady !== "function") return;
     try {
       const family = target?.__d2sElectrobunReplay ? "electrobun" : "browser";
@@ -834,13 +835,16 @@ export async function initShim(options = {}) {
   // blocks play, and yields null (unsigned verdicts) when WebCrypto/IDB are
   // unavailable or when the player is signed out.
   let validatorKey = null;
-  const injectedValidatorKey =
-    options.validatorKey !== undefined ? options.validatorKey : replayOpts.validatorKey;
-  if (injectedValidatorKey === false) {
+  const injectedValidatorKey = backgroundReplaysEnabled
+    ? options.validatorKey !== undefined
+      ? options.validatorKey
+      : replayOpts.validatorKey
+    : null;
+  if (backgroundReplaysEnabled && injectedValidatorKey === false) {
     validatorKey = null;
-  } else if (injectedValidatorKey !== undefined && injectedValidatorKey !== null) {
+  } else if (backgroundReplaysEnabled && injectedValidatorKey !== undefined && injectedValidatorKey !== null) {
     validatorKey = injectedValidatorKey;
-  } else {
+  } else if (backgroundReplaysEnabled) {
     let signedIn = false;
     try {
       const token = online?.token?.();
@@ -903,7 +907,11 @@ export async function initShim(options = {}) {
   }
 
   let replayGate = null;
-  if (typeof replayOpts.setState === "function") {
+  if (!backgroundReplaysEnabled) {
+    // Mobile: no replay manager, worker, transport, gate or validator key. A
+    // prebuilt test seam still receives the normalized state for assertions.
+    if (typeof replayOpts.setState === "function") manager = replayOpts;
+  } else if (typeof replayOpts.setState === "function") {
     // Prebuilt manager seam for tests.
     manager = replayOpts;
   } else {
@@ -976,7 +984,7 @@ export async function initShim(options = {}) {
           // A gate failure must not block the replay state update.
         }
       }
-      manager.setState(state);
+      if (manager && typeof manager.setState === "function") manager.setState(state);
     },
     facts,
     report,

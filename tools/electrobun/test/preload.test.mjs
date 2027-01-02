@@ -21,6 +21,7 @@ function createPage({ picker = false, host = false } = {}) {
     nextFrame: 1,
     errors: [],
     requests: [],
+    windowListeners: [],
   };
 
   class Document {
@@ -74,6 +75,9 @@ function createPage({ picker = false, host = false } = {}) {
   }
   sandbox.window = sandbox;
   sandbox.globalThis = sandbox;
+  sandbox.addEventListener = (type, listener, capture = false) => {
+    state.windowListeners.push({ type, listener, capture });
+  };
   sandbox.requestAnimationFrame = (callback) => {
     const id = state.nextFrame++;
     state.nativeFrames.set(id, callback);
@@ -432,6 +436,20 @@ test("exposes the shell update bridge through host messages", () => {
   assert.deepEqual(page.takeRequest(), { type: "d2s:update:check" });
   bridge.apply();
   assert.deepEqual(page.takeRequest(), { type: "d2s:update:apply" });
+});
+
+test("reports lost WebGL contexts for GPU crash fallback, debounced", () => {
+  const page = createPage({ host: true });
+  const entries = page.state.windowListeners.filter((entry) => entry.type === "webglcontextlost");
+  assert.equal(entries.length, 1);
+  assert.equal(entries[0].capture, true);
+  entries[0].listener({});
+  assert.deepEqual(page.takeRequest(), { d2sGpu: 1, kind: "context-lost" });
+  entries[0].listener({});
+  assert.equal(page.state.requests.length, 0);
+  page.advance(1000);
+  entries[0].listener({});
+  assert.deepEqual(page.takeRequest(), { d2sGpu: 1, kind: "context-lost" });
 });
 
 test("exposes the native sign-in bridge and resolves host replies", async () => {

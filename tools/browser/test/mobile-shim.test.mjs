@@ -423,6 +423,49 @@ test("app bridge disables background replays on phones and Android, keeps deskto
       "phone",
       { matchMedia: (q) => ({ matches: /pointer\s*:\s*coarse/.test(q) }) },
     ],
+    [
+      "phone-ua-fine-pointer",
+      {
+        navigator: {
+          userAgent:
+            "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Mobile Safari/537.36",
+          platform: "Linux armv81",
+          maxTouchPoints: 5,
+        },
+        matchMedia: (q) => ({ matches: /pointer\s*:\s*fine/.test(q) }),
+      },
+    ],
+    [
+      "iphone-ua",
+      {
+        navigator: {
+          userAgent:
+            "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+          platform: "iPhone",
+          maxTouchPoints: 5,
+        },
+        matchMedia: () => ({ matches: false }),
+      },
+    ],
+    [
+      "ipad-desktop",
+      {
+        navigator: {
+          userAgent:
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+          platform: "MacIntel",
+          maxTouchPoints: 5,
+        },
+        matchMedia: () => ({ matches: false }),
+      },
+    ],
+    [
+      "mobile-client-hint",
+      {
+        navigator: { userAgent: "Mozilla/5.0", userAgentData: { mobile: true } },
+        matchMedia: () => ({ matches: false }),
+      },
+    ],
     ["android", { __d2sAndroid: {}, matchMedia: () => ({ matches: false }) }],
     [
       "hybrid-touch",
@@ -456,9 +499,65 @@ test("app bridge disables background replays on phones and Android, keeps deskto
   assert.deepEqual(results, [
     ["desktop", true],
     ["phone", false],
+    ["phone-ua-fine-pointer", false],
+    ["iphone-ua", false],
+    ["ipad-desktop", false],
+    ["mobile-client-hint", false],
     ["android", false],
     ["hybrid-touch", true],
   ]);
+});
+
+test("initShim skips the replay manager and validator key on mobile", async () => {
+  for (const [name, make] of [
+    ["android", () => makeTarget({ android: true })],
+    ["iphone-ua", () => makeTarget({})],
+  ]) {
+    const target = make();
+    if (name === "iphone-ua") {
+      target.navigator = {
+        ...target.navigator,
+        userAgent:
+          "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+        platform: "iPhone",
+        maxTouchPoints: 5,
+      };
+    }
+    target.crypto = globalThis.crypto;
+    let idbOpened = 0;
+    target.indexedDB = {
+      open() {
+        idbOpened += 1;
+        throw new Error("replay key should not open IndexedDB");
+      },
+    };
+    const calls = [];
+    const fetchCalls = [];
+    let spawned = 0;
+    const ok = await initShim({
+      root: makeRoot(ACTIVE),
+      target,
+      backend: makeBackend({ session: "tok-123" }),
+      installers: recordingInstallers(calls),
+      replay: {
+        fetch: async (...args) => {
+          fetchCalls.push(args);
+          return { ok: true, status: 200, text: async () => "{}", arrayBuffer: async () => new ArrayBuffer(1) };
+        },
+        spawn() {
+          spawned += 1;
+          return { postMessage() {}, terminate() {} };
+        },
+      },
+    });
+    assert.equal(ok, true, name);
+    await flush(20);
+    target.d2app.replays({ on: true, free: true, server: "https://api.example", build: "b1", frameP95: 16 });
+    await flush(20);
+    assert.equal(idbOpened, 0, `${name}: no validator key`);
+    assert.equal(fetchCalls.length, 0, `${name}: no replay requests`);
+    assert.equal(spawned, 0, `${name}: no replay worker`);
+  }
 });
 
 test("initShim boots from native Android assets without touching OPFS", async () => {

@@ -16,6 +16,10 @@ test("production Electrobun config preserves sandbox and strips DevTools/remote 
   assert.match(config, /"use-angle"/); assert.match(config, /d3d11on12/);
   assert.match(config, /D2S_ANGLE/); assert.match(config, /force_high_performance_gpu/);
   assert.match(config, /disable-gpu-sandbox/); assert.match(config, /\.\.\.windowsGpuFlags/);
+  const gpuFallback = read("src/bun/gpu-fallback.ts");
+  assert.match(index, /createGpuFallback/); assert.match(index, /gpuFallback\.startup\(\)/);
+  assert.match(index, /gpuFallback\.handleMessage/); assert.match(gpuFallback, /--disable-direct-composition/);
+  assert.match(read("src/bun/preload.js"), /webglcontextlost/);
   assert.deepEqual(hardenProcessArgs(["bun", "--remote-debugging-port=9222", "--keep"], { D2S_PACKAGED: "1" }, true), ["bun", "--keep"]);
   assert.equal(devToolsAllowed({ D2S_PACKAGED: "1" }, true), false);
 });

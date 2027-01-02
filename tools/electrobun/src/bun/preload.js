@@ -477,6 +477,37 @@
     );
   }
 
+  // --- GPU crash signal -----------------------------------------------------
+  // A crashed GPU process loses the page's WebGL contexts. The main process
+  // counts them and falls back to --disable-direct-composition after two on
+  // Windows. Collapse one crash's burst of context-lost events.
+  if (typeof window.addEventListener === "function") {
+    let lastGpuLossAt = -Infinity;
+    const clock = () => {
+      try {
+        return typeof performance !== "undefined" && typeof performance.now === "function"
+          ? performance.now()
+          : Date.now();
+      } catch {
+        return Date.now();
+      }
+    };
+    window.addEventListener(
+      "webglcontextlost",
+      () => {
+        const now = clock();
+        if (now - lastGpuLossAt < 500) return;
+        lastGpuLossAt = now;
+        try {
+          sendToHost({ d2sGpu: 1, kind: "context-lost" });
+        } catch {
+          // No host bridge; nothing to report.
+        }
+      },
+      true,
+    );
+  }
+
   // --- external-browser sign-in bridge -------------------------------------
   // CEF has no platform authenticator/passkey UI, so sign-in is handed to the
   // system browser; the main process listens on loopback and returns the
