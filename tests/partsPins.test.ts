@@ -134,7 +134,9 @@ const MAIN_BEFORE_HOR_820 = {
   // bosses' sounds. HOR-6185 moved it with Monsters again (the Prime Evils and their minions). HOR-6256 moved it on its
   // own: Charsi's Forge's three sounds (her anvil, the Hellforge's flash and blow). Players extract it once more.
   // HOR-3018's DD moved it with Monsters.
-  'Sounds and music': '559d09096d99b533',
+  // The unified /setup route moved it: ownFiles/choice.ts's onSetupPage check, which catalog.ts reaches through d2url.ts
+  // and the audio extractor bundles. What it writes is as it was.
+  'Sounds and music': 'd1f9a5815582ca94',
   // HOR-879 moved Heroes: the skeletal mages' four looks, one an element. HOR-1284 moved it again: the Hydra's other two
   // heads (monstats hydra2, hydra3), eight sheets. They're kept out of SUMMONS, which Sounds and music bundles too.
   // HOR-7986 moved it on its own: a direction its DCCs lack drawn as the nearest (extract-classes.ts sameAsNeighbours),
