@@ -16,6 +16,7 @@ import android.util.Base64
 import android.view.View
 import android.view.WindowManager
 import android.webkit.CookieManager
+import android.webkit.JsResult
 import android.webkit.PermissionRequest
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -344,6 +345,17 @@ class MainActivity : AppCompatActivity() {
             override fun onPermissionRequest(request: PermissionRequest?) {
                 // The game needs no camera or microphone; WebRTC asset sync uses only DataChannels.
                 request?.deny()
+            }
+
+            override fun onJsBeforeUnload(
+                view: WebView?,
+                url: String?,
+                message: String?,
+                result: JsResult?,
+            ): Boolean {
+                // Never show WebView's "Leave this page?" dialog inside the APK shell.
+                result?.confirm()
+                return true
             }
         }
 

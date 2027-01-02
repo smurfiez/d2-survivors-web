@@ -463,7 +463,7 @@ import { keepFinite } from './finite.ts';
 import { FAILING_NOTICE, FrameGuard } from './frameGuard.ts';
 import { subHashes } from './subCheck.ts';
 import { describeStalls } from './frameStats.ts';
-import { guardLeaving, leaveOnPurpose } from './leaveGuard.ts';
+import { guardLeaving, leaveGuardEnv, leaveOnPurpose } from './leaveGuard.ts';
 import { HARDCORE_CLOSED_LINE, hardcoreRefusal, hardcoreRunRefusal, hardcoreWarning, reloadInto, takeCampAfterReload } from './modeSwitch.ts';
 import { buryAll, endsForGood, fallenOf, HARDCORE_DEATH_LINE, hardcoreDeath } from './hardcoreDeath.ts';
 import { hardcore, onlinePage, saveKeys, saveMode, type SaveMode } from './saveMode.ts';
@@ -2049,9 +2049,9 @@ export class Game {
     // a phone killing a backgrounded one (often with no pagehide), keeps them as D2's disconnect keeps a character.
     // Closing the desktop app's window, its Quit and its Re-extract (a new page) fire pagehide too; minimizing it hides
     // the page.
-    // On the website, the browser asks before the page leaves a run (HOR-1251): Back, Ctrl+W or F5 lost the act's progress
-    // in one stroke. Never in the desktop app, where it would keep the window from closing, nor under a tool.
-    guardLeaving(window, () => this.inRun && this.state !== 'dead', { desktop: location.protocol === 'app:', automated: navigator.webdriver === true });
+    // On desktop browsers, ask before the page leaves a run (HOR-1251): Back, Ctrl+W or F5 lost the act's progress
+    // in one stroke. Never in the desktop app shells, on mobile/handheld browsers or the Android APK, nor under a tool.
+    guardLeaving(window, () => this.inRun && this.state !== 'dead', leaveGuardEnv(window));
     onPageHidden(document, window, (closing) => {
       // An online run's batch goes first, its checksum the world's as the page hid, before the pause and the bank touch
       // anything (HOR-7503: online/page.ts's own listener came after them).

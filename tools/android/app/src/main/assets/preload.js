@@ -262,19 +262,6 @@
       },
       true,
     );
-    win.addEventListener(
-      "beforeunload",
-      (event) => {
-        if (closing) return;
-        try {
-          if (typeof event.preventDefault === "function") event.preventDefault();
-          event.returnValue = "";
-        } catch {
-          // Ignore.
-        }
-      },
-      true,
-    );
   }
 
   // --- host RPC over __d2sAndroidHost --------------------------------------

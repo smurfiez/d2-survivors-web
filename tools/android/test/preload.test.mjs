@@ -219,11 +219,23 @@ test("uses native rAF in the foreground and switches to __d2sAndroidTick in the 
   assert.equal(page.state.frames.size, 1);
 });
 
-test("guards pagehide and beforeunload until the shell marks itself closing", () => {
+test("guards pagehide until closing and never blocks beforeunload", () => {
   const page = createPage();
   let prevented = 0;
   let stopped = 0;
-  const event = {
+  const pagehideEvent = {
+    preventDefault() {
+      prevented += 1;
+    },
+    stopImmediatePropagation() {
+      stopped += 1;
+    },
+  };
+  page.emitWindowEvent("pagehide", pagehideEvent);
+  assert.equal(prevented, 1);
+  assert.equal(stopped, 1);
+
+  const beforeunloadEvent = {
     preventDefault() {
       prevented += 1;
     },
@@ -232,16 +244,14 @@ test("guards pagehide and beforeunload until the shell marks itself closing", ()
     },
     returnValue: undefined,
   };
-  page.emitWindowEvent("pagehide", event);
+  page.emitWindowEvent("beforeunload", beforeunloadEvent);
+  assert.equal(beforeunloadEvent.returnValue, undefined);
   assert.equal(prevented, 1);
   assert.equal(stopped, 1);
-  page.emitWindowEvent("beforeunload", event);
-  assert.equal(event.returnValue, "");
-  assert.equal(prevented, 2);
 
   page.sandbox.__d2sAndroidSetClosing(true);
-  page.emitWindowEvent("pagehide", event);
-  assert.equal(prevented, 2);
+  page.emitWindowEvent("pagehide", pagehideEvent);
+  assert.equal(prevented, 1);
   assert.equal(stopped, 1);
 });
 
