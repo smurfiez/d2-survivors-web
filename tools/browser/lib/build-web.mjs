@@ -40,10 +40,9 @@ const SETUP_SCRIPT_TAGS = [
 ];
 const SETUP_BOOTSTRAP_TAG =
   '<script type="module">import { initSetup } from "/shim/index.js?v=5"; await initSetup();</script>\n    ';
-const SETUP_SYNC_LINK =
-  '<p id="d2s-sync-link" style="margin: calc(10 * var(--u, 1px)) 0 0; font-size: calc(12 * var(--u, 1px));">' +
-  '<a href="/shim/sync.html" style="color: var(--gold, #d9b867);">Send/receive files from another device</a>' +
-  "</p>\n    ";
+const SETUP_SYNC_SCRIPTS =
+  '<script src="/shim/vendor/qrcode.js"></script>\n    ' +
+  '<script type="module" src="/shim/sync.js"></script>\n    ';
 
 /**
  * Resolve the pre-bundled @d2s/replay browser worker in 3-tier order:
@@ -252,15 +251,13 @@ function injectRuntimeConfig(html, apiBase, signalUrl, build = null, lockId = nu
   return html.slice(0, idx) + tag + html.slice(idx);
 }
 
-// Same placement rule as serve.mjs: inside <main> before the legal footer so
-// the setup CSS (which pins .stage to the viewport) cannot hide it.
-function injectSyncLink(html) {
-  if (html.includes('href="/shim/sync.html"')) return html;
-  for (const marker of ['<p class="legal"', "</main>", "</body>"]) {
-    const idx = html.indexOf(marker);
-    if (idx !== -1) return html.slice(0, idx) + SETUP_SYNC_LINK + html.slice(idx);
-  }
-  return html + SETUP_SYNC_LINK;
+// The unified setup screen hosts the Send and Receive tabs itself, so it gets
+// the QR vendor and sync controller at the end of the body (stamped below).
+function injectSyncScripts(html) {
+  if (/<script[^>]+src="\/shim\/sync\.js(?:\?[^"]*)?"/i.test(html)) return html;
+  const body = html.indexOf("</body>");
+  if (body === -1) return html + SETUP_SYNC_SCRIPTS;
+  return html.slice(0, body) + SETUP_SYNC_SCRIPTS + html.slice(body);
 }
 
 function transformSetupHtml(html, apiBase, signalUrl, build, lockId = null) {
@@ -279,7 +276,7 @@ function transformSetupHtml(html, apiBase, signalUrl, build, lockId = null) {
     throw new Error("build-web: setup script tag not found - setup build changed");
   }
   out = injectRuntimeConfig(out, apiBase, signalUrl, build, lockId);
-  out = injectSyncLink(out);
+  out = injectSyncScripts(out);
   // Install window.d2desktop before the setup bundle runs.
   let idx = -1;
   for (const setupTag of SETUP_SCRIPT_TAGS) {
@@ -664,11 +661,13 @@ function assertHeaders(headersPath) {
   const text = fs.readFileSync(headersPath, "utf8");
   assertUniqueSingletonHeaders(text);
   const blocks = parseHeaderBlocks(text);
-  const syncPolicy = blocks.get("/shim/sync.html")?.["permissions-policy"] ?? "";
-  if (!/microphone=\(self\)/.test(syncPolicy)) {
-    throw new Error(
-      "build-web: Pages _headers is missing Permissions-Policy microphone=(self) for /shim/sync.html",
-    );
+  for (const route of ["/setup", "/setup.html", "/shim/sync.html"]) {
+    const policy = blocks.get(route)?.["permissions-policy"] ?? "";
+    if (!/microphone=\(self\)/.test(policy)) {
+      throw new Error(
+        `build-web: Pages _headers is missing Permissions-Policy microphone=(self) for ${route}`,
+      );
+    }
   }
   for (const routePath of REQUIRED_NO_STORE_PATHS) {
     const block = blocks.get(routePath);

@@ -1,21 +1,18 @@
-// The first-launch screen: find (or pick) the player's Diablo II, read its front end in a few seconds so the rest of
-// setup looks like Diablo II, then extract everything with a progress bar. It also comes up for Re-extract (the app
-// menu) and when the game files are missing or were written by an older extractor and the install they came from is
-// gone. Otherwise it only shows them being extracted again from that install (reason 'update': the parts an update
-// changed, or all of them, HOR-867), then the game starts.
+// The first-launch screen: find (or pick) the player's Diablo II, then extract everything with a progress bar. It
+// also comes up for Re-extract (the app menu) and when the game files are missing or were written by an older
+// extractor and the install they came from is gone. Otherwise it only shows them being extracted again from that
+// install (reason 'update': the parts an update changed, or all of them, HOR-867), then the game starts.
 //
-// Each step of the way is a Page (page.ts). Until D2's art is on the machine the ember look draws it, from our own
-// art only; from then on the D2 look, on the title backdrop under the burning logo.
-import { addAudio } from '../game/audio.ts';
+// Each step of the way is a Page (page.ts), always drawn by our own ember look (ember.ts); no Diablo II assets are
+// loaded here before or after the files are imported.
 import { startLanguage } from '../game/lang/index.ts';
 import { markOrigin } from '../provenance.ts';
 import { progressFraction, runningCaption } from '../../tools/schedule.ts';
 import type { DesktopApi, ErrorDetail, InstallCheck, SetupReason, SetupState, StepState } from './types.ts';
-import { loadD2Look } from './d2look.ts';
 import { EmberLook } from './ember.ts';
 import { failureDetails, failureLines, failureReport, ownReportKey, REPORT_LABELS, reportsOnItsOwn, SENT_ON_ITS_OWN } from './failure.ts';
 import { language } from '../game/lang/index.ts';
-import type { Line, Look, Page } from './page.ts';
+import type { Line, Page } from './page.ts';
 import './setup.css';
 
 const api = (window as unknown as { d2desktop: DesktopApi }).d2desktop;
@@ -38,7 +35,6 @@ const REASONS: Record<SetupReason, Line | null> = {
 /** Where setup is. */
 type Phase =
   | { name: 'locate' }
-  | { name: 'reading' }
   | { name: 'ready' }
   /**
    * Every step's state as last heard (none yet while the archives open), and when each running one started; `update`
@@ -58,7 +54,6 @@ let phase: Phase = { name: 'locate' };
 /** The install setup works from: found on its own or picked, good or not. */
 let install: InstallCheck | null = null;
 const ember = new EmberLook();
-let look: Look = ember;
 
 async function start() {
   markOrigin(); // the original's record (HOR-9404, src/provenance.ts)
@@ -67,45 +62,27 @@ async function start() {
   await startLanguage().catch((error) => console.warn('Korean didn’t load', error));
   state = await api.state();
   install = state.install;
-  // The title music starts on the first click or key, as on the website; D2's art brings the track (d2look.ts).
-  addAudio({ sounds: {}, music: {} });
+  const backToGame = document.getElementById('back-to-game');
+  if (backToGame && state.canReturn) backToGame.hidden = false;
   if (state.reason === 'update') {
     // Under way already: the progress comes as it does for an extraction started here.
     go({ name: 'extracting', steps: [], started: Date.now(), since: new Map(), update: true });
-    if (state.art) await wearD2();
-    render();
     return;
   }
-  if (state.art) await wearD2();
-  if (install?.ok) await useInstall(install);
+  if (install?.ok) useInstall(install);
   else go({ name: 'locate' });
 }
 
-/** Switches to the D2 look once its art loads; stays in the ember look if it doesn't. */
-async function wearD2() {
-  const d2 = await loadD2Look().catch((error) => {
-    console.warn('The D2 look didn’t load', error);
-    return null;
-  });
-  if (!d2) return;
-  look = d2;
-  ember.stop();
-}
-
-/** A good install: read its front end first (seconds), so everything after looks like Diablo II. */
-async function useInstall(check: InstallCheck) {
+/** A good install is ready to extract. */
+function useInstall(check: InstallCheck) {
   install = check;
-  if (look === ember) {
-    go({ name: 'reading' });
-    if (await api.prepare(check.dir)) await wearD2();
-  }
   go({ name: 'ready' });
 }
 
 async function pickFolder() {
   const check = await api.pickFolder();
   if (!check) return; // cancelled
-  if (check.ok) await useInstall(check);
+  if (check.ok) useInstall(check);
   else {
     install = check;
     go({ name: 'locate' });
@@ -209,7 +186,7 @@ function go(next: Phase) {
 }
 
 function render() {
-  look.show(page());
+  ember.show(page());
 }
 
 /** What the screen says now. */
@@ -234,13 +211,6 @@ function page(): Page {
         actions: [{ label: 'Locate Diablo II…', run: () => void pickFolder() }, ...back],
       };
     }
-    case 'reading':
-      return {
-        heading: 'Reading Diablo II…',
-        lines: [{ text: install?.dir ?? '', tone: 'path' }],
-        progress: { fraction: 'busy', caption: 'A few seconds' },
-        actions: [],
-      };
     case 'ready': {
       // The why and how only the first time; a player back here knows it.
       const lines: Line[] = [{ text: install?.dir ?? '', tone: 'path' }, ...reason, ...(state.reason === 'first' ? [{ text: INTRO }] : [])];

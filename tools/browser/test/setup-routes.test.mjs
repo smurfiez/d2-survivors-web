@@ -228,6 +228,8 @@ test("headersFor adds both isolation headers to setup routes and extractor worke
     "Cross-Origin-Embedder-Policy": "require-corp",
   };
   for (const pathname of [
+    "/setup",
+    "/setup?mode=receive",
     "/setup.html",
     "/setup/",
     "/setup/setup.js",
@@ -246,7 +248,6 @@ test("headersFor adds both isolation headers to setup routes and extractor worke
     "/shim/extract/protocol.js",
     "/shim/extract/opfs-writer.js",
     "/shim/extract/extractor.worker.js/",
-    "/setup",
     "/setup-evil.html",
     "/setupx/a.js",
     "/setup/../play/index.html",
@@ -257,6 +258,28 @@ test("headersFor adds both isolation headers to setup routes and extractor worke
     assert.equal(headersFor(pathname)["Cross-Origin-opener-Policy"], undefined);
     assert.equal(headersFor(pathname)["Cross-Origin-Embedder-Policy"], undefined);
   }
+});
+
+test("clean /setup resolves with COOP/COEP and the setup index", () => {
+  const isolation = {
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Embedder-Policy": "require-corp",
+  };
+  assert.deepEqual(headersFor("/setup"), isolation);
+  assert.deepEqual(headersFor("/setup?mode=receive"), isolation);
+  if (setupPresent) {
+    const resolved = resolveSetupRoute("/setup");
+    assert.match(resolved.file, /work\/dist\/setup\/index\.html$/);
+    assert.equal(resolved.type, "text/html; charset=utf-8");
+  }
+});
+
+test("asset-pack worker and module carry COEP only, without COOP", () => {
+  for (const pathname of ["/shim/asset-pack.worker.js", "/shim/asset-pack.mjs"]) {
+    assert.deepEqual(headersFor(pathname), { "Cross-Origin-Embedder-Policy": "require-corp" }, pathname);
+    assert.equal(headersFor(pathname)["Cross-Origin-Opener-Policy"], undefined, pathname);
+  }
+  assert.deepEqual(headersFor("/play/"), {});
 });
 
 test("resolveSetupRoute serves the desktop setup page and assets", () => {
@@ -280,7 +303,7 @@ test("resolveSetupRoute serves the desktop setup page and assets", () => {
   assert.equal(resolveSetupRoute("/setup/missing.js"), null);
   assert.equal(resolveSetupRoute("/play/index.html"), null);
   assert.equal(resolveSetupRoute("/"), null);
-  assert.equal(resolveSetupRoute("/setup"), null);
+  assert.deepEqual(resolveSetupRoute("/setup"), index);
 });
 
 test("resolveSetupRoute rejects traversal and unsafe paths", () => {
@@ -465,8 +488,10 @@ test("finalizeGeneration failure leaves the previous generation active", async (
 test("createSetupDeps state, play/navigate, report and shape", async () => {
   const calls = [];
   const posts = [];
+  const { root } = makeOpfsRoot();
   const deps = createSetupDeps({
     build: "20261224.1",
+    root,
     navigate: (path) => {
       calls.push(path);
       return "navigated";
@@ -486,10 +511,10 @@ test("createSetupDeps state, play/navigate, report and shape", async () => {
     "report",
     "state",
   ]);
-  assert.deepEqual(deps.state(), {
+  assert.deepEqual(await deps.state(), {
     reason: null,
     install: null,
-    art: true,
+    art: false,
     canReturn: false,
     platform: "web",
     version: "20261224.1",
@@ -530,18 +555,52 @@ test("createSetupDeps state, play/navigate, report and shape", async () => {
   assert.deepEqual(await offline.report("{}"), { status: null, error: null });
 });
 
-test("state version uses deps.build, then globalThis.__d2Build, then dev", () => {
+test("state version uses deps.build, then globalThis.__d2Build, then dev", async () => {
   const had = Object.prototype.hasOwnProperty.call(globalThis, "__d2Build");
   const previous = globalThis.__d2Build;
   try {
     delete globalThis.__d2Build;
-    assert.equal(createSetupDeps().state().version, "dev");
+    assert.equal((await createSetupDeps({ root: makeOpfsRoot().root }).state()).version, "dev");
     globalThis.__d2Build = "fork-123";
-    assert.equal(createSetupDeps().state().version, "fork-123");
-    assert.equal(createSetupDeps({ build: "explicit" }).state().version, "explicit");
+    assert.equal((await createSetupDeps({ root: makeOpfsRoot().root }).state()).version, "fork-123");
+    assert.equal((await createSetupDeps({ build: "explicit", root: makeOpfsRoot().root }).state()).version, "explicit");
   } finally {
     if (had) globalThis.__d2Build = previous;
     else delete globalThis.__d2Build;
+  }
+});
+
+test("state always reports art false and canReturn only for an active generation", async () => {
+  const empty = makeOpfsRoot().root;
+  assert.deepEqual(await createSetupDeps({ build: "20261224.1", root: empty }).state(), {
+    reason: null,
+    install: null,
+    art: false,
+    canReturn: false,
+    platform: "web",
+    version: "20261224.1",
+    home: "/",
+  });
+
+  const had = makeOpfsRoot();
+  await writeOpfsFile(had.root, "d2/g-1/items.json", "{}");
+  const manifest = (await hashGeneration(had.root, "g-1")).manifestHash;
+  await activate(had.root, { gen: "g-1", build: "b1", manifestHash: manifest });
+  const opfsState = await createSetupDeps({ build: "b1", root: had.root }).state();
+  assert.equal(opfsState.art, false);
+  assert.equal(opfsState.canReturn, true);
+
+  const previous = globalThis.__d2sAndroidAssets;
+  try {
+    globalThis.__d2sAndroidAssets = {
+      readActive: async () => ({ gen: "g-1", build: "b1", manifestHash: "android-hash" }),
+    };
+    const androidState = await createSetupDeps({ build: "b1", root: empty }).state();
+    assert.equal(androidState.art, false);
+    assert.equal(androidState.canReturn, true);
+  } finally {
+    if (previous === undefined) delete globalThis.__d2sAndroidAssets;
+    else globalThis.__d2sAndroidAssets = previous;
   }
 });
 
@@ -559,8 +618,18 @@ test("pickFolder inspects a picked directory handle like checkInstall", async ()
   assert.equal(check.message, null);
   assert.equal(check.warning, null);
   assert.ok(check.files.includes("d2data.mpq"));
-  assert.equal(await deps.prepare("Diablo II"), true);
+  assert.equal(await deps.prepare("Diablo II"), false);
   assert.equal(await deps.prepare("Other"), false);
+
+  const seamCalls = [];
+  const seam = createSetupDeps({
+    prepare: async (dir) => {
+      seamCalls.push(dir);
+      return "seam-result";
+    },
+  });
+  assert.equal(await seam.prepare("anything"), "seam-result");
+  assert.deepEqual(seamCalls, ["anything"]);
 });
 
 test("pickFolder returns null on cancel and falls back to webkitdirectory input", async () => {
@@ -819,7 +888,7 @@ test("extract allocates a generation when deps.gen is absent", async () => {
   assert.equal(active.manifestHash, result.manifestHash);
 });
 
-test("extract updates only outdated parts in the active generation and stamps extractor identity", async () => {
+test("extract starts a new generation when a part fingerprint changed instead of patching the active one", async () => {
   const { root } = makeOpfsRoot();
   await writeOpfsFile(root, "d2/g-old/items.json", '{"old":true}');
   await writeOpfsFile(root, "d2/g-old/monsters.json", '{"keep":true}');
@@ -836,6 +905,7 @@ test("extract updates only outdated parts in the active generation and stamps ex
     void (async () => {
       const writer = createOpfsWriter(root, message.gen);
       await writer.writeFile("items.json", enc.encode('{"new":true}'));
+      await writer.writeFile("monsters.json", enc.encode('{"new":true}'));
       emit({ type: "done", count: 1, gen: message.gen, audio: "m4a", includeMusic: true });
     })().catch((err) => emit({ type: "error", message: String(err) }));
   });
@@ -857,64 +927,69 @@ test("extract updates only outdated parts in the active generation and stamps ex
   const result = await deps.extract("Diablo II");
   assert.equal(harness.instances.length, 1);
   const start = harness.instances[0].posted[0];
-  assert.equal(start.gen, "g-old", "reuses the active generation in place");
-  assert.deepEqual(start.names, ["Items"], "only the outdated part is extracted");
-  assert.equal(result.gen, "g-old");
+  assert.notEqual(start.gen, "g-old", "never patches the active generation in place");
+  assert.deepEqual(start.names, [], "runs every step, not only the outdated ones");
+  assert.equal(result.gen, start.gen);
   assert.equal(result.unchanged, undefined);
   const active = await readActive(root);
-  assert.equal(active.gen, "g-old");
+  assert.equal(active.gen, start.gen);
   assert.equal(active.build, "new-build");
   assert.equal(active.extractor, "ext-new");
   assert.deepEqual(active.parts, { Items: "fp-new", Monsters: "fp-ok" });
-  assert.equal(dec.decode(root.files.get("d2/g-old/monsters.json")), '{"keep":true}');
-  assert.equal(dec.decode(root.files.get("d2/g-old/items.json")), '{"new":true}');
-  assert.equal(active.manifestHash, (await hashGeneration(root, "g-old")).manifestHash);
+  assert.equal(root.files.has("d2/g-old/items.json"), false);
+  assert.equal(active.manifestHash, (await hashGeneration(root, start.gen)).manifestHash);
 });
 
-test("extract with current parts and a new extractor refreshes the pointer without extracting", async () => {
+test("extract with current parts still re-extracts from the picked install and replaces a Warlock-less generation", async () => {
   const { root } = makeOpfsRoot();
-  await writeOpfsFile(root, "d2/g-old/items.json", '{"keep":true}');
+  await writeOpfsFile(root, "d2/g-old/warlock.json", '{"installed":false}');
   const oldHash = (await hashGeneration(root, "g-old")).manifestHash;
   await activate(root, {
     gen: "g-old",
     build: "old-build",
     manifestHash: oldHash,
     extractor: "ext-old",
-    parts: { Items: "fp-same" },
+    parts: { Warlock: "fp-same" },
   });
-  const harness = createFakeWorkerHarness(() => {
-    throw new Error("worker must not start when all parts are current");
+  const harness = createFakeWorkerHarness(({ message, emit }) => {
+    if (message.type !== "start") return;
+    void (async () => {
+      const writer = createOpfsWriter(root, message.gen);
+      await writer.writeFile("warlock.json", enc.encode('{"installed":true,"rows":{}}'));
+      emit({ type: "done", count: 1, gen: message.gen, audio: "m4a", includeMusic: true });
+    })().catch((err) => emit({ type: "error", message: String(err) }));
   });
   const deps = createSetupDeps({
     build: "new-build",
     root,
     source: fakeSource(),
     extractor: "ext-new",
-    extractParts: { parts: { Items: { fingerprint: "fp-same", manifests: [] } }, frontEnd: [] },
+    extractParts: { parts: { Warlock: { fingerprint: "fp-same", manifests: ["warlock.json"] } }, frontEnd: [] },
     createWorker: harness.createWorker,
     brokerIntervalMs: 5,
   });
   const progress = [];
   const result = await deps.extract("Diablo II", (event) => progress.push(event));
-  assert.equal(harness.instances.length, 0);
-  assert.equal(result.unchanged, true);
-  assert.equal(result.gen, "g-old");
-  assert.equal(result.manifestHash, oldHash);
+  assert.equal(harness.instances.length, 1);
+  assert.equal(result.unchanged, undefined);
+  assert.notEqual(result.gen, "g-old");
   assert.equal(progress.at(-1).type, "done");
   const active = await readActive(root);
+  assert.equal(active.gen, result.gen);
   assert.equal(active.extractor, "ext-new");
-  assert.equal(active.manifestHash, oldHash);
-  assert.deepEqual(active.parts, { Items: "fp-same" });
-  assert.equal(dec.decode(root.files.get("d2/g-old/items.json")), '{"keep":true}');
+  assert.equal(active.manifestHash, result.manifestHash);
+  assert.deepEqual(active.parts, { Warlock: "fp-same" });
+  assert.equal(dec.decode(root.files.get(`d2/${result.gen}/warlock.json`)), '{"installed":true,"rows":{}}');
+  assert.equal(root.files.has("d2/g-old/warlock.json"), false);
 });
 
-test("setup-deps state reports the ?reason= query for outdated extraction warnings", () => {
+test("setup-deps state reports the ?reason= query for outdated extraction warnings", async () => {
   const previous = globalThis.location;
   try {
     globalThis.location = { search: "?reason=outdated" };
-    assert.equal(createSetupDeps({ build: "b" }).state().reason, "outdated");
+    assert.equal((await createSetupDeps({ build: "b", root: makeOpfsRoot().root }).state()).reason, "outdated");
     globalThis.location = { search: "?reason=bogus" };
-    assert.equal(createSetupDeps({ build: "b" }).state().reason, null);
+    assert.equal((await createSetupDeps({ build: "b", root: makeOpfsRoot().root }).state()).reason, null);
   } finally {
     if (previous === undefined) delete globalThis.location;
     else globalThis.location = previous;

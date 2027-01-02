@@ -176,10 +176,10 @@ export class Frontend {
           openNews(news);
           void this.surface.ready([manifest.credits]).then(() => this.surface.show(newsScreen(this.context, news)));
         },
-        // The website's setup screen (setup.html, HOR-491), where the player's own files are brought in again.
-        ownFiles: () => leaveOnPurpose(() => location.assign(new URL('/setup.html', location.origin))),
-        // PLAY ON MOBILE: the LAN sync page, sending this browser's saved files to a phone (fork addition).
-        mobile: () => leaveOnPurpose(() => location.assign(new URL('/shim/sync.html?mode=send&from=play', location.origin))),
+        // The website's setup screen (HOR-491), where the player's own files are brought in again.
+        ownFiles: () => leaveOnPurpose(() => location.assign(new URL('/setup', location.origin))),
+        // PLAY ON MOBILE: the setup screen's Send tab, sending this browser's saved files to a phone (fork addition).
+        mobile: () => leaveOnPurpose(() => location.assign(new URL('/setup?mode=send&from=play', location.origin))),
         saves: actions.saves,
         report: actions.report,
         // The desktop app's EXIT (HOR-7714), asked first (HOR-2313); the website has none (HOR-7616).

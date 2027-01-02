@@ -51,8 +51,8 @@ describe('asking before the page leaves a run (HOR-1251)', () => {
       ['src/game/lang/index.ts', 'leaveOnPurpose(() => location.reload());'],
       ['src/game/Game.ts', 'leaveOnPurpose(() => location.reload());'],
       ['src/game/oneTab.ts', 'leaveOnPurpose(() => location.reload())'],
-      ['src/game/frontend/index.ts', "leaveOnPurpose(() => location.assign(new URL('/setup.html', location.origin)))"],
-      ['src/game/frontend/screens.ts', "leaveOnPurpose(() => location.assign(new URL('/setup.html', location.origin)))"],
+      ['src/game/frontend/index.ts', "leaveOnPurpose(() => location.assign(new URL('/setup', location.origin)))"],
+      ['src/game/frontend/screens.ts', "leaveOnPurpose(() => location.assign(new URL('/setup', location.origin)))"],
     ];
     for (const [file, call] of own) expect(source(file), file).toContain(call);
     // No other way off the game's page once it plays (the own-files gate and setup come before it, or are pages of

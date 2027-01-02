@@ -564,12 +564,28 @@ export function createSetupDeps(deps = {}) {
     return null;
   }
 
-  function state() {
+  async function state() {
+    let active = null;
+    try {
+      const nativeAssets = globalThis.__d2sAndroidAssets;
+      if (nativeAssets && typeof nativeAssets.readActive === "function") {
+        active = await nativeAssets.readActive();
+      }
+    } catch {
+      active = null;
+    }
+    if (!active?.manifestHash) {
+      try {
+        active = await readActive(await resolveRoot());
+      } catch {
+        active = null;
+      }
+    }
     return {
       reason: resolveReason(),
       install: null,
-      art: true,
-      canReturn: false,
+      art: false,
+      canReturn: Boolean(active?.manifestHash),
       platform: "web",
       version: resolveBuild(),
       home: "/",
@@ -687,9 +703,7 @@ export function createSetupDeps(deps = {}) {
 
   async function prepare(dir) {
     if (typeof deps.prepare === "function") return await deps.prepare(dir);
-    if (!lastSource) return false;
-    if (typeof dir === "string" && dir !== lastSource.dir) return false;
-    return inspectInstallNames(lastSource.dir, lastSource.names).ok;
+    return false;
   }
 
   async function resolveSource(dir) {
@@ -804,51 +818,17 @@ export function createSetupDeps(deps = {}) {
     const partTable = extractParts?.parts ?? null;
 
     const suppliedGen = deps.gen ?? deps.options?.gen;
-    const explicitNames = Array.isArray(deps.names) ? deps.names.map((name) => String(name)) : [];
+    const names = Array.isArray(deps.names) ? deps.names.map((name) => String(name)) : [];
     let gen;
-    let names = explicitNames;
-    let previousParts = null;
     if (suppliedGen !== undefined && suppliedGen !== null) {
       if (typeof suppliedGen !== "string") throw new TypeError("setup-deps: gen must be a string");
       gen = suppliedGen;
-    } else if (partTable && Object.keys(partTable).length > 0 && explicitNames.length === 0) {
-      const active = await readActive(root).catch(() => null);
-      const stamped = active?.parts && typeof active.parts === "object" ? active.parts : null;
-      const partNames = Object.keys(partTable);
-      if (active && stamped && active.extractor) {
-        const outdated = partNames.filter((name) => stamped[name] !== partTable[name]?.fingerprint);
-        if (outdated.length === 0) {
-          // The extractor changed only outside the part hashes: keep the
-          // generation and refresh its pointer without re-extracting.
-          const activeResult = await activate(root, {
-            gen: active.gen,
-            build,
-            manifestHash: active.manifestHash,
-            extractor: extractor ?? active.extractor,
-            parts: stamped,
-          });
-          emit({ type: "done", seconds: 0 });
-          return {
-            type: "done",
-            gen: active.gen,
-            manifestHash: active.manifestHash,
-            active: activeResult,
-            unchanged: true,
-          };
-        }
-        if (outdated.length < partNames.length) {
-          // Update only the parts whose extraction code changed, in place
-          // over the active generation; every other part stays untouched.
-          gen = active.gen;
-          names = outdated;
-          previousParts = stamped;
-        } else {
-          gen = await newGeneration(root, { build });
-        }
-      } else {
-        gen = await newGeneration(root, { build });
-      }
     } else {
+      // Part fingerprints only cover this build's extractor code, not the picked
+      // install's content. Re-extracting is always a fresh extraction into a new
+      // generation (the old one stays active until the new one is complete), so
+      // a D2R patch, a new class part, or a previous failed Warlock part is
+      // actually picked up when the player presses Extract.
       gen = await newGeneration(root, { build });
     }
 
@@ -983,14 +963,11 @@ export function createSetupDeps(deps = {}) {
           if (cancelled || settled) return;
           let partStamp = null;
           if (partTable) {
-            const base = previousParts ?? {};
             partStamp = {};
             for (const name of Object.keys(partTable)) {
               if (names.length === 0 || names.includes(name)) {
                 const fingerprint = partTable[name]?.fingerprint;
                 if (typeof fingerprint === "string") partStamp[name] = fingerprint;
-              } else if (typeof base[name] === "string") {
-                partStamp[name] = base[name];
               }
             }
           }

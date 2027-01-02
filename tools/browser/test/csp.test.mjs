@@ -9,7 +9,23 @@ test("hardenSetupCsp appends script-src/style-src/connect-src when absent", () =
   });
   assert.match(out, /script-src 'self' 'unsafe-inline'/);
   assert.match(out, /style-src 'self' 'unsafe-inline'/);
-  assert.match(out, /connect-src 'self' https:\/\/api\.example\.com/);
+  assert.match(
+    out,
+    /connect-src 'self' https:\/\/api\.example\.com wss:\/\/api\.example\.com/,
+  );
+  assert.match(out, /img-src 'self' data: blob:/);
+});
+
+test("hardenSetupCsp derives ws origins from http apiBase and keeps img-src", () => {
+  const out = hardenSetupCsp("default-src 'self'; img-src 'self'", {
+    apiBase: "http://127.0.0.1:8788/v1",
+  });
+  assert.match(
+    out,
+    /connect-src 'self' http:\/\/127\.0\.0\.1:8788 ws:\/\/127\.0\.0\.1:8788/,
+  );
+  assert.match(out, /img-src 'self' data: blob:/);
+  assert.equal((out.match(/data:/g) ?? []).length, 1);
 });
 
 test("hardenSetupCsp adds unsafe-inline to an existing script-src and keeps style-src self", () => {
@@ -27,7 +43,10 @@ test("hardenSetupCsp does not duplicate existing tokens and extends existing con
     { apiBase: "https://api.example.com" },
   );
   assert.equal((out.match(/'unsafe-inline'/g) ?? []).length, 2);
-  assert.match(out, /connect-src 'self' https:\/\/api\.example\.com/);
+  assert.match(
+    out,
+    /connect-src 'self' https:\/\/api\.example\.com wss:\/\/api\.example\.com/,
+  );
 });
 
 test("hardenSetupCsp throws when script-src cannot allow unsafe-inline (nonce/hash)", () => {
@@ -162,7 +181,8 @@ test("Pages _headers keeps COOP/COEP only on setup routes and the extract worker
     "/shim/vendor/*",
     "/extract-worker.cjs",
   ]);
-  for (const route of [...isolated, workerEntry, ...workerGraph]) {
+  const coepOnly = new Set(["/shim/asset-pack.worker.js", "/shim/asset-pack.mjs"]);
+  for (const route of [...isolated, workerEntry, ...workerGraph, ...coepOnly]) {
     assert.ok(headerBlocks.has(route), `${route} block present`);
   }
   for (const route of isolated) {
@@ -178,8 +198,13 @@ test("Pages _headers keeps COOP/COEP only on setup routes and the extract worker
     assert.equal(h["cross-origin-opener-policy"], undefined, `no COOP on ${route}`);
     assert.equal(h["cross-origin-embedder-policy"], "require-corp");
   }
+  for (const route of coepOnly) {
+    const h = headerBlocks.get(route);
+    assert.equal(h["cross-origin-opener-policy"], undefined, `no COOP on ${route}`);
+    assert.equal(h["cross-origin-embedder-policy"], "require-corp");
+  }
   for (const [route, h] of headerBlocks) {
-    if (isolated.has(route) || route === workerEntry || workerGraph.has(route)) continue;
+    if (isolated.has(route) || route === workerEntry || workerGraph.has(route) || coepOnly.has(route)) continue;
     assert.equal(h["cross-origin-opener-policy"], undefined, `no COOP on ${route}`);
     assert.equal(h["cross-origin-embedder-policy"], undefined, `no COEP on ${route}`);
   }
@@ -219,6 +244,8 @@ test("Pages _headers sends each isolation header once per route", () => {
     "/shim/opfs.js",
     "/shim/audio-aac.js",
     "/shim/vendor/mp4-muxer.js",
+    "/shim/asset-pack.worker.js",
+    "/shim/asset-pack.mjs",
     "/extract-worker.cjs",
     "/play/index.html",
     "/",
@@ -236,12 +263,24 @@ test("Pages _headers sends each isolation header once per route", () => {
   // Chrome block the module worker with coep-frame-resource-needs-coep-header.
   assert.deepEqual(valuesFor("/shim/extract/extractor.worker.js", "cross-origin-embedder-policy"), ["require-corp"]);
   assert.deepEqual(valuesFor("/shim/extract/extractor.worker.js", "cross-origin-opener-policy"), ["same-origin"]);
+  for (const route of ["/shim/asset-pack.worker.js", "/shim/asset-pack.mjs"]) {
+    assert.deepEqual(valuesFor(route, "cross-origin-embedder-policy"), ["require-corp"], route);
+    assert.deepEqual(valuesFor(route, "cross-origin-opener-policy"), [], route);
+  }
 });
 
 test("Pages _headers keeps microphone=() globally and allows microphone=(self) on sync routes", () => {
   const routes = [...headerBlocks.keys()];
   const globalHeaders = headerBlocks.get("/*");
   assert.ok(globalHeaders["permissions-policy"].includes("microphone=()"));
+
+  const SELF_MIC = "camera=(), microphone=(self), geolocation=(), payment=(), usb=()";
+  for (const setupRoute of ["/setup", "/setup.html", "/setup/*"]) {
+    const h = headerBlocks.get(setupRoute);
+    assert.ok(h, `${setupRoute} block present`);
+    assert.ok(h.detached.has("permissions-policy"), `${setupRoute} detaches /* Permissions-Policy`);
+    assert.equal(h["permissions-policy"], SELF_MIC, setupRoute);
+  }
 
   const shimIdx = routes.indexOf("/shim/*");
   assert.ok(shimIdx >= 0, "/shim/* block present");

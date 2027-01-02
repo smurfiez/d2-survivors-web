@@ -29,7 +29,9 @@ import {
   quotaDecision,
   quotaFailureMessage,
   resolveApiBase,
+  resolveInitialSetupMode,
   resolveSignalUrl,
+  startSyncPage,
   syncShareUrl,
 } from "../shim/sync.js";
 
@@ -139,6 +141,391 @@ test("parseSyncParams: handheld devices are always receive-only", () => {
   }
   assert.equal(parseSyncParams("?sync=ABC234&mode=send", { handheld: true }).room, "ABC234");
   assert.equal(parseSyncParams("?mode=send", { handheld: false }).mode, "send");
+});
+
+test("resolveInitialSetupMode picks Import, Send or Receive for unified /setup", () => {
+  const desktop = (search) => resolveInitialSetupMode(search, { handheld: false, hasImportTab: true });
+  assert.equal(desktop(""), "import");
+  assert.equal(desktop("?reason=outdated"), "import");
+  assert.equal(desktop("?mode=import"), "import");
+  assert.equal(desktop("?mode=send"), "send");
+  assert.equal(desktop("?mode=send&from=play"), "send");
+  assert.equal(desktop("?from=play"), "send");
+  assert.equal(desktop("?mode=receive"), "receive");
+  assert.equal(desktop("?sync=ABC234"), "receive");
+  assert.equal(desktop("?sync=ABC234&from=play"), "receive");
+
+  const handheld = (search) => resolveInitialSetupMode(search, { handheld: true, hasImportTab: true });
+  for (const search of ["", "?mode=send", "?mode=send&from=play", "?from=play", "?sync=ABC234"]) {
+    assert.equal(handheld(search), "receive", search);
+  }
+  assert.equal(handheld("?mode=import"), "import");
+
+  // Legacy 2-tab /shim/sync.html keeps parseSyncParams defaults.
+  assert.equal(resolveInitialSetupMode("", { handheld: false, hasImportTab: false }), "send");
+  assert.equal(resolveInitialSetupMode("?mode=receive", { handheld: false, hasImportTab: false }), "receive");
+  assert.equal(resolveInitialSetupMode("", { handheld: true, hasImportTab: false }), "receive");
+  assert.equal(resolveInitialSetupMode("?mode=send", { handheld: true, hasImportTab: false }), "receive");
+});
+
+const realSetTimeout = globalThis.setTimeout;
+const realClearTimeout = globalThis.clearTimeout;
+
+async function withGlobals(values, fn) {
+  const keys = Object.keys(values);
+  const previous = new Map(keys.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  for (const key of keys) {
+    Object.defineProperty(globalThis, key, {
+      configurable: true,
+      writable: true,
+      value: values[key],
+    });
+  }
+  try {
+    return await fn();
+  } finally {
+    for (const key of keys) {
+      const desc = previous.get(key);
+      if (desc) Object.defineProperty(globalThis, key, desc);
+      else delete globalThis[key];
+    }
+  }
+}
+
+function fakeElement(id) {
+  const listeners = new Map();
+  const attrs = new Map();
+  return {
+    id,
+    hidden: false,
+    textContent: "",
+    value: "",
+    disabled: false,
+    style: { width: "" },
+    dataset: {},
+    files: null,
+    parentElement: null,
+    setAttribute(name, value) {
+      attrs.set(name, String(value));
+    },
+    getAttribute(name) {
+      return attrs.get(name);
+    },
+    addEventListener(type, fn) {
+      if (!listeners.has(type)) listeners.set(type, []);
+      listeners.get(type).push(fn);
+    },
+    dispatch(type, event = {}) {
+      for (const fn of [...(listeners.get(type) ?? [])]) {
+        fn({ preventDefault() {}, ...event });
+      }
+    },
+    replaceChildren() {},
+    appendChild() {},
+    scrollIntoView() {},
+    getContext() {
+      return null;
+    },
+  };
+}
+
+function makeSyncDom({ search = "", handheld = false, includeImport = true, canReturn = null } = {}) {
+  const ids = [
+    "mode-tabs",
+    "back-to-game",
+    "tab-send",
+    "tab-receive",
+    "panel-send",
+    "panel-receive",
+    "send-state-text",
+    "send-progress",
+    "send-bar",
+    "send-room",
+    "qr",
+    "room-code",
+    "share-url",
+    "copy-link",
+    "send-new-code",
+    "send-warning",
+    "lan-retry-card",
+    "lan-retry",
+    "download-zip",
+    "download-status",
+    "receive-state-text",
+    "receive-progress",
+    "receive-bar",
+    "receive-message",
+    "receive-fallback-note",
+    "add-home",
+    "add-home-steps",
+    "continue-game",
+    "manual-code-form",
+    "manual-code",
+    "manual-submit",
+    "manual-code-error",
+    "zip-input",
+    "zip-status",
+  ];
+  if (includeImport) ids.push("tab-import", "panel-import");
+  const elements = new Map(ids.map((id) => [id, fakeElement(id)]));
+  for (const id of [
+    "back-to-game",
+    "panel-send",
+    "panel-receive",
+    "send-progress",
+    "send-room",
+    "send-warning",
+    "lan-retry-card",
+    "receive-progress",
+    "receive-fallback-note",
+    "add-home",
+  ]) {
+    if (elements.has(id)) elements.get(id).hidden = true;
+  }
+  if (elements.has("panel-import")) elements.get("panel-import").hidden = false;
+
+  const classes = new Set();
+  const body = {
+    classList: {
+      add(name) {
+        classes.add(name);
+      },
+      remove(name) {
+        classes.delete(name);
+      },
+      contains(name) {
+        return classes.has(name);
+      },
+    },
+  };
+  const docListeners = new Map();
+  const document = {
+    title: "",
+    hidden: false,
+    body,
+    getElementById(id) {
+      return elements.get(id) ?? null;
+    },
+    createElement(tag) {
+      return fakeElement(tag);
+    },
+    addEventListener(type, fn) {
+      if (!docListeners.has(type)) docListeners.set(type, []);
+      docListeners.get(type).push(fn);
+    },
+  };
+
+  const windowListeners = new Map();
+  const sockets = [];
+  class FakeWebSocket {
+    constructor(url) {
+      this.url = url;
+      this.readyState = 0;
+      this.closed = false;
+      this.listeners = new Map();
+      sockets.push(this);
+      queueMicrotask(() => {
+        if (this.closed) return;
+        this.readyState = 1;
+        this.emit("open", {});
+      });
+    }
+    addEventListener(type, fn) {
+      if (!this.listeners.has(type)) this.listeners.set(type, []);
+      this.listeners.get(type).push(fn);
+    }
+    send(data) {
+      const message = JSON.parse(data);
+      if (message.type === "CREATE_ROOM") {
+        queueMicrotask(() => {
+          if (this.closed) return;
+          this.emit("message", {
+            data: JSON.stringify({
+              type: "ROOM_CREATED",
+              roomId: "ABC234",
+              expiresAt: Date.now() + 60_000,
+            }),
+          });
+        });
+      }
+    }
+    close() {
+      if (this.closed) return;
+      this.closed = true;
+      this.readyState = 3;
+      this.emit("close", { code: 1000 });
+    }
+    emit(type, event) {
+      for (const fn of [...(this.listeners.get(type) ?? [])]) fn(event);
+    }
+  }
+
+  const location = {
+    search,
+    origin: "https://d2s.test",
+    href: `https://d2s.test/setup${search}`,
+    assigned: null,
+    assign(target) {
+      this.assigned = target;
+    },
+  };
+  const history = {
+    replaced: [],
+    replaceState(_state, _title, url) {
+      this.replaced.push(String(url));
+    },
+  };
+  const timers = new Set();
+  const setTimeoutFake = (fn, ms) => {
+    const id = realSetTimeout(() => {
+      timers.delete(id);
+      fn();
+    }, Math.min(Number(ms) || 0, 40));
+    timers.add(id);
+    return id;
+  };
+  const clearTimeoutFake = (id) => {
+    timers.delete(id);
+    realClearTimeout(id);
+  };
+  const window = {
+    navigator: {
+      userAgent: handheld
+        ? "Mozilla/5.0 (Linux; Android 15; Pixel 9) Mobile"
+        : "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)",
+      platform: handheld ? "Linux armv8l" : "MacIntel",
+      maxTouchPoints: handheld ? 5 : 0,
+    },
+    matchMedia: () => ({ matches: false }),
+    addEventListener(type, fn) {
+      if (!windowListeners.has(type)) windowListeners.set(type, []);
+      windowListeners.get(type).push(fn);
+    },
+    ...(canReturn !== null ? { d2desktop: { state: async () => ({ canReturn }) } } : {}),
+  };
+  const dispatchWindow = (type, event = {}) => {
+    for (const fn of [...(windowListeners.get(type) ?? [])]) fn(event);
+  };
+  return {
+    elements,
+    document,
+    window,
+    location,
+    history,
+    FakeWebSocket,
+    sockets,
+    classes,
+    timers,
+    setTimeout: setTimeoutFake,
+    clearTimeout: clearTimeoutFake,
+    dispatchWindow,
+    clearTimers() {
+      for (const id of [...timers]) realClearTimeout(id);
+      timers.clear();
+    },
+  };
+}
+
+async function withSyncDom(options, fn) {
+  const dom = makeSyncDom(options);
+  return await withGlobals(
+    {
+      document: dom.document,
+      window: dom.window,
+      location: dom.location,
+      history: dom.history,
+      WebSocket: dom.FakeWebSocket,
+      setTimeout: dom.setTimeout,
+      clearTimeout: dom.clearTimeout,
+      __d2sAndroid: options?.android ? {} : undefined,
+    },
+    async () => {
+      startSyncPage();
+      try {
+        await fn(dom);
+      } finally {
+        try {
+          dom.dispatchWindow("pagehide");
+        } catch {
+          // ignore cleanup failures
+        }
+        dom.clearTimers();
+      }
+    },
+  );
+}
+
+async function waitForDom(predicate, tries = 200) {
+  for (let i = 0; i < tries; i++) {
+    if (await predicate()) return;
+    await new Promise((resolve) => realSetTimeout(resolve, 1));
+  }
+  assert.ok(await predicate(), "DOM condition was not met in time");
+}
+
+test("unified /setup on desktop defaults to Import and starts send signaling only on Send", async () => {
+  await withSyncDom({ search: "" }, async ({ elements, sockets, classes }) => {
+    assert.equal(classes.has("receive-only"), false);
+    assert.equal(elements.get("panel-import").hidden, false);
+    assert.equal(elements.get("panel-send").hidden, true);
+    assert.equal(elements.get("panel-receive").hidden, true);
+    assert.equal(elements.get("tab-import").getAttribute("aria-selected"), "true");
+    assert.equal(elements.get("mode-tabs").hidden, false);
+    assert.equal(sockets.length, 0, "import does not open a signaling socket");
+
+    elements.get("tab-send").dispatch("click");
+    await waitForDom(() => sockets.length === 1 && elements.get("send-room").hidden === false);
+    assert.equal(elements.get("panel-send").hidden, false);
+    assert.equal(elements.get("panel-import").hidden, true);
+    assert.equal(elements.get("tab-send").getAttribute("aria-selected"), "true");
+    assert.equal(elements.get("room-code").textContent, "ABC234");
+
+    elements.get("tab-import").dispatch("click");
+    assert.equal(sockets[0].closed, true, "leaving an idle Send room cancels it");
+    assert.equal(elements.get("panel-send").hidden, true);
+    assert.equal(elements.get("panel-import").hidden, false);
+    assert.equal(elements.get("send-room").hidden, true);
+    assert.equal(sockets.length, 1, "returning to Import starts no new room");
+  });
+});
+
+test("unified /setup on handheld defaults to Receive, hides Send and never opens a send room", async () => {
+  await withSyncDom({ search: "?mode=send&from=play", handheld: true }, async ({ elements, sockets, classes }) => {
+    assert.equal(classes.has("receive-only"), true);
+    assert.equal(elements.get("panel-receive").hidden, false);
+    assert.equal(elements.get("panel-import").hidden, true);
+    assert.equal(elements.get("panel-send").hidden, true);
+    assert.equal(elements.get("tab-send").hidden, true);
+    assert.equal(elements.get("mode-tabs").hidden, false);
+    assert.equal(elements.get("tab-receive").getAttribute("aria-selected"), "true");
+    assert.equal(elements.get("back-to-game").hidden, true);
+    assert.equal(sockets.length, 0, "handheld never starts send signaling");
+
+    elements.get("tab-import").dispatch("click");
+    assert.equal(elements.get("panel-import").hidden, false);
+    assert.equal(elements.get("panel-receive").hidden, true);
+    assert.equal(sockets.length, 0);
+  });
+});
+
+test("unified /setup desktop PLAY ON MOBILE opens Send with back-to-game and tabs visible", async () => {
+  await withSyncDom({ search: "?mode=send&from=play" }, async ({ elements, sockets }) => {
+    await waitForDom(() => sockets.length === 1 && elements.get("send-room").hidden === false);
+    assert.equal(elements.get("panel-send").hidden, false);
+    assert.equal(elements.get("panel-import").hidden, true);
+    assert.equal(elements.get("tab-send").getAttribute("aria-selected"), "true");
+    assert.equal(elements.get("back-to-game").hidden, false);
+    assert.equal(elements.get("mode-tabs").hidden, false);
+  });
+});
+
+test("unified /setup reveals back-to-game when the native state can return", async () => {
+  await withSyncDom({ search: "", canReturn: true }, async ({ elements, sockets }) => {
+    await waitForDom(() => elements.get("back-to-game").hidden === false);
+    assert.equal(elements.get("panel-import").hidden, false);
+    assert.equal(elements.get("mode-tabs").hidden, false);
+    assert.equal(sockets.length, 0);
+  });
 });
 
 test("isHandheldDevice detects Android/iOS UA, APK bridge and coarse-only pointer", () => {
@@ -1009,12 +1396,15 @@ test("smoke list: vendored qrcode.js is MIT-licensed and generates a QR offline"
   assert.ok(qr.createSvgTag({ cellSize: 4, margin: 0 }).includes("<svg"));
 });
 
-test("smoke list: boot.js routes ?sync= to the sync page before the setup gate", () => {
+test("smoke list: boot.js routes ?sync= to /setup before the gate and missing assets to /setup", () => {
   const boot = readShim("boot.js");
   assert.match(boot, /new URLSearchParams\(location\.search\)\.get\("sync"\)/);
-  assert.match(boot, /location\.replace\(`\/shim\/sync\.html\?sync=\$\{encodeURIComponent\(sync\)\}/);
+  assert.match(boot, /location\.replace\(`\/setup\?sync=\$\{encodeURIComponent\(sync\)\}/);
   assert.match(boot, /mode === "send" \|\| mode === "receive"/);
-  const routeIdx = boot.indexOf("location.replace(`/shim/sync.html");
+  assert.match(boot, /location\.replace\("\/setup"\)/);
+  assert.doesNotMatch(boot, /\/shim\/sync\.html/);
+  assert.doesNotMatch(boot, /\/setup\.html/);
+  const routeIdx = boot.indexOf("location.replace(`/setup?sync=");
   const gateIdx = boot.indexOf("await initShim()");
   assert.ok(routeIdx !== -1 && gateIdx !== -1 && routeIdx < gateIdx, "sync redirect precedes initShim");
 });
@@ -1100,35 +1490,42 @@ test("serve.mjs injects runtime config into /shim/sync.html before its scripts",
   }
 });
 
-test("smoke list: serve.mjs setup transform links to the sync page", () => {
+test("smoke list: serve.mjs setup transform injects qrcode and unified sync scripts", () => {
   const serve = fs.readFileSync(path.join(here, "../serve.mjs"), "utf8");
-  assert.match(serve, /href="\/shim\/sync\.html"/);
-  assert.match(serve, /function injectSyncLink\(html\)/);
-  assert.match(serve, /function transformSetupHtml\(html, req\)[\s\S]*injectSyncLink\(out\)/);
-  // Run the actual injected-link snippet from serve.mjs against setup-like HTML.
-  const constMatch = serve.match(/const SETUP_SYNC_LINK =\n[\s\S]*?;\n/);
-  const fnStart = serve.indexOf("function injectSyncLink(html)");
+  assert.equal(serve.includes("d2s-sync-link"), false);
+  assert.equal(serve.includes("injectSyncLink"), false);
+  assert.match(serve, /function injectSyncScripts\(html\)/);
+  assert.match(serve, /function transformSetupHtml\(html, req\)[\s\S]*injectSyncScripts\(out\)/);
+  assert.match(serve, /pathname === "\/setup"/);
+  // Run the actual injected-scripts snippet from serve.mjs against setup-like HTML.
+  const constMatch = serve.match(/const SETUP_SYNC_SCRIPTS =\n[\s\S]*?;\n/);
+  const fnStart = serve.indexOf("function injectSyncScripts(html)");
   const fnEnd = serve.indexOf("\n}\n", fnStart);
-  assert.ok(constMatch && fnStart !== -1 && fnEnd !== -1, "injectSyncLink source found");
+  assert.ok(constMatch && fnStart !== -1 && fnEnd !== -1, "injectSyncScripts source found");
   const snippet = `${constMatch[0]}\n${serve.slice(fnStart, fnEnd + 2)}`;
-  const injectSyncLink = vm.runInNewContext(`${snippet}\ninjectSyncLink`);
-  assert.equal(typeof injectSyncLink, "function");
+  const injectSyncScripts = vm.runInNewContext(`${snippet}\ninjectSyncScripts`);
+  assert.equal(typeof injectSyncScripts, "function");
 
   const setupHtml =
     '<!doctype html><html><body><div class="stage"><main><p class="legal">legal</p></main></div></body></html>';
-  const out = injectSyncLink(setupHtml);
-  assert.match(out, /<a href="\/shim\/sync\.html"[^>]*>Send\/receive files from another device<\/a>/);
-  assert.ok(out.indexOf('href="/shim/sync.html"') < out.indexOf('<p class="legal"'));
-  assert.equal(injectSyncLink(out), out, "injection is idempotent");
-  // Fallbacks when the setup page has no legal/main marker.
-  const noMain = injectSyncLink("<html><body>hi</body></html>");
-  assert.match(noMain, /<\/body>/);
-  assert.match(noMain, /href="\/shim\/sync\.html"/);
+  const out = injectSyncScripts(setupHtml);
+  assert.ok(out.includes('<script src="/shim/vendor/qrcode.js"></script>'));
+  assert.ok(out.includes('<script type="module" src="/shim/sync.js"></script>'));
+  assert.equal(out.includes("d2s-sync-link"), false);
+  assert.equal(out.includes('href="/shim/sync.html"'), false);
+  assert.ok(
+    out.indexOf('<script type="module" src="/shim/sync.js"></script>') < out.indexOf("</body>"),
+  );
+  assert.equal(injectSyncScripts(out), out, "injection is idempotent");
+  // Fallbacks when the setup page has no body closing tag.
+  const noBody = injectSyncScripts("<html><main>hi</main></html>");
+  assert.match(noBody, /\/shim\/sync\.js/);
 
   // Optional check against the local extracted setup page when present.
   const setupPath = path.resolve(here, "../../../work/dist/setup/index.html");
   if (fs.existsSync(setupPath)) {
-    const realOut = injectSyncLink(fs.readFileSync(setupPath, "utf8"));
-    assert.ok(realOut.indexOf('href="/shim/sync.html"') < realOut.indexOf('<p class="legal"'));
+    const realOut = injectSyncScripts(fs.readFileSync(setupPath, "utf8"));
+    assert.ok(realOut.includes('<script type="module" src="/shim/sync.js"></script>'));
+    assert.equal(realOut.includes("d2s-sync-link"), false);
   }
 });

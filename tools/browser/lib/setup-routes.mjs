@@ -27,6 +27,14 @@ export const SETUP_ISOLATION_HEADERS = Object.freeze({
 // without CORP is blocked).
 export const SETUP_WORKER_PATH = "/shim/extract/extractor.worker.js";
 
+// The asset-pack worker and its module are fetched under the setup page's COEP
+// context; Chrome requires the worker script response to carry COEP itself
+// (`coep-frame-resource-needs-coep-header`). They need no COOP of their own.
+export const SETUP_COEP_ONLY_PATHS = Object.freeze([
+  "/shim/asset-pack.worker.js",
+  "/shim/asset-pack.mjs",
+]);
+
 function stripQuery(pathname) {
   if (typeof pathname !== "string") return null;
   const end = pathname.search(/[?#]/);
@@ -46,7 +54,7 @@ function decodePathname(pathname) {
 function isSetupPath(pathname) {
   const decoded = decodePathname(pathname);
   if (decoded === null) return false;
-  if (decoded === "/setup.html") return true;
+  if (decoded === "/setup" || decoded === "/setup.html") return true;
   if (!decoded.startsWith("/setup/")) return false;
   const rest = decoded.slice("/setup/".length);
   if (rest.includes("\0") || rest.includes("\\")) return false;
@@ -62,6 +70,10 @@ function isSetupPath(pathname) {
  */
 export function headersFor(pathname) {
   const decoded = decodePathname(pathname);
+  if (decoded === null) return {};
+  if (SETUP_COEP_ONLY_PATHS.includes(decoded)) {
+    return { "Cross-Origin-Embedder-Policy": "require-corp" };
+  }
   if (decoded === SETUP_WORKER_PATH) return { ...SETUP_ISOLATION_HEADERS };
   return isSetupPath(pathname) ? { ...SETUP_ISOLATION_HEADERS } : {};
 }
@@ -76,9 +88,9 @@ export function headersFor(pathname) {
 export function resolveSetupRoute(pathname, setupDir = SETUP_DIR) {
   const decoded = decodePathname(pathname);
   if (decoded === null) return null;
-  if (decoded !== "/setup.html" && !decoded.startsWith("/setup/")) return null;
+  if (decoded !== "/setup" && decoded !== "/setup.html" && !decoded.startsWith("/setup/")) return null;
 
-  let rel = decoded === "/setup.html" ? "index.html" : decoded.slice("/setup/".length);
+  let rel = decoded === "/setup" || decoded === "/setup.html" ? "index.html" : decoded.slice("/setup/".length);
   if (rel === "") rel = "index.html";
   if (rel.endsWith("/")) rel += "index.html";
   if (rel.includes("\0") || rel.includes("\\")) return null;

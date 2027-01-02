@@ -349,7 +349,7 @@ test("addMobileNav inserts mobile after ownFiles", () => {
   const out = addMobileNav(fixSetupLinks(GAME_SRC));
   assert.ok(
     out.includes(
-      "mobile: () => lang_g(() => location.assign(new URL(`/shim/sync.html?mode=send&from=play`, location.origin))),",
+      "mobile: () => lang_g(() => location.assign(new URL(`/setup?mode=send&from=play`, location.origin))),",
     ),
     out,
   );
@@ -373,7 +373,7 @@ test("transformGameAsset applies the right patches per asset name (case-sensitiv
   for (const name of ["setup-links", "mobile-nav", "hide-online-closing-notice", "passkey-sign-in", "electrobun-sign-in"]) {
     assert.ok(game.applied.includes(name), `Game applied missing ${name}`);
   }
-  assert.ok(game.source.includes("/shim/sync.html?mode=send&from=play"));
+  assert.ok(game.source.includes("/setup?mode=send&from=play"));
   assert.equal(game.source.includes("report_B.soon"), false);
   assert.ok(game.source.includes("SIGN IN WITH PASSKEY"));
   assert.ok(game.source.includes("__d2sElectrobunSignIn"));
@@ -431,7 +431,7 @@ test("real de-minified screens, Game and saveTransfer assets carry the required 
     assert.ok(out.includes("new URL(`/setup.html`, location.origin)"));
     assert.equal(/new URL\(`[^`]*setup\.html[^`]*`, document\.baseURI\)/.test(out), false);
   }
-  assert.ok(game.source.includes("/shim/sync.html?mode=send&from=play"));
+  assert.ok(game.source.includes("/setup?mode=send&from=play"));
   assert.equal(game.source.includes("report_B.soon"), false);
   assert.match(saveTransfer.source, /var fn1273 = \(\) => false;/);
   assert.match(saveTransfer.source, /var fn1274 = \(\) => false;/);

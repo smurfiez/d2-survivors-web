@@ -586,7 +586,11 @@ export function optionsScreen(c: Context, inGame?: { back: () => void }, startOn
   const { surface, manifest, nav } = c;
   const { bar, skull, pentagram } = manifest.options;
   type Row = OptionRow;
-  const rows = optionRows(page, { inGame: !!inGame, updates: updates.available, files: canImport(), fullScreen: fullScreenOption.available, otherMusic: canMixMusic() });
+  const shimOrAndroid = Boolean(
+    (globalThis as { __d2ShimActive?: boolean; __d2sAndroid?: unknown }).__d2ShimActive === true ||
+      (globalThis as { __d2sAndroid?: unknown }).__d2sAndroid,
+  );
+  const rows = optionRows(page, { inGame: !!inGame, updates: updates.available, files: canImport() || shimOrAndroid, fullScreen: fullScreenOption.available, otherMusic: canMixMusic() });
   // Five lines between SURVIVORS (to y 230 or so) and the hint, six a little closer and higher, seven closer still,
   // eight the closest; in a run, centred on the screen.
   const STEP = rows.length > 8 ? 32 : rows.length > 7 ? 36 : rows.length > 6 ? 41 : rows.length > 5 ? 46 : 52;
@@ -707,7 +711,7 @@ export function optionsScreen(c: Context, inGame?: { back: () => void }, startOn
     if (row.toggle === 'damage') setDpsOption(nextDpsMode());
     if (row.toggle === 'lang') setLanguage(LANGUAGES[(LANGUAGES.indexOf(language()) + 1) % LANGUAGES.length]);
     if (row.page) surface.show(optionsScreen(c, inGame, undefined, row.page), !!inGame);
-    if (row.files) leaveOnPurpose(() => location.assign(new URL('/setup.html', location.origin)));
+    if (row.files) leaveOnPurpose(() => location.assign(new URL('/setup', location.origin)));
     // The keyboard's keys (HOR-5672), coming back to its line.
     if (row.keyboard) surface.show(keyboardScreen(c, () => surface.show(optionsScreen(c, inGame, 'keyboard'), !!inGame), !!inGame), !!inGame);
     if (row.controller) surface.show(controllerScreen(c, () => surface.show(optionsScreen(c, inGame, 'controller'), !!inGame), !!inGame), !!inGame);

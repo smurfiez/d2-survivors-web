@@ -39,10 +39,9 @@ const SETUP_SCRIPT_TAGS = [
 ];
 const SETUP_BOOTSTRAP_TAG =
   '<script type="module">import { initSetup } from "/shim/index.js?v=5"; await initSetup();</script>\n    ';
-const SETUP_SYNC_LINK =
-  '<p id="d2s-sync-link" style="margin: calc(10 * var(--u, 1px)) 0 0; font-size: calc(12 * var(--u, 1px));">' +
-  '<a href="/shim/sync.html" style="color: var(--gold, #d9b867);">Send/receive files from another device</a>' +
-  "</p>\n    ";
+const SETUP_SYNC_SCRIPTS =
+  '<script src="/shim/vendor/qrcode.js"></script>\n    ' +
+  '<script type="module" src="/shim/sync.js"></script>\n    ';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const argv = process.argv.slice(2);
@@ -180,16 +179,13 @@ function injectRuntimeConfig(html, req, build = null) {
   return html.slice(0, idx) + tag + html.slice(idx);
 }
 
-// Add an anchor to the sync page inside the setup card. The setup CSS pins
-// .stage to the viewport, so the link must live inside <main> (before the
-// legal footer) to be visible; appending to <body> would hide it behind it.
-function injectSyncLink(html) {
-  if (html.includes('href="/shim/sync.html"')) return html;
-  for (const marker of ['<p class="legal"', "</main>", "</body>"]) {
-    const idx = html.indexOf(marker);
-    if (idx !== -1) return html.slice(0, idx) + SETUP_SYNC_LINK + html.slice(idx);
-  }
-  return html + SETUP_SYNC_LINK;
+// The unified setup screen hosts the Send and Receive tabs itself, so it gets
+// the QR vendor and sync controller at the end of the body.
+function injectSyncScripts(html) {
+  if (/<script[^>]+src="\/shim\/sync\.js(?:\?[^"]*)?"/i.test(html)) return html;
+  const body = html.indexOf("</body>");
+  if (body === -1) return html + SETUP_SYNC_SCRIPTS;
+  return html.slice(0, body) + SETUP_SYNC_SCRIPTS + html.slice(body);
 }
 
 // Setup page: keep its assets under /setup/* so they are served by
@@ -205,7 +201,7 @@ function transformSetupHtml(html, req) {
     (match, pre, policy, post) => `${pre}${hardenSetupCsp(policy, { apiBase })}${post}`,
   );
   out = injectRuntimeConfig(out, req, build);
-  out = injectSyncLink(out);
+  out = injectSyncScripts(out);
   // Install window.d2desktop before the setup bundle runs.
   let idx = -1;
   for (const setupTag of SETUP_SCRIPT_TAGS) {
@@ -326,7 +322,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     // Setup page and its assets (COOP/COEP headers only here).
-    if (pathname === "/setup.html" || pathname.startsWith("/setup/")) {
+    if (pathname === "/setup" || pathname === "/setup.html" || pathname.startsWith("/setup/")) {
       const route = resolveSetupRoute(pathname, setupDir);
       if (!route) {
         res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });

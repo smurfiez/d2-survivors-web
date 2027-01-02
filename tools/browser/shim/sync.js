@@ -87,6 +87,30 @@ export function parseSyncParams(search = "", options = {}) {
   return { mode, room, sync, error, modeParam };
 }
 
+/**
+ * Initial tab for the unified /setup screen (Import, Send, Receive) or the
+ * legacy 2-tab sync page. Desktop /setup defaults to Import, handhelds to
+ * Receive (never Send), and PLAY ON MOBILE to Send. Legacy pages keep
+ * parseSyncParams' send/receive defaults.
+ */
+export function resolveInitialSetupMode(search = "", options = {}) {
+  const params =
+    search instanceof URLSearchParams
+      ? search
+      : new URLSearchParams(String(search ?? "").replace(/^\?/, ""));
+  const handheld = Boolean(options.handheld);
+  const hasImportTab = Boolean(options.hasImportTab);
+  if (!hasImportTab) return parseSyncParams(params, { handheld }).mode;
+  const modeParam = params.get("mode");
+  if (handheld) return modeParam === "import" ? "import" : "receive";
+  if (modeParam === "import") return "import";
+  if (modeParam === "receive") return "receive";
+  if (modeParam === "send") return "send";
+  if (params.get("sync") !== null) return "receive";
+  if (params.get("from") === "play") return "send";
+  return "import";
+}
+
 /** True on phones/tablets and in the Android APK shell (matches src/game/device.ts). */
 export function isHandheldDevice(target = globalThis) {
   try {
@@ -1346,15 +1370,17 @@ async function getOpfsRoot() {
   return await storage.getDirectory();
 }
 
-function startSyncPage() {
+export function startSyncPage() {
   const $ = (id) => document.getElementById(id);
   const els = {
     pageTitle: $("page-title"),
     pageSub: $("page-sub"),
     modeTabs: $("mode-tabs"),
     backToGame: $("back-to-game"),
+    tabImport: $("tab-import"),
     tabSend: $("tab-send"),
     tabReceive: $("tab-receive"),
+    panelImport: $("panel-import"),
     panelSend: $("panel-send"),
     panelReceive: $("panel-receive"),
     sendState: $("send-state-text"),
@@ -1421,10 +1447,15 @@ function startSyncPage() {
   // chrome. Receive links (including ?sync=...&from=play) are never focused.
   // Phones and the Android APK are always receive-only.
   const handheld = isHandheldDevice(window);
+  const hasImportTab = Boolean(els.tabImport && els.panelImport);
   const playOnMobile = isPlayOnMobileEntry(location.search, { handheld });
   if (handheld) {
     document.body?.classList.add("receive-only");
-    if (els.modeTabs) els.modeTabs.hidden = true;
+    if (hasImportTab) {
+      if (els.tabSend) els.tabSend.hidden = true;
+    } else if (els.modeTabs) {
+      els.modeTabs.hidden = true;
+    }
     if (els.panelSend) els.panelSend.hidden = true;
     if (els.pageTitle) els.pageTitle.textContent = "Receive Assets";
     if (els.pageSub) {
@@ -1440,8 +1471,17 @@ function startSyncPage() {
       els.pageSub.textContent =
         "Scan the QR code with your phone to send the game files directly to it — nothing is uploaded to a server.";
     }
-    if (els.modeTabs) els.modeTabs.hidden = true;
+    if (!hasImportTab && els.modeTabs) els.modeTabs.hidden = true;
     if (els.backToGame) els.backToGame.hidden = false;
+  }
+  const desktopState = window?.d2desktop;
+  if (desktopState && typeof desktopState.state === "function") {
+    Promise.resolve()
+      .then(() => desktopState.state())
+      .then((state) => {
+        if (state && state.canReturn && els.backToGame) els.backToGame.hidden = false;
+      })
+      .catch(() => {});
   }
 
   // --- small DOM helpers ---------------------------------------------------
@@ -1712,7 +1752,9 @@ function startSyncPage() {
         setSendStatus(`Transfer failed: ${message}`, "error");
         if (/no active generation/i.test(message)) {
           setSendWarning(
-            "This device has no extracted assets yet. Run setup first at /setup.html, then come back to send.",
+            hasImportTab
+              ? "This device has no extracted assets yet. Open the Import files tab on this screen and add your game files, then come back to send."
+              : "This device has no extracted assets yet. Run setup first at /setup.html, then come back to send.",
           );
         } else {
           showSendFallbackHint();
@@ -2203,26 +2245,54 @@ function startSyncPage() {
 
   // --- mode/tab wiring -----------------------------------------------------
   const setMode = (mode, { updateUrl = true } = {}) => {
-    state.mode = handheld ? "receive" : mode === "receive" ? "receive" : "send";
-    const isSend = state.mode === "send";
-    if (handheld && els.modeTabs) els.modeTabs.hidden = true;
+    const next = hasImportTab
+      ? handheld && mode !== "import"
+        ? "receive"
+        : mode === "receive"
+          ? "receive"
+          : mode === "import"
+            ? "import"
+            : "send"
+      : handheld
+        ? "receive"
+        : mode === "receive"
+          ? "receive"
+          : "send";
+    state.mode = next;
+    const isSend = next === "send";
+    const isReceive = next === "receive";
+    const isImport = next === "import";
+    if (!hasImportTab && handheld && els.modeTabs) els.modeTabs.hidden = true;
+    if (els.tabImport) els.tabImport.setAttribute("aria-selected", String(isImport));
     if (els.tabSend) els.tabSend.setAttribute("aria-selected", String(isSend));
-    if (els.tabReceive) els.tabReceive.setAttribute("aria-selected", String(!isSend));
+    if (els.tabReceive) els.tabReceive.setAttribute("aria-selected", String(isReceive));
+    if (els.panelImport) els.panelImport.hidden = !isImport;
     if (els.panelSend) els.panelSend.hidden = !isSend;
-    if (els.panelReceive) els.panelReceive.hidden = isSend;
+    if (els.panelReceive) els.panelReceive.hidden = !isReceive;
     if (updateUrl) {
       try {
         const url = new URL(location.href);
-        url.searchParams.set("mode", state.mode);
-        if (isSend) url.searchParams.delete("sync");
+        if (hasImportTab) {
+          if (isImport) url.searchParams.delete("mode");
+          else url.searchParams.set("mode", next);
+          if (!isReceive) url.searchParams.delete("sync");
+        } else {
+          url.searchParams.set("mode", next);
+          if (isSend) url.searchParams.delete("sync");
+        }
         history.replaceState(null, "", url);
       } catch {
         // ignore
       }
     }
-    if (isSend && state.send.phase === "idle") startSendRoom();
+    if (isSend) {
+      if (state.send.phase === "idle") startSendRoom();
+    } else if (state.send.phase === "waiting") {
+      resetSend();
+    }
   };
 
+  if (els.tabImport) els.tabImport.addEventListener("click", () => setMode("import"));
   if (els.tabSend) els.tabSend.addEventListener("click", () => setMode("send"));
   if (els.tabReceive) els.tabReceive.addEventListener("click", () => setMode("receive"));
 
@@ -2330,8 +2400,11 @@ function startSyncPage() {
 
   // --- boot ----------------------------------------------------------------
   const params = parseSyncParams(location.search, { handheld });
-  if (params.mode === "send") {
+  const initialMode = resolveInitialSetupMode(location.search, { handheld, hasImportTab });
+  if (initialMode === "send") {
     setMode("send", { updateUrl: false });
+  } else if (initialMode === "import") {
+    setMode("import", { updateUrl: false });
   } else {
     setMode("receive", { updateUrl: false });
     if (params.room) {

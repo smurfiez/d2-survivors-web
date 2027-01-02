@@ -470,7 +470,7 @@ test("builds a complete Pages tree with all transforms", (t) => {
   const gameUi = readAsset(fx.output, "assets/Game-Ui456");
   assert.ok(
     gameUi.includes(
-      "mobile: () => lang_g(() => location.assign(new URL(`/shim/sync.html?mode=send&from=play`, location.origin))),",
+      "mobile: () => lang_g(() => location.assign(new URL(`/setup?mode=send&from=play`, location.origin))),",
     ),
   );
   assert.ok(gameUi.includes("new URL(`/setup.html?use=hosted`, location.origin)"));
@@ -525,8 +525,19 @@ test("builds a complete Pages tree with all transforms", (t) => {
   assert.match(setup, new RegExp(`connect-src 'self' ${API.replace(/[.]/g, "\\.")}`));
   assert.match(setup, CONFIG_RE_API);
   assert.match(setup, /window\.__d2Build = "20261222\.1-fork\.1";/);
-  assert.ok(setup.includes('href="/shim/sync.html"'));
-  assert.ok(setup.indexOf('href="/shim/sync.html"') < setup.indexOf('<p class="legal"'));
+  assert.match(
+    setup,
+    /connect-src 'self' https:\/\/d2s-api\.example\.com wss:\/\/d2s-api\.example\.com/,
+  );
+  assert.match(setup, /img-src 'self' data: blob:/);
+  assert.equal(setup.includes("d2s-sync-link"), false);
+  assert.equal(setup.includes('href="/shim/sync.html"'), false);
+  assert.ok(setup.includes(`<script src="/shim/vendor/qrcode.js?v=${tag}"></script>`));
+  assert.ok(setup.includes(`<script type="module" src="/shim/sync.js?v=${tag}"></script>`));
+  assert.ok(
+    setup.indexOf(`<script type="module" src="/shim/sync.js?v=${tag}"></script>`) <
+      setup.indexOf("</body>"),
+  );
   // The standalone /setup screen is barless (its own CSP and look): runtime config, no site-auth script.
   assert.equal(setup.includes("/shim/site-auth.js"), false);
   const bootstrap =
@@ -674,10 +685,15 @@ test("stamps shim imports with the content tag and writes the offline shell mani
       "export const commentProbe = () => example;\n",
   );
 
-  // Both setup entry pages stamp the inline bootstrap import.
+  // Both setup entry pages stamp the inline bootstrap import and the
+  // unified setup's QR vendor and sync scripts.
   for (const page of ["setup.html", "setup/index.html"]) {
-    assert.ok(read(fx.output, page).includes(`from "/shim/index.js?v=${tag}"`), page);
-    assert.equal(read(fx.output, page).includes('/shim/index.js?v=5"'), false, page);
+    const html = read(fx.output, page);
+    assert.ok(html.includes(`from "/shim/index.js?v=${tag}"`), page);
+    assert.equal(html.includes('/shim/index.js?v=5"'), false, page);
+    assert.ok(html.includes(`<script src="/shim/vendor/qrcode.js?v=${tag}"></script>`), page);
+    assert.ok(html.includes(`<script type="module" src="/shim/sync.js?v=${tag}"></script>`), page);
+    assert.equal(html.includes("d2s-sync-link"), false, page);
   }
 
   // Shim HTML pages stamp static ES imports and <script src> attributes.
@@ -1122,6 +1138,23 @@ test("safety assertions reject Ko-fi, /cdn-cgi/, relative setup.html, placeholde
   );
   assert.throws(() => buildWeb(optionsFor(headers)), /missing Permissions-Policy microphone=\(self\)/);
 
+  const setupOnlyPolicy = makeFixture(t);
+  let selfOccurrence = 0;
+  const withoutSetupPolicy = realHeaders
+    .split("\n")
+    .map((line) => {
+      if (!line.includes("microphone=(self)")) return line;
+      selfOccurrence += 1;
+      return selfOccurrence === 2 ? line.replace("microphone=(self)", "microphone=()") : line;
+    })
+    .join("\n");
+  assert.notEqual(withoutSetupPolicy, realHeaders);
+  write(path.join(setupOnlyPolicy.pages, "_headers"), withoutSetupPolicy);
+  assert.throws(
+    () => buildWeb(optionsFor(setupOnlyPolicy)),
+    /missing Permissions-Policy microphone=\(self\) for \/setup/,
+  );
+
   const noBuildMeta = makeFixture(t);
   write(
     path.join(noBuildMeta.pages, "_headers"),
@@ -1447,6 +1480,8 @@ test("deploy assets: Pages headers, deploy script and Linux notes", () => {
     "/shim/opfs.js",
     "/shim/audio-aac.js",
     "/shim/vendor/*",
+    "/shim/asset-pack.worker.js",
+    "/shim/asset-pack.mjs",
     "/extract-worker.cjs",
   ];
   for (const routePath of workerGraphPaths) {

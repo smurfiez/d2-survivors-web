@@ -26,7 +26,7 @@ export function setFilesChoice(choice: FilesChoice | null) {
 
 /** Whether this is the setup page, which wears the front end from the stored files while the rest extracts. */
 export function onSetupPage() {
-  return typeof location !== 'undefined' && /\/setup\.html$/.test(location.pathname);
+  return typeof location !== 'undefined' && /^\/setup(?:\/|\.html)?$/.test(location.pathname);
 }
 
 /**

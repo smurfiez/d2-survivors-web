@@ -411,6 +411,7 @@ async function poisonedShellCache(keepName) {
 
 function canonicalShellPath(pathname) {
   if (pathname === "/play" || pathname === "/play/index.html") return "/play/";
+  if (pathname === "/setup" || pathname === "/setup/") return "/setup.html";
   return pathname;
 }
 

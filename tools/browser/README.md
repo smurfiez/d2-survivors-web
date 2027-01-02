@@ -33,9 +33,11 @@ only small JSON.
   anchor-checked transforms (`lib/transform.mjs`, `lib/build-web.mjs`) that throw
   loudly when a game update moves an anchor. Game UI transforms patch
   `screens-*.js` and `Game-*.js`: the **PLAY ON MOBILE** title-menu button opens
-  `/shim/sync.html?mode=send&from=play`; the Help **HELP CHECK RUNS** option is
+  `/setup?mode=send&from=play`; the Help **HELP CHECK RUNS** option is
   removed because replay checks are always on in the browser port; **GAME FILES**
-  links resolve to root `/setup.html` on `location.origin`; the sign-in screen
+  goes to `/setup` via `leaveOnPurpose` on web, mobile web and Android APK (and
+  legacy deminified `setup.html` links resolve to root `/setup.html` on
+  `location.origin`); the sign-in screen
   gains **SIGN IN WITH PASSKEY** next to Google and Discord, using the private
   server's `/auth/passkey/start` flow; inside Electrobun (`__d2sElectrobunSignIn`
   exposed by the shell preload) the sign-in URL helper runs in the system
@@ -70,8 +72,10 @@ GET /                  -> play/index.html
 GET /play/*            -> web/play/* (index.html transformed, see below)
 GET /claim             -> web/claim/index.html (runtime config injected)
 GET /assets/* /download/* /wiki/* -> as in web/
+GET /setup             -> work/dist/setup/index.html (transformed, clean route)
 GET /setup.html        -> work/dist/setup/index.html (transformed)
 GET /setup/*           -> work/dist/setup/*   (COOP/COEP only here)
+GET /shim/asset-pack.worker.js /shim/asset-pack.mjs -> COEP require-corp only
 GET /kit/*             -> work/dist/replay-kit/*
 GET /sw.js /shim/* /boot.js -> tools/browser/shim/*
 GET /extract-worker.cjs -> work/dist/extract-worker.cjs
@@ -86,11 +90,25 @@ with an inline `window.__d2GameModule` assignment plus
 `<script type="module" src="/boot.js"></script>`, injects
 `window.__d2Build` and runtime config (`window.__d2ApiBase`,
 `window.__d2SignalUrl`) before `/boot.js`. `boot.js` routes `?sync=<code>` to
-`/shim/sync.html` before the gate, otherwise calls `initShim()` and redirects to
-`/setup.html` when no active OPFS generation exists. Setup HTML rewrites relative
-assets to `/setup/*`, relaxes CSP for the inline config/bootstrap and API origin,
-injects runtime config, the sync-page link and the setup bootstrap before
-`setup.js`. The sync page also gets runtime config injected.
+`/setup?sync=<code>` before the gate, otherwise calls `initShim()` and redirects
+to `/setup` when no active OPFS generation exists. The unified `/setup` screen
+never loads Diablo II assets before or after import: `setup-deps.js` `state()` is
+async, always returns `art: false`, sets `canReturn` from the active OPFS/native
+generation, and `prepare()` returns `false`; `src/setup/setup.ts` renders only
+our own `EmberLook` HTML and unhides `#back-to-game` when `canReturn` is true.
+Setup HTML rewrites relative assets to `/setup/*`, relaxes CSP for the inline
+config/bootstrap, API origin, WebSocket (`wss://`) signaling and `img-src 'self'
+data: blob:`, injects runtime config, stamps `<script
+src="/shim/vendor/qrcode.js?v=<tag>">` and `<script type="module"
+src="/shim/sync.js?v=<tag>">` before `</body>` (no old `#d2s-sync-link`), and
+adds the setup bootstrap before `setup.js`. The unified screen has
+`#mode-tabs` (`#tab-import`, `#tab-send`, `#tab-receive`) and the Import, Send
+and Receive panels: desktop `/setup` defaults to Import (send signaling opens
+lazily only on entering Send), mobile/handheld defaults to Receive with Send
+hidden (`body.receive-only`), desktop **PLAY ON MOBILE** opens
+`/setup?mode=send&from=play` on Send with `#back-to-game` visible, and
+`?sync=` opens Receive and joins the room. The legacy 2-tab `/shim/sync.html`
+stays functional and also gets runtime config injected.
 
 Game asset transforms: every served/built `/assets/**/*.js` passes through
 `transformGameAsset(fileName, source)` (case-sensitive file-name match).
@@ -99,23 +117,26 @@ title menu (online, offline-first and online-unavailable), loses the
 `HELP CHECK RUNS` option row, and has its
 `new URL(\`setup.html...\`, document.baseURI)` URLs rewritten to root
 `/setup.html` on `location.origin`; `Game-*.js` gets the setup-link rewrite plus
-`nav.mobile` (flush saves, navigate to `/shim/sync.html?mode=send&from=play`)
+`nav.mobile` (flush saves, navigate to `/setup?mode=send&from=play`)
 and loses the stock Account row warning that online play closes on December 31;
 `saveTransfer-*.js` has the stock online shutdown date gates neutralized (the
 fork's private server, menu order and replay checking stay open instead of
 following the stock Dec 30 / Jan 1 / Feb 1 2026-27 cutoffs).
 `build-web` and `serve.mjs` startup scan `/assets/**/*.js` and fail loudly
-("game build changed") when any required game patch is missing. The sync page
-treats `from=play` in send mode as the focused Play on Mobile presentation
-(phone copy, hidden Send/Receive tabs, visible **Back to the game** link) while
-the QR content is `${origin}/play/?sync=<roomId>` (and root `/?sync=` links
-forward to `/play/`); `?sync=` links always land in
-receive mode, even alongside `from=play`. Replay verification is always on: the
-browser bridge normalizes `d2app.replays` with `on: true`, so a stale
-`d2s-help-replays = "0"` cannot disable checks.
+("game build changed") when any required game patch is missing. On the unified
+`/setup` screen `from=play` in send mode is the Play on Mobile presentation
+(phone copy, visible **Back to the game** link, tabs still visible) while the QR
+content is `${origin}/play/?sync=<roomId>` (and root `/?sync=` links forward to
+`/play/`); `?sync=` links always land in receive mode, even alongside
+`from=play`, and the legacy `/shim/sync.html` hides its two tabs when focused.
+Replay verification stays on for desktop browsers and off on mobile: the
+browser bridge normalizes `d2app.replays` with `on: !shouldDisableBackgroundReplays(target)`,
+so a stale `d2s-help-replays = "0"` cannot disable desktop checks while phones,
+tablets and the Android shell skip the replay manager, worker and validator key.
 
 ## Browser extraction
 
+- Pressing Extract in the setup always runs a whole extraction from the picked install into a new OPFS generation; the active generation stays in place until the new one completes and activates. Part fingerprints stamp the generation for the extractor tag, but they never skip a player-requested re-extract: D2R patches, a newly added class part (the Warlock) or a part that failed before must be picked up by pressing Extract again. Partial in-place updates are not used because parts such as the Warlock read manifests and classic missile/overlay sheets from the generation.
 - The setup page's sync-FS broker wakes on `Atomics.waitAsync` instead of a 4 ms `setInterval` poll; runtimes without it (or tests injecting `brokerIntervalMs`/`setInterval`) keep the polling fallback. Extra broker buffers opened by nested workers (`broker-open`) are tracked and stopped with the run on done, error or cancel.
 - The setup extractor worker runs the shipped `extract-worker.cjs` lane scheduler in nested module Web Workers (`thread-bridge.js`), with the `?v=3` worker URL preserved. Lanes default to 4 on desktop and are capped at 2 for coarse/mobile pointers or `navigator.deviceMemory <= 4`; `workers: false` forces the single-thread path.
 - The shipped bundle stays unmodified on disk: `lane-seam.js` applies anchor-checked in-memory patches (PNG worker pool disabled, manifest data shared across lanes, Warlock pinned to the Missiles lane, mid-run lane crashes reject instead of falling back). Each lane flushes its OPFS writes before reporting `done`, and generations still activate last.
@@ -150,8 +171,12 @@ node tools/browser/lib/build-web.mjs --api-base <url> --build <id> \
 - Transforms `play/index.html` (`transformPlayHtml` + `injectBuild` + runtime
   config), injects runtime config into `shim/sync.html`, and assembles the
   complete static tree: `shim/**` plus root `boot.js`/`sw.js`,
-  `setup/**` plus transformed `setup.html`, `extract-worker.cjs`, `kit/**`, and
-  the Pages `_headers`/`_redirects` files at the output root.
+  `setup/**` plus transformed `setup.html` (and the same unified, stamped HTML
+  in `setup/index.html`; `setup.html` serves the clean `/setup` route),
+  `extract-worker.cjs`, `kit/**`, and the Pages `_headers`/`_redirects` files at
+  the output root. `assertHeaders` requires
+  `Permissions-Policy: camera=(), microphone=(self), geolocation=(),
+  payment=(), usb=()` on `/setup`, `/setup.html` and `/shim/sync.html`.
 - The whole public site is built by Vite into the input tree (`index.html`,
   `leaderboards/index.html`, `patch-notes/index.html`, `claim/index.html`,
   `faq/`, `privacy/`, `legal/`, `wiki/**` and `play/setup.html`) from
@@ -223,11 +248,15 @@ Two deployables, no game files on either server:
    `npx wrangler pages deploy work/build/web --project-name <name>`.
    `--deminified` (or `FROM_SOURCE=0`) is the legacy opt-in that builds from
    `work/deminified/web` instead of `src/`.
-   `tools/browser/deploy/pages/_headers` sets COOP/COEP on `/setup.html`,
-   `/setup/*` and the exact setup extractor worker script
+   `tools/browser/deploy/pages/_headers` sets COOP/COEP on `/setup`,
+   `/setup.html`, `/setup/*` and the exact setup extractor worker script
    `/shim/extract/extractor.worker.js` (Chrome blocks a module worker under
    COEP unless the worker response itself carries COEP). Never `/play/*`; the
-   setup page needs SharedArrayBuffer. The worker's imported module graph and
+   setup page needs SharedArrayBuffer. `/setup`, `/setup.html` and `/setup/*`
+   also detach the global policy and allow `microphone=(self)` for the LAN
+   retry (and `/shim/sync.html`/`/shim/sync` do the same), while the
+   `/shim/asset-pack.worker.js` and `/shim/asset-pack.mjs` responses carry COEP
+   without COOP. The worker's imported module graph and
    `/extract-worker.cjs` also carry COEP, with a global
    `Cross-Origin-Resource-Policy: same-origin`, because WebKit blocks those
    imports under COEP without it; a COEP header on a script response does not
@@ -274,15 +303,19 @@ Deploy steps:
 
 Non-game data never touches a server; assets move device-to-device.
 
-- Open `/shim/sync.html` from the setup page link, or a `?sync=<code>` link
-  (boot routes it before the gate). Runtime config (`window.__d2ApiBase`,
-  `window.__d2SignalUrl`) tells the page which API origin and `/ws-signal`
-  relay to use; defaults derive from the location at runtime.
-- **Send:** sender opens the Send tab (or arrives from the title menu's **PLAY ON
-  MOBILE** entry `/shim/sync.html?mode=send&from=play`, which shows phone-specific
-  status copy, hides the tabs and shows **Back to the game** with the same QR
-  sender), gets a QR code, share URL and 6-character room code. Phones and the
-  Android APK never offer Send: the sync page forces receive mode there. Signaling messages (small JSON only) are relayed by `/ws-signal`;
+- Open `/setup` and use its Import, Send and Receive tabs, or follow a
+  `?sync=<code>` link (boot routes it to `/setup?sync=<code>` before the gate).
+  Legacy `/shim/sync.html` bookmarks still work with its two tabs. Runtime
+  config (`window.__d2ApiBase`, `window.__d2SignalUrl`) tells the page which API
+  origin and `/ws-signal` relay to use; defaults derive from the location at
+  runtime.
+- **Send:** desktop /setup defaults to Import and opens no signaling socket until
+  the Send tab is chosen (leaving an idle waiting room cancels it). The sender
+  gets a QR code, share URL and 6-character room code; the title menu's **PLAY
+  ON MOBILE** entry `/setup?mode=send&from=play` opens Send directly with
+  phone-specific copy and **Back to the game**, tabs still visible. Phones and
+  the Android APK default to Receive, hide Send (`body.receive-only`) and never
+  open a send room. Signaling messages (small JSON only) are relayed by `/ws-signal`;
   asset bytes go over an ordered WebRTC DataChannel (STUN only, no TURN),
   chunked to `min(pc.sctp.maxMessageSize, 65536)`, paused above 1 MB buffered
   and resumed at 256 KB, with META text -> binary -> EOF framing. The signaling
@@ -292,8 +325,8 @@ Non-game data never touches a server; assets move device-to-device.
   disconnected grace triggers rebuild + `RESUME` from the receiver offset; if
   the initial STUN attempt fails, the sender can retry once with microphone
   permission (raw LAN candidates). Fallback remains **Download .zip Pack**.
-- **Receive:** scan the QR or enter the room code (`?sync=<code>` links always
-  land in receive mode, even with `from=play`); the received
+- **Receive:** scan the QR or enter the room code (`?sync=<code>` links and
+  phones always land in receive mode, even with `from=play`); the received
   `d2s-asset-pack/1` zip is validated (traversal/duplicates/size/SHA-256),
   written to a new OPFS generation (`d2/g-<ts>`) and activated last
   (`d2/active.json`). Failed runs leave the old generation active.

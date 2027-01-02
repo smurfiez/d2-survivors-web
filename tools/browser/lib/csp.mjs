@@ -51,22 +51,38 @@ export function hardenSetupCsp(policy, { apiBase = "" } = {}) {
     addToken(styleSrc, "'unsafe-inline'");
   }
 
+  let imgSrc = find("img-src");
+  if (!imgSrc) {
+    directives.push({
+      name: "img-src",
+      tokens: ["img-src", "'self'", "data:", "blob:"],
+    });
+  } else {
+    addToken(imgSrc, "'self'");
+    addToken(imgSrc, "data:");
+    addToken(imgSrc, "blob:");
+  }
+
   if (apiBase) {
-    let origin = null;
+    let origins = [];
     try {
-      origin = new URL(apiBase).origin;
+      const url = new URL(apiBase);
+      origins = [url.origin];
+      const wsProtocol =
+        url.protocol === "https:" ? "wss:" : url.protocol === "http:" ? "ws:" : null;
+      if (wsProtocol) origins.push(`${wsProtocol}//${url.host}`);
     } catch {
       // Invalid --api-base: no extra connect-src.
     }
-    if (origin) {
+    if (origins.length) {
       let connectSrc = find("connect-src");
       if (!connectSrc) {
         directives.push({
           name: "connect-src",
-          tokens: ["connect-src", "'self'", origin],
+          tokens: ["connect-src", "'self'", ...origins],
         });
-      } else if (!connectSrc.tokens.includes(origin)) {
-        connectSrc.tokens.push(origin);
+      } else {
+        for (const origin of origins) addToken(connectSrc, origin);
       }
     }
   }

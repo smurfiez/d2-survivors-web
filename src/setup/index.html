@@ -2,23 +2,32 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <!-- Only our own files: nothing here may reach the network. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#050302" />
+    <!-- Only our own files before extraction: the page's own assets, no remote origins. -->
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'" />
     <title>D2 Survivors</title>
     <link rel="stylesheet" href="setup.css" />
     <script type="module" src="setup.js"></script>
   </head>
   <body>
-    <!-- The ember look (ember.ts): our own art only, until D2's front end has been read from the player's install.
-         The D2 look then draws over all of it, on the game's front-end canvas. -->
-    <canvas id="embers"></canvas>
+    <!-- Our own ember look (ember.ts): no Diablo II assets are loaded on this screen. -->
+    <canvas id="embers" aria-hidden="true"></canvas>
     <div class="stage">
       <main>
+        <a id="back-to-game" class="back-link" href="/play/" hidden>← Back to the game</a>
         <header>
           <img class="icon" src="icon-512.png" alt="" />
           <h1 class="wordmark">D2 Survivors</h1>
         </header>
-        <section class="page" aria-live="polite">
+
+        <div id="mode-tabs" class="tabs" role="tablist" aria-label="Setup sections">
+          <button id="tab-import" class="tab" role="tab" aria-controls="panel-import" aria-selected="true" type="button">Import files</button>
+          <button id="tab-send" class="tab" role="tab" aria-controls="panel-send" aria-selected="false" type="button">Send to mobile</button>
+          <button id="tab-receive" class="tab" role="tab" aria-controls="panel-receive" aria-selected="false" type="button">Receive files</button>
+        </div>
+
+        <section id="panel-import" class="page" role="tabpanel" aria-labelledby="tab-import" aria-live="polite">
           <h2 id="heading"></h2>
           <div id="lines"></div>
           <div id="progress" hidden>
@@ -27,6 +36,94 @@
           </div>
           <div id="actions"></div>
         </section>
+
+        <section id="panel-send" role="tabpanel" aria-labelledby="tab-send" hidden>
+          <div class="card">
+            <p id="send-state-text" class="status" aria-live="polite">Starting…</p>
+            <div id="send-progress" class="track" role="progressbar" aria-label="Send progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
+              <div id="send-bar" class="fill"></div>
+            </div>
+            <div id="send-room" class="send-grid" hidden>
+              <div class="qr-wrap">
+                <canvas id="qr" width="220" height="220" role="img" aria-label="Pairing QR code"></canvas>
+                <span class="code-label">or enter this code</span>
+                <div id="room-code" aria-label="Pairing code"></div>
+              </div>
+              <div>
+                <p class="sub" style="margin-top:0">Scan the QR code with the other device's camera, or open the link there and enter the 6-character code.</p>
+                <p id="share-url" class="share-url"></p>
+                <div class="row">
+                  <button id="copy-link" type="button" class="ghost">Copy link</button>
+                  <button id="send-new-code" type="button" class="ghost">New code</button>
+                </div>
+              </div>
+            </div>
+            <p id="send-warning" class="note" hidden></p>
+            <div id="lan-retry-card" hidden>
+              <p class="sub" style="margin-top:0.8rem">Direct connection failed on this network. Allow microphone access so Chrome shares this computer's local network address, then retry — no audio is recorded or kept.</p>
+              <div class="row">
+                <button id="lan-retry" type="button" class="primary">Try local network connection</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>No direct connection?</h2>
+            <p class="sub" style="margin-top:0">Save the asset pack as a <code>.zip</code> file and move it to the other device yourself (cable, cloud drive, AirDrop…). Then choose <strong>Import .zip File</strong> on the receiving device.</p>
+            <div class="row">
+              <button id="download-zip" type="button" class="primary">Download .zip Pack</button>
+            </div>
+            <p id="download-status" class="msg" aria-live="polite"></p>
+          </div>
+        </section>
+
+        <section id="panel-receive" role="tabpanel" aria-labelledby="tab-receive" hidden>
+          <div class="card">
+            <p id="receive-state-text" class="status" aria-live="polite">Waiting for a code or a .zip file.</p>
+            <div id="receive-progress" class="track" role="progressbar" aria-label="Receive progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
+              <div id="receive-bar" class="fill"></div>
+            </div>
+            <p id="receive-message" class="msg" aria-live="polite"></p>
+            <p id="receive-fallback-note" class="note" hidden></p>
+          </div>
+
+          <div id="add-home" class="card" hidden>
+            <h2>Pack installed — add the game to your Home Screen</h2>
+            <p class="sub" style="margin-top:0">Install D2 Survivors so it opens fullscreen and works offline.</p>
+            <ol id="add-home-steps"></ol>
+            <div class="row">
+              <button id="continue-game" type="button" class="primary">Open D2 Survivors</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>Pair with the sending device</h2>
+            <p class="sub" style="margin-top:0">Enter the 6-character code shown on the other device.</p>
+            <form id="manual-code-form" novalidate>
+              <div class="field">
+                <label class="field-label" for="manual-code">Pairing code</label>
+                <div class="code-entry">
+                  <input id="manual-code" name="code" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="6" placeholder="ABC234" aria-describedby="manual-code-error">
+                  <button id="manual-submit" type="submit" class="primary">Receive pack</button>
+                </div>
+                <p id="manual-code-error" class="msg" data-tone="error" aria-live="polite"></p>
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <h2>Import .zip File</h2>
+            <p class="sub" style="margin-top:0">Got a <code>d2s-asset-pack.zip</code> from the other device? Import it here — always available, no connection needed.</p>
+            <div class="row">
+              <label class="file-btn" for="zip-input">
+                Import .zip File
+                <input id="zip-input" type="file" accept=".zip,application/zip">
+              </label>
+            </div>
+            <p id="zip-status" class="msg" aria-live="polite"></p>
+          </div>
+        </section>
+
         <!-- The game's FOOTER and COPYRIGHT (src/game/frontend/screens.ts, HOR-1315), word for word. -->
         <p class="legal">Unofficial fan project, not affiliated with Blizzard Entertainment. Diablo II® is a trademark of Blizzard Entertainment, Inc.<br />©2000, 2001, 2021 Blizzard Entertainment, Inc. All rights reserved.</p>
       </main>

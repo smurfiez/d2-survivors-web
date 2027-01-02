@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Context } from '../src/game/frontend/screens.ts';
 import type { OnlineAccount, OnlineClient } from '../src/game/online/api.ts';
 
-vi.mock('../src/game/audio.ts', () => ({ play: () => {}, playMusic: () => {}, audioSettings: () => ({}), setMuted: () => {}, setVolumes: () => {} }));
+vi.mock('../src/game/audio.ts', () => ({ play: () => {}, playMusic: () => {}, audioSettings: () => ({}), canMixMusic: () => false, setMuted: () => {}, setVolumes: () => {}, setOtherMusic: () => {}, loadSounds: () => {}, addAudio: () => {} }));
 vi.mock('../src/game/frontend/subtitle.ts', () => ({ drawSubtitle: () => {} }));
 vi.mock('../src/game/frontend/updates.ts', () => ({ updates: { ready: null, available: false, restart: () => {} } }));
 
@@ -14,7 +14,8 @@ import { LIVE_API, onlineApi, onlineBuild, STAGING_API } from '../src/game/onlin
 import { KOFI, kofiAskDue, KOFI_ASK_KEY } from '../src/game/frontend/kofiAsk.ts';
 import { optionRows } from '../src/game/frontend/optionRows.ts';
 import { electrobunSignInCancel, signInUrl } from '../src/game/online/providerSignIn.ts';
-import { AUTHOR, AUTHOR_CREDIT, AUTHOR_URL, menuScreen, titleScreen } from '../src/game/frontend/screens.ts';
+import { AUTHOR, AUTHOR_CREDIT, AUTHOR_URL, menuScreen, optionsScreen, titleScreen } from '../src/game/frontend/screens.ts';
+import { onSetupPage } from '../src/game/ownFiles/choice.ts';
 import { onlineScreen } from '../src/game/frontend/onlineScreen.ts';
 import { CLOSING } from '../src/game/online/lines.ts';
 
@@ -329,10 +330,50 @@ describe('option rows and setup links', () => {
       expect(source).not.toMatch(/new URL\('setup\.html[^']*', document\.baseURI\)/);
     }
     const index = readFileSync('src/game/frontend/index.ts', 'utf8');
-    expect(index).toContain("new URL('/setup.html', location.origin)");
-    expect(index).toContain("new URL('/shim/sync.html?mode=send&from=play', location.origin)");
+    expect(index).toContain("new URL('/setup', location.origin)");
+    expect(index).toContain("new URL('/setup?mode=send&from=play', location.origin)");
     expect(readFileSync('src/game/ownFiles/plain.ts', 'utf8')).toContain('new URL(`/setup.html${');
     expect(readFileSync('src/game/ownFiles/gate.ts', 'utf8')).toContain('new URL(`/setup.html${');
+  });
+
+  test('GAME FILES shows in Options on shim and Android pages even when canImport is false', () => {
+    const previousShim = (globalThis as any).__d2ShimActive;
+    const previousAndroid = (globalThis as any).__d2sAndroid;
+    const labelsFor = () => {
+      const ctx = screenContext();
+      (ctx.c.manifest as any).options = { bar: 'b', skull: 's', pentagram: { file: 'p', frames: 1 } };
+      const screen = optionsScreen(ctx.c, undefined, undefined, 'game');
+      return ctx.frame(screen);
+    };
+    try {
+      delete (globalThis as any).__d2ShimActive;
+      delete (globalThis as any).__d2sAndroid;
+      expect(labelsFor()).not.toContain('GAME FILES');
+
+      (globalThis as any).__d2ShimActive = true;
+      expect(labelsFor()).toContain('GAME FILES');
+
+      delete (globalThis as any).__d2ShimActive;
+      (globalThis as any).__d2sAndroid = {};
+      expect(labelsFor()).toContain('GAME FILES');
+    } finally {
+      if (previousShim === undefined) delete (globalThis as any).__d2ShimActive;
+      else (globalThis as any).__d2ShimActive = previousShim;
+      if (previousAndroid === undefined) delete (globalThis as any).__d2sAndroid;
+      else (globalThis as any).__d2sAndroid = previousAndroid;
+    }
+  });
+
+  test('onSetupPage recognizes /setup, /setup/ and /setup.html', () => {
+    for (const pathname of ['/setup', '/setup/', '/setup.html']) {
+      vi.stubGlobal('location', { pathname });
+      expect(onSetupPage(), pathname).toBe(true);
+    }
+    for (const pathname of ['/play/', '/setupx', '/setup/foo']) {
+      vi.stubGlobal('location', { pathname });
+      expect(onSetupPage(), pathname).toBe(false);
+    }
+    vi.stubGlobal('location', new URL('http://localhost/'));
   });
 });
 

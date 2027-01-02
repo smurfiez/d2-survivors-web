@@ -65,7 +65,7 @@ test("persist is answered synchronously from the mirror", async () => {
   assert.equal(target.d2app.graves(), "g");
   assert.equal(target.d2app.systemLocale(), "en-US");
   target.d2app.reextract();
-  assert.equal(target.location.assigned, "/setup.html");
+  assert.equal(target.location.assigned, "/setup");
 });
 
 test("exposes exactly the d2app methods", () => {

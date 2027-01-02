@@ -667,6 +667,29 @@ test("setup and sync navigation survive Pages clean-URL redirects", async () => 
   }
 });
 
+test("cached /setup.html answers offline /setup and /setup/ navigations", async () => {
+  const manifest = {
+    cacheName: "d2s-shell-b-tag",
+    build: "b",
+    lockId: null,
+    urls: ["/setup.html"],
+  };
+  const caches = createFakeCaches({
+    [manifest.cacheName]: { "/setup.html": new FakeResponse("cached setup") },
+  });
+  const offline = loadSw({
+    manifest,
+    caches,
+    fetchImpl: async () => {
+      throw new Error("offline");
+    },
+  });
+  for (const path of ["/setup", "/setup/", "/setup.html"]) {
+    const res = await offline.dispatchFetch(getRequest(path));
+    assert.equal(await responseBody(res), "cached setup", path);
+  }
+});
+
 test("/play/ falls back to the cached shell when the network hangs past 2.5s", async () => {
   const manifest = {
     cacheName: "d2s-shell-b-tag",

@@ -270,7 +270,7 @@ export function addMobileNav(source) {
   return replaceExactlyOne(source, OWN_FILES_SOURCE, "m", "addMobileNav", (match, indent) => {
     return (
       `${match}\n${indent}mobile: () => lang_g(() => location.assign(` +
-      "new URL(`/shim/sync.html?mode=send&from=play`, location.origin))),"
+      "new URL(`/setup?mode=send&from=play`, location.origin))),"
     );
   });
 }

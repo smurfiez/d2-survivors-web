@@ -12,6 +12,8 @@
 /setup.html
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: require-corp
+  ! Permissions-Policy
+  Permissions-Policy: camera=(), microphone=(self), geolocation=(), payment=(), usb=()
   Cache-Control: no-store, no-cache, must-revalidate
   CDN-Cache-Control: no-store
   Cloudflare-CDN-Cache-Control: no-store
@@ -19,6 +21,8 @@
 /setup
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: require-corp
+  ! Permissions-Policy
+  Permissions-Policy: camera=(), microphone=(self), geolocation=(), payment=(), usb=()
   Cache-Control: no-store, no-cache, must-revalidate
   CDN-Cache-Control: no-store
   Cloudflare-CDN-Cache-Control: no-store
@@ -26,6 +30,8 @@
 /setup/*
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: require-corp
+  ! Permissions-Policy
+  Permissions-Policy: camera=(), microphone=(self), geolocation=(), payment=(), usb=()
   Cache-Control: no-store, no-cache, must-revalidate
   CDN-Cache-Control: no-store
   Cloudflare-CDN-Cache-Control: no-store
@@ -58,6 +64,14 @@
   Cross-Origin-Embedder-Policy: require-corp
 
 /shim/vendor/*
+  Cross-Origin-Embedder-Policy: require-corp
+
+# The asset-pack worker and module are fetched inside the setup page's COEP
+# context and need COEP on their own responses (no COOP here).
+/shim/asset-pack.worker.js
+  Cross-Origin-Embedder-Policy: require-corp
+
+/shim/asset-pack.mjs
   Cross-Origin-Embedder-Policy: require-corp
 
 /play/*

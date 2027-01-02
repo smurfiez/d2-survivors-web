@@ -136,7 +136,7 @@ test("serve.mjs keeps the boot contract and fails closed for /d2 without a servi
       const gameUiSrc = await gameUiRes.text();
       assert.ok(
         gameUiSrc.includes(
-          "mobile: () => lang_g(() => location.assign(new URL(`/shim/sync.html?mode=send&from=play`, location.origin))),",
+          "mobile: () => lang_g(() => location.assign(new URL(`/setup?mode=send&from=play`, location.origin))),",
         ),
       );
       assert.ok(gameUiSrc.includes("new URL(`/setup.html`, location.origin)"));
@@ -177,21 +177,32 @@ test("serve.mjs keeps the boot contract and fails closed for /d2 without a servi
     assert.equal(setupRes.status, 404);
 
     // Dev setup output hardens CSP (inline bootstrap + same-origin touch.css).
-    const setupHtml = await fetch(`${base}/setup.html`);
-    assert.equal(setupHtml.status, 200);
-    const setupText = await setupHtml.text();
-    assert.match(setupText, /script-src 'self' 'unsafe-inline'/);
-    assert.match(setupText, /style-src 'self' 'unsafe-inline'/);
-    assert.match(setupText, /import \{ initSetup \} from "\/shim\/index\.js\?v=5"/);
-    assert.equal(setupHtml.headers.get("cross-origin-opener-policy"), "same-origin");
-    assert.equal(setupHtml.headers.get("cross-origin-embedder-policy"), "require-corp");
-    assert.match(setupText, new RegExp(`window\\.__d2Build = "${buildId.replace(/\./g, "\\.")}";`));
+    for (const setupPath of ["/setup", "/setup.html"]) {
+      const setupHtml = await fetch(`${base}${setupPath}`);
+      assert.equal(setupHtml.status, 200, setupPath);
+      const setupText = await setupHtml.text();
+      assert.match(setupText, /script-src 'self' 'unsafe-inline'/, setupPath);
+      assert.match(setupText, /style-src 'self' 'unsafe-inline'/, setupPath);
+      assert.match(setupText, /import \{ initSetup \} from "\/shim\/index\.js\?v=5"/, setupPath);
+      assert.equal(setupHtml.headers.get("cross-origin-opener-policy"), "same-origin", setupPath);
+      assert.equal(setupHtml.headers.get("cross-origin-embedder-policy"), "require-corp", setupPath);
+      assert.match(setupText, new RegExp(`window\\.__d2Build = "${buildId.replace(/\./g, "\\.")}";`), setupPath);
+      assert.ok(setupText.includes('<script src="/shim/vendor/qrcode.js"></script>'), setupPath);
+      assert.ok(setupText.includes('<script type="module" src="/shim/sync.js"></script>'), setupPath);
+      assert.equal(setupText.includes("d2s-sync-link"), false, setupPath);
+    }
     // The setup page is cross-origin isolated, so Chrome only loads its module
     // worker when the worker script response itself carries COEP.
     const extractWorker = await fetch(`${base}/shim/extract/extractor.worker.js`);
     assert.equal(extractWorker.status, 200);
     assert.equal(extractWorker.headers.get("cross-origin-opener-policy"), "same-origin");
     assert.equal(extractWorker.headers.get("cross-origin-embedder-policy"), "require-corp");
+    for (const assetPackPath of ["/shim/asset-pack.worker.js", "/shim/asset-pack.mjs"]) {
+      const assetPack = await fetch(`${base}${assetPackPath}`);
+      assert.equal(assetPack.status, 200, assetPackPath);
+      assert.equal(assetPack.headers.get("cross-origin-embedder-policy"), "require-corp", assetPackPath);
+      assert.equal(assetPack.headers.get("cross-origin-opener-policy"), null, assetPackPath);
+    }
     const touchCss = await fetch(`${base}/shim/touch.css`);
     assert.equal(touchCss.status, 200);
   } finally {

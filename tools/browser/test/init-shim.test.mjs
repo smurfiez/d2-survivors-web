@@ -160,8 +160,8 @@ test("active manifest loads the mirror and wires bridges, online and setup deps"
   assert.equal(appDeps.online.token(), "tok-123");
 
   const desktopDeps = calls.find(([name]) => name === "desktop")[2];
-  assert.equal(desktopDeps.state().platform, "web");
-  assert.equal(desktopDeps.state().version, "build-1");
+  assert.equal((await desktopDeps.state()).platform, "web");
+  assert.equal((await desktopDeps.state()).version, "build-1");
 
   // The mirror answers sync-shaped bridge calls from IndexedDB data.
   assert.equal(target.d2app.saveCopy(), "SAVE-1");

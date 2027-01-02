@@ -19,15 +19,34 @@ export function isCoarseOnlyPointer(target) {
   }
 }
 
-/** Background replay verification is disabled on phones and in the Android shell. */
-export function shouldDisableBackgroundReplays(target) {
-  let android = false;
+/**
+ * True on phones/tablets and in the Android shell: the Android bridge, a
+ * mobile UA or mobile client hint, an iPad in desktop-site mode (MacIntel with
+ * touch points), or a coarse-only pointer. Mirrors `isHandheldDevice` in sync.js
+ * and `isHandheld` in src/game/device.ts.
+ */
+export function isHandheldTarget(target) {
   try {
-    android = Boolean(target?.__d2sAndroid);
+    if (target?.__d2sAndroid) return true;
   } catch {
-    android = false;
+    // A restricted target cannot be read.
   }
-  return android || isCoarseOnlyPointer(target);
+  try {
+    const nav = target?.navigator;
+    const ua = String(nav?.userAgent ?? "");
+    if (/Android|iPhone|iPad|iPod/i.test(ua)) return true;
+    if (nav?.userAgentData?.mobile === true) return true;
+    const platform = String(nav?.platform ?? "");
+    if (platform === "MacIntel" && Number(nav?.maxTouchPoints ?? 0) > 1) return true;
+  } catch {
+    // A restricted target cannot be read.
+  }
+  return isCoarseOnlyPointer(target);
+}
+
+/** Background replay verification is disabled on mobile: phones/tablets and the Android shell. */
+export function shouldDisableBackgroundReplays(target) {
+  return isHandheldTarget(target);
 }
 
 export function installAppBridge(target, deps) {
@@ -157,7 +176,7 @@ export function installAppBridge(target, deps) {
   }
 
   function reextract() {
-    target.location.assign("/setup.html");
+    target.location.assign("/setup");
   }
 
   // main.cjs app:facts returns the diagnostics object (platform "web").
